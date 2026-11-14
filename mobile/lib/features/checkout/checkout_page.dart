@@ -1073,7 +1073,57 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             }),
 
             // Card 4: Phương thức thanh toán (Matching Image 4)
-            _buildPaymentMethodSection(),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                _buildPaymentMethodSection(),
+                if (_isPaymentDropdownOpen)
+                  Positioned(
+                    right: 14,
+                    bottom: -116,
+                    child: Material(
+                      elevation: 8,
+                      borderRadius: BorderRadius.circular(10),
+                      color: Colors.transparent,
+                      shadowColor: Colors.black.withOpacity(0.2),
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.grey.shade200, width: 0.8),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildPaymentDropdownOption(
+                                value: 'WALLET',
+                                label: 'Ví số dư (${_formatPrice(_walletBalance)})',
+                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'WALLET',
+                              ),
+                              const Divider(height: 1, color: Color(0xFFF0F0F0)),
+                              _buildPaymentDropdownOption(
+                                value: 'SANDBOX',
+                                label: 'Sepay',
+                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'SANDBOX',
+                              ),
+                              const Divider(height: 1, color: Color(0xFFF0F0F0)),
+                              _buildPaymentDropdownOption(
+                                value: 'COD',
+                                label: 'COD',
+                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'COD',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
 
             const SizedBox(height: 14),
 
@@ -1510,50 +1560,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ],
                 ),
-                if (_isPaymentDropdownOpen) ...[
-                  const SizedBox(height: 6),
-                  Container(
-                    constraints: const BoxConstraints(maxWidth: 220),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.grey.shade200, width: 0.8),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildPaymentDropdownOption(
-                            value: 'WALLET',
-                            label: 'Ví số dư (${_formatPrice(_walletBalance)})',
-                            isSelected: currentPayment == 'WALLET',
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF0F0F0)),
-                          _buildPaymentDropdownOption(
-                            value: 'SANDBOX',
-                            label: 'Sepay',
-                            isSelected: currentPayment == 'SANDBOX',
-                          ),
-                          const Divider(height: 1, color: Color(0xFFF0F0F0)),
-                          _buildPaymentDropdownOption(
-                            value: 'COD',
-                            label: 'COD',
-                            isSelected: currentPayment == 'COD',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
               ],
             ),
           ],
