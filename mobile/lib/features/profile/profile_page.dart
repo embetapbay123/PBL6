@@ -420,24 +420,77 @@ class ProfilePage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildActivityCard(
-                context,
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'Ví số dư',
-                subtitle: balanceStr,
-                onTap: () => _showWalletBottomSheet(context, ref, balance),
-              ),
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: SizedBox(),
-            ),
-          ],
+        _buildWalletCard(
+          context,
+          balance: balanceStr,
+          onTap: () => _showWalletBottomSheet(context, ref, balance),
         ),
       ],
+    );
+  }
+
+  Widget _buildWalletCard(
+    BuildContext context, {
+    required String balance,
+    required VoidCallback onTap,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: AppDecorations.card(radius: 14),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFFFF0F0),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Center(
+                    child: Icon(
+                      Icons.account_balance_wallet_outlined,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Ví số dư',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  balance,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
