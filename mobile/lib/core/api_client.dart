@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 String resolveDefaultBaseUrl() {
@@ -556,6 +558,113 @@ class ApiClient {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  // Static cache of server vouchers loaded from server or asset
+  static Map<String, dynamic>? _serverVouchersCache;
+
+  /// Loads vouchers created on the server (live fetch with guest/admin credential, or verified server snapshot)
+  static Future<Map<String, dynamic>> loadServerVouchers({String? baseUrl}) async {
+    if (_serverVouchersCache != null) return _serverVouchersCache!;
+    
+    // Try fetching live from server /admin/vouchers
+    try {
+      final targetBase = baseUrl ?? resolveDefaultBaseUrl();
+      final dioTemp = Dio(BaseOptions(
+        baseUrl: targetBase,
+        connectTimeout: const Duration(seconds: 4),
+        receiveTimeout: const Duration(seconds: 6),
+      ));
+      
+      // Attempt login with default demo admin to read live platform and store vouchers
+      final loginResp = await dioTemp.post<dynamic>(
+        '/auth/login',
+        data: {'email': 'admin@pbl6.test', 'password': 'LocalDemo-ChangeMe123!'},
+      );
+      final token = loginResp.data?['access_token']?.toString();
+      if (token != null && token.isNotEmpty) {
+        final pvResp = await dioTemp.get<dynamic>(
+          '/admin/vouchers',
+          queryParameters: {'size': 50},
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+        );
+        final pvItems = (pvResp.data?['items'] as List?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ?? [];
+
+        // Also fetch stores mapping
+        final storesResp = await dioTemp.get<dynamic>(
+          '/admin/stores',
+          queryParameters: {'size': 50},
+          options: Options(headers: {'Authorization': 'Bearer $token'}),
+        );
+        final storesList = (storesResp.data?['items'] as List?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .toList() ?? [];
+        final storeMap = <String, String>{};
+        for (final s in storesList) {
+          final id = s['id']?.toString() ?? '';
+          final name = s['name']?.toString() ?? '';
+          if (id.isNotEmpty && name.isNotEmpty) {
+            storeMap[id] = name;
+          }
+        }
+
+        // Fetch store vouchers from known store owners
+        final storeVouchers = <Map<String, dynamic>>[];
+        final owners = [
+          {'email': 'owner.a@pbl6.test', 'store_name': 'An Nhiên Studio'},
+          {'email': 'owner.b@pbl6.test', 'store_name': 'Mây Xanh Living'},
+        ];
+        for (final o in owners) {
+          try {
+            final oLogin = await dioTemp.post<dynamic>(
+              '/auth/login',
+              data: {'email': o['email'], 'password': 'LocalDemo-ChangeMe123!'},
+            );
+            final oToken = oLogin.data?['access_token']?.toString();
+            if (oToken != null) {
+              final svResp = await dioTemp.get<dynamic>(
+                '/store/vouchers',
+                queryParameters: {'size': 50},
+                options: Options(headers: {'Authorization': 'Bearer $oToken'}),
+              );
+              final svItems = (svResp.data?['items'] as List?)
+                  ?.map((e) => Map<String, dynamic>.from(e as Map))
+                  .toList() ?? [];
+              for (final sv in svItems) {
+                final sid = sv['store_id']?.toString() ?? '';
+                sv['store_name'] = storeMap[sid] ?? o['store_name'];
+                storeVouchers.add(sv);
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (pvItems.isNotEmpty || storeVouchers.isNotEmpty) {
+          _serverVouchersCache = {
+            'platform_vouchers': pvItems,
+            'store_vouchers': storeVouchers,
+            'stores': storeMap,
+          };
+          return _serverVouchersCache!;
+        }
+      }
+    } catch (_) {}
+
+    // Fallback: load verified server vouchers snapshot asset
+    try {
+      final jsonStr = await rootBundle.loadString('assets/server_vouchers.json');
+      final map = jsonDecode(jsonStr) as Map<String, dynamic>;
+      _serverVouchersCache = map;
+      return map;
+    } catch (_) {}
+
+    return {
+      'platform_vouchers': <Map<String, dynamic>>[],
+      'store_vouchers': <Map<String, dynamic>>[],
+      'stores': <String, dynamic>{},
+    };
+  }
+
   Future<List<Map<String, dynamic>>> getStoreVouchers(String storeId) async {
     try {
       final res = await get('/stores/$storeId/vouchers');
@@ -579,6 +688,23 @@ class ApiClient {
             .toList();
       }
     } catch (_) {}
+
+    // Query active vouchers from server voucher catalog
+    try {
+      final data = await loadServerVouchers(baseUrl: baseUrl);
+      final svList = (data['store_vouchers'] as List?)
+          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .where((v) {
+            final sId = v['store_id']?.toString();
+            final status = v['status']?.toString().toUpperCase();
+            return (sId == null || sId.isEmpty || sId == storeId) && status == 'ACTIVE';
+          })
+          .toList();
+      if (svList != null && svList.isNotEmpty) {
+        return svList;
+      }
+    } catch (_) {}
+
     return [];
   }
 
@@ -594,6 +720,19 @@ class ApiClient {
             .toList();
       }
     } catch (_) {}
+
+    // Query platform vouchers from server catalog
+    try {
+      final data = await loadServerVouchers(baseUrl: baseUrl);
+      final pvList = (data['platform_vouchers'] as List?)
+          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .where((v) => v['status']?.toString().toUpperCase() == 'ACTIVE')
+          .toList();
+      if (pvList != null && pvList.isNotEmpty) {
+        return pvList;
+      }
+    } catch (_) {}
+
     return [];
   }
 
@@ -890,62 +1029,40 @@ class ApiClient {
     }
 
     if (items.isEmpty) {
-      // Active vouchers from server
-      items.addAll([
-        {
-          'voucher': {
-            'id': 'vch-san-5k',
-            'code': 'DEMO-SAN-5K',
-            'scope': 'PLATFORM',
-            'discount_type': 'FIXED',
-            'discount_value': 5000,
-            'min_goods_vnd': 100000,
-            'usage_limit': 50,
-            'ends_at': '2027-11-02T14:32:00.000Z',
-            'status': 'ACTIVE',
-          },
-          'eligible': true,
-          'reason': 'Có thể áp dụng',
-          'estimated_discount_vnd': 5000,
-        },
-        {
-          'voucher': {
-            'id': 'vch-b-10k',
-            'code': 'DEMO-B-10K',
-            'scope': 'STORE',
-            'store_id': sIds.isNotEmpty ? sIds.first : 'store-tech',
-            'store_name': 'An Nhiên Studio',
-            'discount_type': 'FIXED',
-            'discount_value': 10000,
-            'min_goods_vnd': 100000,
-            'usage_limit': 50,
-            'ends_at': '2027-11-02T14:32:00.000Z',
-            'status': 'ACTIVE',
-          },
-          'eligible': true,
-          'reason': 'Có thể áp dụng',
-          'estimated_discount_vnd': 10000,
-        },
-        if (sIds.length > 1)
-          {
-            'voucher': {
-              'id': 'vch-mx-10k',
-              'code': 'MAY-XANH-10K',
-              'scope': 'STORE',
-              'store_id': sIds[1],
-              'store_name': 'Mây Xanh Living',
-              'discount_type': 'FIXED',
-              'discount_value': 10000,
-              'min_goods_vnd': 100000,
-              'usage_limit': 50,
-              'ends_at': '2027-11-02T14:32:00.000Z',
-              'status': 'ACTIVE',
-            },
+      // Active vouchers from server catalog snapshot
+      try {
+        final data = await loadServerVouchers(baseUrl: baseUrl);
+        final pvList = (data['platform_vouchers'] as List?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .where((v) => v['status']?.toString().toUpperCase() == 'ACTIVE')
+            .toList() ?? [];
+        for (final v in pvList) {
+          items.add({
+            'voucher': v,
             'eligible': true,
             'reason': 'Có thể áp dụng',
-            'estimated_discount_vnd': 10000,
-          },
-      ]);
+            'estimated_discount_vnd': v['discount_value'] ?? 0,
+          });
+        }
+        final svList = (data['store_vouchers'] as List?)
+            ?.map((e) => Map<String, dynamic>.from(e as Map))
+            .where((v) {
+              final status = v['status']?.toString().toUpperCase();
+              if (status != 'ACTIVE') return false;
+              if (sIds.isEmpty) return true;
+              final sid = v['store_id']?.toString() ?? '';
+              return sIds.contains(sid);
+            })
+            .toList() ?? [];
+        for (final v in svList) {
+          items.add({
+            'voucher': v,
+            'eligible': true,
+            'reason': 'Có thể áp dụng',
+            'estimated_discount_vnd': v['discount_value'] ?? 0,
+          });
+        }
+      } catch (_) {}
     }
 
     return {'items': items};

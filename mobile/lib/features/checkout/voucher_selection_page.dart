@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 
 class VoucherSelectionResult {
@@ -55,63 +56,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
 
     // If initial vouchers were empty, provide server active vouchers
     if (_allVouchers.isEmpty) {
-      final sIds = widget.storeNames.keys.toList();
-      _allVouchers = [
-        {
-          'voucher': {
-            'id': 'vch-san-5k',
-            'code': 'DEMO-SAN-5K',
-            'scope': 'PLATFORM',
-            'discount_type': 'FIXED',
-            'discount_value': 5000,
-            'min_goods_vnd': 100000,
-            'usage_limit': 50,
-            'ends_at': '2027-11-02T14:32:00.000Z',
-            'status': 'ACTIVE',
-          },
-          'eligible': true,
-          'reason': 'Có thể áp dụng',
-          'estimated_discount_vnd': 5000,
-        },
-        if (sIds.isNotEmpty || widget.storeNames.isEmpty)
-          {
-            'voucher': {
-              'id': 'vch-b-10k',
-              'code': 'DEMO-B-10K',
-              'scope': 'STORE',
-              'store_id': sIds.isNotEmpty ? sIds.first : 'store-tech',
-              'store_name': widget.storeNames.values.isNotEmpty ? widget.storeNames.values.first : 'An Nhiên Studio',
-              'discount_type': 'FIXED',
-              'discount_value': 10000,
-              'min_goods_vnd': 100000,
-              'usage_limit': 50,
-              'ends_at': '2027-11-02T14:32:00.000Z',
-              'status': 'ACTIVE',
-            },
-            'eligible': true,
-            'reason': 'Có thể áp dụng',
-            'estimated_discount_vnd': 10000,
-          },
-        if (sIds.length > 1)
-          {
-            'voucher': {
-              'id': 'vch-mx-10k',
-              'code': 'MAY-XANH-10K',
-              'scope': 'STORE',
-              'store_id': sIds[1],
-              'store_name': widget.storeNames[sIds[1]] ?? 'Mây Xanh Living',
-              'discount_type': 'FIXED',
-              'discount_value': 10000,
-              'min_goods_vnd': 100000,
-              'usage_limit': 50,
-              'ends_at': '2027-11-02T14:32:00.000Z',
-              'status': 'ACTIVE',
-            },
-            'eligible': true,
-            'reason': 'Có thể áp dụng',
-            'estimated_discount_vnd': 10000,
-          },
-      ];
+      _loadServerFallbackVouchers();
     }
 
     // Ensure initially selected platform voucher has representation in _allVouchers
@@ -175,6 +120,52 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     _codeFocusNode.dispose();
     _codeController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadServerFallbackVouchers() async {
+    try {
+      final data = await ApiClient.loadServerVouchers();
+      final items = <Map<String, dynamic>>[];
+      final sIds = widget.storeNames.keys.toList();
+
+      final pvList = (data['platform_vouchers'] as List?)
+          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .where((v) => v['status']?.toString().toUpperCase() == 'ACTIVE')
+          .toList() ?? [];
+      for (final v in pvList) {
+        items.add({
+          'voucher': v,
+          'eligible': true,
+          'reason': 'Có thể áp dụng',
+          'estimated_discount_vnd': v['discount_value'] ?? 0,
+        });
+      }
+
+      final svList = (data['store_vouchers'] as List?)
+          ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .where((v) {
+            final status = v['status']?.toString().toUpperCase();
+            if (status != 'ACTIVE') return false;
+            if (sIds.isEmpty) return true;
+            final sid = v['store_id']?.toString() ?? '';
+            return sIds.contains(sid);
+          })
+          .toList() ?? [];
+      for (final v in svList) {
+        items.add({
+          'voucher': v,
+          'eligible': true,
+          'reason': 'Có thể áp dụng',
+          'estimated_discount_vnd': v['discount_value'] ?? 0,
+        });
+      }
+
+      if (mounted && items.isNotEmpty) {
+        setState(() {
+          _allVouchers = items;
+        });
+      }
+    } catch (_) {}
   }
 
   String _resolveStoreIdForVoucher(Map<String, dynamic> v) {
