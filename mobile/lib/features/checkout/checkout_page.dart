@@ -928,6 +928,92 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
                       const Divider(height: 20, color: Color(0xFFF1F3F5)),
 
+                      // Store Voucher selection for this shop
+                      Builder(
+                        builder: (ctx) {
+                          final storeVoucherCode = _storeVouchers[sId];
+                          final hasStoreVoucher = storeVoucherCode != null && storeVoucherCode.isNotEmpty;
+
+                          // Find discount value if available
+                          int discountVal = 0;
+                          if (_quote != null && _quote!['stores'] is List) {
+                            for (final sq in (_quote!['stores'] as List)) {
+                              final sqId = sq['store_id']?.toString() ?? sq['id']?.toString() ?? '';
+                              if (sqId == sId) {
+                                discountVal = (sq['store_voucher_discount_vnd'] as num?)?.toInt() ??
+                                    (sq['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
+                                    0;
+                                break;
+                              }
+                            }
+                          }
+                          if (discountVal == 0 && hasStoreVoucher) {
+                            for (final sv in _suggestedVouchers) {
+                              final v = sv['voucher'] as Map<String, dynamic>? ?? {};
+                              if (v['code']?.toString() == storeVoucherCode) {
+                                discountVal = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
+                                    (v['discount_value'] as num?)?.toInt() ??
+                                    10000;
+                                break;
+                              }
+                            }
+                            if (discountVal == 0) discountVal = 10000;
+                          }
+
+                          return InkWell(
+                            onTap: _submittingOrder
+                                ? null
+                                : () => _openVoucherPage(context, targetStoreId: sId),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4.0),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.confirmation_num_outlined,
+                                    size: 18,
+                                    color: Color(0xFFEE4D2D),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'Voucher của Shop',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.5,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (hasStoreVoucher) ...[
+                                    _buildTicketBadge(
+                                      text: discountVal > 0 ? _formatKDiscount(discountVal) : storeVoucherCode,
+                                      color: const Color(0xFFEE4D2D),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ] else ...[
+                                    const Text(
+                                      'Chọn hoặc nhập mã',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: Color(0xFF888888),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                  ],
+                                  const Icon(
+                                    Icons.arrow_forward_ios,
+                                    size: 13,
+                                    color: Color(0xFF9E9E9E),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+
+                      const SizedBox(height: 12),
+
                       // Store-specific note for this shop
                       const Text(
                         'Lời nhắn cho cửa hàng',
@@ -1608,7 +1694,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
-  Future<void> _openVoucherPage(BuildContext context) async {
+  Future<void> _openVoucherPage(
+    BuildContext context, {
+    String? targetStoreId,
+    bool onlyPlatform = false,
+  }) async {
     if (_suggestedVouchers.isEmpty && !_loadingVouchers) {
       await _fetchSuggestedVouchers();
     }
@@ -1661,6 +1751,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           initialStoreVouchers: Map<String, String>.from(_storeVouchers),
           payableTotal: (_quote?['payable_total_vnd'] as num?)?.toInt() ?? 0,
           storeNames: storeNames,
+          targetStoreId: targetStoreId,
+          onlyPlatform: onlyPlatform,
           onValidateCode: (code) async {
             final client = ref.read(apiProvider);
             final addressId = _selectedAddress?['id']?.toString() ?? '';
@@ -1739,39 +1831,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final appliedVoucherTexts = <String>[
       if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
         _appliedPlatformVoucher!,
-      ..._storeVouchers.values.where((v) => v.isNotEmpty),
     ];
     final displayText = appliedVoucherTexts.isNotEmpty
         ? appliedVoucherTexts.join(', ')
         : '';
 
-    // Calculate total discounts (shop + sàn)
-    int storeVch = 0;
+    // Calculate total platform voucher discount
     int platVch = 0;
     if (_quote != null && _quote!['stores'] is List) {
       for (final sq in (_quote!['stores'] as List)) {
-        storeVch += (sq['store_voucher_discount_vnd'] as num?)?.toInt() ??
-            (sq['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
-            0;
         platVch += (sq['platform_voucher_discount_vnd'] as num?)?.toInt() ??
             (sq['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
             0;
-      }
-    }
-    // Fallback: estimate from suggested vouchers if quote error/fallback
-    if (storeVch == 0 && _storeVouchers.isNotEmpty) {
-      for (final sv in _suggestedVouchers) {
-        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
-        final code = v['code']?.toString() ?? '';
-        if (_storeVouchers.values.contains(code)) {
-          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
-              (v['discount_value'] as num?)?.toInt() ??
-              10000;
-          storeVch += val;
-        }
-      }
-      if (storeVch == 0) {
-        storeVch = _storeVouchers.length * 10000;
       }
     }
     if (platVch == 0 && _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty) {
@@ -1790,12 +1861,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         platVch = 5000;
       }
     }
-    final totalVoucherDiscount = storeVch + platVch;
 
     // Check if free shipping voucher is active (Platform voucher with shipping discount or standard platform voucher)
     final bool hasFreeShippingVoucher = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
-
-    final bool hasAnyVoucherApplied = appliedVoucherTexts.isNotEmpty;
+    final bool hasAnyPlatformApplied = appliedVoucherTexts.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1832,21 +1901,21 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 ),
                 const Spacer(),
-                if (hasAnyVoucherApplied)
+                if (hasAnyPlatformApplied)
                   InkWell(
-                    onTap: _submittingOrder ? null : () => _openVoucherPage(context),
+                    onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
                     borderRadius: BorderRadius.circular(6),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2.0),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (totalVoucherDiscount > 0)
+                          if (platVch > 0)
                             _buildTicketBadge(
-                              text: _formatKDiscount(totalVoucherDiscount),
+                              text: _formatKDiscount(platVch),
                               color: const Color(0xFFEE4D2D),
                             ),
-                          if (totalVoucherDiscount > 0 && hasFreeShippingVoucher)
+                          if (platVch > 0 && hasFreeShippingVoucher)
                             const SizedBox(width: 6),
                           if (hasFreeShippingVoucher)
                             _buildTicketBadge(
@@ -1876,7 +1945,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
             ),
             const SizedBox(height: 10),
             InkWell(
-              onTap: _submittingOrder ? null : () => _openVoucherPage(context),
+              onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
               borderRadius: BorderRadius.circular(8),
               child: Row(
                 children: [
@@ -1887,9 +1956,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       readOnly: true,
                       onTap: _submittingOrder
                           ? null
-                          : () => _openVoucherPage(context),
+                          : () => _openVoucherPage(context, onlyPlatform: true),
                       decoration: const InputDecoration(
-                        hintText: 'Nhập mã giảm giá',
+                        hintText: 'Nhập mã giảm giá toàn sàn',
                         hintStyle: TextStyle(fontSize: 12.5),
                         isDense: true,
                         contentPadding: EdgeInsets.symmetric(
@@ -1907,7 +1976,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                     onPressed: _submittingOrder
                         ? null
-                        : () => _openVoucherPage(context),
+                        : () => _openVoucherPage(context, onlyPlatform: true),
                     child: const Text('Áp dụng'),
                   ),
                 ],

@@ -2174,11 +2174,23 @@ void main() {
         expect(find.text('Nguyễn Văn A (0901234567)'), findsOneWidget);
         expect(find.text('PBL Tech Store'), findsOneWidget);
         expect(find.text('PBL Fashion Hub'), findsOneWidget);
-        // Verify each store has its own "Lời nhắn cho cửa hàng" field
+        // Verify each store has its own "Lời nhắn cho cửa hàng" field and "Voucher của Shop"
         expect(find.text('Lời nhắn cho cửa hàng'), findsNWidgets(2));
+        expect(find.text('Voucher của Shop'), findsNWidgets(2));
         expect(find.text('Voucher'), findsOneWidget);
         expect(find.text('Voucher toàn sàn PBL6'), findsNothing);
         expect(find.text('DEMO-SAN-5K'), findsNothing);
+
+        // Tap on store voucher to verify store-specific voucher selection
+        final storeVoucherPill = find.text('Voucher của Shop').first;
+        await tester.tap(storeVoucherPill);
+        await tester.pumpAndSettle();
+        expect(find.text('Voucher Cửa Hàng'), findsOneWidget);
+        expect(find.text('Voucher từ Store'), findsOneWidget);
+        expect(find.text('Voucher toàn sàn'), findsNothing);
+        // Close modal
+        await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
+        await tester.pumpAndSettle();
 
         // Tap on the voucher field to open VoucherSelectionPage (verify > is removed)
         final voucherField = find.byKey(const Key('checkout_voucher_field'));
@@ -2188,12 +2200,11 @@ void main() {
         await tester.tap(voucherField);
         await tester.pumpAndSettle();
 
-        // On VoucherSelectionPage (matching Shopee Voucher modal)
-        expect(find.text('Chọn Voucher'), findsOneWidget);
+        // On VoucherSelectionPage (platform vouchers only)
+        expect(find.text('Voucher Sàn'), findsOneWidget);
         expect(find.text('Voucher toàn sàn'), findsOneWidget);
         expect(find.textContaining('Giảm 5.000 đ'), findsOneWidget);
-        expect(find.text('Voucher từ Store'), findsOneWidget);
-        expect(find.textContaining('Giảm 10.000 đ'), findsWidgets);
+        expect(find.text('Voucher từ Store'), findsNothing);
 
         // Tap '?' help button and verify dialog content uses AppNoticeDialog grey UI
         final helpButton = find.byKey(const Key('voucher_help_button'));

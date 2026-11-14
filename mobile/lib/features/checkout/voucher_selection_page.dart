@@ -20,6 +20,8 @@ class VoucherSelectionPage extends StatefulWidget {
     required this.initialStoreVouchers,
     required this.payableTotal,
     this.storeNames = const {},
+    this.targetStoreId,
+    this.onlyPlatform = false,
     this.onValidateCode,
   });
 
@@ -28,6 +30,8 @@ class VoucherSelectionPage extends StatefulWidget {
   final Map<String, String> initialStoreVouchers;
   final int payableTotal;
   final Map<String, String> storeNames;
+  final String? targetStoreId;
+  final bool onlyPlatform;
   final Future<Map<String, dynamic>?> Function(String code)? onValidateCode;
 
   @override
@@ -387,10 +391,19 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       final scope = (v['scope']?.toString() ?? 'PLATFORM').toUpperCase();
 
       if (scope == 'PLATFORM') {
-        platformVouchers.add(it);
+        if (widget.targetStoreId == null) {
+          platformVouchers.add(it);
+        }
       } else {
-        if (_isStoreInOrder(v)) {
-          storeVouchers.add(it);
+        if (!widget.onlyPlatform) {
+          if (widget.targetStoreId != null) {
+            final sId = _resolveStoreIdForVoucher(v);
+            if (sId == widget.targetStoreId) {
+              storeVouchers.add(it);
+            }
+          } else if (_isStoreInOrder(v)) {
+            storeVouchers.add(it);
+          }
         }
       }
     }
@@ -426,9 +439,11 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Chọn Voucher',
-          style: TextStyle(
+        title: Text(
+          widget.targetStoreId != null
+              ? 'Voucher Cửa Hàng'
+              : (widget.onlyPlatform ? 'Voucher Sàn' : 'Chọn Voucher'),
+          style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
             color: Color(0xFF222222),
