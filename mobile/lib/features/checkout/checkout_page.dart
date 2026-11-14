@@ -1303,17 +1303,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       width: 36,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: currentPayment == 'WALLET'
-                            ? const Color(0xFFE6F7FF)
-                            : const Color(0xFFFFF0F0),
+                        color: const Color(0xFFFFF0F0),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Center(
                         child: Icon(
                           paymentIcon,
-                          color: currentPayment == 'WALLET'
-                              ? const Color(0xFF1890FF)
-                              : AppColors.primary,
+                          color: AppColors.primary,
                           size: 20,
                         ),
                       ),
@@ -1325,12 +1321,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         children: [
                           Text(
                             paymentTitle,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 13.5,
-                              color: currentPayment == 'WALLET'
-                                  ? const Color(0xFF1890FF)
-                                  : AppColors.textPrimary,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -1344,11 +1338,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         ],
                       ),
                     ),
-                    Icon(
+                    const Icon(
                       Icons.check_circle,
-                      color: currentPayment == 'WALLET'
-                          ? const Color(0xFF1890FF)
-                          : AppColors.primary,
+                      color: AppColors.primary,
                       size: 20,
                     ),
                   ],
@@ -1546,18 +1538,18 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 ListTile(
                   leading: const Icon(
                     Icons.account_balance_wallet,
-                    color: Color(0xFF1890FF),
+                    color: AppColors.primary,
                   ),
                   title: Text(
                     'Ví số dư (${_formatPrice(_walletBalance)})',
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF1890FF),
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   subtitle: const Text('Thanh toán bằng số dư tài khoản PBL6'),
                   trailing: selected == 'WALLET'
-                      ? const Icon(Icons.check_circle, color: Color(0xFF1890FF))
+                      ? const Icon(Icons.check_circle, color: AppColors.primary)
                       : null,
                   onTap: () {
                     setState(() {
