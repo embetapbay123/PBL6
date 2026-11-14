@@ -972,7 +972,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                   const Icon(
                                     Icons.confirmation_num_outlined,
                                     size: 18,
-                                    color: Color(0xFFEE4D2D),
+                                    color: AppColors.primary,
                                   ),
                                   const SizedBox(width: 8),
                                   const Text(
@@ -987,7 +987,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                   if (hasStoreVoucher) ...[
                                     _buildTicketBadge(
                                       text: discountVal > 0 ? _formatKDiscount(discountVal) : storeVoucherCode,
-                                      color: const Color(0xFFEE4D2D),
+                                      color: AppColors.primary,
                                     ),
                                     const SizedBox(width: 4),
                                   ] else ...[
@@ -1831,18 +1831,39 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final appliedVoucherTexts = <String>[
       if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
         _appliedPlatformVoucher!,
+      ..._storeVouchers.values.where((v) => v.isNotEmpty),
     ];
-    final displayText = appliedVoucherTexts.isNotEmpty
-        ? appliedVoucherTexts.join(', ')
+    final displayText = (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
+        ? _appliedPlatformVoucher!
         : '';
 
-    // Calculate total platform voucher discount
+    // Calculate total discount from store and platform vouchers (excluding freeship)
+    int storeVch = 0;
     int platVch = 0;
     if (_quote != null && _quote!['stores'] is List) {
       for (final sq in (_quote!['stores'] as List)) {
+        storeVch += (sq['store_voucher_discount_vnd'] as num?)?.toInt() ??
+            (sq['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
+            0;
         platVch += (sq['platform_voucher_discount_vnd'] as num?)?.toInt() ??
             (sq['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
             0;
+      }
+    }
+    // Fallback: estimate from suggested vouchers if quote error/fallback
+    if (storeVch == 0 && _storeVouchers.isNotEmpty) {
+      for (final sv in _suggestedVouchers) {
+        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
+        final code = v['code']?.toString() ?? '';
+        if (_storeVouchers.values.contains(code)) {
+          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
+              (v['discount_value'] as num?)?.toInt() ??
+              10000;
+          storeVch += val;
+        }
+      }
+      if (storeVch == 0) {
+        storeVch = _storeVouchers.length * 10000;
       }
     }
     if (platVch == 0 && _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty) {
@@ -1861,10 +1882,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         platVch = 5000;
       }
     }
+    // Total discount from both shop vouchers and platform voucher (freeship excluded)
+    final totalGoodsDiscount = storeVch + platVch;
 
     // Check if free shipping voucher is active (Platform voucher with shipping discount or standard platform voucher)
     final bool hasFreeShippingVoucher = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
-    final bool hasAnyPlatformApplied = appliedVoucherTexts.isNotEmpty;
+    final bool hasAnyVoucherApplied = appliedVoucherTexts.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1901,7 +1924,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 ),
                 const Spacer(),
-                if (hasAnyPlatformApplied)
+                if (hasAnyVoucherApplied)
                   InkWell(
                     onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
                     borderRadius: BorderRadius.circular(6),
@@ -1910,12 +1933,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (platVch > 0)
+                          if (totalGoodsDiscount > 0)
                             _buildTicketBadge(
-                              text: _formatKDiscount(platVch),
-                              color: const Color(0xFFEE4D2D),
+                              text: _formatKDiscount(totalGoodsDiscount),
+                              color: AppColors.primary,
                             ),
-                          if (platVch > 0 && hasFreeShippingVoucher)
+                          if (totalGoodsDiscount > 0 && hasFreeShippingVoucher)
                             const SizedBox(width: 6),
                           if (hasFreeShippingVoucher)
                             _buildTicketBadge(
