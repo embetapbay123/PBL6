@@ -672,47 +672,75 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
             ),
           ),
 
-          // Bottom Bar (Only ĐỒNG Ý button)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: Colors.grey.shade200, width: 0.8)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFEE4D2D),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    elevation: 0,
-                  ),
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    Navigator.pop(
-                      context,
-                      VoucherSelectionResult(
-                        platformVoucher: _selectedPlatformVoucher,
-                        storeVouchers: _selectedStoreVouchers,
+          // Bottom Bar (Only ĐỒNG Ý button with selected vouchers counter)
+          Builder(
+            builder: (context) {
+              final selectedCount = (_selectedPlatformVoucher != null ? 1 : 0) +
+                  _selectedStoreVouchers.values.where((c) => c.isNotEmpty).length;
+
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Colors.grey.shade200, width: 0.8)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Đã chọn $selectedCount Voucher',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: Color(0xFF888888),
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    );
-                  },
-                  child: const Text(
-                    'ĐỒNG Ý',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 44,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFEE4D2D),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: () {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            Navigator.pop(
+                              context,
+                              VoucherSelectionResult(
+                                platformVoucher: _selectedPlatformVoucher,
+                                storeVouchers: _selectedStoreVouchers,
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            'ĐỒNG Ý',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
