@@ -1725,6 +1725,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
+  String _formatKDiscount(int amount) {
+    final k = amount / 1000.0;
+    if (k == k.roundToDouble()) {
+      return '-${k.toInt()}k₫';
+    } else {
+      final s = k.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+      return '-${s.replaceAll('.', ',')}k₫';
+    }
+  }
+
   Widget _buildVoucherSection() {
     final appliedVoucherTexts = <String>[
       if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
@@ -1734,6 +1744,58 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final displayText = appliedVoucherTexts.isNotEmpty
         ? appliedVoucherTexts.join(', ')
         : '';
+
+    // Calculate total discounts (shop + sàn)
+    int storeVch = 0;
+    int platVch = 0;
+    if (_quote != null && _quote!['stores'] is List) {
+      for (final sq in (_quote!['stores'] as List)) {
+        storeVch += (sq['store_voucher_discount_vnd'] as num?)?.toInt() ??
+            (sq['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
+            0;
+        platVch += (sq['platform_voucher_discount_vnd'] as num?)?.toInt() ??
+            (sq['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
+            0;
+      }
+    }
+    // Fallback: estimate from suggested vouchers if quote error/fallback
+    if (storeVch == 0 && _storeVouchers.isNotEmpty) {
+      for (final sv in _suggestedVouchers) {
+        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
+        final code = v['code']?.toString() ?? '';
+        if (_storeVouchers.values.contains(code)) {
+          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
+              (v['discount_value'] as num?)?.toInt() ??
+              10000;
+          storeVch += val;
+        }
+      }
+      if (storeVch == 0) {
+        storeVch = _storeVouchers.length * 10000;
+      }
+    }
+    if (platVch == 0 && _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty) {
+      for (final sv in _suggestedVouchers) {
+        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
+        final code = v['code']?.toString() ?? '';
+        if (code == _appliedPlatformVoucher) {
+          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
+              (v['discount_value'] as num?)?.toInt() ??
+              5000;
+          platVch += val;
+          break;
+        }
+      }
+      if (platVch == 0) {
+        platVch = 5000;
+      }
+    }
+    final totalVoucherDiscount = storeVch + platVch;
+
+    // Check if free shipping voucher is active (Platform voucher with shipping discount or standard platform voucher)
+    final bool hasFreeShippingVoucher = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
+
+    final bool hasAnyVoucherApplied = appliedVoucherTexts.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1761,16 +1823,46 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   color: AppColors.primary,
                 ),
                 const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Voucher',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14.5,
-                      color: AppColors.textPrimary,
-                    ),
+                const Text(
+                  'Voucher',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                    color: AppColors.textPrimary,
                   ),
                 ),
+                const Spacer(),
+                if (hasAnyVoucherApplied)
+                  InkWell(
+                    onTap: _submittingOrder ? null : () => _openVoucherPage(context),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2.0),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (totalVoucherDiscount > 0)
+                            _buildTicketBadge(
+                              text: _formatKDiscount(totalVoucherDiscount),
+                              color: const Color(0xFFEE4D2D),
+                            ),
+                          if (totalVoucherDiscount > 0 && hasFreeShippingVoucher)
+                            const SizedBox(width: 6),
+                          if (hasFreeShippingVoucher)
+                            _buildTicketBadge(
+                              text: 'Miễn Phí Vận Chuyển',
+                              color: const Color(0xFF26AA99),
+                            ),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            Icons.arrow_forward_ios,
+                            size: 13,
+                            color: Color(0xFF9E9E9E),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (_loadingVouchers)
                   const SizedBox(
                     width: 14,
@@ -1827,6 +1919,31 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
+  Widget _buildTicketBadge({
+    required String text,
+    required Color color,
+  }) {
+    return CustomPaint(
+      painter: _TicketNotchPainter(
+        borderColor: color,
+        notchRadius: 3.5,
+        borderWidth: 1.2,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
+          ),
+        ),
+      ),
+    );
+  }
+
 
   Widget _buildQuoteBreakdownSection(int payableTotal) {
     int subtotal = 0;
@@ -1860,6 +1977,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
 
     final totalCount = widget.initialSelectedItems?.length ?? widget.cartItemIds.length;
+    final totalVoucherDiscount = storeVch + platVch;
 
     return Container(
       decoration: BoxDecoration(
@@ -2064,5 +2182,78 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
       },
     );
+  }
+}
+
+class _TicketNotchPainter extends CustomPainter {
+  final Color borderColor;
+  final double notchRadius;
+  final double cornerRadius;
+  final double borderWidth;
+
+  _TicketNotchPainter({
+    required this.borderColor,
+    this.notchRadius = 3.5,
+    this.cornerRadius = 2.0,
+    this.borderWidth = 1.2,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = borderWidth;
+
+    final w = size.width;
+    final h = size.height;
+    final r = cornerRadius;
+    final nr = notchRadius;
+    final centerY = h / 2;
+
+    final path = Path();
+    // Start at top-left after corner
+    path.moveTo(r, 0);
+    // Top border
+    path.lineTo(w - r, 0);
+    // Top-right corner
+    path.arcToPoint(Offset(w, r), radius: Radius.circular(r));
+    // Right border down to notch
+    path.lineTo(w, centerY - nr);
+    // Right notch inward (leftwards)
+    path.arcToPoint(
+      Offset(w, centerY + nr),
+      radius: Radius.circular(nr),
+      clockwise: false,
+    );
+    // Right border down to bottom-right corner
+    path.lineTo(w, h - r);
+    // Bottom-right corner
+    path.arcToPoint(Offset(w - r, h), radius: Radius.circular(r));
+    // Bottom border
+    path.lineTo(r, h);
+    // Bottom-left corner
+    path.arcToPoint(Offset(0, h - r), radius: Radius.circular(r));
+    // Left border up to notch
+    path.lineTo(0, centerY + nr);
+    // Left notch inward (rightwards)
+    path.arcToPoint(
+      Offset(0, centerY - nr),
+      radius: Radius.circular(nr),
+      clockwise: false,
+    );
+    // Left border up to top-left corner
+    path.lineTo(0, r);
+    // Top-left corner
+    path.arcToPoint(Offset(r, 0), radius: Radius.circular(r));
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _TicketNotchPainter oldDelegate) {
+    return oldDelegate.borderColor != borderColor ||
+        oldDelegate.notchRadius != notchRadius ||
+        oldDelegate.borderWidth != borderWidth;
   }
 }
