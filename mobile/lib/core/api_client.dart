@@ -1140,7 +1140,7 @@ class ApiClient {
   }
 
   Future<Map<String, dynamic>> getOwnOrder(String id) async {
-    final res = await get('/me/orders/');
+    final res = await get('/me/orders/$id');
     final map = Map<String, dynamic>.from(res as Map);
     if (_localRefunds.containsKey(id)) {
       map['refund_status'] ??= _localRefunds[id]!['status'];
@@ -1163,7 +1163,7 @@ class ApiClient {
       'expected_version': expectedVersion,
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     };
-    final res = await post('/me/orders//cancel', data: body);
+    final res = await post('/me/orders/$id/cancel', data: body);
     return (res is Map)
         ? Map<String, dynamic>.from(res)
         : {'status': 'CANCELLED'};
@@ -1171,7 +1171,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>?> getOrderRefund(String id) async {
     try {
-      final res = await get('/orders//refund');
+      final res = await get('/orders/$id/refund');
       if (res is Map) {
         final map = Map<String, dynamic>.from(res);
         if (_localRefunds.containsKey(id)) {
@@ -1212,7 +1212,7 @@ class ApiClient {
       if (items != null) body['items'] = items;
       if (note != null && note.isNotEmpty) body['note'] = note;
       final res = await post(
-        '/orders//refund',
+        '/orders/$orderId/refund',
         data: body,
       );
       if (res is Map) {
@@ -1237,7 +1237,7 @@ class ApiClient {
     refund['dispute_content'] = content;
     refund['status'] = 'DISPUTING';
     try {
-      final res = await post('/me/orders//dispute', data: {'content': content});
+      final res = await post('/me/orders/$orderId/dispute', data: {'content': content});
       if (res is Map) {
         final map = Map<String, dynamic>.from(res);
         _localRefunds[orderId] = map;
