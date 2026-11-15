@@ -681,8 +681,19 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
           // Bottom Bar (Only ĐỒNG Ý button with selected vouchers counter)
           Builder(
             builder: (context) {
-              final selectedCount = (_selectedPlatformVoucher != null ? 1 : 0) +
-                  _selectedStoreVouchers.values.where((c) => c.isNotEmpty).length;
+              final int selectedCount;
+              if (widget.targetStoreId != null) {
+                // Trang Voucher của một cửa hàng cụ thể: chỉ đếm voucher của cửa hàng đó
+                final code = _selectedStoreVouchers[widget.targetStoreId];
+                selectedCount = (code != null && code.isNotEmpty) ? 1 : 0;
+              } else if (widget.onlyPlatform) {
+                // Trang Voucher sàn: chỉ đếm voucher sàn đã chọn
+                selectedCount = (_selectedPlatformVoucher != null && _selectedPlatformVoucher!.isNotEmpty) ? 1 : 0;
+              } else {
+                // Trang chọn chung: đếm voucher sàn và store vouchers
+                selectedCount = (_selectedPlatformVoucher != null && _selectedPlatformVoucher!.isNotEmpty ? 1 : 0) +
+                    _selectedStoreVouchers.values.where((c) => c.isNotEmpty).length;
+              }
 
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
