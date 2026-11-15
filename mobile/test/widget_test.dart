@@ -1007,6 +1007,29 @@ void main() {
       await tester.pump();
 
       expect(find.text('Vui lòng nhập tên người nhận.'), findsOneWidget);
+      expect(find.text('Vui lòng nhập số điện thoại.'), findsOneWidget);
+
+      // Verify phone format validation (must be exactly 10 digits, no letters, not shorter or longer)
+      final phoneFinder = find.widgetWithText(TextFormField, 'Số điện thoại *');
+      await tester.enterText(phoneFinder, '0999999999453aadcc');
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsOneWidget);
+
+      await tester.enterText(phoneFinder, '090123456'); // 9 digits
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsOneWidget);
+
+      await tester.enterText(phoneFinder, '09012345678'); // 11 digits
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsOneWidget);
+
+      await tester.enterText(phoneFinder, '090123456a'); // 10 chars with letter
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsOneWidget);
+
+      await tester.enterText(phoneFinder, '0901234567'); // valid 10 digits
+      await tester.pump();
+      expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsNothing);
     });
   });
 

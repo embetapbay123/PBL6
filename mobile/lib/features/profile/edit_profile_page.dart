@@ -365,43 +365,67 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   void _showChangePhoneDialog() {
     final phoneCtrl = TextEditingController(text: _phone);
+    String? phoneError;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Thay đổi số điện thoại',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-        ),
-        content: TextField(
-          controller: phoneCtrl,
-          keyboardType: TextInputType.phone,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: 'Số điện thoại',
-            hintText: 'Ví dụ: 0901234567',
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Thay đổi số điện thoại',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onPressed: () {
-              final newPhone = phoneCtrl.text.trim();
-              Navigator.pop(ctx);
-              _updateProfile(newPhone: newPhone);
+          content: TextField(
+            controller: phoneCtrl,
+            keyboardType: TextInputType.phone,
+            autofocus: true,
+            onChanged: (val) {
+              final text = val.trim();
+              if (text.isEmpty) {
+                if (phoneError != null) {
+                  setDialogState(() => phoneError = null);
+                }
+              } else if (!RegExp(r'^[0-9]{10}$').hasMatch(text)) {
+                if (phoneError != 'Vui lòng nhập số điện thoại đúng định dạng') {
+                  setDialogState(() => phoneError = 'Vui lòng nhập số điện thoại đúng định dạng');
+                }
+              } else {
+                if (phoneError != null) {
+                  setDialogState(() => phoneError = null);
+                }
+              }
             },
-            child: const Text('Lưu'),
+            decoration: InputDecoration(
+              labelText: 'Số điện thoại',
+              hintText: 'Ví dụ: 0901234567',
+              errorText: phoneError,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            ),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Hủy', style: TextStyle(color: Color(0xFF64748B))),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () {
+                final newPhone = phoneCtrl.text.trim();
+                if (newPhone.isNotEmpty && !RegExp(r'^[0-9]{10}$').hasMatch(newPhone)) {
+                  setDialogState(() => phoneError = 'Vui lòng nhập số điện thoại đúng định dạng');
+                  return;
+                }
+                Navigator.pop(ctx);
+                _updateProfile(newPhone: newPhone);
+              },
+              child: const Text('Lưu'),
+            ),
+          ],
+        ),
       ),
     );
   }

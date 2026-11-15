@@ -148,14 +148,20 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại *',
                   prefixIcon: Icon(Icons.phone_outlined),
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) {
                     return 'Vui lòng nhập số điện thoại.';
+                  }
+                  final phoneRegex = RegExp(r'^[0-9]{10}$');
+                  if (!phoneRegex.hasMatch(text)) {
+                    return 'Vui lòng nhập số điện thoại đúng định dạng';
                   }
                   return null;
                 },
