@@ -2,6 +2,7 @@ import 'recently_viewed_provider.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
@@ -36,20 +37,34 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   int _quantity = 1;
   bool _addingToCart = false;
   late final PageController _pageController = PageController();
+  late final ScrollController _scrollController = ScrollController();
+  int _relatedDisplayCount = 8;
 
   @override
   void dispose() {
     _pageController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
-
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _product = widget.initialProduct;
     _recordRecentlyViewed();
     _loadAll();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.position.pixels >= _scrollController.position.maxScrollExtent - 300) {
+      if (_relatedDisplayCount < _relatedProducts.length) {
+        setState(() {
+          _relatedDisplayCount = (_relatedDisplayCount + 8).clamp(8, _relatedProducts.length);
+        });
+      }
+    }
   }
 
   void _recordRecentlyViewed() {
@@ -96,6 +111,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
       final product = results[0] as Map<String, dynamic>;
       final storeId = product['store_id']?.toString();
+      final categoryId = product['category_id']?.toString();
+
       Map<String, dynamic>? storeData;
       if (storeId != null && storeId.isNotEmpty) {
         try {
@@ -103,12 +120,20 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         } catch (_) {}
       }
 
+      final prioritizedRelated = await _fetchPrioritizedRelatedProducts(
+        client: client,
+        currentProduct: product,
+        storeId: storeId,
+        categoryId: categoryId,
+        backendRelated: results[2] as List<Map<String, dynamic>>,
+      );
+
       if (mounted) {
         setState(() {
           _product = product;
           _storeData = storeData;
           _reviews = results[1] as List<Map<String, dynamic>>;
-          _relatedProducts = results[2] as List<Map<String, dynamic>>;
+          _relatedProducts = prioritizedRelated;
           _loading = false;
         });
         ref.read(recentlyViewedProvider.notifier).addProduct(product);
@@ -122,6 +147,196 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         });
       }
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchPrioritizedRelatedProducts({
+    required ApiClient client,
+    required Map<String, dynamic> currentProduct,
+    required String? storeId,
+    required String? categoryId,
+    required List<Map<String, dynamic>> backendRelated,
+  }) async {
+    final currentId = widget.productId;
+    final seenIds = <String>{currentId};
+    final orderedList = <Map<String, dynamic>>[];
+
+    bool isItemValid(Map<String, dynamic> item) {
+      final id = item['id']?.toString() ?? '';
+      if (id.isEmpty || seenIds.contains(id)) return false;
+      if (_isItemHiddenOrDeleted(item) || _isItemOutOfStock(item)) return false;
+      return true;
+    }
+
+    void addItem(Map<String, dynamic> item) {
+      if (isItemValid(item)) {
+        final id = item['id']?.toString() ?? '';
+        seenIds.add(id);
+        orderedList.add(item);
+      }
+    }
+
+    // 1. Fetch same category products and store products in parallel
+    List<Map<String, dynamic>> categoryProducts = [];
+    List<Map<String, dynamic>> storeProducts = [];
+
+    final futures = <Future>[];
+    if (categoryId != null && categoryId.isNotEmpty) {
+      futures.add(
+        client.getProducts(categoryId: categoryId, size: 20).then((res) {
+          final items = res['items'] as List?;
+          if (items != null) {
+            categoryProducts = items
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          }
+        }).catchError((_) {}),
+      );
+    }
+    if (storeId != null && storeId.isNotEmpty) {
+      futures.add(
+        client.getStoreProducts(storeId, size: 20).then((res) {
+          final items = res['items'] as List?;
+          if (items != null) {
+            storeProducts = items
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
+          }
+        }).catchError((_) {}),
+      );
+    }
+
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
+    }
+
+    // Tier 1: Cùng phân loại (Same category)
+    for (final item in backendRelated) {
+      final itemCatId = item['category_id']?.toString();
+      if (categoryId != null && categoryId.isNotEmpty && itemCatId == categoryId) {
+        addItem(item);
+      }
+    }
+    for (final item in categoryProducts) {
+      addItem(item);
+    }
+
+    // Tier 2: Cùng store (Same store)
+    for (final item in backendRelated) {
+      final itemStoreId = item['store_id']?.toString();
+      if (storeId != null && storeId.isNotEmpty && itemStoreId == storeId) {
+        addItem(item);
+      }
+    }
+    for (final item in storeProducts) {
+      addItem(item);
+    }
+
+    // Tier 3: Các sản phẩm có trong giỏ hàng / đã xem gần đây / đã thích
+    // Cart items
+    try {
+      final cartAsync = ref.read(cartItemsProvider).valueOrNull;
+      final cartRaw = cartAsync?['items'] as List?;
+      if (cartRaw != null) {
+        for (final ci in cartRaw) {
+          if (ci is Map) {
+            final pMap = ci['product'] is Map ? Map<String, dynamic>.from(ci['product'] as Map) : Map<String, dynamic>.from(ci);
+            if (pMap['id'] == null && ci['product_id'] != null) {
+              pMap['id'] = ci['product_id'];
+            }
+            addItem(pMap);
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Recently viewed items
+    try {
+      final recentList = ref.read(recentlyViewedProvider);
+      for (final r in recentList) {
+        final pMap = r.rawProduct.isNotEmpty
+            ? Map<String, dynamic>.from(r.rawProduct)
+            : <String, dynamic>{
+                'id': r.id,
+                'title': r.title,
+                'price_vnd': r.priceVnd,
+                'image_url': r.imageUrl,
+                'store_name': r.storeName,
+              };
+        addItem(pMap);
+      }
+    } catch (_) {}
+
+    // Favorite items
+    try {
+      final favList = ref.read(favoritesProvider);
+      for (final f in favList) {
+        addItem(f.toMap());
+      }
+    } catch (_) {}
+
+    // Tier 4: Các sản phẩm khác trong cửa hàng / catalog
+    for (final item in backendRelated) {
+      addItem(item);
+    }
+
+    return orderedList;
+  }
+
+  bool _isItemHiddenOrDeleted(Map<String, dynamic> p) {
+    final status = p['status']?.toString().toUpperCase() ?? '';
+    if (status == 'HIDDEN' ||
+        status == 'DELETED' ||
+        status == 'INACTIVE' ||
+        status == 'DRAFT' ||
+        status == 'ẨN' ||
+        status == 'ĐÃ ẨN') {
+      return true;
+    }
+    if (p['is_hidden'] == true ||
+        p['is_deleted'] == true ||
+        p['is_active'] == false) {
+      return true;
+    }
+    return false;
+  }
+
+  bool _isItemOutOfStock(Map<String, dynamic> p) {
+    final status = p['status']?.toString().toUpperCase() ?? '';
+    if (p['is_out_of_stock'] == true ||
+        p['stock_status']?.toString().toUpperCase() == 'OUT_OF_STOCK' ||
+        status == 'OUT_OF_STOCK' ||
+        status == 'HẾT HÀNG' ||
+        status == 'ĐÃ HẾT') {
+      return true;
+    }
+
+    final variants = (p['variants'] as List?) ?? [];
+    if (variants.isNotEmpty) {
+      int totalStock = 0;
+      bool hasExplicitStock = false;
+      for (final v in variants) {
+        if (v is Map) {
+          final s1 = (v['available_quantity'] as num?)?.toInt();
+          final s2 = (v['stock'] as num?)?.toInt();
+          final s3 = (v['inventory_quantity'] as num?)?.toInt();
+          final s = s1 ?? s2 ?? s3;
+          if (s != null) {
+            hasExplicitStock = true;
+            totalStock += s;
+          }
+        }
+      }
+      if (hasExplicitStock && totalStock <= 0) return true;
+    } else {
+      final s1 = (p['available_quantity'] as num?)?.toInt();
+      final s2 = (p['stock'] as num?)?.toInt();
+      final s3 = (p['inventory_quantity'] as num?)?.toInt();
+      final s = s1 ?? s2 ?? s3;
+      if (s != null && s <= 0) return true;
+    }
+    return false;
   }
 
   bool _isProductHiddenOrDeleted() {
@@ -1668,7 +1883,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   Widget _buildRelatedProductsSection() {
     if (_relatedProducts.isEmpty) return const SizedBox.shrink();
 
-    final displayItems = _relatedProducts.take(4).toList();
+    final displayItems = _relatedProducts.take(_relatedDisplayCount).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
