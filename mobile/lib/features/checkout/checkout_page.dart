@@ -1072,15 +1072,24 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               );
             }),
 
-            // Card 4: Phương thức thanh toán (Matching Image 4)
+            // Card 4: Phương thức thanh toán (Matching Image 4) & Card 5: Vouchers Section
+            // Stacked together so dropdown from Card 4 paints above Card 5 without clipping
             Stack(
               clipBehavior: Clip.none,
               children: [
-                _buildPaymentMethodSection(),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildPaymentMethodSection(),
+                    const SizedBox(height: 14),
+                    // Card 5: Vouchers Section
+                    _buildVoucherSection(),
+                  ],
+                ),
                 if (_isPaymentDropdownOpen)
                   Positioned(
                     right: 14,
-                    bottom: -116,
+                    top: 172,
                     child: Material(
                       elevation: 8,
                       borderRadius: BorderRadius.circular(10),
@@ -1124,11 +1133,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
               ],
             ),
-
-            const SizedBox(height: 14),
-
-            // Card 5: Vouchers Section
-            _buildVoucherSection(),
 
             const SizedBox(height: 14),
 
