@@ -76,19 +76,11 @@ class OrderSuccessPage extends StatelessWidget {
         title: const Text('Đặt hàng thành công'),
         centerTitle: true,
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(20.0),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 40,
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(16),
@@ -608,12 +600,8 @@ class OrderSuccessPage extends StatelessWidget {
                 ),
               ),
             ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }
