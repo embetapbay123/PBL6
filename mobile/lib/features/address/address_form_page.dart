@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main.dart';
 
@@ -148,7 +149,11 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
               TextFormField(
                 controller: _phoneController,
                 keyboardType: TextInputType.phone,
-                autovalidateMode: AutovalidateMode.onUserInteraction,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(10),
+                ],
+                autovalidateMode: AutovalidateMode.disabled,
                 decoration: const InputDecoration(
                   labelText: 'Số điện thoại *',
                   prefixIcon: Icon(Icons.phone_outlined),

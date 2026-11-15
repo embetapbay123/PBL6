@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
@@ -380,20 +381,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             controller: phoneCtrl,
             keyboardType: TextInputType.phone,
             autofocus: true,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(10),
+            ],
             onChanged: (val) {
-              final text = val.trim();
-              if (text.isEmpty) {
-                if (phoneError != null) {
-                  setDialogState(() => phoneError = null);
-                }
-              } else if (!RegExp(r'^[0-9]{10}$').hasMatch(text)) {
-                if (phoneError != 'Vui lòng nhập số điện thoại đúng định dạng') {
-                  setDialogState(() => phoneError = 'Vui lòng nhập số điện thoại đúng định dạng');
-                }
-              } else {
-                if (phoneError != null) {
-                  setDialogState(() => phoneError = null);
-                }
+              if (phoneError != null) {
+                setDialogState(() => phoneError = null);
               }
             },
             decoration: InputDecoration(
