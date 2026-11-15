@@ -17,6 +17,8 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profileAsync = ref.watch(userProfileProvider);
+    final bool isUnauthenticated = profileAsync.hasError &&
+        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F6F6),
@@ -34,102 +36,140 @@ class ProfilePage extends ConsumerWidget {
           }
         },
       ),
-      body: profileAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.primary),
-        ),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.error_outline_rounded,
-                    size: 48,
-                    color: AppColors.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  errorMessage(error),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () {
-                    ref.invalidate(profileProvider);
-                    ref.invalidate(userProfileProvider);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  ),
-                  child: const Text('Thử lại'),
-                ),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: () => Navigator.pushNamed(context, '/login'),
-                  child: const Text(
-                    'Đến màn hình Đăng nhập',
-                    style: TextStyle(color: AppColors.primary),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        data: (UserProfile userProfile) {
-          final profile = userProfile.toMap();
-          final displayName = userProfile.displayName;
-          final phone = userProfile.phone;
-
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () async {
-              ref.invalidate(profileProvider);
-              ref.invalidate(userProfileProvider);
-              ref.invalidate(userSocialStatsProvider);
-              await ref.read(userProfileProvider.future);
-            },
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                // 1. Top Orange Header Banner (matching Shopee profile header)
-                ProfileHeaderBanner(profile: userProfile),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      body: isUnauthenticated
+          ? _buildProfileContent(
+              context,
+              ref,
+              userProfile: const UserProfile(
+                userId: '',
+                email: '',
+                displayName: 'Đăng nhập / Đăng ký',
+                tier: 'Chưa đăng nhập',
+                followingCount: 0,
+                followersCount: 0,
+              ),
+              isUnauthenticated: true,
+            )
+          : profileAsync.when(
+              loading: () => const Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              ),
+              error: (error, _) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: const BoxDecoration(
+                          color: AppColors.primaryLight,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.error_outline_rounded,
+                          size: 48,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        errorMessage(error),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: () {
+                          ref.invalidate(profileProvider);
+                          ref.invalidate(userProfileProvider);
+                        },
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                        ),
+                        child: const Text('Thử lại'),
+                      ),
+                      const SizedBox(height: 10),
+                      TextButton(
+                        onPressed: () => Navigator.pushNamed(context, '/login'),
+                        child: const Text(
+                          'Đến màn hình Đăng nhập',
+                          style: TextStyle(color: AppColors.primary),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              data: (UserProfile userProfile) => _buildProfileContent(
+                context,
+                ref,
+                userProfile: userProfile,
+                isUnauthenticated: false,
+              ),
+            ),
+    );
+  }
+
+  Widget _buildProfileContent(
+    BuildContext context,
+    WidgetRef ref, {
+    required UserProfile userProfile,
+    required bool isUnauthenticated,
+  }) {
+    final profile = userProfile.toMap();
+    final displayName = userProfile.displayName;
+    final phone = userProfile.phone;
+
+    return RefreshIndicator(
+      color: AppColors.primary,
+      onRefresh: () async {
+        if (!isUnauthenticated) {
+          ref.invalidate(profileProvider);
+          ref.invalidate(userProfileProvider);
+          ref.invalidate(userSocialStatsProvider);
+          await ref.read(userProfileProvider.future);
+        }
+      },
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          // 1. Top Orange Header Banner (matching Shopee profile header)
+          ProfileHeaderBanner(profile: userProfile),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 const SizedBox(height: 16),
 
                 // 2. Section "Đơn hàng của tôi"
-                _buildMyOrdersSection(context, ref),
+                _buildMyOrdersSection(context, ref, isUnauthenticated: isUnauthenticated),
                 const SizedBox(height: 16),
 
                 // 3. Section "Hoạt động mua sắm" (2x2 Grid)
-                _buildShoppingActivitiesSection(context, ref),
+                _buildShoppingActivitiesSection(context, ref, isUnauthenticated: isUnauthenticated),
                 const SizedBox(height: 16),
 
                 // 4. Section "Tài khoản và bảo mật"
-                _buildAccountSecuritySection(context, ref, profile, displayName, phone),
+                _buildAccountSecuritySection(
+                  context,
+                  ref,
+                  profile,
+                  displayName,
+                  phone,
+                  isUnauthenticated: isUnauthenticated,
+                ),
                 const SizedBox(height: 16),
 
                 // 5. Section "Hỗ trợ và cài đặt"
-                _buildSupportSettingsSection(context, ref),
+                _buildSupportSettingsSection(context, ref, isUnauthenticated: isUnauthenticated),
                 const SizedBox(height: 20),
 
                 // 6. Section "Có thể bạn cũng thích" (Gợi ý sản phẩm)
@@ -147,39 +187,42 @@ class ProfilePage extends ConsumerWidget {
                     ),
                   ),
                 ),
-                      const SizedBox(height: 24),
-                    ],
-                  ),
-                ),
+                const SizedBox(height: 24),
               ],
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildMyOrdersSection(BuildContext context, WidgetRef ref) {
-    final ordersAsync = ref.watch(customerOrdersProvider);
+  Widget _buildMyOrdersSection(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isUnauthenticated,
+  }) {
     int? pendingCount;
     int? processingCount;
     int? shippedCount;
 
-    ordersAsync.whenData((data) {
-      final items = (data['items'] as List?) ?? [];
-      int pending = 0;
-      int processing = 0;
-      int shipped = 0;
-      for (final it in items) {
-        final st = (it as Map)['status']?.toString().toUpperCase() ?? '';
-        if (st == 'CREATED' || st == 'PENDING') pending++;
-        if (st == 'CONFIRMED' || st == 'PROCESSING') processing++;
-        if (st == 'SHIPPED') shipped++;
-      }
-      pendingCount = pending;
-      processingCount = processing;
-      shippedCount = shipped;
-    });
+    if (!isUnauthenticated) {
+      final ordersAsync = ref.watch(customerOrdersProvider);
+      ordersAsync.whenData((data) {
+        final items = (data['items'] as List?) ?? [];
+        int pending = 0;
+        int processing = 0;
+        int shipped = 0;
+        for (final it in items) {
+          final st = (it as Map)['status']?.toString().toUpperCase() ?? '';
+          if (st == 'CREATED' || st == 'PENDING') pending++;
+          if (st == 'CONFIRMED' || st == 'PROCESSING') processing++;
+          if (st == 'SHIPPED') shipped++;
+        }
+        pendingCount = pending;
+        processingCount = processing;
+        shippedCount = shipped;
+      });
+    }
 
     return Container(
       decoration: AppDecorations.card(radius: 16),
@@ -204,11 +247,17 @@ class ProfilePage extends ConsumerWidget {
                     ),
                   ),
                   InkWell(
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      '/orders',
-                      arguments: {'initialIndex': 0},
-                    ),
+                    onTap: () {
+                      if (isUnauthenticated) {
+                        Navigator.pushNamed(context, '/login');
+                      } else {
+                        Navigator.pushNamed(
+                          context,
+                          '/orders',
+                          arguments: {'initialIndex': 0},
+                        );
+                      }
+                    },
                     borderRadius: BorderRadius.circular(8),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -244,33 +293,38 @@ class ProfilePage extends ConsumerWidget {
                     initialIndex: 1,
                     icon: Icons.receipt_long_outlined,
                     label: 'Chờ xác nhận',
-                    badgeCount: pendingCount ?? 0,
+                    badgeCount: isUnauthenticated ? null : (pendingCount ?? 0),
+                    isUnauthenticated: isUnauthenticated,
                   ),
                   _buildOrderStatusItem(
                     context,
                     initialIndex: 2,
                     icon: Icons.inventory_2_outlined,
                     label: 'Đang xử lý',
-                    badgeCount: processingCount ?? 0,
+                    badgeCount: isUnauthenticated ? null : (processingCount ?? 0),
+                    isUnauthenticated: isUnauthenticated,
                   ),
                   _buildOrderStatusItem(
                     context,
                     initialIndex: 3,
                     icon: Icons.local_shipping_outlined,
                     label: 'Đang giao',
-                    badgeCount: shippedCount ?? 0,
+                    badgeCount: isUnauthenticated ? null : (shippedCount ?? 0),
+                    isUnauthenticated: isUnauthenticated,
                   ),
                   _buildOrderStatusItem(
                     context,
                     initialIndex: 4,
                     icon: Icons.check_circle_outline_rounded,
                     label: 'Hoàn thành',
+                    isUnauthenticated: isUnauthenticated,
                   ),
                   _buildOrderStatusItem(
                     context,
                     initialIndex: 5,
                     icon: Icons.cancel_outlined,
                     label: 'Đã hủy',
+                    isUnauthenticated: isUnauthenticated,
                   ),
                 ],
               ),
@@ -287,15 +341,22 @@ class ProfilePage extends ConsumerWidget {
     required IconData icon,
     required String label,
     int? badgeCount,
+    bool isUnauthenticated = false,
   }) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => Navigator.pushNamed(
-          context,
-          '/orders',
-          arguments: {'initialIndex': initialIndex},
-        ),
+        onTap: () {
+          if (isUnauthenticated) {
+            Navigator.pushNamed(context, '/login');
+          } else {
+            Navigator.pushNamed(
+              context,
+              '/orders',
+              arguments: {'initialIndex': initialIndex},
+            );
+          }
+        },
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -377,14 +438,21 @@ class ProfilePage extends ConsumerWidget {
   }
 
   /// 3. Lưới 2x2 "Hoạt động mua sắm"
-  Widget _buildShoppingActivitiesSection(BuildContext context, WidgetRef ref) {
-    final walletAsync = ref.watch(walletBalanceProvider);
-    final walletData = walletAsync.value;
-    final balance = (walletData?['balance_vnd'] as num?)?.toInt() ??
-        (walletData?['balance'] as num?)?.toInt() ??
-        (walletData?['amount_vnd'] as num?)?.toInt() ??
-        500000;
-    final balanceStr = _formatPrice(balance);
+  Widget _buildShoppingActivitiesSection(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isUnauthenticated,
+  }) {
+    int balance = 0;
+    if (!isUnauthenticated) {
+      final walletAsync = ref.watch(walletBalanceProvider);
+      final walletData = walletAsync.value;
+      balance = (walletData?['balance_vnd'] as num?)?.toInt() ??
+          (walletData?['balance'] as num?)?.toInt() ??
+          (walletData?['amount_vnd'] as num?)?.toInt() ??
+          500000;
+    }
+    final balanceStr = isUnauthenticated ? null : _formatPrice(balance);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,7 +473,13 @@ class ProfilePage extends ConsumerWidget {
                 context,
                 icon: Icons.access_time_rounded,
                 title: 'Đã xem',
-                onTap: () => Navigator.pushNamed(context, '/customer/recently-viewed'),
+                onTap: () {
+                  if (isUnauthenticated) {
+                    Navigator.pushNamed(context, '/login');
+                  } else {
+                    Navigator.pushNamed(context, '/customer/recently-viewed');
+                  }
+                },
               ),
             ),
             const SizedBox(width: 12),
@@ -414,7 +488,13 @@ class ProfilePage extends ConsumerWidget {
                 context,
                 icon: Icons.favorite_border_rounded,
                 title: 'Đã lưu',
-                onTap: () => Navigator.pushNamed(context, '/customer/favorites'),
+                onTap: () {
+                  if (isUnauthenticated) {
+                    Navigator.pushNamed(context, '/login');
+                  } else {
+                    Navigator.pushNamed(context, '/customer/favorites');
+                  }
+                },
               ),
             ),
           ],
@@ -423,7 +503,13 @@ class ProfilePage extends ConsumerWidget {
         _buildWalletCard(
           context,
           balance: balanceStr,
-          onTap: () => _showWalletBottomSheet(context, ref, balance),
+          onTap: () {
+            if (isUnauthenticated) {
+              Navigator.pushNamed(context, '/login');
+            } else {
+              _showWalletBottomSheet(context, ref, balance);
+            }
+          },
         ),
       ],
     );
@@ -431,7 +517,7 @@ class ProfilePage extends ConsumerWidget {
 
   Widget _buildWalletCard(
     BuildContext context, {
-    required String balance,
+    required String? balance,
     required VoidCallback onTap,
   }) {
     return Container(
@@ -472,15 +558,17 @@ class ProfilePage extends ConsumerWidget {
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  balance,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
+                if (balance != null) ...[
+                  Text(
+                    balance,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
+                  const SizedBox(width: 4),
+                ],
                 const Icon(
                   Icons.chevron_right,
                   size: 18,
@@ -736,8 +824,9 @@ class ProfilePage extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> profile,
     String displayName,
-    String? phone,
-  ) {
+    String? phone, {
+    required bool isUnauthenticated,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -761,10 +850,16 @@ class ProfilePage extends ConsumerWidget {
                 _buildMenuTile(
                   icon: Icons.person_outline_rounded,
                   title: 'Thông tin cá nhân',
-                  subtitle: phone != null && phone.isNotEmpty
-                      ? '$displayName • $phone'
-                      : displayName,
+                  subtitle: isUnauthenticated
+                      ? null
+                      : (phone != null && phone.isNotEmpty
+                          ? '$displayName • $phone'
+                          : displayName),
                   onTap: () async {
+                    if (isUnauthenticated) {
+                      Navigator.pushNamed(context, '/login');
+                      return;
+                    }
                     final changed = await Navigator.pushNamed(
                       context,
                       '/edit-profile',
@@ -783,14 +878,26 @@ class ProfilePage extends ConsumerWidget {
                   icon: Icons.location_on_outlined,
                   title: 'Địa chỉ nhận hàng',
                   subtitle: 'Sổ địa chỉ nhận hàng',
-                  onTap: () => Navigator.pushNamed(context, '/addresses'),
+                  onTap: () {
+                    if (isUnauthenticated) {
+                      Navigator.pushNamed(context, '/login');
+                    } else {
+                      Navigator.pushNamed(context, '/addresses');
+                    }
+                  },
                 ),
                 const Divider(height: 1, indent: 56, endIndent: 16),
                 _buildMenuTile(
                   icon: Icons.lock_outline_rounded,
                   title: 'Đổi mật khẩu',
                   subtitle: 'Cập nhật mật khẩu bảo mật',
-                  onTap: () => Navigator.pushNamed(context, '/change-password'),
+                  onTap: () {
+                    if (isUnauthenticated) {
+                      Navigator.pushNamed(context, '/login');
+                    } else {
+                      Navigator.pushNamed(context, '/change-password');
+                    }
+                  },
                 ),
               ],
             ),
@@ -801,7 +908,11 @@ class ProfilePage extends ConsumerWidget {
   }
 
   /// 5. Khối "Hỗ trợ và cài đặt"
-  Widget _buildSupportSettingsSection(BuildContext context, WidgetRef ref) {
+  Widget _buildSupportSettingsSection(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool isUnauthenticated,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -834,7 +945,13 @@ class ProfilePage extends ConsumerWidget {
                   icon: Icons.storefront_outlined,
                   title: 'Đăng ký mở gian hàng',
                   subtitle: 'Trở thành nhà bán hàng trên sàn PBL6',
-                  onTap: () => Navigator.pushNamed(context, '/store-applications'),
+                  onTap: () {
+                    if (isUnauthenticated) {
+                      Navigator.pushNamed(context, '/login');
+                    } else {
+                      Navigator.pushNamed(context, '/store-applications');
+                    }
+                  },
                 ),
                 const Divider(height: 1, indent: 56, endIndent: 16),
                 _buildMenuTile(

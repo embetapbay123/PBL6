@@ -16,6 +16,7 @@ class ProfileHeaderBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final topPadding = MediaQuery.of(context).padding.top;
+    final isAuth = profile.displayName != 'Đăng nhập / Đăng ký';
 
     return Container(
       width: double.infinity,
@@ -43,6 +44,10 @@ class ProfileHeaderBanner extends ConsumerWidget {
               // Avatar tròn nền trắng
               InkWell(
                 onTap: () async {
+                  if (!isAuth) {
+                    Navigator.pushNamed(context, '/login');
+                    return;
+                  }
                   final changed = await Navigator.pushNamed(
                     context,
                     '/edit-profile',
@@ -65,7 +70,7 @@ class ProfileHeaderBanner extends ConsumerWidget {
                     border: Border.all(color: Colors.white.withAlpha(220), width: 2.2),
                   ),
                   child: ClipOval(
-                    child: profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty
+                    child: isAuth && profile.avatarUrl != null && profile.avatarUrl!.isNotEmpty
                         ? Image.network(
                             profile.avatarUrl!,
                             fit: BoxFit.cover,
@@ -98,15 +103,18 @@ class ProfileHeaderBanner extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
-                          child: Text(
-                            profile.displayName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 19.0,
-                              fontWeight: FontWeight.bold,
+                          child: InkWell(
+                            onTap: !isAuth ? () => Navigator.pushNamed(context, '/login') : null,
+                            child: Text(
+                              isAuth ? profile.displayName : 'Đăng nhập / Đăng ký',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 19.0,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         IconButton(
@@ -119,7 +127,10 @@ class ProfileHeaderBanner extends ConsumerWidget {
                             size: 22,
                           ),
                           tooltip: 'Cài đặt',
-                          onPressed: () => Navigator.pushNamed(context, '/customer/settings'),
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            isAuth ? '/customer/settings' : '/login',
+                          ),
                         ),
                         const SizedBox(width: 6),
                         IconButton(
@@ -132,11 +143,14 @@ class ProfileHeaderBanner extends ConsumerWidget {
                             size: 22,
                           ),
                           tooltip: 'Thông báo',
-                          onPressed: () => Navigator.pushNamed(context, '/notifications'),
+                          onPressed: () => Navigator.pushNamed(
+                            context,
+                            isAuth ? '/notifications' : '/login',
+                          ),
                         ),
                       ],
                     ),
-                    if (profile.email.isNotEmpty && profile.email != profile.displayName) ...[
+                    if (isAuth && profile.email.isNotEmpty && profile.email != profile.displayName) ...[
                       const SizedBox(height: 3),
                       Text(
                         profile.email,
@@ -149,9 +163,13 @@ class ProfileHeaderBanner extends ConsumerWidget {
                       ),
                     ],
                     const SizedBox(height: 6),
-                    // Badge (CUSTOMER > / Kim Cương >)
+                    // Badge (CUSTOMER > / Kim Cương > or Đăng nhập ngay)
                     InkWell(
                       onTap: () {
+                        if (!isAuth) {
+                          Navigator.pushNamed(context, '/login');
+                          return;
+                        }
                         AppNoticeDialog.show(
                           context,
                           message: 'Hạng thành viên của bạn: ${profile.tier}',
@@ -168,7 +186,7 @@ class ProfileHeaderBanner extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              profile.tier,
+                              isAuth ? profile.tier : 'Đăng nhập ngay',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 12.0,

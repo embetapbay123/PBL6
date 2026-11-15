@@ -858,6 +858,47 @@ void main() {
       expect(find.text('Đổi mật khẩu', skipOffstage: false), findsOneWidget);
     });
 
+    testWidgets('ProfilePage displays unauthenticated placeholder when not logged in and taps route to login', (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          apiProvider.overrideWithValue(MockApiClient()),
+          profileProvider.overrideWith((ref) async => throw StateError('Vui lòng đăng nhập.')),
+          catalogProductsProvider.overrideWith((ref, query) async => {'items': [], 'total': 0}),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            routes: {
+              '/login': (context) => const Scaffold(body: Text('Login Screen Mock')),
+            },
+            home: const ProfilePage(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Header displays guest placeholder
+      expect(find.text('Đăng nhập / Đăng ký'), findsOneWidget);
+      expect(find.text('Chưa đăng nhập'), findsNothing);
+      expect(find.text('Đăng nhập ngay'), findsOneWidget);
+
+      // Order counts should not have badges
+      expect(find.text('0'), findsNothing);
+
+      // Wallet should not show any balance text
+      expect(find.textContaining('000 đ'), findsNothing);
+      expect(find.textContaining('500.000'), findsNothing);
+
+      // Tapping "Ví số dư" routes to login
+      await tester.tap(find.text('Ví số dư'));
+      await tester.pumpAndSettle();
+      expect(find.text('Login Screen Mock'), findsOneWidget);
+    });
+
     testWidgets('StoreMessagesPage renders conversations and matching header', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
