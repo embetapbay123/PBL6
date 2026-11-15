@@ -545,7 +545,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(
-                        color: _codeFocusNode.hasFocus ? const Color(0xFFEE4D2D) : const Color(0xFFD9D9D9),
+                        color: _codeFocusNode.hasFocus ? AppColors.primary : const Color(0xFFD9D9D9),
                         width: 1.0,
                       ),
                     ),
@@ -567,7 +567,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                         key: const Key('voucher_input_field'),
                         controller: _codeController,
                         focusNode: _codeFocusNode,
-                        cursorColor: const Color(0xFFEE4D2D),
+                        cursorColor: AppColors.primary,
                         style: const TextStyle(fontSize: 13, color: Color(0xFF222222)),
                         onChanged: (_) => setState(() {}),
                         textAlignVertical: TextAlignVertical.center,
@@ -596,7 +596,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                     key: const Key('voucher_apply_button'),
                     style: FilledButton.styleFrom(
                       backgroundColor: (_codeController.text.trim().isNotEmpty && !_isValidatingCode)
-                          ? const Color(0xFFEE4D2D)
+                          ? AppColors.primary
                           : const Color(0xFFE8E8E8),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4),
@@ -777,7 +777,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                         height: 44,
                         child: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFEE4D2D),
+                            backgroundColor: AppColors.primary,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -847,7 +847,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       discountTitle += ' cho đơn từ ${_formatPrice(minGoods)}';
     }
 
-    final stubColor = isPlatform ? const Color(0xFF26AA99) : const Color(0xFFEE4D2D);
+    final stubColor = isPlatform ? const Color(0xFF26AA99) : AppColors.primary;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5.0),
@@ -962,13 +962,13 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFFFEEEE),
+                                        color: isPlatform ? const Color(0xFFE8F8F5) : AppColors.primarySoft,
                                         borderRadius: BorderRadius.circular(2),
                                       ),
                                       child: Text(
                                         'x$usageLimit',
-                                        style: const TextStyle(
-                                          color: Color(0xFFEE4D2D),
+                                        style: TextStyle(
+                                          color: stubColor,
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -1047,10 +1047,10 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                             height: 20,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: isSelected ? const Color(0xFFEE4D2D) : Colors.transparent,
+                              color: isSelected ? stubColor : Colors.transparent,
                               border: Border.all(
                                 color: isSelected
-                                    ? const Color(0xFFEE4D2D)
+                                    ? stubColor
                                     : (eligible ? const Color(0xFFCCCCCC) : const Color(0xFFE0E0E0)),
                                 width: 1.5,
                               ),
