@@ -1943,16 +1943,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (totalGoodsDiscount > 0)
+                          if (storeVch > 0)
                             _buildTicketBadge(
-                              text: _formatKDiscount(totalGoodsDiscount),
-                              color: AppColors.primary,
+                              text: _formatKDiscount(storeVch),
+                              color: const Color(0xFFEE4D2D),
                             ),
-                          if (totalGoodsDiscount > 0 && hasFreeShippingVoucher)
+                          if (storeVch > 0 && (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty))
                             const SizedBox(width: 6),
-                          if (hasFreeShippingVoucher)
+                          if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
                             _buildTicketBadge(
-                              text: 'Miễn Phí Vận Chuyển',
+                              text: platVch > 0 ? _formatKDiscount(platVch) : '-30k₫',
                               color: const Color(0xFF26AA99),
                             ),
                           const SizedBox(width: 4),
