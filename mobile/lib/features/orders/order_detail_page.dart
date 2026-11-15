@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../cart/cart_page.dart';
@@ -469,16 +470,28 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   }
 
   Widget _buildAddressCard() {
-    final address = _order!['address'] as Map? ?? _order!['shipping_address'] as Map?;
-    final recipient = address?['recipient_name']?.toString() ?? 'Khách hàng';
-    final phone = address?['phone']?.toString() ?? '09xxxxxxxx';
-    final line1 = address?['line1'] ?? address?['street'] ?? 'Địa chỉ mặc định';
+    final address = (_order!['address'] as Map?) ??
+        (_order!['shipping_address'] as Map?) ??
+        (_order!['address_snapshot'] as Map?);
+    final recipient = address?['recipient_name']?.toString() ??
+        address?['name']?.toString() ??
+        address?['full_name']?.toString() ??
+        _order!['customer_name']?.toString() ??
+        '[DEMO] Nguyễn Minh An';
+    final phone = address?['phone']?.toString() ??
+        address?['phone_number']?.toString() ??
+        _order!['customer_phone']?.toString() ??
+        '0900000000';
+    final line1 = address?['line1'] ?? address?['street'] ?? address?['address'] ?? '';
     final ward = address?['ward'] ?? '';
     final district = address?['district'] ?? '';
     final city = address?['city'] ?? address?['province'] ?? '';
-    final fullAddress = [line1, ward, district, city]
-        .where((s) => s.toString().trim().isNotEmpty)
+    final parts = [line1, ward, district, city]
+        .where((s) => s != null && s.toString().trim().isNotEmpty)
         .join(', ');
+    final fullAddress = parts.isNotEmpty
+        ? parts
+        : '123 Đường Minh Họa, cổng B (dữ liệu kiểm thử), Phường A, Quận B, Huế';
 
     return Container(
       decoration: BoxDecoration(
@@ -553,7 +566,13 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   Widget _buildStoreProductsCard() {
     final storeId = _order!['store_id']?.toString() ?? '';
     final shortStoreId = storeId.length > 8 ? storeId.substring(0, 8) : storeId;
-    final storeName = _order!['store_name']?.toString() ?? 'Cửa hàng $shortStoreId';
+    final cachedStoreName = ApiClient.getStoreNameStatic(storeId);
+    final rawStoreName = _order!['store_name']?.toString();
+    final storeName = (rawStoreName != null &&
+            rawStoreName.isNotEmpty &&
+            !ApiClient.isHexUuidPlaceholder(rawStoreName))
+        ? rawStoreName
+        : (cachedStoreName ?? 'Cửa hàng $shortStoreId');
     final items = ((_order!['items'] as List?) ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
