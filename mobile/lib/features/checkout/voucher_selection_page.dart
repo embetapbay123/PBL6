@@ -381,12 +381,56 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     );
   }
 
+  int _computeDiscountAmount(Map<String, dynamic> vItem) {
+    final v = (vItem['voucher'] as Map<String, dynamic>?) ?? {};
+    final estimated = (vItem['estimated_discount_vnd'] as num?)?.toInt();
+    if (estimated != null && estimated > 0) return estimated;
+
+    final discountType = v['discount_type']?.toString().toUpperCase() ?? 'FIXED';
+    final discountVal = (v['discount_value'] as num?)?.toInt() ?? 0;
+    final maxDiscount = (v['max_discount_vnd'] as num?)?.toInt();
+
+    if (discountType == 'PERCENT') {
+      int calc = (widget.payableTotal * discountVal) ~/ 100;
+      if (maxDiscount != null && maxDiscount > 0 && calc > maxDiscount) {
+        calc = maxDiscount;
+      }
+      return calc;
+    }
+    return discountVal;
+  }
+
+  bool _isVoucherEligibleByMinGoods(Map<String, dynamic> vItem) {
+    // If backend marked it strictly ineligible due to spend/min goods
+    if (vItem['eligible'] == false) {
+      final reason = (vItem['reason']?.toString() ?? '').toLowerCase();
+      if (reason.contains('chưa đạt') ||
+          reason.contains('tối thiểu') ||
+          reason.contains('giá trị đơn') ||
+          reason.contains('min_spend')) {
+        return false;
+      }
+    }
+
+    final v = (vItem['voucher'] as Map<String, dynamic>?) ?? {};
+    final minGoods = (v['min_goods_vnd'] as num?)?.toInt() ?? 0;
+    if (widget.payableTotal > 0 && minGoods > 0 && widget.payableTotal < minGoods) {
+      return false;
+    }
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     final platformVouchers = <Map<String, dynamic>>[];
     final storeVouchers = <Map<String, dynamic>>[];
 
     for (final it in _allVouchers) {
+      // Ẩn các voucher không hợp lệ do giá trị đơn không đạt mức tối thiểu
+      if (!_isVoucherEligibleByMinGoods(it)) {
+        continue;
+      }
+
       final v = it['voucher'] as Map<String, dynamic>? ?? {};
       final scope = (v['scope']?.toString() ?? 'PLATFORM').toUpperCase();
 
@@ -408,7 +452,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       }
     }
 
-    // Sort platform vouchers: selected one on top
+    // Sort platform vouchers: selected one on top, sau đó voucher giảm nhiều hơn lên trên
     platformVouchers.sort((a, b) {
       final va = a['voucher'] as Map<String, dynamic>? ?? {};
       final vb = b['voucher'] as Map<String, dynamic>? ?? {};
@@ -418,10 +462,13 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       final isSelB = _selectedPlatformVoucher == codeB;
       if (isSelA && !isSelB) return -1;
       if (!isSelA && isSelB) return 1;
-      return 0;
+
+      final discA = _computeDiscountAmount(a);
+      final discB = _computeDiscountAmount(b);
+      return discB.compareTo(discA);
     });
 
-    // Sort store vouchers: selected one on top within Store section
+    // Sort store vouchers: selected one on top within Store section, sau đó voucher giảm nhiều hơn lên trên
     storeVouchers.sort((a, b) {
       final va = a['voucher'] as Map<String, dynamic>? ?? {};
       final vb = b['voucher'] as Map<String, dynamic>? ?? {};
@@ -433,7 +480,10 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       final isSelB = _selectedStoreVouchers[sIdB] == codeB;
       if (isSelA && !isSelB) return -1;
       if (!isSelA && isSelB) return 1;
-      return 0;
+
+      final discA = _computeDiscountAmount(a);
+      final discB = _computeDiscountAmount(b);
+      return discB.compareTo(discA);
     });
 
     return Scaffold(
