@@ -11,11 +11,30 @@ import 'profile_model.dart';
 import 'profile_provider.dart';
 import 'widgets/profile_header_banner.dart';
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profileAsync = ref.watch(userProfileProvider);
     final bool isUnauthenticated = profileAsync.hasError &&
         errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
@@ -26,7 +45,10 @@ class ProfilePage extends ConsumerWidget {
         currentIndex: 3,
         cartCount: 0,
         onTap: (index) {
-          if (index == 3) return;
+          if (index == 3) {
+            _scrollToTop();
+            return;
+          }
           if (index == 0) {
             Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
           } else if (index == 1) {
@@ -137,6 +159,7 @@ class ProfilePage extends ConsumerWidget {
         }
       },
       child: ListView(
+        controller: _scrollController,
         padding: EdgeInsets.zero,
         children: [
           // 1. Top Orange Header Banner (matching Shopee profile header)

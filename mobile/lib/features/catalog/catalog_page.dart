@@ -303,11 +303,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       Navigator.popUntil(context, (route) => route.isFirst);
     }
     if (_scrollController.hasClients) {
-      _scrollController.animateTo(
-        0,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOut,
-      );
+      _scrollController.jumpTo(0);
     }
   }
 
