@@ -450,6 +450,24 @@ class ApiClient {
     return [];
   }
 
+  Future<List<Map<String, dynamic>>> getProductTypes({
+    int page = 1,
+    int size = 100,
+  }) async {
+    try {
+      final res = await get('/product-types', query: {'page': page, 'size': size});
+      if (res is Map && res['items'] is List) {
+        return (res['items'] as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      }
+      if (res is List) {
+        return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
+    } catch (_) {}
+    return [];
+  }
+
   Future<List<Map<String, dynamic>>> getProductReviews(
     String productId, {
     int page = 1,

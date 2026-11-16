@@ -111,7 +111,23 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
 
       final product = results[0] as Map<String, dynamic>;
       final storeId = product['store_id']?.toString();
-      final categoryId = product['category_id']?.toString();
+      String? categoryId = product['category_id']?.toString();
+
+      // If categoryId is missing, resolve category_id from product_type_id
+      if (categoryId == null || categoryId.isEmpty) {
+        final ptId = product['product_type_id']?.toString();
+        if (ptId != null && ptId.isNotEmpty) {
+          try {
+            final pTypes = await client.getProductTypes(size: 100);
+            for (final pt in pTypes) {
+              if (pt['id']?.toString() == ptId && pt['category_id'] != null) {
+                categoryId = pt['category_id'].toString();
+                break;
+              }
+            }
+          } catch (_) {}
+        }
+      }
 
       Map<String, dynamic>? storeData;
       if (storeId != null && storeId.isNotEmpty) {
@@ -175,14 +191,15 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       }
     }
 
-    // 1. Fetch same category products and store products in parallel
+    // 1. Fetch same category products, store products, and catalog products in parallel
     List<Map<String, dynamic>> categoryProducts = [];
     List<Map<String, dynamic>> storeProducts = [];
+    List<Map<String, dynamic>> allCatalogProducts = [];
 
     final futures = <Future>[];
     if (categoryId != null && categoryId.isNotEmpty) {
       futures.add(
-        client.getProducts(categoryId: categoryId, size: 20).then((res) {
+        client.getProducts(categoryId: categoryId, size: 50).then((res) {
           final items = res['items'] as List?;
           if (items != null) {
             categoryProducts = items
@@ -195,7 +212,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     }
     if (storeId != null && storeId.isNotEmpty) {
       futures.add(
-        client.getStoreProducts(storeId, size: 20).then((res) {
+        client.getStoreProducts(storeId, size: 50).then((res) {
           final items = res['items'] as List?;
           if (items != null) {
             storeProducts = items
@@ -207,11 +224,24 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       );
     }
 
+    // Fetch general catalog products for Tier 4 (fallback / additional products)
+    futures.add(
+      client.getProducts(size: 50).then((res) {
+        final items = res['items'] as List?;
+        if (items != null) {
+          allCatalogProducts = items
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+      }).catchError((_) {}),
+    );
+
     if (futures.isNotEmpty) {
       await Future.wait(futures);
     }
 
-    // Tier 1: Cùng phân loại (Same category)
+    // Tier 1: Hiện các sản phẩm cùng phân loại (Same category)
     for (final item in backendRelated) {
       final itemCatId = item['category_id']?.toString();
       if (categoryId != null && categoryId.isNotEmpty && itemCatId == categoryId) {
@@ -222,7 +252,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       addItem(item);
     }
 
-    // Tier 2: Cùng store (Same store)
+    // Tier 2: Sau đó đến cùng store (Same store)
     for (final item in backendRelated) {
       final itemStoreId = item['store_id']?.toString();
       if (storeId != null && storeId.isNotEmpty && itemStoreId == storeId) {
@@ -233,8 +263,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       addItem(item);
     }
 
-    // Tier 3: Các sản phẩm có trong giỏ hàng / đã xem gần đây / đã thích
-    // Cart items
+    // Tier 3: Sau đó đến các sản phẩm có trong giỏ hàng / đã xem gần đây / đã thích
+    // 3a. Giỏ hàng
     try {
       final cartAsync = ref.read(cartItemsProvider).valueOrNull;
       final cartRaw = cartAsync?['items'] as List?;
@@ -251,7 +281,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       }
     } catch (_) {}
 
-    // Recently viewed items
+    // 3b. Đã xem gần đây
     try {
       final recentList = ref.read(recentlyViewedProvider);
       for (final r in recentList) {
@@ -268,7 +298,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       }
     } catch (_) {}
 
-    // Favorite items
+    // 3c. Đã thích
     try {
       final favList = ref.read(favoritesProvider);
       for (final f in favList) {
@@ -276,8 +306,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       }
     } catch (_) {}
 
-    // Tier 4: Các sản phẩm khác trong cửa hàng / catalog
+    // Tier 4: Sau đó đến các sản phẩm khác trong app
     for (final item in backendRelated) {
+      addItem(item);
+    }
+    for (final item in allCatalogProducts) {
       addItem(item);
     }
 
@@ -697,6 +730,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       ),
       bottomNavigationBar: _buildBottomActionBar(context),
       body: SingleChildScrollView(
+        controller: _scrollController,
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

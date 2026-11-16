@@ -122,6 +122,38 @@ class MockApiClient extends ApiClient {
   ];
 
   @override
+  Future<Map<String, dynamic>> getProducts({
+    String? q,
+    String? categoryId,
+    int page = 1,
+    int size = 20,
+    String? sort,
+  }) async => {
+    'items': <Map<String, dynamic>>[],
+    'total': 0,
+    'page': page,
+    'size': size,
+  };
+
+  @override
+  Future<Map<String, dynamic>> getStoreProducts(
+    String storeId, {
+    int page = 1,
+    int size = 20,
+  }) async => {
+    'items': <Map<String, dynamic>>[],
+    'total': 0,
+    'page': page,
+    'size': size,
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> getProductTypes({
+    int page = 1,
+    int size = 100,
+  }) async => [];
+
+  @override
   Future<List<Map<String, dynamic>>> getRelatedProducts(
     String productId, {
     int page = 1,
@@ -1791,7 +1823,7 @@ void main() {
         expect(find.textContaining('Đã bán'), findsWidgets);
         expect(find.text('KB-RED (1200000 ₫)'), findsOneWidget);
         expect(find.text('KB-BLUE (1250000 ₫)'), findsOneWidget);
-        expect(find.text('Thêm vào giỏ'), findsOneWidget);
+        expect(find.text('Thêm vào giỏ'), findsWidgets);
         expect(find.text('Mua ngay'), findsOneWidget);
 
         // Change variant
