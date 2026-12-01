@@ -8,6 +8,11 @@ async function model(page:Page,{employee=false,refund=false,lost=false}={}) {
   if(path==='/auth/login'||path==='/auth/refresh')return route.fulfill({json:{...fixtures.login.response,context:{user_id:id(8),roles:employee?['CUSTOMER','SELLER']:['CUSTOMER','STORE_OWNER'],role_permissions:[],token_version:0,store_membership:{store_id:id(3),role:employee?'SELLER':'OWNER',status:'ACTIVE',permissions:employee?['order.store.read_status_cancel']:[]}}},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});
   if(path==='/store/orders')return route.fulfill({json:{items:[s.order],total:1,page:1,size:20}});
   if(path==='/store/orders/'+id(1))return route.fulfill({json:s.order});
+  if(path==='/store/orders/'+id(1)+'/cancel'){
+    s.posts.push(body);
+    s.order={...s.order,status:'CANCELLED',payment_status:'CANCELLED',version:s.order.version+1,timeline:[{status:'CANCELLED',actor_kind:'STORE',occurred_at:'2026-11-21T01:00:00Z',reason:body.reason}]};
+    return route.fulfill({json:s.order});
+  }
   if(path==='/store/returns')return route.fulfill({json:{items:[s.request],total:1,page:1,size:20}});
   if(path==='/store/orders/'+id(1)+'/cod-collection'){s.posts.push(body);s.order.payment_status='SUCCEEDED';s.order.version++;return route.fulfill({json:s.order});}
   if(path==='/store/orders/'+id(1)+'/cod-refund'){
@@ -18,6 +23,17 @@ async function model(page:Page,{employee=false,refund=false,lost=false}={}) {
  });
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();return s;
 }
+test('shop cancellation requires a reason and shows the shop as the actor',async({page})=>{
+ const s=await model(page,{employee:true});s.order.status='CONFIRMED';await page.goto('/seller/orders');
+ await page.getByRole('button',{name:'Xem đơn',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store'});
+ const submit=dialog.getByRole('button',{name:'Xác nhận hủy đơn'});
+ await expect(submit).toBeDisabled();
+ await dialog.getByLabel('Lý do hủy đơn').selectOption('Sản phẩm hết hàng');await submit.click();
+ await expect(dialog.getByRole('region',{name:'Chi tiết đóng đơn'})).toContainText('Shop đã hủy');
+ await expect(dialog.getByRole('region',{name:'Chi tiết đóng đơn'})).toContainText('Sản phẩm hết hàng');
+ expect(s.posts).toEqual([{expected_version:3,reason:'Sản phẩm hết hàng'}]);
+});
 test('packing sheet shows original variant and full recipient, and requires explicit full COD attestation',async({page})=>{
  const s=await model(page);await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('Xanh / L');await expect(dialog).toContainText('OPAQUE-12');await expect(dialog).toContainText('Số lượng: 2');await expect(dialog.locator('address')).toContainText('sau cổng B');await expect(dialog).toContainText('10:00:00');
  await expect(dialog.locator('.seller-order-payment-summary')).toContainText('COD cần thu 220.000 ₫ · Chưa thu');

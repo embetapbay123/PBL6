@@ -5,7 +5,8 @@ import {useLocation,useNavigationType} from 'react-router-dom';
 export function RouteFocus(){
  const location=useLocation(),navigation=useNavigationType(),previous=useRef<{path:string;hash:string;screen:string}|undefined>(undefined),[notice,setNotice]=useState('');
  useEffect(()=>{
-  const screen=location.pathname==='/admin'?location.pathname+'?tab='+(new URLSearchParams(location.search).get('tab')??'dashboard'):location.pathname;
+  const screen=location.pathname==='/admin'?location.pathname+'?tab='+(new URLSearchParams(location.search).get('tab')??'dashboard'):
+   location.pathname==='/customer/returns'?'/customer/orders':location.pathname;
   const before=previous.current,mark=()=>{previous.current={path:location.pathname,hash:location.hash,screen};};setNotice('');
   const routeChanged=!!before&&before.screen!==screen,hashChanged=!before||before.hash!==location.hash;
   const active=document.activeElement;

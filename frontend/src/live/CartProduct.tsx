@@ -17,6 +17,7 @@ export function CartProduct({
   metadataLoading = false,
   metadataError,
   hideInlinePrices = false,
+  renderVariant,
 }: {
   metadata?: OperationOutputs["getProduct"];
   metadataProvided?: boolean;
@@ -26,6 +27,7 @@ export function CartProduct({
   variantId: string;
   quantity?: number;
   hideInlinePrices?: boolean;
+  renderVariant?: (label: string) => React.ReactNode;
   quotedLine?: {
     product_title?: string;
     variant_title?: string;
@@ -47,6 +49,11 @@ export function CartProduct({
       ? undefined
       : product.data;
   const variant = data?.variants?.find((v) => v.id === variantId);
+  const label = data?.variants?.length === 1
+    ? "Phân loại tiêu chuẩn"
+    : quotedLine || variant
+      ? variantLabel(quotedLine?.variant_values ?? variant?.variant_values, quotedLine?.variant_title)
+      : "Chưa tải phân loại";
   return (
     <div className="flex items-center gap-3 min-w-0">
       <div className="market-cart-image cart-product-image">
@@ -65,14 +72,9 @@ export function CartProduct({
         <Link to={"/products/" + productId} className="font-medium text-sm text-slate-900 hover:underline line-clamp-1">
           {quotedLine?.product_title ?? data?.title ?? "Xem sản phẩm"}
         </Link>
-        <p className="text-xs text-slate-500 m-0">
-          {quotedLine || variant
-            ? variantLabel(
-                quotedLine?.variant_values ?? variant?.variant_values,
-                quotedLine?.variant_title ?? "Phân loại tiêu chuẩn",
-              )
-            : "Chưa tải phân loại"}
-        </p>
+        <div className="text-xs text-slate-500">
+          {renderVariant ? renderVariant(label) : label}
+        </div>
         {!hideInlinePrices && (
           <div className="flex flex-wrap items-baseline gap-x-3 text-xs mt-1">
             {(quotedLine || variant) && (
@@ -83,7 +85,7 @@ export function CartProduct({
             )}
             {(quotedLine || (quantity !== undefined && variant)) && (
               <span className="text-emerald-700 font-semibold">
-                Thành tiền{quotedLine ? "" : " dự tính"}:{" "}
+                Thành tiền:{" "}
                 {formatMoney(
                   quotedLine?.line_total_vnd ?? variant!.price_vnd * quantity!,
                 )}

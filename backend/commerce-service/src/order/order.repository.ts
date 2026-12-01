@@ -40,14 +40,32 @@ export interface IdempotencyRecordRow {
   expires_at: Date;
 }
 
-export interface OrderTimelineRow { from_status: string | null; to_status: string; actor_user_id: string; created_at: Date | string; }
+export interface OrderTimelineRow {
+  from_status: string | null;
+  to_status: string;
+  actor_user_id: string;
+  created_at: Date | string;
+  reason?: string | null;
+  cancellation_actor_kind?: 'CUSTOMER' | 'STORE' | null;
+}
+
+const latestClosureHistory = `CASE WHEN o.status IN ('CANCELLED', 'EXPIRED') THEN (
+  SELECT jsonb_build_array(to_jsonb(closure))
+  FROM (
+    SELECT from_status, to_status, actor_user_id, created_at, reason, cancellation_actor_kind
+    FROM order_status_history
+    WHERE order_id = o.id AND to_status = o.status
+    ORDER BY created_at DESC, id DESC
+    LIMIT 1
+  ) closure
+) END AS status_history`;
 
 export interface OrderRow {
   shipping_mode?: 'LEGACY_MANUAL'|'GHN'|'PLATFORM';
   shipping_delivered_at?: Date|string|null;
   return_policy_snapshot?: Record<string,unknown> | null;
   completed_at?: Date|string|null;
-  status_history?: OrderTimelineRow[];
+  status_history?: OrderTimelineRow[] | null;
   id: string;
   purchase_group_id: string;
   customer_user_id: string;
@@ -313,7 +331,7 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               (SELECT h.created_at FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='COMPLETED' ORDER BY h.created_at,h.id LIMIT 1) AS completed_at,
-              (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
+              (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
               p.status AS payment_status,
               r.status AS refund_status
        FROM "order" o
@@ -367,7 +385,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              p.status AS payment_status,
+              ${latestClosureHistory}, p.status AS payment_status,
               r.status AS refund_status
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
@@ -442,7 +460,7 @@ export class OrderRepository extends OwnedRepository {
     );
 
     const status_history = await this.manager.query(
-      'SELECT from_status,to_status,actor_user_id,created_at FROM order_status_history WHERE order_id=$1 ORDER BY created_at,id', [orderId]);
+      'SELECT from_status,to_status,actor_user_id,created_at,reason,cancellation_actor_kind FROM order_status_history WHERE order_id=$1 ORDER BY created_at,id', [orderId]);
     return {
       ...order,
       items,
@@ -464,7 +482,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              p.status AS payment_status,
+              ${latestClosureHistory}, p.status AS payment_status,
               r.status AS refund_status
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
@@ -539,7 +557,7 @@ export class OrderRepository extends OwnedRepository {
     );
 
     const status_history = await this.manager.query(
-      'SELECT from_status,to_status,actor_user_id,created_at FROM order_status_history WHERE order_id=$1 ORDER BY created_at,id', [orderId]);
+      'SELECT from_status,to_status,actor_user_id,created_at,reason,cancellation_actor_kind FROM order_status_history WHERE order_id=$1 ORDER BY created_at,id', [orderId]);
     return {
       ...order,
       items,
@@ -565,6 +583,7 @@ export class OrderRepository extends OwnedRepository {
     expected_version: number;
     actor_user_id: string;
     reason?: string;
+    cancellation_actor_kind?: 'CUSTOMER' | 'STORE';
   }): Promise<OrderRow | null> {
     const updated = await this.updateReturning(
       `UPDATE "order"
@@ -581,9 +600,9 @@ export class OrderRepository extends OwnedRepository {
 
     await this.manager.query(
       `INSERT INTO order_status_history (
-         id, order_id, from_status, to_status, actor_user_id, reason, operation_id, created_at
+         id, order_id, from_status, to_status, actor_user_id, reason, cancellation_actor_kind, operation_id, created_at
        ) VALUES (
-         gen_random_uuid(), $1, $2, $3, $4, $5, gen_random_uuid(), NOW()
+         gen_random_uuid(), $1, $2, $3, $4, $5, $6, gen_random_uuid(), NOW()
        )`,
       [
         data.order_id,
@@ -591,6 +610,7 @@ export class OrderRepository extends OwnedRepository {
         data.to_status,
         data.actor_user_id,
         data.reason ?? null,
+        data.cancellation_actor_kind ?? null,
       ]
     );
 
@@ -657,6 +677,26 @@ export class OrderRepository extends OwnedRepository {
       UNION SELECT purchase_group_id,customer_user_id FROM voucher_reservation WHERE voucher_id=$1 AND status IN ('ACTIVE','RESERVED') AND expires_at>now()
     ) SELECT COUNT(*)::int AS total,COUNT(*) FILTER(WHERE customer_user_id=$2)::int AS customer FROM used`,[voucher.id,userId]);
     return Number(c?.total ?? 0)<voucher.usage_limit && Number(c?.customer ?? 0)<voucher.per_customer_limit;
+  }
+
+  async findVoucherByCode(code: string): Promise<VoucherCheckoutRow | undefined> {
+    const [row] = await this.manager.query('SELECT * FROM voucher WHERE upper(code)=upper($1)', [code.trim()]);
+    return row;
+  }
+
+  async suggestionCandidates(storeIds: string[], userId: string, limit = 501): Promise<VoucherCheckoutRow[]> {
+    // Same usage accounting as voucherAvailable: one purchase group consumes one use,
+    // including live reservations. This read never reserves or consumes a voucher.
+    return this.manager.query(`SELECT v.* FROM voucher v
+      WHERE v.status='ACTIVE' AND v.starts_at<=now() AND v.ends_at>now()
+        AND (v.scope='PLATFORM' OR (v.scope='STORE' AND v.store_id=ANY($1::uuid[])))
+        AND EXISTS (SELECT 1 FROM (
+          SELECT count(*) AS total, count(*) FILTER(WHERE customer_user_id=$2) AS customer
+          FROM (SELECT purchase_group_id,customer_user_id FROM voucher_redemption WHERE voucher_id=v.id
+            UNION SELECT purchase_group_id,customer_user_id FROM voucher_reservation
+              WHERE voucher_id=v.id AND status IN ('ACTIVE','RESERVED') AND expires_at>now()) used
+        ) counts WHERE counts.total<v.usage_limit AND counts.customer<v.per_customer_limit)
+      ORDER BY v.code, v.id LIMIT $3`, [storeIds, userId, limit]);
   }
 }
 

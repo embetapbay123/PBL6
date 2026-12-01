@@ -15,7 +15,7 @@ import { StockCommitments } from "../features/seller/StockCommitments";
 import { AuditActor, useAuditActorLabels } from "../features/admin/AuditActors";
 import {StoreShippingPanel} from '../features/shipping/ShippingPanel';
 import { OrderQueue } from "../components/OrderQueue";
-import { codToCollect } from "../components/order-actions";
+import { canCancelOrder, codToCollect } from "../components/order-actions";
 import {
   OrderListFilters,
   OrderStatusTabs,
@@ -26,6 +26,7 @@ import {
 } from "../components/OrderListTools";
 import {
   OrderPackingSheet,
+  OrderClosureDetails,
   OrderNextStep,
   OrderTimeline,
   orderStatusLabel,
@@ -2120,8 +2121,10 @@ function StoreOrderActions({
   const access = useStoreAccess(),
     command = useCommand(),
     [stale, setStale] = useState(false),
+    [cancelPreset, setCancelPreset] = useState(""),
     [reason, setReason] = useState(""),
     [cash, setCash] = useState(false);
+  const cancelReason = cancelPreset === "Khác" ? reason.trim() : cancelPreset;
   const next: Record<
     string,
     "CONFIRMED" | "PROCESSING" | "SHIPPED" | "COMPLETED"
@@ -2143,11 +2146,13 @@ function StoreOrderActions({
               expected_version: order.version,
             },
           });
-        else if (kind === "cancel")
+        else if (kind === "cancel") {
+          if (!cancelReason || !canCancelOrder(order) || stale) return;
           result = await callOperation("cancelStoreOrder", {
             path: { id: order.id },
-            body: { reason: reason.trim(), expected_version: order.version },
+            body: { reason: cancelReason, expected_version: order.version },
           });
+        }
         else
           result = await callOperation("collectCod", {
             path: { id: order.id },
@@ -2158,7 +2163,7 @@ function StoreOrderActions({
           });
         setCash(false);
         updated(result);
-        command.setNotice("Đã cập nhật đơn hàng.");
+        if (kind !== "cancel") command.setNotice("Đã cập nhật đơn hàng.");
       } catch (e) {
         setStale(true);
         throw e;
@@ -2198,9 +2203,7 @@ function StoreOrderActions({
           </span>
         )}
       </div>
-      <p>
-        Trạng thái: <strong>{orderStatusLabel(order.status)}</strong>
-      </p>
+      {closed ? <OrderClosureDetails order={order} /> : <p>Trạng thái: <strong>{orderStatusLabel(order.status)}</strong></p>}
       {(codDue === 0 || codDue !== total) && <p>
         Tổng thanh toán:{" "}
         <strong>{formatMoney(total)}</strong>
@@ -2255,7 +2258,7 @@ function StoreOrderActions({
           }
         </button>
       )}
-      {["AWAITING_PAYMENT", "PENDING", "CONFIRMED"].includes(order.status) && (
+      {canCancelOrder(order) && (
         <div className="seller-order-cancel-box" style={{ marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
           <form
             className="seller-order-cancel"
@@ -2266,18 +2269,25 @@ function StoreOrderActions({
           >
             <label>
               Lý do hủy đơn
-              <input
+              <select
                 required
-                maxLength={200}
-                value={reason}
+                value={cancelPreset}
                 disabled={command.busy || stale}
-                onChange={(e) => setReason(e.target.value)}
-              />
+                onChange={(e) => setCancelPreset(e.target.value)}
+              >
+                <option value="">Chọn lý do</option>
+                {["Sản phẩm hết hàng", "Không thể giao đến địa chỉ nhận hàng", "Sai giá hoặc thông tin sản phẩm", "Khách đề nghị shop hủy", "Khác"].map(option => <option key={option}>{option}</option>)}
+              </select>
             </label>
+            {cancelPreset === "Khác" && <label>
+              Chi tiết lý do
+              <input required maxLength={200} value={reason} disabled={command.busy || stale} onChange={(e) => setReason(e.target.value)} />
+            </label>}
+            <p className="text-xs text-slate-600">Khách hàng sẽ thấy lý do bạn chọn.</p>
             <button
               type="submit"
               className="ui-button ui-button-secondary text-rose-600 border-rose-300 hover:bg-rose-50"
-              disabled={command.busy || stale || !reason.trim()}
+              disabled={command.busy || stale || !cancelReason}
             >
               Xác nhận hủy đơn
             </button>

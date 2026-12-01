@@ -37,7 +37,10 @@ export function attributeErrors(attributes: Record<string, unknown>, definitions
 /** A descriptor of the Product is not automatically a Variant axis. */
 export function variantAttributeErrors(values:Record<string,unknown>,definitions:AttributeDefinitionRow[]):string[]{
   if(!values||typeof values!=='object'||Array.isArray(values))return ['type:'];
-  const axes=definitions.filter(d=>d.variant_factor===true),errors=attributeErrors(values,axes);
+  const { _display_name: label, ...attributes } = values;
+  const axes=definitions.filter(d=>d.variant_factor===true),errors=attributeErrors(attributes,axes);
+  if (label !== undefined && (typeof label !== 'string' || !label.trim() || label.length > 100))
+    errors.push('type:_display_name');
   for(const axis of axes){const value=values[axis.code];if(!axis.required&&typeof value==='string'&&!value.trim())errors.push('empty:'+axis.code);}
   return errors;
 }
@@ -52,7 +55,9 @@ export function sameVariantValues(a:Record<string,unknown>,b:Record<string,unkno
  * attribute values cannot appear twice. Keys are sorted first so `{a,b}` and `{b,a}` hash equally.
  */
 export function variantSignature(values: Record<string, unknown>): string {
-  const canonical = Object.keys(values).sort().map(key => [key, values[key] as unknown]);
+  const keys = Object.keys(values);
+  const axes = keys.filter(key => key !== '_display_name');
+  const canonical = (axes.length ? axes : keys).sort().map(key => [key, values[key] as unknown]);
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 

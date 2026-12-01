@@ -30,9 +30,9 @@ interface StoreUpdateRow {
 export class StoreRepository {
   constructor(private readonly source:DataSource=database){}
   async getPublicStore(id:string){
-    const [row]=await this.source.manager.query("SELECT id,name,description,shipping_fee_vnd FROM store WHERE id=$1 AND status='ACTIVE'",[id]);
+    const [row]=await this.source.manager.query("SELECT id,name,description,shipping_fee_vnd,logo_url FROM store WHERE id=$1 AND status='ACTIVE'",[id]);
     if(!row)throw new ApiError(404,'NOT_FOUND','Không tìm thấy gian hàng đang hoạt động.');
-    return {id:row.id,name:row.name,...(row.description==null?{}:{description:row.description}),shipping_fee_vnd:moneyNumber(row.shipping_fee_vnd)};
+    return {id:row.id,name:row.name,...(row.description==null?{}:{description:row.description}),...(row.logo_url?{logo_url:row.logo_url}:{}),shipping_fee_vnd:moneyNumber(row.shipping_fee_vnd)};
   }
   async submitStoreApplication(
     userId: string,

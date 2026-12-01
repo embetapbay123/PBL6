@@ -275,11 +275,7 @@ export function MarketplaceHome() {
           </Heading>
           {!filtered && <p>Những lựa chọn cho tủ đồ, góc nhà và ngày làm việc.</p>}
         </div>
-        {products.data && !products.error && (
-          <span className="catalog-total">
-            {products.data.total.toLocaleString("vi-VN")} <small>sản phẩm</small>
-          </span>
-        )}
+
       </header>
       <div className="catalog-layout">
         <aside
@@ -342,7 +338,7 @@ export function MarketplaceHome() {
                 value={sort}
                 onChange={(event) => update({ sort: event.target.value })}
               >
-                <option value="title">{query ? "Liên quan nhất" : "Tên sản phẩm"}</option>
+                <option value="title">{query ? "Liên quan nhất" : "Mặc định"}</option>
                 <option value="price_asc">Giá tăng dần</option>
                 <option value="price_desc">Giá giảm dần</option>
               </select>

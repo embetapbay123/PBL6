@@ -1,5 +1,7 @@
 # Deploy a reviewed demo revision
 
+For the current public demo, follow the [`debian2` deployment runbook](demo-debian2-deployment.md). This page describes the local Windows Compose project `pbl6`.
+
 Owner: Công, OPS-02 [#60](https://github.com/embetapbay123/PBL6/issues/60). This runbook covers deployment and restore evidence, not full feature/provider/UI acceptance.
 
 Use a clean checkout of the reviewed commit. The running checkout may hold uncommitted work; leave it alone. Local secrets and persistent data belong to the **runtime root**, while Docker build contexts and the gateway configuration come from the **candidate checkout**.

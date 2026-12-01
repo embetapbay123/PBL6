@@ -10,7 +10,7 @@ import { InternalClients } from '../../../shared/src/internal-clients';
 import { accessToken, requireStorePermission } from '../scope';
 import { IdentityStatsClient, IdentityStats } from '../identity-stats-client';
 import {readReturnPolicy} from '../returns/return-policy';
-import {orderTimelineActor} from '../order/order-timeline';
+import {orderTimelineEvent} from '../order/order-timeline';
 
 export function adminOrderResponse(row: OrderAdminRow) {
   return {
@@ -19,7 +19,7 @@ export function adminOrderResponse(row: OrderAdminRow) {
     ...(row.address_snapshot?{address_snapshot:row.address_snapshot}:{}),
     ...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)!}:{}),
     ...(row.completed_at?{completed_at:new Date(row.completed_at).toISOString()}:{}),
-    ...(row.status_history?{timeline:row.status_history.map(event=>({status:event.to_status,...(event.from_status?{from_status:event.from_status}:{}),occurred_at:new Date(event.created_at).toISOString(),actor_kind:orderTimelineActor(event,row.customer_user_id??'')}))}:{}),
+    ...(row.status_history?{timeline:row.status_history.map(event=>orderTimelineEvent(event,row.customer_user_id??''))}:{}),
     ...(row.items?{items:row.items.map((item:any)=>({...item,unit_price_vnd:moneyNumber(item.unit_price_vnd),line_total_vnd:moneyNumber(item.line_total_vnd)}))}:{}),
     purchase_group_id: row.purchase_group_id,
     store_id: row.store_id,

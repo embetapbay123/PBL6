@@ -115,7 +115,7 @@ export function MarketplaceHeader() {
   useEffect(() => {
     setMenu(false);
     setMobile(false);
-    setSearch(new URLSearchParams(location.search).get("q") ?? "");
+    setSearch(location.pathname === "/" ? new URLSearchParams(location.search).get("q") ?? "" : "");
   }, [location.pathname, location.search]);
   useEffect(() => {
     if (!menu) return;
@@ -276,9 +276,7 @@ export function MarketplaceHeader() {
                   className="account-dropdown"
                   aria-label="Menu tài khoản"
                 >
-                  <strong>
-                    {session ? "Tài khoản của bạn" : "Chào mừng đến PBL6"}
-                  </strong>
+                  {!session && <strong>Chào mừng đến PBL6</strong>}
                   {!session ? (
                     <>
                       <Link to="/login" data-testid="account-link">
@@ -332,7 +330,7 @@ export function MarketplaceHeader() {
             </button>
           </div>
         </div>
-        {!portal && (location.pathname === "/" || mobile) && (
+        {!portal && (location.pathname === "/" || location.state?.marketNavigation || mobile) && (
           <nav
             className={
               "market-width market-navigation" + (mobile ? " mobile-open" : "")
@@ -343,8 +341,7 @@ export function MarketplaceHeader() {
               Sản phẩm
             </NavLink>
             <Link to="/#danh-muc">Danh mục ngành hàng</Link>
-            <Link to="/customer/favorites">Sản phẩm đã lưu</Link>
-            <Link to="/customer/messages">Tin nhắn</Link>
+            <NavLink to="/customer/favorites" state={{ marketNavigation: true }}>Sản phẩm đã lưu</NavLink>
             <div className="market-portal-links">
               {admin && (
                 <Link to="/admin">
@@ -353,6 +350,7 @@ export function MarketplaceHeader() {
                 </Link>
               )}
               <Link
+                state={{ marketNavigation: true }}
                 className="navigation-sell"
                 to={merchant ? "/seller" : "/customer/store-applications"}
               >

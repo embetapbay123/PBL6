@@ -29,11 +29,13 @@ export async function queueInventoryCommand(manager:EntityManager,id:string,kind
     correlation_id=$5,lease_token=NULL,lease_until=NULL,next_attempt_at=now(),last_error=NULL,updated_at=now() WHERE order_id=$1`,[id,kind,operation,JSON.stringify(body),correlation]);
 }
 
-export async function changeOrderStatus(manager:EntityManager,order:any,status:string,reason:string,correlation:string,actor=ORDER_SYSTEM_ACTOR) {
+export async function changeOrderStatus(manager:EntityManager,order:any,status:string,reason:string,correlation:string,actor=ORDER_SYSTEM_ACTOR,cancellationActorKind?:'CUSTOMER'|'STORE') {
   if(order.status===status)return order;
-  const updated=await new OrderRepository(manager).updateOrderStatusWithHistory({order_id:order.id,from_status:order.status,to_status:status,expected_version:order.version,actor_user_id:actor,reason});
+  const updated=await new OrderRepository(manager).updateOrderStatusWithHistory({order_id:order.id,from_status:order.status,to_status:status,expected_version:order.version,actor_user_id:actor,reason,cancellation_actor_kind:cancellationActorKind});
   if(!updated)throw new ApiError(409,'VERSION_CONFLICT','Order đã thay đổi.');
-  await audit(manager,'M2',actor,'Order',order.id,reason,correlation,{status:order.status,version:order.version},{status:updated.status,version:updated.version});
+  await audit(manager,'M2',actor,'Order',order.id,cancellationActorKind?'CANCEL_ORDER':reason,correlation,
+    {status:order.status,version:order.version},
+    {status:updated.status,version:updated.version,...(cancellationActorKind?{reason,cancelled_by:cancellationActorKind}:{})});
   return updated;
 }
 

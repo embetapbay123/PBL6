@@ -124,13 +124,13 @@ export class CartRepository extends OwnedRepository {
     return created;
   }
 
-  async updateItemQuantity(itemId: string, quantity: number, cartId: string, productId?: string, storeId?: string): Promise<CartItemRow> {
+  async updateItemQuantity(itemId: string, quantity: number, cartId: string, productId?: string, storeId?: string, variantId?: string): Promise<CartItemRow> {
     const updated = await this.updateReturning(
       `UPDATE cart_item
-       SET quantity = $1, product_id = COALESCE($3, product_id), store_id = COALESCE($4, store_id)
+       SET quantity = $1, product_id = COALESCE($3, product_id), store_id = COALESCE($4, store_id), variant_id = COALESCE($5, variant_id)
        WHERE id = $2
        RETURNING id, cart_id, variant_id, product_id, store_id, quantity, added_at`,
-      [quantity, itemId, productId ?? null, storeId ?? null]
+      [quantity, itemId, productId ?? null, storeId ?? null, variantId ?? null]
     );
     await this.manager.query(
       `UPDATE cart SET updated_at = NOW() WHERE id = $1`,

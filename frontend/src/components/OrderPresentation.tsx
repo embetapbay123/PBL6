@@ -33,6 +33,45 @@ const labels: Record<string, string> = {
   RECOVERING: "Đang đối soát hoàn hàng",
 };
 export const orderStatusLabel = (status: string) => labels[status] ?? status;
+const cancellationLabels = { CUSTOMER: 'Khách hàng đã hủy', STORE: 'Shop đã hủy', SYSTEM: 'Hệ thống đã hủy' };
+const closureReasons: Record<string, string> = {
+  CUSTOMER_CANCELLED: 'Chưa ghi nhận lý do cụ thể.',
+  STORE_CANCELLED: 'Chưa ghi nhận lý do cụ thể.',
+  PAYMENT_EXPIRED: 'Đã quá thời hạn thanh toán.',
+  RESERVATION_EXPIRED: 'Thời gian giữ hàng đã hết.',
+  DELIVERY_RETURN_CLOSED: 'Đơn giao không thành công và đã xử lý hoàn hàng.',
+};
+const formatOrderTime = (value: string) =>
+  new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+function closureEvent(order: Order) {
+  return order.timeline?.filter(event => event.status === order.status).at(-1);
+}
+
+export function orderStatusWithCancellation(order: Order) {
+  const event = order.status === 'CANCELLED' ? closureEvent(order) : undefined;
+  return event ? cancellationLabels[event.actor_kind] : orderStatusLabel(order.status);
+}
+
+function closureReason(reason?: string) {
+  return reason ? (Object.hasOwn(closureReasons, reason) ? closureReasons[reason] : reason) : 'Chưa ghi nhận lý do.';
+}
+
+export function orderClosureReason(order: Order) {
+  return closureReason(closureEvent(order)?.reason);
+}
+
+export function OrderClosureDetails({ order }: { order: Order }) {
+  if (order.status !== 'CANCELLED' && order.status !== 'EXPIRED') return null;
+  const event = closureEvent(order);
+  return (
+    <section className="order-closure-details bg-rose-50 border border-rose-200 rounded-xl p-4 my-4" aria-label="Chi tiết đóng đơn">
+      <h3 className="text-base text-rose-900">{orderStatusWithCancellation(order)}</h3>
+      <p className="text-sm mt-1 break-words"><strong>Lý do:</strong> {orderClosureReason(order)}</p>
+      {event && <p className="text-xs mt-1"><time dateTime={event.occurred_at}>{formatOrderTime(event.occurred_at)}</time></p>}
+    </section>
+  );
+}
 const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -77,10 +116,11 @@ export function OrderItemIdentity({
 }) {
   const snapshot = record(item.product_snapshot),
     values = variantLabel(record(snapshot.variant_values), "");
-  const variant = values || text(snapshot.variant_title);
+  const variant = text(snapshot.variant_title) || values;
+  const image = text(snapshot.image_url) ?? currentImage;
   return (
     <div className="order-item-identity">
-      {currentImage&&<div className="order-item-current-image" title="Ảnh sản phẩm hiện tại"><ProductImage src={currentImage} name={text(snapshot.title)??'sản phẩm'} alt="Ảnh sản phẩm hiện tại"/></div>}
+      {(image || scope === "CUSTOMER") && <div className="order-item-current-image"><ProductImage src={image} name={text(snapshot.title) ?? "Sản phẩm"} alt="" /></div>}
       <div>
       <p>
         <strong>
@@ -135,7 +175,7 @@ export function OrderDeliveryAddress({
     .map((key) => text(address[key]))
     .filter(Boolean);
   return (
-    <section aria-label="Địa chỉ giao hàng đã chốt">
+    <section aria-label="Địa chỉ giao hàng">
       <h3>Địa chỉ nhận hàng</h3>
       {name && phone && parts.length ? (
         <address style={{ fontStyle: "normal", overflowWrap: "anywhere" }}>
@@ -237,13 +277,7 @@ export function OrderProgressTracker({ order }: { order: Order }) {
   }
 
   if (isCancelled) {
-    return (
-      <div className="order-stepper-container is-cancelled bg-rose-50 border border-rose-200 rounded-xl p-4 my-4">
-        <span className="text-xs font-semibold uppercase tracking-wider text-rose-700 block">Trạng thái đơn hàng</span>
-        <strong className="text-base text-rose-900">{orderStatusLabel(order.status)}</strong>
-        <p className="text-xs text-rose-600 mt-1">Đơn hàng này không còn tiếp tục luồng xử lý thông thường.</p>
-      </div>
-    );
+    return <OrderClosureDetails order={order} />;
   }
 
   return (
@@ -257,11 +291,9 @@ export function OrderProgressTracker({ order }: { order: Order }) {
   );
 }
 
-export function OrderTimeline({ order }: { order: Order }) {
-  const formatTime = (value: string) =>
-    new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+export function OrderTimeline({ order, showActor = true }: { order: Order; showActor?: boolean }) {
   return (
-    <section className="order-timeline" aria-label="Diễn biến đơn hàng">
+    <section className="order-timeline" aria-label="Lịch sử cập nhật trạng thái">
       <details className="order-timeline-details">
         <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900">
           Xem lịch sử cập nhật trạng thái ({order.timeline?.length ?? 0} sự kiện)
@@ -270,7 +302,7 @@ export function OrderTimeline({ order }: { order: Order }) {
         <p>
           Tạo đơn:{" "}
           <time dateTime={order.created_at}>
-            {formatTime(order.created_at)}
+            {formatOrderTime(order.created_at)}
           </time>
         </p>
       )}
@@ -281,15 +313,15 @@ export function OrderTimeline({ order }: { order: Order }) {
               <strong>{orderStatusLabel(event.status)}</strong>
               <span>
                 <time dateTime={event.occurred_at}>
-                  {formatTime(event.occurred_at)}
-                </time>{" "}
-                ·{" "}
-                {event.actor_kind === "CUSTOMER"
+                  {formatOrderTime(event.occurred_at)}
+                </time>
+                {showActor && (" · " + (event.actor_kind === "CUSTOMER"
                   ? "Khách hàng"
                   : event.actor_kind === "SYSTEM"
                     ? "Hệ thống"
-                    : "Cửa hàng"}
+                    : "Cửa hàng"))}
               </span>
+              {event.reason && <p className="break-words">{closureReason(event.reason)}</p>}
             </li>
           ))}
         </ol>

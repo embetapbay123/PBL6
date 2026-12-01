@@ -1,4 +1,4 @@
-import { useConfirm } from "../../components/ConfirmDialog";
+import { useCurrentOrderImages } from "../../components/useCurrentOrderImages";
 import { ContactStoreButton } from "./ContactStoreButton";
 import { OwnDeliveryReturn } from "../returns/DeliveryReturnsPage";
 import { CustomerShippingPanel } from '../shipping/ShippingPanel';
@@ -22,14 +22,14 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { OrderReturnsPanel } from "../returns/OrderReturnsPanel";
-import { canStartOrderPayment } from "../../components/order-actions";
+import { canCancelOrder, canStartOrderPayment } from "../../components/order-actions";
 import {
   OrderStoreLabel,
   paymentMethodLabel,
   paymentStatusLabel,
   refundStatusLabel,
 } from "../../components/OrderListTools";
-import { RotateCw, MapPin, Truck, Store, ArrowLeft } from "lucide-react";
+import { ChevronLeft, MapPin, Truck, Store } from "lucide-react";
 export function OrderDetailPage() {
   const { id } = useParams<{ id: string }>(),
     { session } = useAuth();
@@ -38,7 +38,6 @@ export function OrderDetailPage() {
   );
 }
 function Detail({ id }: { id?: string }) {
-  const { confirm, dialog } = useConfirm();
   const location = useLocation(),
     navigate = useNavigate(),
     cache = useQueryClient(),
@@ -57,11 +56,13 @@ function Detail({ id }: { id?: string }) {
     [reason, setReason] = useState(""),
     [notice, setNotice] = useState(""),
     [reload, setReload] = useState(0);
+  const images = useCurrentOrderImages(data?.items ?? []);
 
   // States for Cancel Modal & Repurchase & In-page Review
   const [repurchasing, setRepurchasing] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
-  const [cancelReasonPreset, setCancelReasonPreset] = useState("Muốn thay đổi địa chỉ nhận hàng");
+  const [cancelReasonPreset, setCancelReasonPreset] = useState("");
+  const cancelReason = cancelReasonPreset === "Khác" ? reason.trim() : cancelReasonPreset;
   const [reviewingItem, setReviewingItem] = useState<NonNullable<OperationOutputs["getOwnOrder"]["items"]>[number] | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewBody, setReviewBody] = useState("");
@@ -151,7 +152,7 @@ function Detail({ id }: { id?: string }) {
   };
 
   async function performCancel(reasonText: string) {
-    if (!id || !data || flight.current || stale) return;
+    if (!id || !data || !reasonText || flight.current || stale) return;
     flight.current = true;
     setBusy(true);
     setError(undefined);
@@ -161,13 +162,12 @@ function Detail({ id }: { id?: string }) {
         path: { id },
         body: {
           expected_version: data.version,
-          ...(reasonText.trim() ? { reason: reasonText.trim() } : {}),
+          reason: reasonText,
         },
       });
       if (alive.current) {
         setData(value);
         setShowCancelModal(false);
-        setNotice("Đã hủy đơn hàng thành công. Khoản hoàn (nếu có) được xử lý riêng.");
       }
     } catch (e) {
       if (alive.current) {
@@ -186,10 +186,7 @@ function Detail({ id }: { id?: string }) {
 
   async function cancel(event: FormEvent) {
     event.preventDefault();
-    const finalReason = cancelReasonPreset === "Khác"
-      ? reason.trim()
-      : (reason.trim() ? `${cancelReasonPreset}: ${reason.trim()}` : cancelReasonPreset);
-    await performCancel(finalReason);
+    await performCancel(cancelReason);
   }
 
   const submitItemReview = async (e: FormEvent) => {
@@ -217,19 +214,15 @@ function Detail({ id }: { id?: string }) {
     }
   };
   const money = (v: number) => v.toLocaleString("vi-VN") + " ₫";
-  const canCancel =
-    data &&
-    ["AWAITING_PAYMENT", "PENDING", "CONFIRMED"].includes(data.status) &&
-    data.payment_status !== "UNKNOWN";
+  const canCancel = !!data && canCancelOrder(data);
+  const cancelModalOpen = showCancelModal && canCancel;
   return (
     <section className="boot-card order-detail-page">
-      {dialog}
 
       {/* Shopee-style Top Bar */}
       <div className="order-detail-topbar">
-        <Link to={returnTo} className="order-detail-back-link">
-          <ArrowLeft size={16} />
-          <span>TRỞ LẠI</span>
+        <Link to={returnTo} className="order-detail-back-link" aria-label="Quay lại đơn hàng">
+          <ChevronLeft size={22} aria-hidden="true" />
         </Link>
         <div className="order-detail-topbar-meta">
           <span className="order-detail-id-label">
@@ -243,20 +236,10 @@ function Detail({ id }: { id?: string }) {
               </span>
             </>
           )}
-          <button
-            type="button"
-            className="order-detail-refresh-btn"
-            title="Làm mới trạng thái đơn"
-            disabled={loading || busy}
-            onClick={() => setReload((n) => n + 1)}
-          >
-            <RotateCw size={13} className={loading ? "animate-spin" : ""} />
-            <span>Làm mới</span>
-          </button>
         </div>
       </div>
 
-      {error != null && (
+      {error != null && !cancelModalOpen && (
         <ErrorView error={error} onRetry={() => setReload((n) => n + 1)} />
       )}
 
@@ -268,15 +251,16 @@ function Detail({ id }: { id?: string }) {
             {/* Step Progress Tracker */}
             <OrderProgressTracker order={data} />
 
-            {/* Warnings or Next Step hints */}
-            <OrderNextStep order={data} />
+            {(data.payment_status === "UNKNOWN" || ["RECOVERING", "PREPARING"].includes(data.status)) && (
+              <OrderNextStep order={data} />
+            )}
 
             {/* Logistics & Address Info Card (2 columns on desktop) */}
             <div className="order-detail-info-grid">
               <div className="order-detail-info-card">
                 <div className="order-detail-card-header">
                   <MapPin size={16} className="text-[#ee4d2d]" />
-                  <h3>Địa Chỉ Nhận Hàng</h3>
+                  <h3>Thông tin giao hàng</h3>
                 </div>
                 <div className="order-detail-address-body">
                   <OrderDeliveryAddress order={data} />
@@ -286,7 +270,7 @@ function Detail({ id }: { id?: string }) {
               <div className="order-detail-info-card">
                 <div className="order-detail-card-header">
                   <Truck size={16} className="text-[#0284c7]" />
-                  <h3>Thông Tin Vận Chuyển</h3>
+                  <h3>Thông tin vận chuyển</h3>
                 </div>
                 <div className="order-detail-shipping-body">
                   {['GHN','PLATFORM'].includes(data.shipping_mode ?? '') ? (
@@ -296,7 +280,7 @@ function Detail({ id }: { id?: string }) {
                       Đơn hàng được vận chuyển theo hình thức tiêu chuẩn của người bán.
                     </p>
                   )}
-                  <OrderTimeline order={data} />
+                  <OrderTimeline order={data} showActor={false} />
                 </div>
               </div>
             </div>
@@ -317,12 +301,12 @@ function Detail({ id }: { id?: string }) {
                 </div>
               </div>
 
-              <div className="order-detail-items-list">
+              <div className="order-detail-items-list" id="order-items">
                 {data.items?.length ? (
                   data.items.map((item, i) => (
                     <article key={typeof item.id === "string" ? item.id : i} className="order-detail-item-row">
                       <div className="order-detail-item-identity-wrap">
-                        <OrderItemIdentity item={item} />
+                        <OrderItemIdentity item={item} currentImage={images.get(String(item.variant_id ?? item.product_id))} />
                       </div>
                       <div className="order-detail-item-action-wrap">
                         {typeof item.product_id === "string" && (
@@ -421,7 +405,8 @@ function Detail({ id }: { id?: string }) {
                     type="button"
                     className="ui-button ui-button-secondary text-rose-600 border-rose-300 hover:bg-rose-50"
                     disabled={busy || stale}
-                    onClick={() => setShowCancelModal(true)}
+                    id="cancel"
+                    onClick={() => { setError(undefined); setShowCancelModal(true); }}
                   >
                     Hủy đơn hàng
                   </button>
@@ -453,25 +438,27 @@ function Detail({ id }: { id?: string }) {
             </div>
 
             <OwnDeliveryReturn order={data} />
-            {stale && (
-              <p className="text-xs text-amber-700 bg-amber-50 p-3 rounded-lg border border-amber-200 mt-3">
-                Đơn đã thay đổi hoặc cần đối soát. Bấm Làm mới để kiểm tra trước khi thực hiện tiếp.
-              </p>
+            {stale && !cancelModalOpen && !error && (
+              <div className="text-xs text-amber-700 bg-amber-50 p-3 rounded-lg border border-amber-200 mt-3" role="alert">
+                <p>Đơn vừa thay đổi. Hãy tải lại trước khi tiếp tục.</p>
+                <button type="button" onClick={() => setReload(value => value + 1)}>Làm mới</button>
+              </div>
             )}
             {notice && <p role="status" className="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-lg border border-emerald-200 mt-3">{notice}</p>}
             {data && <OrderReturnsPanel order={data} />}
 
             {/* Cancel Order Modal */}
-            {showCancelModal && (
-              <Modal label="Hủy đơn hàng" onClose={() => setShowCancelModal(false)}>
+            {cancelModalOpen && (
+              <Modal label="Hủy đơn hàng" busy={busy} onClose={() => setShowCancelModal(false)}>
                 <header className="modal-section-header">
                   <h2>Hủy đơn hàng #{data.id.slice(-8).toUpperCase()}</h2>
                 </header>
                 <form onSubmit={cancel} className="space-y-4 my-2">
-                  <p className="text-xs text-slate-600">
-                    Vui lòng chọn lý do hủy để cửa hàng và sàn nâng cao chất lượng phục vụ:
-                  </p>
-                  <div className="space-y-2">
+                  <p className="text-xs text-slate-600">Shop sẽ thấy lý do bạn chọn.</p>
+                  {error != null && <ErrorView error={error} />}
+                  {stale && <button type="button" className="ui-button ui-button-secondary" onClick={() => setReload((n) => n + 1)}>Làm mới</button>}
+                  <fieldset className="order-cancel-reasons" disabled={busy || stale}>
+                    <legend className="text-sm font-medium mb-2">Lý do hủy</legend>
                     {[
                       "Muốn thay đổi địa chỉ nhận hàng",
                       "Muốn thay đổi sản phẩm / phân loại",
@@ -490,11 +477,12 @@ function Detail({ id }: { id?: string }) {
                         <span>{reasonOpt}</span>
                       </label>
                     ))}
-                  </div>
+                  </fieldset>
                   {cancelReasonPreset === "Khác" && (
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Chi tiết lý do</label>
+                      <label htmlFor="customer-cancel-details" className="block text-xs font-medium text-slate-700 mb-1">Chi tiết lý do</label>
                       <input
+                        id="customer-cancel-details"
                         className="w-full text-xs p-2 border border-slate-300 rounded"
                         placeholder="Nhập lý do cụ thể..."
                         maxLength={200}
@@ -517,7 +505,7 @@ function Detail({ id }: { id?: string }) {
                     <button
                       type="submit"
                       className="ui-button ui-button-primary bg-rose-600 hover:bg-rose-700 text-xs text-white"
-                      disabled={busy || stale}
+                      disabled={busy || stale || !cancelReason}
                     >
                       {busy ? "Đang hủy..." : "Xác nhận hủy đơn"}
                     </button>

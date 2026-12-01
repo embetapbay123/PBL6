@@ -57,15 +57,15 @@ async function setup(page:Page,{seller=false,sellerDetail=false,initial=request,
 test('Customer confirms receipt through the API using the current version',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   const writes=await setup(page,{initial:{...request,status:'EXCHANGE_SENT',version:3}});
-  const table=page.getByRole('table',{name:'Danh sách yêu cầu đổi trả'});
-  await expect(table.getByRole('row').filter({hasText:'Đã gửi hàng đổi'})).toHaveCount(1);
-  expect(await table.evaluate(node=>node.scrollWidth<=node.parentElement!.clientWidth)).toBe(true);
+  const card=page.locator('.order-history-card').filter({hasText:'Đã gửi hàng đổi'});
+  await expect(card).toHaveCount(1);
+  expect(await card.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBe(true);
   await expect(page.getByRole('button',{name:'Đã nhận hàng'})).toHaveCount(0);
-  await table.getByRole('link',{name:/Xem chi tiết/}).click();
+  await card.getByRole('link',{name:/Xem chi tiết/}).click();
   await page.reload();
   await page.getByRole('button',{name:'Đã nhận hàng',exact:true}).click();await expect(page.getByText('Đã hoàn tất',{exact:true})).toBeVisible();expect(writes).toEqual([{expected_version:3}]);
   await page.getByRole('link',{name:/Quay lại danh sách đổi trả/}).click();
-  await expect(table.getByText('Đã hoàn tất',{exact:true})).toBeVisible();
+  await expect(page.locator('.order-history-card').getByText('Đã hoàn tất',{exact:true})).toBeVisible();
 });
 
 test('Customer can confirm a GHN exchange only after delivery of its own parcel',async({page})=>{

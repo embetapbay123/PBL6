@@ -27,7 +27,7 @@ describe('checkout source boundary',()=>{
  test('direct quote takes only the requested quantity without reading or changing a cart',async()=>{
   const h=harness(),quote=await h.service.quoteCheckout(direct,{user_id:user,access_token:'fixture-unit-token'},'test');
   expect(h.reads).not.toHaveBeenCalled();expect(quote.payable_total_vnd).toBe(220000);
-  expect(quote.stores[0].items[0]).toMatchObject({product_id:product,variant_id:variant,quantity:2,variant_title:'Đỏ / M',variant_values:{color:'Đỏ',size:'M'},sku:'009264',line_total_vnd:200000});
+  expect(quote.stores[0].items[0]).toMatchObject({product_id:product,variant_id:variant,quantity:2,variant_title:'Phân loại tiêu chuẩn',variant_values:{color:'Đỏ',size:'M'},sku:'009264',line_total_vnd:200000});
   expect(h.records.get(quote.quote_id)).toMatchObject({user_id:user,snapshot_version:2});
  });
  test('a stopped or foreign variant cannot be bought through the direct path',async()=>{

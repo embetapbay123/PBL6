@@ -1,24 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, X, Truck, Store, ArrowRight } from "lucide-react";
+import { Search, X, Store } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { Empty, ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import {
-  OrderStatusTabs,
+  paymentStatusLabel,
   OrderListIdentity,
   OrderStoreLabel,
   useOrderListFilters,
   refundStatusLabel,
-  paymentMethodLabel,
-  paymentStatusLabel,
 } from "../../components/OrderListTools";
 import {
-  orderStatusLabel,
+  orderClosureReason,
+  orderStatusWithCancellation,
   OrderNextStep,
 } from "../../components/OrderPresentation";
-import { canStartOrderPayment } from "../../components/order-actions";
-import { CustomerSubNav } from "./CustomerSubNav";
+import { canCancelOrder, canRequestOrderReturn, canStartOrderPayment } from "../../components/order-actions";
+import { CustomerOrderCard } from "./CustomerOrderCard";
 import { useProductBatch } from "./useProductBatch";
 import { ContactStoreButton } from "./ContactStoreButton";
 
@@ -103,17 +102,7 @@ export function OrderHistoryPage() {
   }
 
   return (
-    <section className="boot-card order-history-page">
-      <CustomerSubNav />
-      <div className="seller-products-toolbar">
-        <h1>Lịch sử đơn hàng</h1>
-        <Link className="ui-button ui-button-secondary" to="/">
-          Tiếp tục mua sắm
-        </Link>
-      </div>
-
-      <OrderStatusTabs filters={filters} returns />
-
+    <>
       {/* Shopee-style Inline Search Bar */}
       <form
         className="order-inline-search-bar"
@@ -188,14 +177,14 @@ export function OrderHistoryPage() {
               const quantities = (order.items ?? []).map(item => item.quantity);
               const totalQuantity = quantities.length && quantities.every(quantity => typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity > 0)
                 ? quantities.reduce<number>((total, quantity) => total + (quantity as number), 0) : undefined;
-              const isDelivered = order.status === "COMPLETED" || Boolean(order.shipping_delivered_at);
-              const isShipping = order.status === "SHIPPED" && !order.shipping_delivered_at;
-
               return (
-                <article className="boot-card order-history-card" key={order.id}>
-                  {/* Shopee-style Card Header */}
-                  <div className="order-history-header">
-                    <div className="order-header-store-section">
+                <CustomerOrderCard
+                  key={order.id}
+                  status={orderStatusWithCancellation(order).toUpperCase()}
+                  statusCode={order.status}
+                  amount={order.amounts.payable_vnd}
+                  amountLabel={totalQuantity === undefined ? "Tổng thanh toán" : `Tổng thanh toán (${totalQuantity} sản phẩm)`}
+                  heading={<>
                       <OrderStoreLabel id={order.store_id} compact />
                       <ContactStoreButton storeId={order.store_id} orderId={order.id} compact />
                       <Link
@@ -205,81 +194,24 @@ export function OrderHistoryPage() {
                         <Store size={13} />
                         <span>Xem Shop</span>
                       </Link>
-                      <span className="text-slate-300">·</span>
-                      <Link
-                        state={state}
-                        to={"/customer/orders/" + order.id}
-                        className="text-xs text-slate-500 hover:text-indigo-600 font-mono font-medium"
-                      >
-                        Đơn #{order.id.slice(-8).toUpperCase()}
-                      </Link>
-                    </div>
-
-                    <div className="order-header-status-section">
-                      {isDelivered ? (
-                        <span className="order-delivery-milestone is-delivered">
-                          <Truck size={14} /> Giao hàng thành công ⓘ
-                          <span className="text-slate-300 ml-1.5 mr-0.5">·</span>
-                        </span>
-                      ) : isShipping ? (
-                        <span className="order-delivery-milestone is-shipping">
-                          <Truck size={14} /> ĐVVC lấy hàng thành công ⓘ
-                          <span className="text-slate-300 ml-1.5 mr-0.5">·</span>
-                        </span>
-                      ) : null}
-                      <span
-                        className={`order-status-tag status-${order.status.toLowerCase()}`}
-                      >
-                        {orderStatusLabel(order.status).toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Product Rows with Price */}
-                  <OrderListIdentity order={order} compact currentImages={images} showPrice />
-
-                  {["UNKNOWN", "RECOVERING", "PREPARING"].includes(
-                    order.payment_status ?? "",
-                  ) || ["RECOVERING", "PREPARING"].includes(order.status) ? (
-                    <OrderNextStep order={order} />
-                  ) : null}
-
-                  {/* Total Payment Row (Shopee Typography) */}
-                  <div className="order-history-total-row">
-                    <span className="order-total-label">Tổng thanh toán{totalQuantity === undefined ? '' : ` (${totalQuantity} sản phẩm)`}:</span>
-                    <span className="order-total-price-highlight">
-                      {order.amounts.payable_vnd.toLocaleString("vi-VN")}
-                      <span className="order-currency">₫</span>
-                    </span>
-                  </div>
-
-                  {/* Card Footer with Microcopy and Dynamic Action Buttons */}
-                  <div className="order-history-footer">
-                    <div className="order-footer-microcopy">
+                  </>}
+                  note={<>
                       {order.status === "SHIPPED" ? (
                         <p className="order-microcopy-hint">
-                          Vui lòng chỉ nhấn &quot;Đã nhận được hàng&quot; khi đơn hàng đã được giao đến bạn và sản phẩm nhận được không có vấn đề nào.
+                          Chỉ xác nhận sau khi đã nhận đủ hàng.
                         </p>
                       ) : order.status === "CANCELLED" ? (
-                        <p className="order-microcopy-hint">
-                          Đã hủy đơn hàng. {order.refund_status && `· Lệnh hoàn tiền: ${refundStatusLabel(order.refund_status)}`}
-                        </p>
+                        <>
+                          <p className="order-microcopy-hint break-words">Lý do: {orderClosureReason(order)}</p>
+                          {order.refund_status && <p className="order-microcopy-refund">Hoàn tiền: {refundStatusLabel(order.refund_status)}</p>}
+                        </>
                       ) : order.refund_status ? (
                         <p className="order-microcopy-refund">
                           Lệnh hoàn tiền: {refundStatusLabel(order.refund_status)}
                         </p>
-                      ) : (
-                        <p className="order-microcopy-payment">
-                          {paymentMethodLabel(order.payment_method)} ·{" "}
-                          {paymentStatusLabel(
-                            order.payment_status,
-                            order.amounts.payable_vnd,
-                          )}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="order-footer-actions">
+                      ) : null}
+                  </>}
+                  actions={<>
                       {order.status === "SHIPPED" && (
                         <>
                           <Link
@@ -289,13 +221,11 @@ export function OrderHistoryPage() {
                           >
                             Đã nhận hàng
                           </Link>
-                          <Link
-                            state={state}
-                            to={`/customer/orders/${order.id}#returns`}
-                            className="ui-button ui-button-secondary"
-                          >
-                            Yêu cầu trả hàng/hoàn tiền
-                          </Link>
+                          {canRequestOrderReturn(order) && (
+                            <Link state={state} to={`/customer/orders/${order.id}#returns`} className="ui-button ui-button-secondary">
+                              Yêu cầu đổi trả
+                            </Link>
+                          )}
                         </>
                       )}
 
@@ -341,7 +271,7 @@ export function OrderHistoryPage() {
                             to={`/customer/orders/${order.id}`}
                             className="ui-button ui-button-secondary"
                           >
-                            {order.refund_status ? "Xem thông tin hoàn tiền" : "Xem chi tiết hủy đơn"}
+                            Xem chi tiết hủy đơn
                           </Link>
                         </>
                       )}
@@ -355,17 +285,10 @@ export function OrderHistoryPage() {
                           >
                             Thanh toán ngay →
                           </Link>
-                          <Link
-                            state={state}
-                            to={`/customer/orders/${order.id}#cancel`}
-                            className="ui-button ui-button-secondary"
-                          >
-                            Hủy đơn
-                          </Link>
                         </>
                       )}
 
-                      {["PENDING", "CONFIRMED", "PROCESSING"].includes(order.status) && (
+                      {canCancelOrder(order) && (
                         <Link
                           state={state}
                           to={`/customer/orders/${order.id}#cancel`}
@@ -375,16 +298,23 @@ export function OrderHistoryPage() {
                         </Link>
                       )}
 
-                      <Link
+                      {order.status !== "CANCELLED" && <Link
                         className="ui-button ui-button-secondary"
                         state={state}
                         to={"/customer/orders/" + order.id}
                       >
                         Xem chi tiết
-                      </Link>
-                    </div>
-                  </div>
-                </article>
+                      </Link>}
+                  </>}
+                >
+                  <OrderListIdentity order={order} compact currentImages={images} showPrice showCreated={false} />
+
+                  {["UNKNOWN", "RECOVERING", "PREPARING"].includes(
+                    order.payment_status ?? "",
+                  ) || ["RECOVERING", "PREPARING"].includes(order.status) ? (
+                    <OrderNextStep order={order} />
+                  ) : null}
+                </CustomerOrderCard>
               );
             })}
             <Pagination
@@ -396,7 +326,7 @@ export function OrderHistoryPage() {
           </>
         )
       )}
-    </section>
+    </>
   );
 }
 export default OrderHistoryPage;

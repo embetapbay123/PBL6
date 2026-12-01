@@ -1,0 +1,861 @@
+{
+  "dataset": "marketplace-assortment-2026-v1",
+  "products": [
+    {
+      "key": "AN-02",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Áo & áo khoác",
+      "title": "Áo khoác denim cổ bẻ",
+      "price_vnd": 649000,
+      "color": "Xanh denim",
+      "photo": "man-unbuttoning-jean-jacket",
+      "material": "100% cotton denim, 340 g/m²",
+      "fit": "Phom suông, có túi ngực và hàng nút kim loại.",
+      "labels": "ngang ngực / Dài áo / Ngang vai",
+      "measurements_cm": {
+        "S": [
+          52,
+          62,
+          45
+        ],
+        "M": [
+          54,
+          64,
+          46
+        ],
+        "L": [
+          56,
+          66,
+          47
+        ],
+        "XL": [
+          58,
+          68,
+          48
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Phom suông, có túi ngực và hàng nút kim loại. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt riêng ở 30 °C và lộn trái trước khi phơi.",
+      "review": "Denim đứng phom, tay áo vừa khi mặc ngoài áo thun."
+    },
+    {
+      "key": "AN-03",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Áo & áo khoác",
+      "title": "Áo sơ mi caro đỏ đen",
+      "price_vnd": 329000,
+      "color": "Đỏ đen",
+      "photo": "red-plaid-shirt",
+      "material": "100% cotton flannel chải nhẹ, 180 g/m²",
+      "fit": "Cổ bẻ, hàng nút trước và tay dài có măng sét.",
+      "labels": "ngang ngực / Dài áo / Ngang vai",
+      "measurements_cm": {
+        "S": [
+          50,
+          68,
+          43
+        ],
+        "M": [
+          52,
+          70,
+          44
+        ],
+        "L": [
+          54,
+          72,
+          45
+        ],
+        "XL": [
+          56,
+          74,
+          46
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Cổ bẻ, hàng nút trước và tay dài có măng sét. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt với màu tương tự và phơi trong bóng râm.",
+      "review": "Vải mặt trong mềm. Tay áo hơi dài với mình nhưng xắn lên khá gọn."
+    },
+    {
+      "key": "AN-04",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Áo & áo khoác",
+      "title": "Áo thun dài tay đen cổ tròn",
+      "price_vnd": 229000,
+      "color": "Đen",
+      "photo": "long-sleeved-back-shirt",
+      "material": "95% cotton, 5% elastane, 190 g/m²",
+      "fit": "Phom vừa, cổ bo tròn, thân áo trơn.",
+      "labels": "ngang ngực / Dài áo / Ngang vai",
+      "measurements_cm": {
+        "S": [
+          46,
+          62,
+          41
+        ],
+        "M": [
+          48,
+          64,
+          42
+        ],
+        "L": [
+          50,
+          66,
+          43
+        ],
+        "XL": [
+          52,
+          68,
+          44
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Phom vừa, cổ bo tròn, thân áo trơn. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ ở 30 °C. Tránh sấy nóng.",
+      "review": "Áo co giãn nhẹ, mặc trong áo khoác không bị cộm."
+    },
+    {
+      "key": "AN-05",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Áo & áo khoác",
+      "title": "Áo khoác gió navy khóa kéo",
+      "price_vnd": 559000,
+      "color": "Xanh navy",
+      "photo": "navy-blue-zip-up-jacket",
+      "material": "Vỏ nylon dệt ripstop, lót lưới polyester",
+      "fit": "Phom rộng nhẹ, có khóa kéo trước và hai túi bên.",
+      "labels": "ngang ngực / Dài áo / Ngang vai",
+      "measurements_cm": {
+        "S": [
+          53,
+          65,
+          45
+        ],
+        "M": [
+          55,
+          67,
+          46
+        ],
+        "L": [
+          57,
+          69,
+          47
+        ],
+        "XL": [
+          59,
+          71,
+          48
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Phom rộng nhẹ, có khóa kéo trước và hai túi bên. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Kéo khóa trước khi giặt nhẹ. Phơi tự nhiên.",
+      "review": "Áo nhẹ và xếp gọn, phần khóa kéo thao tác dễ."
+    },
+    {
+      "key": "AN-06",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Áo & áo khoác",
+      "title": "Áo măng tô be dáng dài",
+      "price_vnd": 1190000,
+      "color": "Be",
+      "photo": "man-poses-in-light-colored-overcoat",
+      "material": "55% polyester, 35% wool, 10% sợi khác, lót polyester",
+      "fit": "Thân dáng dài, cổ ve, phom rộng để mặc ngoài áo len.",
+      "labels": "ngang ngực / Dài áo / Ngang vai",
+      "measurements_cm": {
+        "S": [
+          53,
+          98,
+          43
+        ],
+        "M": [
+          55,
+          100,
+          44
+        ],
+        "L": [
+          57,
+          102,
+          45
+        ],
+        "XL": [
+          59,
+          104,
+          46
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Thân dáng dài, cổ ve, phom rộng để mặc ngoài áo len. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt khô và treo trên móc vai rộng.",
+      "review": "Thân áo dài qua gối với mình. Mặc ngoài áo len vẫn cử động thoải mái."
+    },
+    {
+      "key": "AN-07",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Quần",
+      "title": "Quần short đi biển xanh ngọc",
+      "price_vnd": 249000,
+      "color": "Xanh ngọc",
+      "photo": "swim-shorts",
+      "material": "100% polyester dệt nhẹ, lưng thun",
+      "fit": "Quần ống thẳng lửng, lưng có dây rút.",
+      "labels": "ngang eo khi chưa kéo giãn / Dài quần / Ngang mông",
+      "measurements_cm": {
+        "S": [
+          34,
+          39,
+          49
+        ],
+        "M": [
+          36,
+          41,
+          51
+        ],
+        "L": [
+          38,
+          43,
+          53
+        ],
+        "XL": [
+          40,
+          45,
+          55
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L",
+        "XL"
+      ],
+      "description": "Quần ống thẳng lửng, lưng có dây rút. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Xả bằng nước sạch sau khi đi biển rồi phơi tự nhiên.",
+      "review": "Lưng có dây rút dễ chỉnh. Chiều dài trên gối như mình cần."
+    },
+    {
+      "key": "AN-01",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Quần",
+      "title": "Quần jeans trẻ em xanh denim",
+      "price_vnd": 289000,
+      "color": "Xanh denim",
+      "photo": "childrens-fashion-jeans",
+      "material": "98% cotton, 2% elastane, denim co giãn nhẹ",
+      "fit": "Ống thẳng, 5 túi và gấu may liền.",
+      "labels": "ngang eo / Dài quần / Ngang mông",
+      "measurements_cm": {
+        "100": [
+          25,
+          58,
+          32
+        ],
+        "110": [
+          26,
+          64,
+          34
+        ],
+        "120": [
+          27,
+          70,
+          36
+        ]
+      },
+      "sizes": [
+        "100",
+        "110",
+        "120"
+      ],
+      "description": "Ống thẳng, 5 túi và gấu may liền. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Lộn trái và giặt riêng lần đầu ở 30 °C.",
+      "review": "Bảng dài quần giúp chọn đúng cỡ cho bé. Vải có độ giãn nhẹ."
+    },
+    {
+      "key": "JEAN",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Quần",
+      "title": "Quần jeans nam xanh bạc dáng thẳng",
+      "price_vnd": 499000,
+      "color": "Xanh denim bạc",
+      "photo": "mens-fashion-stonewash-jeans-and-boots",
+      "material": "98% cotton, 2% elastane, denim 380 g/m²",
+      "fit": "Cạp vừa, ống thẳng, khóa kéo và 5 túi.",
+      "labels": "ngang eo / Dài quần / Ngang mông",
+      "measurements_cm": {
+        "28": [
+          36,
+          99,
+          47
+        ],
+        "30": [
+          38,
+          101,
+          49
+        ],
+        "32": [
+          41,
+          103,
+          51
+        ],
+        "34": [
+          43,
+          105,
+          53
+        ]
+      },
+      "sizes": [
+        "28",
+        "30",
+        "32",
+        "34"
+      ],
+      "description": "Cạp vừa, ống thẳng, khóa kéo và 5 túi. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt riêng lần đầu, lộn trái và phơi trong bóng râm.",
+      "review": "Ống đứng, mang sneaker vẫn gọn. Dài quần cần lên gấu nếu thấp."
+    },
+    {
+      "key": "NEP-01",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Váy & đầm",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "price_vnd": 799000,
+      "color": "Đen ánh kim",
+      "photo": "shiny-black-cocktail-dress",
+      "material": "Polyester dệt ánh kim, lót polyester mềm",
+      "fit": "Đầm ngắn dáng thẳng, bề mặt ánh kim và có lót thân.",
+      "labels": "ngang ngực / Ngang eo / Dài đầm",
+      "measurements_cm": {
+        "S": [
+          41,
+          34,
+          86
+        ],
+        "M": [
+          43,
+          36,
+          88
+        ],
+        "L": [
+          45,
+          38,
+          90
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L"
+      ],
+      "description": "Đầm ngắn dáng thẳng, bề mặt ánh kim và có lót thân. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ bằng tay trong nước mát, không vắt xoắn.",
+      "review": "Lớp lót mềm, phần vải ánh kim lên dưới đèn rõ hơn ảnh."
+    },
+    {
+      "key": "NEP-02",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Váy & đầm",
+      "title": "Đầm chấm bi dáng xòe",
+      "price_vnd": 459000,
+      "color": "Chấm bi",
+      "photo": "polka-dot-summer-dress",
+      "material": "100% viscose dệt thoi",
+      "fit": "Thân trên ôm nhẹ, chân váy xòe và họa tiết chấm bi.",
+      "labels": "ngang ngực / Ngang eo / Dài đầm",
+      "measurements_cm": {
+        "S": [
+          42,
+          33,
+          90
+        ],
+        "M": [
+          44,
+          35,
+          93
+        ],
+        "L": [
+          46,
+          37,
+          96
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L"
+      ],
+      "description": "Thân trên ôm nhẹ, chân váy xòe và họa tiết chấm bi. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt tay nhẹ và phơi treo. Ủi mặt trái ở nhiệt độ thấp.",
+      "review": "Váy xòe nhẹ, lên dáng thoải mái khi ngồi."
+    },
+    {
+      "key": "NEP-05",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Váy & đầm",
+      "title": "Đầm xanh trễ vai",
+      "price_vnd": 599000,
+      "color": "Xanh lá",
+      "photo": "off-shoulder-green-dress",
+      "material": "95% polyester, 5% elastane",
+      "fit": "Dáng trễ vai, thân ôm nhẹ và dài trên gối.",
+      "labels": "ngang ngực / Ngang eo / Dài đầm",
+      "measurements_cm": {
+        "S": [
+          40,
+          33,
+          80
+        ],
+        "M": [
+          42,
+          35,
+          82
+        ],
+        "L": [
+          44,
+          37,
+          84
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L"
+      ],
+      "description": "Dáng trễ vai, thân ôm nhẹ và dài trên gối. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ trong túi giặt, tránh sấy nóng.",
+      "review": "Vải có độ giãn vừa. Mình chọn theo vòng eo và thấy dễ mặc."
+    },
+    {
+      "key": "NEP-08",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Váy & đầm",
+      "title": "Váy boho dáng thoải mái",
+      "price_vnd": 529000,
+      "color": "Họa tiết boho",
+      "photo": "womens-boho-dress",
+      "material": "100% viscose, có lót thân dưới",
+      "fit": "Váy dáng rộng, họa tiết boho và đường may rủ nhẹ.",
+      "labels": "ngang ngực / Ngang eo / Dài váy",
+      "measurements_cm": {
+        "S": [
+          46,
+          45,
+          97
+        ],
+        "M": [
+          48,
+          47,
+          99
+        ],
+        "L": [
+          50,
+          49,
+          101
+        ]
+      },
+      "sizes": [
+        "S",
+        "M",
+        "L"
+      ],
+      "description": "Váy dáng rộng, họa tiết boho và đường may rủ nhẹ. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ bằng tay và treo khi còn ẩm để giảm nhăn.",
+      "review": "Dáng rộng dễ mặc. Vải nhẹ, có lót phần thân dưới."
+    },
+    {
+      "key": "AN-09",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Giày dép",
+      "title": "Giày thể thao đen viền trắng",
+      "price_vnd": 599000,
+      "color": "Đen trắng",
+      "photo": "pair-of-black-and-white-sneakers",
+      "material": "Thân lưới polyester và da tổng hợp, đế cao su",
+      "fit": "Giày buộc dây, cổ thấp và đệm cổ chân.",
+      "labels": "Dài bàn chân tham khảo",
+      "measurements_cm": {
+        "38": [
+          24
+        ],
+        "39": [
+          24.5
+        ],
+        "40": [
+          25
+        ],
+        "41": [
+          25.5
+        ],
+        "42": [
+          26
+        ],
+        "43": [
+          26.5
+        ]
+      },
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43"
+      ],
+      "description": "Giày buộc dây, cổ thấp và đệm cổ chân. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Tháo dây và lau bằng bàn chải mềm. Phơi nơi thoáng.",
+      "review": "Đế bám khá tốt khi đi bộ. Phần mũi cần thêm thời gian để mềm."
+    },
+    {
+      "key": "AN-11",
+      "store": "A",
+      "category": "Thời trang",
+      "type": "Giày dép",
+      "title": "Giày trekking cổ cao nâu",
+      "price_vnd": 1290000,
+      "color": "Nâu",
+      "photo": "rugged-hiking-boots-stood-on-rocks",
+      "material": "Thân vải nylon phối da tổng hợp, đế cao su gai",
+      "fit": "Giày cổ cao, gót bọc đệm và đế có rãnh sâu.",
+      "labels": "Dài bàn chân tham khảo",
+      "measurements_cm": {
+        "38": [
+          24
+        ],
+        "39": [
+          24.5
+        ],
+        "40": [
+          25
+        ],
+        "41": [
+          25.5
+        ],
+        "42": [
+          26
+        ],
+        "43": [
+          26.5
+        ]
+      },
+      "sizes": [
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+        "43"
+      ],
+      "description": "Giày cổ cao, gót bọc đệm và đế có rãnh sâu. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Chải sạch đất khô và tháo lót giày để hong.",
+      "review": "Cổ chân ôm chắc. Đế hơi cứng trong vài lần mang đầu."
+    },
+    {
+      "key": "AN-08",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Phụ kiện thời trang",
+      "title": "Mũ lưỡi trai vàng mustard",
+      "price_vnd": 189000,
+      "color": "Vàng mustard",
+      "photo": "tan-colored-hat-on-monochrome-background",
+      "material": "100% cotton twill, khóa chỉnh kim loại",
+      "dimensions": "Vành dài 7 cm. Vòng đầu chỉnh được từ 54 đến 60 cm.",
+      "description": "Mũ 6 múi, vành cong, lỗ thoáng thêu và khóa chỉnh sau. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt tay, ép ráo bằng khăn rồi để khô tự nhiên.",
+      "review": "Màu vàng ấm, phần khóa sau chỉnh vừa khá dễ."
+    },
+    {
+      "key": "NEP-07",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Phụ kiện thời trang",
+      "title": "Khăn choàng phối xám cam đào",
+      "price_vnd": 189000,
+      "color": "Xám cam đào",
+      "photo": "grey-and-peach-scarf-product",
+      "material": "70% viscose, 30% polyester",
+      "dimensions": "Khăn dài 170 cm, rộng 45 cm, chưa tính tua.",
+      "description": "Khăn dệt mỏng, phối xám và cam đào, hai đầu có tua ngắn. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt tay bằng nước mát, phơi ngang.",
+      "review": "Khăn mềm và mỏng, hợp khoác nhẹ hơn là giữ ấm dày."
+    },
+    {
+      "key": "NHE-01",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Trang sức & phụ kiện",
+      "title": "Đồng hồ mặt tre dây da",
+      "price_vnd": 549000,
+      "color": "Gỗ da nâu",
+      "photo": "modern-bamboo-wristwatch",
+      "material": "Vỏ tre, kính khoáng, dây da bọc PU",
+      "dimensions": "Mặt 40 mm, dây rộng 20 mm, vòng tay 16–21 cm.",
+      "description": "Đồng hồ kim mặt tròn, cọc giờ tối giản, dây khóa cài. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn khô và tránh ngâm nước.",
+      "review": "Mặt nhẹ, dây vừa tay. Màu gỗ sáng hơn mình hình dung."
+    },
+    {
+      "key": "NHE-04",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Trang sức & phụ kiện",
+      "title": "Kính mát gọng kim loại bạc",
+      "price_vnd": 249000,
+      "color": "Bạc",
+      "photo": "pair-of-silver-framed-sunglasses-on-a-stone-surface",
+      "material": "Gọng thép không gỉ, tròng polycarbonate",
+      "dimensions": "Tròng rộng 52 mm, cầu 18 mm, càng dài 142 mm.",
+      "description": "Gọng mảnh tông bạc, đệm mũi rời, tròng màu khói. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa bụi bằng nước sạch rồi lau bằng khăn vi sợi.",
+      "review": "Gọng nhẹ, đệm mũi vừa. Nên xem chiều rộng trước khi chọn."
+    },
+    {
+      "key": "NHE-10",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Túi & ví",
+      "title": "Túi nâu phối chi tiết đen",
+      "price_vnd": 549000,
+      "color": "Nâu đen",
+      "photo": "brown-purse-with-black-detail",
+      "material": "Da PU vân nhẹ, lót polyester, khóa kim loại",
+      "dimensions": "28 × 10 × 19 cm, quai tháo rời dài 105 cm.",
+      "description": "Túi hai tông nâu đen, một ngăn chính và túi nhỏ bên trong. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn ẩm, để đứng khi cất.",
+      "review": "Đựng vừa ví, điện thoại và sổ nhỏ. Quai đeo có thể tháo."
+    },
+    {
+      "key": "NHE-11",
+      "store": "A",
+      "category": "Túi & phụ kiện",
+      "type": "Túi & ví",
+      "title": "Ví nhỏ hình quả chanh",
+      "price_vnd": 229000,
+      "color": "Vàng chanh",
+      "photo": "lemon-purse",
+      "material": "Da PU tạo vân, lót polyester",
+      "dimensions": "12 × 8 × 2 cm. Có một ngăn kéo khóa.",
+      "description": "Ví cầm tay hình lát chanh để tiền xu và thẻ nhỏ. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau nhẹ bằng khăn mềm, tránh nắng gắt.",
+      "review": "Ví nhỏ đúng kích thước, đựng chìa và tiền lẻ là vừa."
+    },
+    {
+      "key": "MX-07",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Đồ dùng nhà tắm",
+      "title": "Bình nhấn đựng xà phòng trắng",
+      "price_vnd": 129000,
+      "color": "Trắng",
+      "photo": "white-pump-bottle-sits-on-a-white-porcelain-sink",
+      "material": "Thân gốm phủ men, đầu bơm polypropylene",
+      "dimensions": "300 mL, đường kính 7,5 cm, cao 16 cm.",
+      "description": "Bình nhấn thân tròn, dùng với dung dịch rửa tay dạng lỏng. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Xả sạch đầu bơm trước khi thay dung dịch.",
+      "review": "Đặt vừa mép chậu rửa. Đầu nhấn dùng khá nhẹ tay."
+    },
+    {
+      "key": "MX-09",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Dụng cụ nhà bếp",
+      "title": "Dụng cụ cắt dưa hấu inox",
+      "price_vnd": 59000,
+      "color": "Inox",
+      "photo": "watermelon-scooper",
+      "material": "Lưỡi thép không gỉ, cán polypropylene",
+      "dimensions": "Dài 24 cm, bề rộng đầu cắt 4 cm.",
+      "description": "Đầu cắt cong giúp lấy miếng dưa ra khỏi vỏ. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa sạch ngay sau khi dùng, để ráo trước khi cất.",
+      "review": "Cán dễ cầm. Cần thao tác chậm nếu miếng dưa còn cứng."
+    },
+    {
+      "key": "MX-10",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Dụng cụ nhà bếp",
+      "title": "Bình pha cà phê French press",
+      "price_vnd": 289000,
+      "color": "Thủy tinh",
+      "photo": "mug-of-coffee-and-a-french-press-on-a-window-sill",
+      "material": "Bình thủy tinh borosilicate, lõi lọc inox",
+      "dimensions": "600 mL, thân cao 18 cm, gồm bình, nắp và lõi lọc.",
+      "description": "Bình pha kiểu ép tay có tay cầm và vạch chia trên thân. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Tráng bằng nước ấm, tháo lõi lọc để rửa sau mỗi lần pha.",
+      "review": "Pha được hai ly vừa. Lõi lọc tháo rửa tiện."
+    },
+    {
+      "key": "MX-11",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Dụng cụ nhà bếp",
+      "title": "Tô gỗ trộn rau",
+      "price_vnd": 219000,
+      "color": "Gỗ tự nhiên",
+      "photo": "knife-scraped-kale-into-wooden-bowl",
+      "material": "Gỗ keo phủ dầu hoàn thiện",
+      "dimensions": "Đường kính 26 cm, cao 9 cm, khoảng 2,1 L.",
+      "description": "Tô lòng tròn, miệng rộng để trộn salad hoặc bày trái cây. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa tay rồi lau khô. Không ngâm nước.",
+      "review": "Lòng tô rộng, trộn rau không bị văng. Màu vân gỗ đẹp."
+    },
+    {
+      "key": "GOC-02",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Trang trí & lưu trữ",
+      "title": "Bình thủy tinh cắm cành dáng cao",
+      "price_vnd": 249000,
+      "color": "Trung tính",
+      "photo": "flower-buds-on-a-branch-sit-in-a-jug-of-water",
+      "material": "Thủy tinh trong có gân dọc",
+      "dimensions": "Cao 25 cm, miệng 9 cm, đáy 11 cm.",
+      "description": "Bình dáng cao, cổ hẹp vừa để giữ cành dài. Gồm một bình. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa bằng bàn chải mềm, tráng sạch rồi úp ráo.",
+      "review": "Cổ bình giữ cành khá tốt, không cần cắm quá nhiều cành."
+    },
+    {
+      "key": "GOC-10",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Trang trí & lưu trữ",
+      "title": "Gối tựa vàng mustard",
+      "price_vnd": 169000,
+      "color": "Vàng mustard",
+      "photo": "yellow-pillow-bedside-table",
+      "material": "Vỏ cotton canvas, ruột sợi polyester",
+      "dimensions": "45 × 45 cm, gồm vỏ có khóa và ruột gối.",
+      "description": "Gối vuông vỏ dệt thô nhẹ, dùng cho ghế sofa hoặc đầu giường. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Tháo vỏ để giặt nhẹ. Hong ruột riêng ở nơi khô.",
+      "review": "Ruột đầy vừa phải, tựa lưng thoải mái. Vỏ có khóa dễ tháo."
+    },
+    {
+      "key": "GOC-12",
+      "store": "B",
+      "category": "Nhà cửa & đời sống",
+      "type": "Trang trí & lưu trữ",
+      "title": "Giỏ picnic đan có quai",
+      "price_vnd": 459000,
+      "color": "Mây tự nhiên",
+      "photo": "wicker-picnic-basket-with-stemless-wine-glasses",
+      "material": "Mây đan, quai và bản lề kim loại",
+      "dimensions": "38 × 26 × 23 cm, khoảng 15 L, tính cả nắp.",
+      "description": "Giỏ đan nắp đóng mở, quai xách phía trên. Gồm một giỏ. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Chải bụi bằng cọ mềm và giữ ở nơi thoáng.",
+      "review": "Giỏ đựng đủ bánh và đồ ăn nhẹ cho hai người."
+    },
+    {
+      "key": "MOC-01",
+      "store": "B",
+      "category": "Góc làm việc",
+      "type": "Thiết bị & phụ kiện",
+      "title": "Micro thu âm để bàn màu đen",
+      "price_vnd": 749000,
+      "color": "Đen",
+      "photo": "black-microphone-against-orange-photo",
+      "material": "Thân hợp kim nhôm, lưới thép và chân đế nhựa ABS",
+      "dimensions": "Cao 18 cm khi dựng, đế rộng 11 cm, cáp USB dài 1,5 m.",
+      "description": "Micro có chân đặt bàn và cổng USB, dùng cho góc gọi hoặc thu âm. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Rút cáp trước khi lau vỏ và giữ lưới thu khô.",
+      "review": "Đế đứng vững. Nếu đặt sát bàn phím vẫn thu chút tiếng gõ."
+    },
+    {
+      "key": "MOC-07",
+      "store": "B",
+      "category": "Góc làm việc",
+      "type": "Thiết bị & phụ kiện",
+      "title": "Loa di động vàng nhỏ gọn",
+      "price_vnd": 299000,
+      "color": "Vàng",
+      "photo": "yellow-portable-speaker",
+      "material": "Vỏ nhựa ABS, lưới bảo vệ kim loại",
+      "dimensions": "9 × 6 × 4 cm, kết nối Bluetooth, sạc USB-C.",
+      "description": "Loa cầm tay có nút nguồn và điều chỉnh âm lượng trên thân. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn khô, tránh nước vào cổng sạc.",
+      "review": "Kích thước nhỏ vừa kệ. Âm lượng đủ nghe trong phòng nhỏ."
+    },
+    {
+      "key": "MOC-08",
+      "store": "B",
+      "category": "Góc làm việc",
+      "type": "Thiết bị & phụ kiện",
+      "title": "Cáp sạc Lightning bọc dù trắng",
+      "price_vnd": 119000,
+      "color": "Trắng",
+      "photo": "white-braided-iphone-cable",
+      "material": "Lõi đồng, vỏ nylon bện, đầu cắm bọc TPE",
+      "dimensions": "Dài 1,2 m, đầu USB-A và Lightning.",
+      "description": "Cáp bọc sợi bện cho thiết bị dùng cổng Lightning. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Cuộn lỏng khi cất và rút bằng đầu cắm.",
+      "review": "Lớp bọc chắc tay. Độ dài đủ để sạc ở bàn làm việc."
+    },
+    {
+      "key": "MOC-11",
+      "store": "B",
+      "category": "Góc làm việc",
+      "type": "Thiết bị & phụ kiện",
+      "title": "Chân máy cho góc quay tại nhà",
+      "price_vnd": 499000,
+      "color": "Đen",
+      "photo": "in-home-camera-set-up",
+      "material": "Ống nhôm, khớp nhựa ABS, chân cao su",
+      "dimensions": "Cao 44–135 cm, ren 1/4 inch. Gập gọn còn 46 cm.",
+      "description": "Chân máy ba đoạn có khóa gạt, đầu nghiêng chỉnh góc. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Khép khóa trước khi di chuyển, lau khô nếu dùng ngoài trời.",
+      "review": "Dựng nhanh, khá gọn khi gấp. Ở mức cao nhất nên tránh va vào chân."
+    },
+    {
+      "key": "MOC-12",
+      "store": "B",
+      "category": "Góc làm việc",
+      "type": "Văn phòng phẩm",
+      "title": "Bút chì thân đen",
+      "price_vnd": 15000,
+      "color": "Đen",
+      "photo": "hand-holding-black-pencil-on-red-background",
+      "material": "Thân gỗ, ruột than chì HB",
+      "dimensions": "Dài 17,5 cm mỗi cây, bộ 6 cây HB.",
+      "description": "Bút chì gỗ tiết diện lục giác, sơn đen, dùng ghi chú và phác thảo. Thông số là dữ liệu mẫu dùng cho demo.",
+      "care": "Giữ khô, tránh rơi mạnh làm gãy ruột chì.",
+      "review": "Nét HB vừa, gọt khá dễ và cầm không trượt."
+    }
+  ]
+}

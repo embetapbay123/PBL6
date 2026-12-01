@@ -140,7 +140,7 @@ export function ProductCreatePage() {
             name2: opt2,
             sku: existing?.sku || defaultGeneratedSku,
             price: existing?.price || batchPriceInput || singlePrice || "150000",
-            variant_values: values,
+            variant_values: { ...values, _display_name: existing?.variant_values._display_name ?? [opt1, opt2].filter(Boolean).join(" / ") },
           });
         }
       }
@@ -154,7 +154,7 @@ export function ProductCreatePage() {
     ? singleSku.trim() !== "" && parsedSinglePrice !== undefined
     : skuRows.length > 0 &&
       skuRows.every(
-        (r) => r.sku.trim() !== "" && parseVariantPrice(r.price) !== undefined
+        (r) => r.sku.trim() !== "" && String(r.variant_values._display_name ?? "").trim() !== "" && parseVariantPrice(r.price) !== undefined
       );
 
   const isFormDirty = !!(
@@ -245,7 +245,7 @@ export function ProductCreatePage() {
         name1: "Phân loại tùy chỉnh",
         sku: generateCleanSku(title || "SP", `CUSTOM-${prev.length + 1}`),
         price: batchPriceInput || "150000",
-        variant_values: axis1 ? { [axis1.code]: `Tùy chọn ${prev.length + 1}` } : {},
+        variant_values: { ...(axis1 ? { [axis1.code]: `Tùy chọn ${prev.length + 1}` } : {}), _display_name: `Tùy chọn ${prev.length + 1}` },
       },
     ]);
   };
@@ -325,7 +325,7 @@ export function ProductCreatePage() {
         : skuRows.map((row, index) => ({
             sku: row.sku.trim(),
             price_vnd: parseVariantPrice(row.price)!,
-            variant_values: row.variant_values,
+            variant_values: { ...row.variant_values, _display_name: String(row.variant_values._display_name).trim() },
             is_default: index === 0,
           }));
 
@@ -335,7 +335,7 @@ export function ProductCreatePage() {
           title: title.trim(),
           description: description.trim() || undefined,
           attributes: hasVariations && skuRows.length > 0
-            ? { ...attributes, ...skuRows[0].variant_values }
+            ? { ...attributes, ...Object.fromEntries(Object.entries(skuRows[0].variant_values).filter(([key]) => key !== "_display_name")) }
             : attributes,
           variants: variantsPayload,
           status: submitStatus,
@@ -1043,6 +1043,7 @@ export function ProductCreatePage() {
                             <th className="py-2.5 px-3 font-semibold">{group2Name || "Phân loại 2"}</th>
                           )}
                           <th className="py-2.5 px-3 font-semibold w-40">Giá bán (VNĐ) *</th>
+                          <th className="py-2.5 px-3 font-semibold">Tên hiển thị *</th>
                           <th className="py-2.5 px-3 font-semibold">Mã SKU phân loại *</th>
                           <th className="py-2.5 px-3 font-semibold w-24 text-center">Trạng thái</th>
                           <th className="py-2.5 px-3 font-semibold w-12 text-center">Xóa</th>
@@ -1077,6 +1078,13 @@ export function ProductCreatePage() {
                                     }
                                   />
                                 </div>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <input aria-label={`Tên hiển thị phân loại ${index + 1}`} required maxLength={100}
+                                  value={String(row.variant_values._display_name ?? "")}
+                                  onChange={event => handleUpdateRow(row.id, {
+                                    variant_values: { ...row.variant_values, _display_name: event.target.value },
+                                  })} />
                               </td>
                               <td className="py-2.5 px-3">
                                 <div className="flex items-center gap-1">

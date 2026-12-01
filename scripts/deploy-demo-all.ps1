@@ -22,7 +22,7 @@ $tarFile = Join-Path $temp 'backend-update.tar.gz'
 
 try {
     Write-Host '1. Deploying frontend...'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'deploy-demo-web.ps1')
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'deploy-demo-web.ps1') -SshTarget $server -SshPort 2122
     if ($LASTEXITCODE -ne 0) { throw 'Frontend deployment failed.' }
 
     Write-Host '2. Packaging backend and contracts...'

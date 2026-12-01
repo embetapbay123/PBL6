@@ -12,7 +12,7 @@ test('short desktop viewport keeps every catalog filter reachable and search foc
   const filters = page.getByRole('complementary', { name: 'Bộ lọc sản phẩm' });
   const drawerTrigger = page.getByRole('button', { name: 'Bộ lọc', exact: true });
   await expect(drawerTrigger).toHaveCount(0);
-  await expect(page.getByText('0 sản phẩm', { exact: true })).toHaveCount(1);
+  await expect(page.getByText('0 sản phẩm', { exact: true })).toHaveCount(0);
   await expect(page.getByText('0 kết quả', { exact: false })).toHaveCount(0);
   await expect(filters.getByRole('link', { name: 'Bắt đầu bán hàng' })).toHaveCount(0);
   await expect(filters.getByRole('button', { name: 'Danh mục 17', exact: true })).toBeAttached();

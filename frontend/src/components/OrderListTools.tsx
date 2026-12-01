@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client";
 import { callOperation } from "../api/operations";
@@ -105,9 +105,11 @@ export function useOrderListFilters(storeScope = false) {
 export function OrderStatusTabs({
   filters,
   returns = false,
+  returnsActive = false,
 }: {
   filters: ReturnType<typeof useOrderListFilters>;
   returns?: boolean;
+  returnsActive?: boolean;
 }) {
   const tabs = filters.storeScope
     ? [
@@ -138,18 +140,16 @@ export function OrderStatusTabs({
     tabs.push([filters.query.status!, techLabels[filters.query.status!]]);
   }
   return (
-    <nav className="order-status-tabs" aria-label="Lọc nhanh trạng thái đơn">
+    <nav className={returns ? "order-status-tabs customer-order-tabs" : "order-status-tabs"} aria-label="Lọc nhanh trạng thái đơn">
       {tabs.map(([value, label]) => (
         <Fragment key={value}>
-        {returns && value === "CANCELLED" && <Link className="order-returns-tab" to="/customer/returns">Đổi trả</Link>}
-        <button
-          type="button"
-          key={value}
-          aria-pressed={(filters.query.status ?? "") === value}
-          onClick={() => filters.set("status", value)}
-        >
-          {label}
-        </button>
+        {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
+        {returnsActive ? (
+          <Link to={value ? `/customer/orders?status=${value}` : "/customer/orders"}>{label}</Link>
+        ) : (
+          <button type="button" aria-pressed={(filters.query.status ?? "") === value}
+            onClick={() => filters.set("status", value)}>{label}</button>
+        )}
         </Fragment>
       ))}
     </nav>
@@ -263,18 +263,20 @@ export function OrderListIdentity({
   compact = false,
   currentImages,
   showPrice = false,
+  showCreated = true,
 }: {
-  order: OperationOutputs["getOwnOrder"];
+  order: Pick<OperationOutputs["getOwnOrder"], "created_at" | "address_snapshot" | "items"> & { store_id?: string };
   recipient?: boolean;
   store?: boolean;
   compact?: boolean;
   currentImages?: Map<string,string>;
   showPrice?: boolean;
+  showCreated?: boolean;
 }) {
   const address = record(order.address_snapshot);
   return (
     <div style={{ overflowWrap: "anywhere" }}>
-      {order.created_at && Number.isFinite(Date.parse(order.created_at)) && (
+      {showCreated && order.created_at && Number.isFinite(Date.parse(order.created_at)) && (
         <p className="text-xs text-slate-500 mb-2">
           {compact ? (
             <>
@@ -298,7 +300,7 @@ export function OrderListIdentity({
           )}
         </p>
       )}
-      {store && <OrderStoreLabel id={order.store_id} compact={compact} />}
+      {store && order.store_id && <OrderStoreLabel id={order.store_id} compact={compact} />}
       {order.items?.length ? (
         <ul className={compact || currentImages ? "order-card-items" : undefined}>
           {order.items.slice(0, compact ? 2 : 3).map((item, index) => {
@@ -314,15 +316,14 @@ export function OrderListIdentity({
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   {(compact || currentImages) && (
                     <span className="order-card-image shrink-0">
-                      {typeof snapshot.image_url === "string" &&
-                      /^https?:\/\//.test(snapshot.image_url) ? (
+                      {typeof snapshot.image_url === "string" && snapshot.image_url.trim() ? (
                         <ProductImage
                           src={snapshot.image_url}
                           name={title}
                           alt={title}
                         />
                       ) : typeof item.product_id==='string' && currentImages?.has(item.product_id) ? (
-                        <ProductImage src={currentImages.get(item.product_id)} name={title} alt="Ảnh sản phẩm hiện tại" title="Ảnh sản phẩm hiện tại, có thể khác khi đặt" />
+                        <ProductImage src={currentImages.get(item.product_id)} name={title} alt={title} />
                       ) : (
                         <Package
                           size={22}
@@ -334,7 +335,7 @@ export function OrderListIdentity({
                   <div className="min-w-0 flex-1">
                     <strong className="block text-sm text-slate-900 line-clamp-1">{title}</strong>
                     <div className="order-item-variant text-xs text-slate-500 mt-0.5">
-                      <span>Phân loại: {values || (typeof snapshot.variant_title === "string" ? snapshot.variant_title : "Tiêu chuẩn")}</span>
+                      <span>{(typeof snapshot.variant_title === "string" ? snapshot.variant_title : values) || "Phân loại tiêu chuẩn"}</span>
                       {!showPrice && <span className="font-medium text-slate-700"> · x{typeof item.quantity === "number" ? item.quantity : 1}</span>}
                       {!compact && typeof item.sku_snapshot === "string" && (
                         <> · SKU {item.sku_snapshot}</>

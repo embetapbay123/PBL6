@@ -41,7 +41,6 @@
 .live-market .order-history-page .order-card-items { margin-top: 16px; }
 .live-market .order-history-page .order-card-image { width: 72px; height: 72px; flex-shrink: 0; }
 .live-market .order-history-page .order-card-image img { width: 100%; height: 100%; object-fit: cover; }
-.live-market .order-status-tabs > a { display: inline-flex; align-items: center; padding: 10px 14px; white-space: nowrap; border: 1px solid var(--line); border-radius: 6px; }
 .live-market .personalization-heading,
 .live-market .notification-unread-tools {
   display: flex;
@@ -1955,7 +1954,15 @@
 .shopee-ticket-card:focus-visible { outline: 2px solid #c2410c; outline-offset: 3px; }
 .live-market .live-content button.shopee-ticket-card { display: flex; width: 100%; padding: 0; text-align: left; color: inherit; background: #fff; font-weight: 400; cursor: pointer; }
 .order-item-quantity { display: block; margin-bottom: 4px; color: #64748b; font-weight: 400; }
-.live-market .order-status-tabs a.order-returns-tab { display: inline-flex; align-items: center; padding: 12px 14px; color: #475569; font-size: 14px; font-weight: 500; border: 0; border-bottom: 2px solid transparent; background: transparent; box-shadow: none; border-radius: 0; white-space: nowrap; }
+.live-market .live-content .customer-order-tabs > :is(button, a) {
+  display: inline-flex; align-items: center; padding: 10px 14px;
+  color: var(--ui-muted); font-size: 14px; font-weight: 500; line-height: 1.5;
+  border: 0; border-radius: 6px 6px 0 0; background: transparent;
+  box-shadow: none; white-space: nowrap; text-decoration: none;
+}
+.live-market .live-content .customer-order-tabs > :is([aria-pressed="true"], [aria-current="page"]) {
+  color: var(--accent); background: var(--paper); box-shadow: inset 0 -2px var(--accent);
+}
 @media (max-width: 767px) {
   .live-market .cart-page { padding-bottom: 20px; }
   .live-market .shopee-cart-sticky-bar { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); overflow: visible; }
@@ -1980,3 +1987,43 @@
   .live-market .cart-summary-purchase { grid-template-columns: minmax(0, 1fr); }
   .live-market .shopee-cart-checkout-btn { width: 100%; }
 }
+
+.live-market .checkout-voucher-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.live-market .checkout-voucher-search input { flex: 1 1 180px; min-width: 0; }
+.live-market .purchase-quantity-control { align-items: stretch; }
+.live-market .purchase-quantity-control > input { align-self: stretch; height: auto; }
+.live-market .cart-page .cart-store-group .shopee-cart-checkbox { margin-inline: 2px 3px; }
+.live-market .cart-page .cart-variant-toggle button { text-align: start; color: var(--ui-accent); }
+.live-market .order-cancel-reasons { display: grid; gap: 9px; }
+.live-market .order-cancel-reasons label { gap: 10px; }
+.live-market .order-detail-back-link { min-width: 44px; min-height: 44px; justify-content: center; }
+.live-market .shopee-address-side-actions > .shopee-default-badge { align-self: flex-end; }
+.live-market .shopee-address-user-line { gap: 12px; }
+.live-market .shopee-address-side-actions .shopee-text-action-btn.is-delete {
+  background: #b91c1c;
+  color: #fff;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+.live-market .shopee-address-side-actions .shopee-text-action-btn.is-delete:hover:not(:disabled) { background: #991b1b; }
+.live-market .chat-contact-search input { width: 100%; min-width: 0; }
+.live-market .store-shelf, .live-market .store-catalog { margin-block: 26px; }
+.live-market .store-section-heading, .live-market .store-inline-search, .live-market .store-sort {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.live-market .store-section-heading { justify-content: space-between; margin-bottom: 14px; }
+.live-market .store-section-heading h2 { margin: 0; }
+.live-market .store-sort { justify-content: end; margin-bottom: 12px; }
+.live-market #store-products { scroll-margin-top: 165px; }
+
+.live-market .order-detail-item-row .order-item-identity { display: flex; align-items: flex-start; gap: 14px; }
+.live-market .order-detail-item-row .order-item-current-image { width: 72px; height: 72px; flex: 0 0 72px; }
+.live-market .order-detail-item-row .order-item-current-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }

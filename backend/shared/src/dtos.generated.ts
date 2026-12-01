@@ -436,9 +436,15 @@ export class ListStoreProductsQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 200}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
   "q"?: string;
-  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "enum": ["title", "price_asc", "price_desc", "rating"], "default": "title"}}}).value)
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["title", "price_asc", "price_desc", "rating"], "default": "title"},false),defaultMessage:()=> 'Invalid contract field'}})
-  "sort": "title" | "price_asc" | "price_desc" | "rating" = "title";
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "enum": ["title", "price_asc", "price_desc", "rating", "newest", "best_selling"], "default": "title"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["title", "price_asc", "price_desc", "rating", "newest", "best_selling"], "default": "title"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "sort": "title" | "price_asc" | "price_desc" | "rating" | "newest" | "best_selling" = "title";
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "category_id"?: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "include_categories"?: boolean;
 }
 export class ListStoreProductsHeadersDto {
 }
@@ -681,6 +687,8 @@ export class AddCartItemHeadersDto {
 export class UpdateCartItemBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647},true),defaultMessage:()=> 'Invalid contract field'}})
   "quantity"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid", "description": "Replace this cart line with another variant of the same product. Quantities are merged if the target already exists."},false),defaultMessage:()=> 'Invalid contract field'}})
+  "variant_id"?: string;
 }
 export class UpdateCartItemPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -1362,6 +1370,9 @@ export class ListOwnChatSessionsQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 100, "default": 20}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 100, "default": 20},false),defaultMessage:()=> 'Invalid contract field'}})
   "message_size": number = 20;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 200}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
+  "q"?: string;
 }
 export class ListOwnChatSessionsHeadersDto {
 }
@@ -1787,6 +1798,9 @@ export class ListOwnConversationsQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 100, "default": 20}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 100, "default": 20},false),defaultMessage:()=> 'Invalid contract field'}})
   "size": number = 20;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 200}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
+  "q"?: string;
 }
 export class ListOwnConversationsHeadersDto {
 }
@@ -1839,12 +1853,14 @@ export class ListOwnConversationMessagesQueryDto {
 export class ListOwnConversationMessagesHeadersDto {
 }
 export class SendOwnConversationMessageBodyDto {
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 0, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
   "content"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
   "client_message_id"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
   "order_id"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}},false),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_ids"?: Array<string>;
 }
 export class SendOwnConversationMessagePathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -1874,12 +1890,14 @@ export class ListStoreConversationMessagesHeadersDto {
   "x-store-context"?: string;
 }
 export class SendStoreConversationMessageBodyDto {
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 0, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
   "content"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
   "client_message_id"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
   "order_id"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}},false),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_ids"?: Array<string>;
 }
 export class SendStoreConversationMessagePathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -3320,6 +3338,426 @@ export class DeleteOwnChatSessionQueryDto {
 }
 export class DeleteOwnChatSessionHeadersDto {
 }
+export class GetPublicStorefrontPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class GetPublicStorefrontQueryDto {
+}
+export class GetPublicStorefrontHeadersDto {
+}
+export class GetOwnStorefrontPathDto {
+}
+export class GetOwnStorefrontQueryDto {
+}
+export class GetOwnStorefrontHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class UpdateOwnStorefrontBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "banner": {"type": "object", "additionalProperties": false, "properties": {"asset_id": {"type": "string", "format": "uuid"}, "title": {"type": "string", "minLength": 1, "maxLength": 90}, "subtitle": {"type": "string", "minLength": 0, "maxLength": 160}, "link_type": {"type": "string", "enum": ["ALL_PRODUCTS", "PRODUCT"]}, "product_id": {"type": "string", "format": "uuid"}}, "required": ["asset_id", "title", "link_type"]}, "campaign": {"type": "object", "additionalProperties": false, "properties": {"title": {"type": "string", "minLength": 1, "maxLength": 90}, "voucher_id": {"type": "string", "format": "uuid"}, "starts_at": {"type": "string", "format": "date-time"}, "ends_at": {"type": "string", "format": "date-time"}}, "required": ["title", "voucher_id", "starts_at", "ends_at"]}, "groups": {"type": "array", "maxItems": 4, "items": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string", "format": "uuid"}, "title": {"type": "string", "minLength": 1, "maxLength": 60}, "kind": {"type": "string", "enum": ["CURATED", "NEW", "BEST_SELLING"]}, "product_ids": {"type": "array", "maxItems": 12, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}}}, "required": ["id", "title", "kind", "product_ids"]}}}, "required": ["enabled", "groups"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "content"!: {"enabled": boolean; "banner"?: {"asset_id": string; "title": string; "subtitle"?: string; "link_type": "ALL_PRODUCTS" | "PRODUCT"; "product_id"?: string}; "campaign"?: {"title": string; "voucher_id": string; "starts_at": string; "ends_at": string}; "groups": Array<{"id": string; "title": string; "kind": "CURATED" | "NEW" | "BEST_SELLING"; "product_ids": Array<string>}>};
+}
+export class UpdateOwnStorefrontPathDto {
+}
+export class UpdateOwnStorefrontQueryDto {
+}
+export class UpdateOwnStorefrontHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class PreviewOwnStorefrontPathDto {
+}
+export class PreviewOwnStorefrontQueryDto {
+}
+export class PreviewOwnStorefrontHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class PublishOwnStorefrontBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+}
+export class PublishOwnStorefrontPathDto {
+}
+export class PublishOwnStorefrontQueryDto {
+}
+export class PublishOwnStorefrontHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class CreateStorefrontBannerBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_upload_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2097152},true),defaultMessage:()=> 'Invalid contract field'}})
+  "size_bytes"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^[a-f0-9]{64}$", "example": "0000000000000000000000000000000000000000000000000000000000000000"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "sha256"!: string;
+}
+export class CreateStorefrontBannerPathDto {
+}
+export class CreateStorefrontBannerQueryDto {
+}
+export class CreateStorefrontBannerHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class UploadStorefrontBannerPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "banner_id"!: string;
+}
+export class UploadStorefrontBannerQueryDto {
+}
+export class UploadStorefrontBannerHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class ReadOwnStorefrontBannerPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "banner_id"!: string;
+}
+export class ReadOwnStorefrontBannerQueryDto {
+}
+export class ReadOwnStorefrontBannerHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class ReadPublicStorefrontBannerPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "banner_id"!: string;
+}
+export class ReadPublicStorefrontBannerQueryDto {
+}
+export class ReadPublicStorefrontBannerHeadersDto {
+}
+export class SuggestCheckoutVouchersBodyDto {
+}
+export class SuggestCheckoutVouchersPathDto {
+}
+export class SuggestCheckoutVouchersQueryDto {
+}
+export class SuggestCheckoutVouchersHeadersDto {
+}
+export class GetOwnConversationMediaCapabilitiesPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class GetOwnConversationMediaCapabilitiesQueryDto {
+}
+export class GetOwnConversationMediaCapabilitiesHeadersDto {
+}
+export class CreateOwnConversationAttachmentBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_upload_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["IMAGE", "VIDEO"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "kind"!: "IMAGE" | "VIDEO";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 20971520},true),defaultMessage:()=> 'Invalid contract field'}})
+  "size_bytes"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64, "example": "0000000000000000000000000000000000000000000000000000000000000000"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "sha256"!: string;
+}
+export class CreateOwnConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class CreateOwnConversationAttachmentQueryDto {
+}
+export class CreateOwnConversationAttachmentHeadersDto {
+}
+export class UploadOwnConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class UploadOwnConversationAttachmentQueryDto {
+}
+export class UploadOwnConversationAttachmentHeadersDto {
+}
+export class ReadOwnConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class ReadOwnConversationAttachmentQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "preview": boolean = false;
+}
+export class ReadOwnConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 100}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 100},false),defaultMessage:()=> 'Invalid contract field'}})
+  "range"?: string;
+}
+export class GetOwnConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class GetOwnConversationAttachmentQueryDto {
+}
+export class GetOwnConversationAttachmentHeadersDto {
+}
+export class DeleteOwnConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class DeleteOwnConversationAttachmentQueryDto {
+}
+export class DeleteOwnConversationAttachmentHeadersDto {
+}
+export class GetStoreConversationMediaCapabilitiesPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class GetStoreConversationMediaCapabilitiesQueryDto {
+}
+export class GetStoreConversationMediaCapabilitiesHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class CreateStoreConversationAttachmentBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_upload_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["IMAGE", "VIDEO"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "kind"!: "IMAGE" | "VIDEO";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 20971520},true),defaultMessage:()=> 'Invalid contract field'}})
+  "size_bytes"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64, "example": "0000000000000000000000000000000000000000000000000000000000000000"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "sha256"!: string;
+}
+export class CreateStoreConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class CreateStoreConversationAttachmentQueryDto {
+}
+export class CreateStoreConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class UploadStoreConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class UploadStoreConversationAttachmentQueryDto {
+}
+export class UploadStoreConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class ReadStoreConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class ReadStoreConversationAttachmentQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "preview": boolean = false;
+}
+export class ReadStoreConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 100}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 100},false),defaultMessage:()=> 'Invalid contract field'}})
+  "range"?: string;
+}
+export class GetStoreConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class GetStoreConversationAttachmentQueryDto {
+}
+export class GetStoreConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class DeleteStoreConversationAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class DeleteStoreConversationAttachmentQueryDto {
+}
+export class DeleteStoreConversationAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class GetAiChatMediaCapabilitiesPathDto {
+}
+export class GetAiChatMediaCapabilitiesQueryDto {
+}
+export class GetAiChatMediaCapabilitiesHeadersDto {
+}
+export class CreateAiChatAttachmentBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_upload_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["IMAGE", "VIDEO"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "kind"!: "IMAGE" | "VIDEO";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 20971520},true),defaultMessage:()=> 'Invalid contract field'}})
+  "size_bytes"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64, "example": "0000000000000000000000000000000000000000000000000000000000000000"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "sha256"!: string;
+}
+export class CreateAiChatAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class CreateAiChatAttachmentQueryDto {
+}
+export class CreateAiChatAttachmentHeadersDto {
+}
+export class UploadAiChatAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class UploadAiChatAttachmentQueryDto {
+}
+export class UploadAiChatAttachmentHeadersDto {
+}
+export class ReadAiChatAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class ReadAiChatAttachmentQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "preview": boolean = false;
+}
+export class ReadAiChatAttachmentHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 100}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 100},false),defaultMessage:()=> 'Invalid contract field'}})
+  "range"?: string;
+}
+export class GetAiChatAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class GetAiChatAttachmentQueryDto {
+}
+export class GetAiChatAttachmentHeadersDto {
+}
+export class DeleteAiChatAttachmentPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_id"!: string;
+}
+export class DeleteAiChatAttachmentQueryDto {
+}
+export class DeleteAiChatAttachmentHeadersDto {
+}
+export class CreateAiChatMediaTurnBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_message_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 0, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
+  "content"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}},true),defaultMessage:()=> 'Invalid contract field'}})
+  "attachment_ids"!: Array<string>;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["chat-media-openai-v1"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "consent_version"!: "chat-media-openai-v1";
+}
+export class CreateAiChatMediaTurnPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class CreateAiChatMediaTurnQueryDto {
+}
+export class CreateAiChatMediaTurnHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 128}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 128},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-try-on-demo-password"?: string;
+}
+export class GetAiChatMediaTurnPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "client_message_id"!: string;
+}
+export class GetAiChatMediaTurnQueryDto {
+}
+export class GetAiChatMediaTurnHeadersDto {
+}
+export class DeleteOwnConversationPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class DeleteOwnConversationQueryDto {
+}
+export class DeleteOwnConversationHeadersDto {
+}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -3584,6 +4022,57 @@ export class RestockExchangeItemsQueryDto {
 }
 export class RestockExchangeItemsHeadersDto {
 }
+export class ResolveStorefrontCatalogBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "store_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 49, "uniqueItems": true, "items": {"type": "string", "format": "uuid"}},true),defaultMessage:()=> 'Invalid contract field'}})
+  "product_ids"!: Array<string>;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "include_new"!: boolean;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "include_bestsellers"!: boolean;
+}
+export class ResolveStorefrontCatalogPathDto {
+}
+export class ResolveStorefrontCatalogQueryDto {
+}
+export class ResolveStorefrontCatalogHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 64}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 64},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-correlation-id"?: string;
+}
+export class RankStorefrontSalesBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "store_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1},false),defaultMessage:()=> 'Invalid contract field'}})
+  "after_sold"?: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "after_id"?: string;
+}
+export class RankStorefrontSalesPathDto {
+}
+export class RankStorefrontSalesQueryDto {
+}
+export class RankStorefrontSalesHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 64}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 64},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-correlation-id"?: string;
+}
+export class ResolveStorefrontVoucherBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "store_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "voucher_id"!: string;
+}
+export class ResolveStorefrontVoucherPathDto {
+}
+export class ResolveStorefrontVoucherQueryDto {
+}
+export class ResolveStorefrontVoucherHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 64}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 64},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-correlation-id"?: string;
+}
 export const runtimeDtos = {
   register: {body: RegisterBodyDto, path: RegisterPathDto, query: RegisterQueryDto, headers: RegisterHeadersDto},
   verifyEmail: {body: VerifyEmailBodyDto, path: VerifyEmailPathDto, query: VerifyEmailQueryDto, headers: VerifyEmailHeadersDto},
@@ -3782,6 +4271,37 @@ export const runtimeDtos = {
   deleteTryOnPhoto: {body: undefined, path: DeleteTryOnPhotoPathDto, query: DeleteTryOnPhotoQueryDto, headers: DeleteTryOnPhotoHeadersDto},
   getTryOnResult: {body: undefined, path: GetTryOnResultPathDto, query: GetTryOnResultQueryDto, headers: GetTryOnResultHeadersDto},
   deleteOwnChatSession: {body: undefined, path: DeleteOwnChatSessionPathDto, query: DeleteOwnChatSessionQueryDto, headers: DeleteOwnChatSessionHeadersDto},
+  getPublicStorefront: {body: undefined, path: GetPublicStorefrontPathDto, query: GetPublicStorefrontQueryDto, headers: GetPublicStorefrontHeadersDto},
+  getOwnStorefront: {body: undefined, path: GetOwnStorefrontPathDto, query: GetOwnStorefrontQueryDto, headers: GetOwnStorefrontHeadersDto},
+  updateOwnStorefront: {body: UpdateOwnStorefrontBodyDto, path: UpdateOwnStorefrontPathDto, query: UpdateOwnStorefrontQueryDto, headers: UpdateOwnStorefrontHeadersDto},
+  previewOwnStorefront: {body: undefined, path: PreviewOwnStorefrontPathDto, query: PreviewOwnStorefrontQueryDto, headers: PreviewOwnStorefrontHeadersDto},
+  publishOwnStorefront: {body: PublishOwnStorefrontBodyDto, path: PublishOwnStorefrontPathDto, query: PublishOwnStorefrontQueryDto, headers: PublishOwnStorefrontHeadersDto},
+  createStorefrontBanner: {body: CreateStorefrontBannerBodyDto, path: CreateStorefrontBannerPathDto, query: CreateStorefrontBannerQueryDto, headers: CreateStorefrontBannerHeadersDto},
+  uploadStorefrontBanner: {body: undefined, path: UploadStorefrontBannerPathDto, query: UploadStorefrontBannerQueryDto, headers: UploadStorefrontBannerHeadersDto},
+  readOwnStorefrontBanner: {body: undefined, path: ReadOwnStorefrontBannerPathDto, query: ReadOwnStorefrontBannerQueryDto, headers: ReadOwnStorefrontBannerHeadersDto},
+  readPublicStorefrontBanner: {body: undefined, path: ReadPublicStorefrontBannerPathDto, query: ReadPublicStorefrontBannerQueryDto, headers: ReadPublicStorefrontBannerHeadersDto},
+  suggestCheckoutVouchers: {body: SuggestCheckoutVouchersBodyDto, path: SuggestCheckoutVouchersPathDto, query: SuggestCheckoutVouchersQueryDto, headers: SuggestCheckoutVouchersHeadersDto},
+  getOwnConversationMediaCapabilities: {body: undefined, path: GetOwnConversationMediaCapabilitiesPathDto, query: GetOwnConversationMediaCapabilitiesQueryDto, headers: GetOwnConversationMediaCapabilitiesHeadersDto},
+  createOwnConversationAttachment: {body: CreateOwnConversationAttachmentBodyDto, path: CreateOwnConversationAttachmentPathDto, query: CreateOwnConversationAttachmentQueryDto, headers: CreateOwnConversationAttachmentHeadersDto},
+  uploadOwnConversationAttachment: {body: undefined, path: UploadOwnConversationAttachmentPathDto, query: UploadOwnConversationAttachmentQueryDto, headers: UploadOwnConversationAttachmentHeadersDto},
+  readOwnConversationAttachment: {body: undefined, path: ReadOwnConversationAttachmentPathDto, query: ReadOwnConversationAttachmentQueryDto, headers: ReadOwnConversationAttachmentHeadersDto},
+  getOwnConversationAttachment: {body: undefined, path: GetOwnConversationAttachmentPathDto, query: GetOwnConversationAttachmentQueryDto, headers: GetOwnConversationAttachmentHeadersDto},
+  deleteOwnConversationAttachment: {body: undefined, path: DeleteOwnConversationAttachmentPathDto, query: DeleteOwnConversationAttachmentQueryDto, headers: DeleteOwnConversationAttachmentHeadersDto},
+  getStoreConversationMediaCapabilities: {body: undefined, path: GetStoreConversationMediaCapabilitiesPathDto, query: GetStoreConversationMediaCapabilitiesQueryDto, headers: GetStoreConversationMediaCapabilitiesHeadersDto},
+  createStoreConversationAttachment: {body: CreateStoreConversationAttachmentBodyDto, path: CreateStoreConversationAttachmentPathDto, query: CreateStoreConversationAttachmentQueryDto, headers: CreateStoreConversationAttachmentHeadersDto},
+  uploadStoreConversationAttachment: {body: undefined, path: UploadStoreConversationAttachmentPathDto, query: UploadStoreConversationAttachmentQueryDto, headers: UploadStoreConversationAttachmentHeadersDto},
+  readStoreConversationAttachment: {body: undefined, path: ReadStoreConversationAttachmentPathDto, query: ReadStoreConversationAttachmentQueryDto, headers: ReadStoreConversationAttachmentHeadersDto},
+  getStoreConversationAttachment: {body: undefined, path: GetStoreConversationAttachmentPathDto, query: GetStoreConversationAttachmentQueryDto, headers: GetStoreConversationAttachmentHeadersDto},
+  deleteStoreConversationAttachment: {body: undefined, path: DeleteStoreConversationAttachmentPathDto, query: DeleteStoreConversationAttachmentQueryDto, headers: DeleteStoreConversationAttachmentHeadersDto},
+  getAiChatMediaCapabilities: {body: undefined, path: GetAiChatMediaCapabilitiesPathDto, query: GetAiChatMediaCapabilitiesQueryDto, headers: GetAiChatMediaCapabilitiesHeadersDto},
+  createAiChatAttachment: {body: CreateAiChatAttachmentBodyDto, path: CreateAiChatAttachmentPathDto, query: CreateAiChatAttachmentQueryDto, headers: CreateAiChatAttachmentHeadersDto},
+  uploadAiChatAttachment: {body: undefined, path: UploadAiChatAttachmentPathDto, query: UploadAiChatAttachmentQueryDto, headers: UploadAiChatAttachmentHeadersDto},
+  readAiChatAttachment: {body: undefined, path: ReadAiChatAttachmentPathDto, query: ReadAiChatAttachmentQueryDto, headers: ReadAiChatAttachmentHeadersDto},
+  getAiChatAttachment: {body: undefined, path: GetAiChatAttachmentPathDto, query: GetAiChatAttachmentQueryDto, headers: GetAiChatAttachmentHeadersDto},
+  deleteAiChatAttachment: {body: undefined, path: DeleteAiChatAttachmentPathDto, query: DeleteAiChatAttachmentQueryDto, headers: DeleteAiChatAttachmentHeadersDto},
+  createAiChatMediaTurn: {body: CreateAiChatMediaTurnBodyDto, path: CreateAiChatMediaTurnPathDto, query: CreateAiChatMediaTurnQueryDto, headers: CreateAiChatMediaTurnHeadersDto},
+  getAiChatMediaTurn: {body: undefined, path: GetAiChatMediaTurnPathDto, query: GetAiChatMediaTurnQueryDto, headers: GetAiChatMediaTurnHeadersDto},
+  deleteOwnConversation: {body: undefined, path: DeleteOwnConversationPathDto, query: DeleteOwnConversationQueryDto, headers: DeleteOwnConversationHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},
@@ -3797,4 +4317,7 @@ export const runtimeDtos = {
   DispatchExchangeItems: {body: DispatchExchangeItemsBodyDto, path: DispatchExchangeItemsPathDto, query: DispatchExchangeItemsQueryDto, headers: DispatchExchangeItemsHeadersDto},
   ResolveConversationOrder: {body: ResolveConversationOrderBodyDto, path: ResolveConversationOrderPathDto, query: ResolveConversationOrderQueryDto, headers: ResolveConversationOrderHeadersDto},
   RestockExchangeItems: {body: RestockExchangeItemsBodyDto, path: RestockExchangeItemsPathDto, query: RestockExchangeItemsQueryDto, headers: RestockExchangeItemsHeadersDto},
+  ResolveStorefrontCatalog: {body: ResolveStorefrontCatalogBodyDto, path: ResolveStorefrontCatalogPathDto, query: ResolveStorefrontCatalogQueryDto, headers: ResolveStorefrontCatalogHeadersDto},
+  RankStorefrontSales: {body: RankStorefrontSalesBodyDto, path: RankStorefrontSalesPathDto, query: RankStorefrontSalesQueryDto, headers: RankStorefrontSalesHeadersDto},
+  ResolveStorefrontVoucher: {body: ResolveStorefrontVoucherBodyDto, path: ResolveStorefrontVoucherPathDto, query: ResolveStorefrontVoucherQueryDto, headers: ResolveStorefrontVoucherHeadersDto},
 };

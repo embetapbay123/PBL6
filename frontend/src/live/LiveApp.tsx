@@ -35,6 +35,7 @@ import {
   Mail,
   MessageSquare,
   Key,
+  Wallet,
 } from "lucide-react";
 import { AuthProvider, useAuth } from "../api/auth-context";
 import { api, sessionScope } from "../api/client";
@@ -113,28 +114,16 @@ function Profile() {
       Package,
     ],
     [
+      "/customer/wallet",
+      "Ví số dư",
+      "Quản lý số dư, nạp rút và tài khoản ngân hàng",
+      Wallet,
+    ],
+    [
       "/customer/favorites",
       "Sản phẩm yêu thích",
       "Những sản phẩm bạn đã lưu",
       ShoppingBag,
-    ],
-    [
-      "/customer/messages",
-      "Tin nhắn với gian hàng",
-      "Trao đổi và xem lịch sử hội thoại",
-      MessageSquare,
-    ],
-    [
-      "/customer/notifications",
-      "Thông báo",
-      "Cập nhật đơn hàng và đổi trả",
-      Mail,
-    ],
-    [
-      "/customer/returns",
-      "Yêu cầu đổi trả",
-      "Theo dõi yêu cầu và phản hồi",
-      Package,
     ],
     ["/customer/addresses", "Sổ địa chỉ", "Quản lý địa chỉ nhận hàng", MapPin],
     [
@@ -199,7 +188,7 @@ function Profile() {
               <User size={28} />
             </span>
             <div>
-              <h2>{data?.display_name || "Tài khoản của bạn"}</h2>
+              <h2>{data?.display_name || "Tài khoản"}</h2>
               <p>{data?.email}</p>
               {data?.phone && <p>{data.phone}</p>}
             </div>
@@ -304,6 +293,7 @@ const merchantSectionGroups = [
     title: "Khách hàng & Ưu đãi",
     items: [
       ["/seller/messages", "Tin nhắn khách hàng", MessageSquare],
+      ["/seller/storefront", "Trang gian hàng", Store],
       ["/seller/vouchers", "Voucher Store", Ticket],
     ],
   },
@@ -443,6 +433,7 @@ function Market() {
                 path.includes("audit") ||
                 path.includes("staff") ||
                 path.includes("settings") ||
+                path.includes("storefront") ||
                 path.includes("reports") ||
                 path.includes("vouchers")
                   ? owner
@@ -534,6 +525,7 @@ function Market() {
             {[
               ["/customer/profile", "Thông tin cá nhân"],
               ["/customer/orders", "Đơn hàng"],
+              ["/customer/wallet", "Ví số dư"],
               ["/customer/favorites", "Yêu thích"],
               ["/customer/addresses", "Sổ địa chỉ"],
               ["/customer/invitations", "Lời mời Store"],
@@ -549,7 +541,8 @@ function Market() {
                   path === "/change-password",
               )
               .map(([path, label]) => (
-                <NavLink to={path} key={path} end>
+                <NavLink to={path} key={path} end={path !== "/customer/orders"}
+                  className={path === "/customer/orders" && location.pathname === "/customer/returns" ? "active" : undefined}>
                   {label}
                 </NavLink>
               ))}

@@ -3,7 +3,7 @@ import {searchPattern, searchRegexPattern} from '../../../shared/src/search';
 import { categoryResponse, productResponse, productTypeResponse } from './catalog.mapper';
 
 const PRODUCT_COLUMNS = `p.id, p.store_id, p.product_type_id, p.title, p.description,
-  p.attributes_json AS attributes, p.status, p.moderation_status, p.version, p.sold_count`;
+  p.attributes_json AS attributes, p.status, p.moderation_status, p.version, p.sold_count, p.first_published_at`;
 
 export interface ProductQuery {
   page: number;
@@ -11,7 +11,7 @@ export interface ProductQuery {
   q?: string;
   category_id?: string;
   product_type_id?: string;
-  sort?: 'title' | 'price_asc' | 'price_desc' | 'rating';
+  sort?: 'title' | 'price_asc' | 'price_desc' | 'rating' | 'newest' | 'best_selling';
   ids?: string;
   min_price_vnd?: number;
   max_price_vnd?: number;
@@ -71,6 +71,8 @@ export class CatalogRepository extends OwnedRepository {
     const hasSearch=Boolean(query.q && query.q.trim());
     const order=query.sort==='price_asc' ? 'min_price ASC NULLS LAST, p.id'
       : query.sort==='price_desc' ? 'min_price DESC NULLS LAST, p.id'
+      : query.sort==='newest' ? 'p.first_published_at DESC NULLS LAST, p.id'
+      : query.sort==='best_selling' ? 'p.sold_count DESC, p.id'
       : query.sort==='rating' ? 'average_rating DESC NULLS LAST, p.id'
       : (hasSearch && rawPattern) ? `CASE WHEN marketplace_search(p.title) ~ ('\\m' || $2) THEN 0 ELSE 1 END, p.title ASC, p.id`
       : 'p.title ASC, p.id';
@@ -94,6 +96,18 @@ export class CatalogRepository extends OwnedRepository {
       `SELECT ${PRODUCT_COLUMNS} FROM product p
         WHERE p.id=$1 AND p.status='ACTIVE' AND p.moderation_status='VISIBLE' AND p.store_id=ANY($2::uuid[])`,[id,storeIds]);
     return (await this.withRelations(rows))[0];
+  }
+
+  async storeCategoryCounts(storeId: string): Promise<Array<{id: string; name: string; product_count: number}>> {
+    return this.manager.query(`
+      SELECT c.id, c.name, count(*)::int AS product_count
+      FROM product p
+      JOIN product_type pt ON pt.id = p.product_type_id
+      JOIN category c ON c.id = pt.category_id AND c.status = 'ACTIVE'
+      WHERE p.store_id = $1 AND p.status = 'ACTIVE' AND p.moderation_status = 'VISIBLE'
+      GROUP BY c.id, c.name
+      ORDER BY c.name, c.id
+    `, [storeId]);
   }
 
   async pageCategories(page:number,size:number) {
@@ -217,8 +231,8 @@ export class CatalogRepository extends OwnedRepository {
   async insertProduct(input:{storeId:string;productTypeId:string;title:string;description:string|null;
     attributes:Record<string,unknown>;status:string}) {
     const [row]=await this.manager.query(
-      `INSERT INTO product(id,store_id,product_type_id,title,description,attributes_json,status,moderation_status,version)
-       VALUES(gen_random_uuid(),$1,$2,$3,$4,$5,$6,'VISIBLE',0)
+      `INSERT INTO product(id,store_id,product_type_id,title,description,attributes_json,status,moderation_status,version,publication_tracked,first_published_at)
+       VALUES(gen_random_uuid(),$1,$2,$3,$4,$5,$6::varchar,'VISIBLE',0,true,CASE WHEN $6::varchar='ACTIVE' THEN now() END)
        RETURNING id,store_id,product_type_id,title,description,attributes_json AS attributes,status,moderation_status,version,sold_count`,
       [input.storeId,input.productTypeId,input.title,input.description,JSON.stringify(input.attributes),input.status]);
     return row;
@@ -229,7 +243,8 @@ export class CatalogRepository extends OwnedRepository {
     await this.manager.query(
       `UPDATE product SET product_type_id=coalesce($2,product_type_id), title=coalesce($3,title),
               description=coalesce($4,description), attributes_json=coalesce($5::jsonb,attributes_json),
-              status=coalesce($6,status), version=version+1 WHERE id=$1`,
+              first_published_at=CASE WHEN publication_tracked AND first_published_at IS NULL AND $6::varchar='ACTIVE' THEN now() ELSE first_published_at END,
+              status=coalesce($6::varchar,status), version=version+1 WHERE id=$1`,
       [id,fields.productTypeId ?? null,fields.title ?? null,fields.description ?? null,
         fields.attributes===undefined ? null : JSON.stringify(fields.attributes),fields.status ?? null]);
     const [row]=await this.manager.query(

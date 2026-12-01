@@ -252,6 +252,11 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     const {s,input}=await checkout('SANDBOX');const result=await s.confirmCheckout(input,'cancel-online',auth,'corr');const id=result.order_ids[0], [p]=await db.query('SELECT * FROM payment');
     await db.query("INSERT INTO payment_attempt(payment_id,provider_reference,status,amount_vnd) VALUES($1,$2,'PENDING',1000)",[p.id,randomUUID()]);
     const cancelled=await s.cancelOwnOrder(id,{expected_version:0,reason:'Changed my mind'},auth,'cancel-correlation');expect(cancelled.status).toBe('CANCELLED');expect(cancelled.payment_status).toBe('CANCELLED');
+    expect(cancelled.timeline?.at(-1)).toMatchObject({status:'CANCELLED',actor_kind:'CUSTOMER',reason:'Changed my mind'});
+    expect((await db.query("SELECT after_json FROM m2_audit WHERE target_id=$1 AND action='CANCEL_ORDER'",[id]))[0].after_json).toMatchObject({cancelled_by:'CUSTOMER',reason:'Changed my mind'});
+    await db.query("UPDATE order_status_history SET cancellation_actor_kind=NULL WHERE order_id=$1 AND to_status='CANCELLED'",[id]);
+    expect((await s.getOwnOrder(id,auth,'read-cancelled')).timeline?.at(-1)).toMatchObject({actor_kind:'CUSTOMER',reason:'Changed my mind'});
+    expect((await s.listOwnOrders({status:'CANCELLED'},auth,'list-cancelled')).items[0].timeline).toMatchObject([{actor_kind:'CUSTOMER',reason:'Changed my mind'}]);
     expect(schemaErrors(cancelled,bundle.operations.cancelOwnOrder.responses['200'])).toEqual([]);expect(calls.filter(x=>x.op==='ReleaseReservation')).toHaveLength(0);
     expect((await db.query('SELECT status FROM payment_attempt'))[0].status).toBe('CANCELLED');expect(await count('refund')).toBe(0);
     lost.add('ReleaseReservation');await s.recoverOrders();await due();await service().recoverOrders();const releases=calls.filter(x=>x.op==='ReleaseReservation');expect(releases).toHaveLength(2);expect(releases[0]).toEqual(releases[1]);expect(effects.get('ReleaseReservation')).toBe(1);
@@ -260,9 +265,12 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
   });
   test('cancel consumed COD persists Restock, cancels collection and replays a lost ACK without duplicating history',async()=>{
     const {s,input}=await checkout();const result=await s.confirmCheckout(input,'cancel-cod',auth,'corr');await s.recoverOrders();const [o]=await db.query('SELECT * FROM "order"');
-    const seller={user_id:randomUUID(),store_membership:{store_id:store,role:'SELLER',permissions:['order.store.read_status_cancel']}};
+    const seller={user_id:auth.user_id,store_membership:{store_id:store,role:'SELLER',permissions:['order.store.read_status_cancel']}};
     await expect(s.cancelStoreOrder(o.id,{expected_version:o.version},{...seller,store_membership:{...seller.store_membership,store_id:randomUUID()}},'corr')).rejects.toMatchObject({status:404});
-    const cancelled=await s.cancelStoreOrder(o.id,{expected_version:o.version},seller,'seller-cancel');expect(cancelled.status).toBe('CANCELLED');expect((await db.query('SELECT status FROM c_o_d_collection'))[0].status).toBe('CANCELLED');
+    const cancelled=await s.cancelStoreOrder(o.id,{expected_version:o.version,reason:'Hết hàng'},seller,'seller-cancel');expect(cancelled.status).toBe('CANCELLED');expect((await db.query('SELECT status FROM c_o_d_collection'))[0].status).toBe('CANCELLED');
+    expect(cancelled.timeline?.at(-1)).toMatchObject({status:'CANCELLED',actor_kind:'STORE',reason:'Hết hàng'});
+    expect((await s.getOwnOrder(o.id,auth,'read-cancelled')).timeline?.at(-1)).toMatchObject({actor_kind:'STORE',reason:'Hết hàng'});
+    expect((await s.listStoreOrders({status:'CANCELLED'},seller,'list-cancelled')).items[0].timeline).toMatchObject([{actor_kind:'STORE',reason:'Hết hàng'}]);
     const history=await count('order_status_history');lost.add('RestockOrder');await service().recoverOrders();await due();await service().recoverOrders();
     const restocks=calls.filter(x=>x.op==='RestockOrder');expect(restocks).toHaveLength(2);expect(restocks[0]).toEqual(restocks[1]);expect(effects.get('RestockOrder')).toBe(1);expect(await count('order_status_history')).toBe(history);expect(await count('refund')).toBe(0);
     expect(restocks[0].body.items).toEqual([{variant_id:variant,store_id:store,quantity:1}]);expect(result.order_ids).toContain(o.id);

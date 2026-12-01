@@ -1,3 +1,4 @@
+import {StorefrontCommerceController} from './report/storefront-commerce';
 import {ShippingController} from './shipping/shipping.controller';
 import {ConversationOrderController} from './order/conversation-order.controller';
 import {storeAuditController} from '../../shared/src/store-audit';
@@ -19,14 +20,17 @@ import { SePayController } from './payment/sepay.controller';
 import { ReviewEligibilityInternalController } from './order/review-eligibility.internal.controller';
 import { NotificationController } from './notification/notification.controller';
 import { ReturnsController } from './returns/returns.controller';
+import { WalletController } from './wallet/wallet.controller';
 
 bootstrap('M2', [
+  StorefrontCommerceController,
   ShippingController,
   ConversationOrderController,
   DeliveryReturnController,
   auditLogController('M2'),storeAuditController('M2'),
   NotificationController,
   ReturnsController,
+  WalletController,
   ReviewEligibilityInternalController,
   SePayController,
   CartController,

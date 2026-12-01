@@ -1,3 +1,4 @@
+import { canRequestOrderReturn } from "../../components/order-actions";
 import { ReturnPolicyNotice } from "../../components/OrderPresentation";
 import { FormEvent, useEffect, useRef, useState, useId } from "react";
 import { Link } from "react-router-dom";
@@ -18,7 +19,7 @@ export function OrderReturnsPanel({
 }: {
   order: OperationOutputs["getOwnOrder"];
 }) {
-  if (order.status !== "COMPLETED" && !(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.shipping_delivered_at&&order.status==='SHIPPED')) return null;
+  if (!canRequestOrderReturn(order)) return null;
   return <Panel key={order.id} order={order} />;
 }
 function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {

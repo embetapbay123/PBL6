@@ -382,11 +382,11 @@ export function NotificationsPage() {
         {query.data && query.data.unread > 0 && (
           <button
             type="button"
-            className="text-xs text-slate-500 hover:text-[#ee4d2d] font-normal transition-colors"
+            className="shrink-0 ml-auto text-xs text-slate-700 hover:text-[#ee4d2d]"
             disabled={!!busy}
             onClick={() => void read("all")}
           >
-            Đánh dấu Đã đọc tất cả
+            Đánh dấu tất cả đã đọc
           </button>
         )}
       </div>
@@ -427,9 +427,7 @@ export function NotificationsPage() {
                         <h3 className="text-sm font-semibold text-slate-900 m-0">
                           {getShopeeTitle(item.kind, item.event_status)}
                         </h3>
-                        {isGroupUnread && (
-                          <span className="w-2 h-2 rounded-full bg-[#ee4d2d] shrink-0" title="Chưa đọc" />
-                        )}
+
                       </div>
 
                       <p className="text-xs text-slate-600 mt-1 mb-1 leading-relaxed">
@@ -451,7 +449,14 @@ export function NotificationsPage() {
                     </div>
 
                     {/* Right: Shopee-style Outline Button */}
-                    <div className="shrink-0 pt-0.5">
+                    <div className="notification-actions flex flex-wrap items-center justify-end gap-2 shrink-0 pt-0.5">
+                      {isGroupUnread && (
+                        <button type="button" className="ui-button ui-button-secondary" disabled={!!busy}
+                          aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc"
+                          onClick={() => void readGroup(item)}>
+                          <CheckCheck size={16} aria-hidden="true" />
+                        </button>
+                      )}
                       <Link
                         to={targetUrl}
                         className="shopee-noti-action-btn inline-flex items-center justify-center px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors"
@@ -459,7 +464,7 @@ export function NotificationsPage() {
                           if (isGroupUnread) void readGroup(item);
                         }}
                       >
-                        Xem Chi Tiết
+                        {item.kind === "RETURN_STATUS" ? "Xem đổi trả" : "Xem đơn hàng"}
                       </Link>
                     </div>
                   </article>

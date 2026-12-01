@@ -365,9 +365,7 @@ function ReviewsInner({
           </>
         )
       )}
-      {!userId ? (
-        <Link to="/login">Đăng nhập để viết đánh giá sau mua hàng</Link>
-      ) : (
+      {userId && requestedOrder && (
         <>
           {orderError !== undefined && (
             <ErrorView
@@ -376,14 +374,6 @@ function ReviewsInner({
             />
           )}
           {requestedOrder && !reviewedItems && !orderError && <Loading />}
-          {!requestedOrder && (
-            <div className="review-order-hint my-4 p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-center justify-between flex-wrap gap-2">
-              <span>Bạn đã mua sản phẩm này? Đánh giá được quản lý trong Đơn mua.</span>
-              <Link className="ui-button ui-button-secondary text-xs" to="/customer/orders?status=COMPLETED">
-                Đến đơn hàng hoàn tất →
-              </Link>
-            </div>
-          )}
           {showForm && (
             <>
               <h4>{editing ? "Sửa đánh giá" : "Viết đánh giá"}</h4>

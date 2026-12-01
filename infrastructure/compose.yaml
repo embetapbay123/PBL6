@@ -114,15 +114,17 @@ services:
     command: [node, dist/commerce-service/src/main.js]
   m3:
     <<: *node
+    image: pbl6-identity:local
+    build: {context: .., dockerfile: backend/Dockerfile, args: {INSTALL_CHAT_MEDIA: '1'}}
     # Match the Linux owner of the mode-0600 private-key bind mount.
     user: '${LOCAL_UID:-1000}:${LOCAL_GID:-1000}'
-    environment: {<<: *app-env, SERVICE_ID: M3, PORT: '3103', M3_DATABASE_URL: 'postgresql://m3:${M3_DB_PASSWORD}@postgres:5432/m3', JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem, EMAIL_ADAPTER: '${EMAIL_ADAPTER:-smtp}', SMTP_HOST: '${SMTP_HOST:-}', SMTP_PORT: '${SMTP_PORT:-465}', SMTP_USER: '${SMTP_USER:-}', SMTP_PASSWORD: '${SMTP_PASSWORD:-}', SMTP_FROM: '${SMTP_FROM:-}'}
-    volumes: [./secrets/jwt-public.pem:/run/secrets/jwt-public.pem:ro, ./secrets/jwt-private.pem:/run/secrets/jwt-private.pem:ro]
+    environment: {<<: *app-env, SERVICE_ID: M3, PORT: '3103', M3_DATABASE_URL: 'postgresql://m3:${M3_DB_PASSWORD}@postgres:5432/m3', JWT_PRIVATE_KEY_FILE: /run/secrets/jwt-private.pem, DEMO_LOGIN_ENABLED: '${DEMO_LOGIN_ENABLED:-0}', EMAIL_ADAPTER: '${EMAIL_ADAPTER:-smtp}', SMTP_HOST: '${SMTP_HOST:-}', SMTP_PORT: '${SMTP_PORT:-465}', SMTP_USER: '${SMTP_USER:-}', SMTP_PASSWORD: '${SMTP_PASSWORD:-}', SMTP_FROM: '${SMTP_FROM:-}', CHAT_MEDIA_ENABLED: '${CHAT_MEDIA_ENABLED:-0}', CHAT_MEDIA_STORAGE_DIR: /var/lib/pbl6/chat-media}
+    volumes: [./secrets/jwt-public.pem:/run/secrets/jwt-public.pem:ro, ./secrets/jwt-private.pem:/run/secrets/jwt-private.pem:ro, chatmedia:/var/lib/pbl6/chat-media]
     command: [node, dist/identity-store-service/src/main.js]
   m4:
     build: {context: .., dockerfile: backend/ai-service/Dockerfile}
-    environment: {<<: [*app-env, *try-on-env], SERVICE_ID: M4, M4_DATABASE_URL: 'postgresql://m4:${M4_DB_PASSWORD}@postgres:5432/m4', AI_MODE: '${AI_MODE}', CHAT_PROVIDER: '${CHAT_PROVIDER:-none}', CHAT_MODEL_URL: '${CHAT_MODEL_URL:-}', CHAT_MODEL: '${CHAT_MODEL:-}', CHAT_API_KEY: '${CHAT_API_KEY:-}', CHAT_THINKING: '${CHAT_THINKING:-auto}', CHAT_RESPONSE_FORMAT: '${CHAT_RESPONSE_FORMAT:-json_object}', CHAT_TIMEOUT_SECONDS: '${CHAT_TIMEOUT_SECONDS:-2}', CHAT_DAILY_REQUEST_LIMIT: '${CHAT_DAILY_REQUEST_LIMIT:-100}', CHAT_DAILY_TOKEN_LIMIT: '${CHAT_DAILY_TOKEN_LIMIT:-100000}'}
-    volumes: [tryondata:/var/lib/pbl6/try-on]
+    environment: {<<: [*app-env, *try-on-env], SERVICE_ID: M4, M4_DATABASE_URL: 'postgresql://m4:${M4_DB_PASSWORD}@postgres:5432/m4', AI_MODE: '${AI_MODE}', CHAT_PROVIDER: '${CHAT_PROVIDER:-none}', CHAT_MODEL_URL: '${CHAT_MODEL_URL:-}', CHAT_MODEL: '${CHAT_MODEL:-}', CHAT_API_KEY: '${CHAT_API_KEY:-}', CHAT_THINKING: '${CHAT_THINKING:-auto}', CHAT_RESPONSE_FORMAT: '${CHAT_RESPONSE_FORMAT:-json_object}', CHAT_TIMEOUT_SECONDS: '${CHAT_TIMEOUT_SECONDS:-2}', CHAT_DAILY_REQUEST_LIMIT: '${CHAT_DAILY_REQUEST_LIMIT:-100}', CHAT_DAILY_TOKEN_LIMIT: '${CHAT_DAILY_TOKEN_LIMIT:-100000}', AI_CHAT_MEDIA_ENABLED: '${AI_CHAT_MEDIA_ENABLED:-0}', AI_CHAT_MEDIA_STORAGE_DIR: /var/lib/pbl6/ai-chat-media}
+    volumes: [tryondata:/var/lib/pbl6/try-on, aichatmedia:/var/lib/pbl6/ai-chat-media]
     depends_on: {postgres: {condition: service_healthy}}
     restart: unless-stopped
   worker-m1:
@@ -185,7 +187,7 @@ services:
   gateway:
     image: caddy:2.10.0-alpine
     environment: {SITE_ADDRESS: '${SITE_ADDRESS}', EDGE_TRUSTED_PROXY_CIDRS: '${EDGE_TRUSTED_PROXY_CIDRS:-127.0.0.1/32 ::1/128}'}
-    ports: ['${GATEWAY_HTTP_BIND}:80', '443:443']
+    ports: ['${GATEWAY_HTTP_BIND}:80', '${GATEWAY_HTTPS_BIND:-443}:443']
     volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddydata:/data, caddyconfig:/config]
     depends_on: [web, m1, m2, m3, m4, edge-guard]
     restart: unless-stopped
@@ -203,6 +205,8 @@ services:
     restart: 'no'
     command: [node, dist/shared/src/migrate.js]
 volumes:
+  aichatmedia:
+  chatmedia:
   tryondata:
   deliverydata:
   pgdata:

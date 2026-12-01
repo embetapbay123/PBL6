@@ -47,6 +47,25 @@ export class PaymentCallbackService {
       }
       let disposition='IGNORED',attemptId:string|null=null;
       if(input.result!=='IGNORED'){
+        // Check if callback reference is a wallet topup
+        const [walletTopup]=await manager.query('SELECT * FROM wallet_topup_intent WHERE reference_code=$1 FOR UPDATE',[input.reference]);
+        if(walletTopup){
+          if(input.result==='SUCCESS'){
+            if(input.amount!==undefined && BigInt(input.amount)!==BigInt(walletTopup.amount_vnd))
+              throw new ApiError(422,'CALLBACK_AMOUNT_MISMATCH','Số tiền chuyển không khớp với yêu cầu nạp ví.');
+            if(walletTopup.status==='SUCCEEDED'){
+              disposition='ALREADY_SUCCEEDED';
+            } else {
+              await manager.query("UPDATE wallet_topup_intent SET status='SUCCEEDED' WHERE id=$1",[walletTopup.id]);
+              await manager.query("INSERT INTO customer_wallet(user_id, balance_vnd) VALUES($1, $2) ON CONFLICT(user_id) DO UPDATE SET balance_vnd = customer_wallet.balance_vnd + $2, updated_at=NOW()",[walletTopup.user_id, walletTopup.amount_vnd]);
+              const [w]=await manager.query("SELECT balance_vnd FROM customer_wallet WHERE user_id=$1",[walletTopup.user_id]);
+              await manager.query("INSERT INTO wallet_transaction(user_id, type, amount_vnd, balance_after_vnd, reference_code, description, status) VALUES($1, 'TOPUP', $2, $3, $4, $5, 'COMPLETED')",[walletTopup.user_id, walletTopup.amount_vnd, w.balance_vnd, input.reference, 'Nạp tiền vào ví qua VietQR SePay']);
+              disposition='WALLET_TOPUP_SUCCEEDED';
+            }
+          }
+          await manager.query('INSERT INTO payment_callback_receipt(provider,event_id,payload_hash,disposition,attempt_id,amount_vnd) VALUES($1,$2,$3,$4,$5,$6)',[input.provider,input.eventId,input.payloadHash,disposition,null,input.amount ?? walletTopup.amount_vnd]);
+          return {disposition,duplicate:false};
+        }
         // Discover immutable IDs, then lock in the same order as Order/Payment/attempt writers.
         const [target]=await manager.query('SELECT a.id,a.payment_id,p.order_id FROM payment_attempt a JOIN payment p ON p.id=a.payment_id WHERE a.provider_reference=$1 AND a.provider=$2',[input.reference,input.provider]);
         if(!target)throw new ApiError(404,'PAYMENT_REFERENCE_NOT_FOUND','Không tìm thấy PaymentAttempt của provider.');

@@ -5,6 +5,7 @@ import { StorePage } from './StorePage';
 import { FavoritesPage } from './FavoritesPage';
 import { storeApplicationCustomerRoutes } from './StoreApplicationPage';
 import { OwnerLanding, ProtectedRoute } from '../../bootstrap/components';
+import { CustomerOrderHistoryLayout } from './CustomerOrderHistoryLayout';
 const ProductDetail=lazy(()=>import('./ProductDetail').then(module=>({default:module.ProductDetail})));
 const CartPage=lazy(()=>import('./CartPage').then(module=>({default:module.CartPage})));
 const CheckoutPage=lazy(()=>import('./CheckoutPage').then(module=>({default:module.CheckoutPage})));
@@ -19,6 +20,7 @@ const MessagesPage=lazy(()=>import('./MessagesPage').then(module=>({default:modu
 const NotificationsPage=lazy(()=>import('./NotificationsPage').then(module=>({default:module.NotificationsPage})));
 const ReturnsPage=lazy(()=>import('../returns/ReturnsPage').then(module=>({default:module.ReturnsPage})));
 const OwnReviewsPage=lazy(()=>import('./OwnReviewsPage').then(module=>({default:module.OwnReviewsPage})));
+const WalletPage=lazy(()=>import('./WalletPage').then(module=>({default:module.WalletPage})));
 
 export const customerRoutes: RouteObject[] = [
   { path: '/', element: <MarketplaceHome /> },
@@ -32,12 +34,15 @@ export const customerRoutes: RouteObject[] = [
   { path: '/customer/reviews', element: <ProtectedRoute roles={['CUSTOMER']}><OwnReviewsPage /></ProtectedRoute> },
   { path: '/customer/messages/:id?', element: <ProtectedRoute roles={['CUSTOMER']}><MessagesPage scope="CUSTOMER"/></ProtectedRoute> },
   { path: '/customer/notifications', element: <ProtectedRoute roles={['CUSTOMER']}><NotificationsPage/></ProtectedRoute> },
-  { path: '/customer/returns', element: <ProtectedRoute roles={['CUSTOMER']}><ReturnsPage scope="CUSTOMER"/></ProtectedRoute> },
+  { element: <ProtectedRoute roles={['CUSTOMER']}><CustomerOrderHistoryLayout /></ProtectedRoute>, children: [
+    { path: '/customer/orders', element: <OrderHistoryPage /> },
+    { path: '/customer/returns', element: <ReturnsPage scope="CUSTOMER" /> },
+  ] },
   { path: '/customer/addresses', element: <ProtectedRoute roles={['CUSTOMER']}><AddressPage /></ProtectedRoute> },
+  { path: '/customer/wallet', element: <ProtectedRoute roles={['CUSTOMER']}><WalletPage /></ProtectedRoute> },
   ...storeApplicationCustomerRoutes,
   { path: '/customer/invitations', element: <ProtectedRoute roles={['CUSTOMER']}><InvitationsPage /></ProtectedRoute> },
   { path: '/customer/settings', element: <ProtectedRoute roles={['CUSTOMER']}><CustomerHubPage /></ProtectedRoute> },
-  {path:'/customer/orders',element:<ProtectedRoute roles={['CUSTOMER']}><OrderHistoryPage/></ProtectedRoute>},
   {path:'/customer/orders/:id',element:<ProtectedRoute roles={['CUSTOMER']}><OrderDetailPage/></ProtectedRoute>},
   { path: '/customer/*', element: <OwnerLanding owner="Hatsaphone" feature="User Web" /> },
 ];

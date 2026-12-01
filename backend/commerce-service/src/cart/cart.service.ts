@@ -7,6 +7,8 @@ import { emitEvent } from '../../../shared/src/events';
 import { CartRepository, CartItemRow } from './cart.repository';
 import type { OperationOutputs, OperationInputs } from '../../../shared/src/operations.generated';
 
+import { MAX_PURCHASE_QUANTITY } from '../order/purchase-limit';
+
 export class CartService {
   constructor(
     private readonly internalClientsFactory?: (
@@ -40,8 +42,8 @@ export class CartService {
     }
 
     const quantity = input?.quantity;
-    if (quantity === undefined || quantity === null || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) {
-      throw new ApiError(422, 'VALIDATION_FAILED', 'Số lượng sản phẩm không hợp lệ (phải là số nguyên >= 1).');
+    if (quantity === undefined || quantity === null || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Số lượng sản phẩm phải từ 1 đến 19.');
     }
 
     const product=await this.catalog.product(input.product_id,correlation);
@@ -62,7 +64,7 @@ export class CartService {
 
       if (existingItem) {
         const newQuantity = existingItem.quantity + quantity;
-        if (!Number.isSafeInteger(newQuantity) || newQuantity>2147483647) throw new ApiError(422,'VALIDATION_FAILED','Số lượng quá lớn.');
+        if (!Number.isSafeInteger(newQuantity) || newQuantity>MAX_PURCHASE_QUANTITY) throw new ApiError(422,'VALIDATION_FAILED','Tối đa 19 sản phẩm cho mỗi phân loại trong giỏ.');
         if (newQuantity>quote.available_quantity) throw new ApiError(409,'INSUFFICIENT_STOCK','Tổng số lượng vượt tồn khả dụng.');
         resultItem = await repo.updateItemQuantity(existingItem.id, newQuantity, cart.id,productId,storeId);
       } else {
@@ -115,7 +117,7 @@ export class CartService {
 
   async update(
     id: string,
-    input: { quantity: number },
+    input: OperationInputs['updateCartItem']['body'],
     auth: any,
     correlation: string
   ): Promise<OperationOutputs['updateCartItem']> {
@@ -123,14 +125,22 @@ export class CartService {
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
 
     const quantity = input?.quantity;
-    if (quantity === undefined || quantity === null || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) {
-      throw new ApiError(422, 'VALIDATION_FAILED', 'Số lượng sản phẩm không hợp lệ (phải là số nguyên >= 1).');
+    if (quantity === undefined || quantity === null || !Number.isSafeInteger(quantity) || quantity < 1 || quantity > MAX_PURCHASE_QUANTITY) {
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Số lượng sản phẩm phải từ 1 đến 19.');
     }
 
     const source=await new CartRepository(database.manager).findItemWithOwnership(id,userId);
     if (!source) throw new ApiError(404,'NOT_FOUND','Không tìm thấy item trong giỏ.');
-    const quotes=await this.quoteItems([{variant_id:source.variant_id,store_id:source.store_id,quantity}],correlation);
-    const quote=quotes.find(q=>q.variant_id===source.variant_id && q.store_id===source.store_id);
+    const targetVariant = input.variant_id ?? source.variant_id;
+    const switching = targetVariant !== source.variant_id;
+    if (switching) {
+      if (!source.product_id) throw new ApiError(409, 'CART_ITEM_CHANGED', 'Mục giỏ cũ thiếu thông tin sản phẩm. Hãy thêm phân loại từ trang sản phẩm.');
+      const product = await this.catalog.product(source.product_id, correlation);
+      if (product.store_id !== source.store_id || !product.variants.some(variant => variant.id === targetVariant))
+        throw new ApiError(404, 'VARIANT_NOT_FOUND', 'Phân loại không thuộc sản phẩm này.');
+    }
+    const quotes=await this.quoteItems([{variant_id:targetVariant,store_id:source.store_id,quantity}],correlation);
+    const quote=quotes.find(q=>q.variant_id===targetVariant && q.store_id===source.store_id);
     if (!quote || quote.available_quantity<quantity) throw new ApiError(409,'INSUFFICIENT_STOCK','Không đủ tồn khả dụng.');
     return database.transaction(async manager => {
       const repo = new CartRepository(manager);
@@ -140,7 +150,15 @@ export class CartService {
         throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ hàng.');
       }
 
-      const updated = await repo.updateItemQuantity(id, quantity, item.cart_id);
+      if (item.variant_id !== source.variant_id || (switching && item.quantity !== quantity))
+        throw new ApiError(409, 'CART_ITEM_CHANGED', 'Giỏ hàng vừa thay đổi. Hãy tải lại giỏ.');
+      const target = switching ? await repo.lockItemByVariant(item.cart_id, targetVariant) : undefined;
+      const total = quantity + (target?.quantity ?? 0);
+      if (total > MAX_PURCHASE_QUANTITY || total > quote.available_quantity)
+        throw new ApiError(409, 'INSUFFICIENT_STOCK', `Phân loại này nhận tối đa ${Math.min(MAX_PURCHASE_QUANTITY, quote.available_quantity)} sản phẩm.`);
+      const updated = await repo.updateItemQuantity(target?.id ?? id, total, item.cart_id,
+        source.product_id ?? undefined, undefined, targetVariant);
+      if (target) await repo.removeItem(id, item.cart_id);
       return {
         id: updated.id,
         variant_id: updated.variant_id,

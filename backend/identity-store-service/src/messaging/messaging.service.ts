@@ -6,6 +6,7 @@ import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
 import type { EntityManager } from 'typeorm';
 import {searchPattern} from '../../../shared/src/search';
+import {attachmentDto,type ChatAttachmentRow} from './media.service';
 
 type Side='CUSTOMER'|'STORE';
 type Context={user_id:string;access_token?:string;store_membership?:{store_id:string;role:string;status?:string;permissions?:string[]}};
@@ -15,6 +16,12 @@ const message=(row:any)=>({id:row.id,conversation_id:row.conversation_id,sender_
 type OrderContext=OperationOutputs['ResolveConversationOrder'];
 export class MessagingService {
   constructor(private readonly source:DataSource=database,private readonly orderLookup?:(id:string,context:Context,side:Side,correlation:string)=>Promise<OrderContext>){}
+  private async messages(manager:EntityManager,records:any[]){
+    const ids=records.flatMap(row=>row.attachment_ids??[]);
+    if(!ids.length)return records.map(message);
+    const assets:ChatAttachmentRow[]=await manager.query('SELECT * FROM chat_attachment WHERE id=ANY($1::uuid[]) AND message_id=ANY($2::uuid[])',[ids,records.map(row=>row.id)]);
+    return records.map(row=>({...message(row),attachments:(row.attachment_ids??[]).map((id:string)=>assets.find(asset=>asset.id===id&&asset.message_id===row.id)).filter((asset:ChatAttachmentRow|undefined):asset is ChatAttachmentRow=>!!asset).map(attachmentDto)}));
+  }
   private checkedOrder(id:string,order:OrderContext){if(order.order_id!==id)throw new ApiError(503,'DEPENDENCY_CONTRACT_INVALID','Kết quả đối chiếu không khớp đơn đã yêu cầu.');return order;}
   private async order(id:string,context:Context,side:Side,correlation:string):Promise<OrderContext>{
     if(this.orderLookup)return this.checkedOrder(id,await this.orderLookup(id,context,side,correlation));
@@ -42,22 +49,28 @@ export class MessagingService {
     return this.source.transaction(async manager=>{
       const [store]=await manager.query("SELECT id,name FROM store WHERE id=$1 AND status='ACTIVE'",[storeId]);
       if(!store)throw new ApiError(404,'NOT_FOUND','Không tìm thấy gian hàng đang hoạt động.');
-      await manager.query('INSERT INTO store_conversation(customer_user_id,store_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[context.user_id,storeId]);
+      await manager.query('INSERT INTO store_conversation(customer_user_id,store_id) VALUES($1,$2) ON CONFLICT (customer_user_id,store_id) DO UPDATE SET customer_hidden=false WHERE store_conversation.customer_hidden',[context.user_id,storeId]);
       const [row]=await manager.query('SELECT id FROM store_conversation WHERE customer_user_id=$1 AND store_id=$2',[context.user_id,storeId]);
       return {id:row.id,...(store.name?{store_name:store.name}:{}),...(order?{order_context:{order_id:order.order_id,store_id:order.store_id,status:order.status,items:order.items}}:{})};
     });
   }
   async list(context:Context,side:Side,page=1,size=20,q?:string,archived=false):Promise<OperationOutputs['listOwnConversations']> {
     const field=side==='CUSTOMER'?'customer_user_id':'store_id',owner=side==='CUSTOMER'?context.user_id:this.store(context);
-    const pattern=side==='STORE'?searchPattern(q):undefined;
-    const where=`c.${field}=$1 AND ($2::text IS NULL OR marketplace_search(concat_ws(' ',p.display_name,u.email)) LIKE $2) AND ($3::boolean IS NULL OR (c.store_archived_at IS NOT NULL)=$3)`;
+    const pattern=searchPattern(q);
+    const name=side==='CUSTOMER'?'s.name':"concat_ws(' ',p.display_name,u.email)";
+    const visibility=side==='CUSTOMER'?' AND NOT c.customer_hidden':'';
+    const cutoff=side==='CUSTOMER'?' AND store_sequence>c.customer_deleted_through':'';
+    const where=`c.${field}=$1 AND ($2::text IS NULL OR marketplace_search(${name}) LIKE $2
+      OR EXISTS(SELECT 1 FROM store_message search_message WHERE search_message.conversation_id=c.id
+        AND marketplace_search(search_message.content) LIKE $2${cutoff}))
+      AND ($3::boolean IS NULL OR (c.store_archived_at IS NOT NULL)=$3)${visibility}`;
     const joins=' FROM store_conversation c JOIN store s ON s.id=c.store_id LEFT JOIN customer_profile p ON p.user_id=c.customer_user_id LEFT JOIN "user" u ON u.id=c.customer_user_id';
     const args=[owner,pattern??null,side==='STORE'?archived:null];
     const [count]=await this.source.manager.query('SELECT count(*)::int AS total'+joins+' WHERE '+where,args);
     const rows=await this.source.manager.query(`SELECT c.id,c.store_id,s.name AS store_name,coalesce(p.display_name,'Khách hàng') AS customer_name,c.updated_at,
-      (SELECT content FROM store_message WHERE conversation_id=c.id ORDER BY store_sequence DESC LIMIT 1) AS last_message,
-      (SELECT order_id FROM store_message WHERE conversation_id=c.id AND order_id IS NOT NULL ORDER BY store_sequence DESC LIMIT 1) AS last_order_id,
-      (SELECT left(substr(split_part(content,E'\\n',1),11),200) FROM store_message WHERE conversation_id=c.id AND sender_side='CUSTOMER' AND content LIKE 'Sản phẩm: %' ORDER BY store_sequence DESC LIMIT 1) AS last_product_mention,
+      (SELECT coalesce(nullif(content,''),'Đã gửi tệp đính kèm') FROM store_message WHERE conversation_id=c.id${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_message,
+      (SELECT order_id FROM store_message WHERE conversation_id=c.id AND order_id IS NOT NULL${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_order_id,
+      (SELECT left(substr(split_part(content,E'\\n',1),11),200) FROM store_message WHERE conversation_id=c.id AND sender_side='CUSTOMER' AND content LIKE 'Sản phẩm: %'${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_product_mention,
       c.store_archived_at,(SELECT count(*)::int FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence) AS unread_count
       ${joins} WHERE ${where} ORDER BY c.updated_at DESC,c.id LIMIT $4 OFFSET $5`,[...args,size,(page-1)*size]);
     const unread=side==='STORE'?await this.source.manager.query(`SELECT coalesce(sum((SELECT count(*) FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence)),0)::int AS total FROM store_conversation c WHERE c.store_id=$1 AND c.store_archived_at IS NULL`,[owner]):undefined;
@@ -87,17 +100,31 @@ export class MessagingService {
       return this.storeState(manager,id,storeId);
     });
   }
+  async deleteOwn(id: string, context: Context): Promise<void> {
+    await this.source.transaction(async manager => {
+      const [thread] = await manager.query(
+        'SELECT customer_user_id FROM store_conversation WHERE id=$1 FOR UPDATE', [id]);
+      this.authorize(thread, context, 'CUSTOMER');
+      await manager.query(`UPDATE store_conversation SET customer_hidden=true,
+        customer_deleted_through=coalesce((SELECT max(store_sequence) FROM store_message WHERE conversation_id=$1),0)
+        WHERE id=$1`, [id]);
+    });
+  }
+
   async history(id:string,context:Context,side:Side,page=1,size=20):Promise<OperationOutputs['listOwnConversationMessages']> {
-    const [thread]=await this.source.manager.query(`SELECT c.id,c.customer_user_id,c.store_id,c.updated_at,s.name AS store_name,coalesce(p.display_name,'Khách hàng') AS customer_name
+    const [thread]=await this.source.manager.query(`SELECT c.id,c.customer_user_id,c.store_id,c.updated_at,c.customer_hidden,c.customer_deleted_through,s.name AS store_name,coalesce(p.display_name,'Khách hàng') AS customer_name
       FROM store_conversation c JOIN store s ON s.id=c.store_id LEFT JOIN customer_profile p ON p.user_id=c.customer_user_id WHERE c.id=$1`,[id]);
     this.authorize(thread,context,side);
-    const [count]=await this.source.manager.query('SELECT count(*)::int AS total FROM store_message WHERE conversation_id=$1',[id]);
-    const rows=await this.source.manager.query('SELECT id,conversation_id,sender_side,content,created_at,order_id FROM store_message WHERE conversation_id=$1 ORDER BY store_sequence DESC LIMIT $2 OFFSET $3',[id,size,(page-1)*size]);
-    return {conversation_id:id,conversation:{id:thread.id,store_id:thread.store_id,store_name:thread.store_name,customer_name:thread.customer_name,updated_at:timestamp(thread.updated_at)},items:rows.map(message),total:count.total,page,size};
+    if(side==='CUSTOMER' && thread.customer_hidden) throw new ApiError(404,'NOT_FOUND','Không tìm thấy hội thoại của bạn.');
+    const cutoff=side==='CUSTOMER'?thread.customer_deleted_through:0;
+    const [count]=await this.source.manager.query('SELECT count(*)::int AS total FROM store_message WHERE conversation_id=$1 AND store_sequence>$2',[id,cutoff]);
+    const rows=await this.source.manager.query('SELECT id,conversation_id,sender_side,content,created_at,order_id,attachment_ids FROM store_message WHERE conversation_id=$1 AND store_sequence>$2 ORDER BY store_sequence DESC LIMIT $3 OFFSET $4',[id,cutoff,size,(page-1)*size]);
+    return {conversation_id:id,conversation:{id:thread.id,store_id:thread.store_id,store_name:thread.store_name,customer_name:thread.customer_name,updated_at:timestamp(thread.updated_at)},items:await this.messages(this.source.manager,rows),total:count.total,page,size};
   }
-  async send(id:string,input:{content:string;client_message_id:string;order_id?:string},context:Context,side:Side,correlation=''):Promise<OperationOutputs['sendOwnConversationMessage']> {
+  async send(id:string,input:{content:string;client_message_id:string;order_id?:string;attachment_ids?:string[]},context:Context,side:Side,correlation=''):Promise<OperationOutputs['sendOwnConversationMessage']> {
     const content=input.content.trim();
-    if(!content || content.length>2000)throw new ApiError(422,'VALIDATION_FAILED','Tin nhắn cần có từ 1 đến 2000 ký tự.');
+    const attachments=input.attachment_ids??[];
+    if((!content&&!attachments.length)||content.length>2000||attachments.length>3||new Set(attachments).size!==attachments.length)throw new ApiError(422,'VALIDATION_FAILED','Nhập tin nhắn hoặc chọn tối đa 3 ảnh hay 1 video.');
     let order:OrderContext|undefined;
     if(input.order_id){
       const [thread]=await this.source.manager.query('SELECT customer_user_id,store_id FROM store_conversation WHERE id=$1',[id]);
@@ -108,14 +135,20 @@ export class MessagingService {
       this.authorize(thread,context,side);if(order)this.matchesOrder(order,thread);
       const [existing]=await manager.query('SELECT * FROM store_message WHERE conversation_id=$1 AND sender_side=$2 AND client_message_id=$3',[id,side,input.client_message_id]);
       if(existing){
-        if(existing.content!==content || existing.sender_user_id!==context.user_id||(existing.order_id??null)!==(input.order_id??null))throw new ApiError(409,'MESSAGE_KEY_CONFLICT','Mã gửi tin đã được dùng cho nội dung khác.');
-        return message(existing);
+        if(existing.content!==content || existing.sender_user_id!==context.user_id||(existing.order_id??null)!==(input.order_id??null)||JSON.stringify(existing.attachment_ids??[])!==JSON.stringify(attachments))throw new ApiError(409,'MESSAGE_KEY_CONFLICT','Mã gửi tin đã được dùng cho nội dung khác.');
+        return (await this.messages(manager,[existing]))[0];
       }
       const [store]=await manager.query("SELECT id FROM store WHERE id=$1 AND status='ACTIVE'",[thread.store_id]);
       if(!store)throw new ApiError(409,'STORE_UNAVAILABLE','Gian hàng hiện không nhận tin nhắn.');
-      const [row]=input.order_id?await manager.query('INSERT INTO store_message(conversation_id,sender_user_id,sender_side,client_message_id,content,order_id) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[id,context.user_id,side,input.client_message_id,content,input.order_id]):await manager.query('INSERT INTO store_message(conversation_id,sender_user_id,sender_side,client_message_id,content) VALUES($1,$2,$3,$4,$5) RETURNING *',[id,context.user_id,side,input.client_message_id,content]);
-      await manager.query('UPDATE store_conversation SET updated_at=now() WHERE id=$1',[id]);
-      return message(row);
+      if(attachments.length){
+        const assets:ChatAttachmentRow[]=await manager.query('SELECT * FROM chat_attachment WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[attachments]);
+        if(assets.length!==attachments.length||assets.some(asset=>asset.conversation_id!==id||asset.owner_user_id!==context.user_id||asset.status!=='READY'||asset.message_id||!asset.expires_at||new Date(asset.expires_at).getTime()<=Date.now()))throw new ApiError(409,'CHAT_ATTACHMENT_NOT_READY','Tệp chưa sẵn sàng hoặc không còn thuộc bản nháp này. Hãy chọn lại tệp.');
+        if(assets.some(asset=>asset.kind==='VIDEO')&&(assets.length!==1||assets[0].kind!=='VIDEO'))throw new ApiError(422,'CHAT_ATTACHMENT_COMBINATION','Mỗi tin chỉ gửi tối đa 3 ảnh hoặc 1 video.');
+      }
+      const [row]=await manager.query('INSERT INTO store_message(conversation_id,sender_user_id,sender_side,client_message_id,content,order_id,attachment_ids) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[id,context.user_id,side,input.client_message_id,content,input.order_id??null,attachments]);
+      if(attachments.length)await manager.query('UPDATE chat_attachment SET message_id=$2,expires_at=NULL,updated_at=now(),version=version+1 WHERE id=ANY($1::uuid[])',[attachments,row.id]);
+      await manager.query('UPDATE store_conversation SET updated_at=now(),customer_hidden=false WHERE id=$1',[id]);
+      return (await this.messages(manager,[row]))[0];
     });
   }
 }

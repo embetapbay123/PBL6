@@ -9,6 +9,8 @@ import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { usePaymentStatus } from "./usePaymentStatus";
 import { canStartOrderPayment } from "../../components/order-actions";
+import { useWallet } from "./walletService";
+import { Wallet, QrCode, CheckCircle2, ArrowRight } from "lucide-react";
 
 type Attempt = OperationOutputs["createPaymentAttempt"];
 type Order = OperationOutputs["getOwnOrder"];
@@ -52,8 +54,27 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   const [round, setRound] = useState(0);
   const [readOnly, setReadOnly] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const { balance_vnd, payOrder } = useWallet();
+  const [walletPaying, setWalletPaying] = useState(false);
+  const [walletPayError, setWalletPayError] = useState("");
+  const [walletPaid, setWalletPaid] = useState(false);
+  const [paymentTab, setPaymentTab] = useState<"WALLET" | "SEPAY">("WALLET");
 
-  // Đọc Order mới nhất rồi tạo attempt (server dùng lại attempt/QR cũ nếu gọi ซ้ำ)
+  const handlePayWithWallet = async () => {
+    setWalletPayError("");
+    setWalletPaying(true);
+    try {
+      await payOrder(orderId);
+      setWalletPaid(true);
+      refresh();
+    } catch (err: any) {
+      setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
+    } finally {
+      setWalletPaying(false);
+    }
+  };
+
+  // Đọc Order mới nhất rồi tạo attempt (server dùng lại attempt/QR cũ nếu gọi lặp lại)
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -64,6 +85,12 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
         const o = await callOperation("getOwnOrder", { path: { id: orderId } });
         if (cancelled) return;
         setOrder(o);
+        // Tự động chọn tab Ví nếu ví đủ tiền, nếu không chọn SePay
+        if (balance_vnd < o.amounts.payable_vnd) {
+          setPaymentTab("SEPAY");
+        } else {
+          setPaymentTab("WALLET");
+        }
         const isOrderExpired = !!o.payment_expires_at && new Date(o.payment_expires_at).getTime() <= Date.now();
         if (!canStartOrderPayment(o) || readOnly || isOrderExpired) return;
         const a = await callOperation("createPaymentAttempt", {
@@ -97,75 +124,95 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   });
 
   useEffect(() => {
-    if (!attempt?.expires_at || phase !== "waiting") return;
+    if (!attempt?.expires_at) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [attempt?.expires_at, phase]);
+  }, [attempt?.expires_at]);
 
-  if (loading)
-    return (
-      <div data-testid="payment-loading">
-        <LoadingState label="Đang tạo mã thanh toán..." />
-      </div>
-    );
+  if (loading) return <LoadingState label="Đang tải cổng thanh toán..." />;
 
   if (setupError) {
-    const isConflict = setupError instanceof ApiError && setupError.code === "VERSION_CONFLICT";
-    const isExpired = setupError instanceof ApiError && setupError.code === "PAYMENT_EXPIRED";
-    const isBlocked = setupError instanceof ApiError && setupError.status === 409 && !isConflict && !isExpired;
-    return (
-      <Alert
-        level={isBlocked ? "warning" : isExpired ? "warning" : "error"}
-        title={
-          isConflict
-            ? "Đơn hàng vừa thay đổi"
-            : isExpired
-              ? "Phiên thanh toán đã hết hạn"
-              : isBlocked
-                ? "Cần kiểm tra giao dịch"
-                : "Chưa thể tạo mã thanh toán"
-        }
-        data-testid="payment-setup-error"
-      >
-        <p>{describePaymentError(setupError)}</p>
-        {isConflict && (
+    if (setupError instanceof ApiError && setupError.code === "ORDER_CANCELLED")
+      return (
+        <Alert
+          level="error"
+          title="Đơn hàng đã bị hủy"
+          data-testid="payment-cancelled"
+        >
+          <p>Đơn hàng này đã bị hủy. Không thể tiếp tục thanh toán.</p>
+        </Alert>
+      );
+    if (setupError instanceof ApiError && setupError.code === "PAYMENT_EXPIRED")
+      return (
+        <Alert
+          level="warning"
+          title="Phiên thanh toán đã hết hạn"
+          data-testid="payment-setup-expired"
+        >
+          <p>
+            Đơn hàng đã quá thời hạn thanh toán; không thể tạo mã thanh toán mới.
+          </p>
+          <p>
+            Nếu bạn đã chuyển tiền trước khi hết hạn, đừng thanh toán lại mà hãy
+            liên hệ hỗ trợ để được đối soát.
+          </p>
+        </Alert>
+      );
+    if (setupError instanceof ApiError && setupError.code === "VERSION_CONFLICT")
+      return (
+        <Alert
+          level="warning"
+          title="Đơn hàng vừa được cập nhật"
+          data-testid="payment-version-conflict"
+        >
+          <p>
+            Trạng thái đơn vừa thay đổi. Hãy làm mới để lấy thông tin thanh toán
+            mới nhất.
+          </p>
           <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
-            Làm mới đơn hàng
+            Làm mới
           </Button>
-        )}
-        {isExpired && (
-          <div className="ui-actions" style={{ marginTop: 12, display: "flex", gap: 8 }}>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setReadOnly(true);
-                setSetupError(null);
-                setRound((r) => r + 1);
-              }}
-            >
-              Kiểm tra trạng thái đơn
-            </Button>
-            <Link className="ui-button ui-button-secondary" to={`/customer/orders/${orderId}`}>
-              Xem chi tiết đơn
-            </Link>
-          </div>
-        )}
-        {!isBlocked && !isConflict && !isExpired && (
+        </Alert>
+      );
+    if (setupError instanceof ApiError && setupError.status === 503)
+      return (
+        <Alert
+          level="warning"
+          title="Cổng thanh toán chưa khả dụng"
+          data-testid="payment-disabled"
+        >
+          <p>
+            Tính năng thanh toán chuyển khoản hiện đang được bảo trì hoặc chưa
+            bật.
+          </p>
           <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
             Thử lại
           </Button>
-        )}
-        {setupError instanceof ApiError && setupError.correlationId && (
-          <div className="ui-error-support">
-            <span>Mã yêu cầu</span>
-            <code>{setupError.correlationId}</code>
-            <CopyButton
-              value={setupError.correlationId}
-              label="Sao chép mã yêu cầu"
-              compact
-            />
-          </div>
-        )}
+        </Alert>
+      );
+    if (
+      setupError instanceof ApiError &&
+      (setupError.status === 401 || setupError.status === 403)
+    )
+      return (
+        <Alert
+          level="error"
+          title="Phiên đăng nhập đã hết hạn"
+          data-testid="payment-auth-error"
+        >
+          <p>Vui lòng đăng nhập lại để xem thông tin thanh toán.</p>
+        </Alert>
+      );
+    return (
+      <Alert
+        level="error"
+        title="Không thể khởi tạo thanh toán"
+        data-testid="payment-setup-error"
+      >
+        <p>{describePaymentError(setupError)}</p>
+        <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
+          Thử lại
+        </Button>
       </Alert>
     );
   }
@@ -178,13 +225,38 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
       </p>
     );
 
+  // Success view if wallet was paid or order is already preparing/succeeded
+  if (
+    walletPaid ||
+    order?.payment_status === "SUCCEEDED" ||
+    order?.status === "PREPARING" ||
+    order?.status === "CONFIRMED"
+  ) {
+    return (
+      <div
+        className="p-6 rounded-2xl border border-emerald-200 bg-emerald-50 text-center space-y-4"
+        data-testid="payment-succeeded"
+      >
+        <CheckCircle2 size={56} className="text-emerald-600 mx-auto" />
+        <div>
+          <h2 className="text-xl font-bold text-emerald-950">Thanh toán thành công!</h2>
+          <p className="text-sm text-emerald-800 mt-1">
+            Đơn hàng #{orderId.slice(-8).toUpperCase()} đã nhận thanh toán thành công và đang được chuẩn bị hàng.
+          </p>
+        </div>
+        <div className="flex justify-center gap-3 pt-2">
+          <Link to={`/customer/orders/${orderId}`} className="ui-button ui-button-primary">
+            Xem chi tiết đơn hàng
+          </Link>
+          <Link to="/customer/orders" className="ui-button ui-button-secondary">
+            Danh sách đơn hàng
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!attempt) {
-    if (order?.payment_status === "SUCCEEDED")
-      return (
-        <Alert level="success" data-testid="payment-succeeded">
-          Đã nhận thanh toán.
-        </Alert>
-      );
     if (
       order?.payment_status === "REFUNDED" ||
       order?.refund_status === "SUCCEEDED"
@@ -284,7 +356,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     case "succeeded":
       return (
         <Alert level="success" data-testid="payment-succeeded">
-          Đã nhận thanh toán.
+          Đã nhận thanh toán thành công!
         </Alert>
       );
     case "refunded":
@@ -351,51 +423,186 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
       );
     default:
       return (
-        <div data-testid="payment-waiting">
-          {attempt.provider === "INTEGRATION" && (
-            <p role="status">
-              Môi trường mô phỏng kiểm thử. Không chuyển tiền thật; kết quả được
-              cấp bởi adapter kiểm thử riêng.
-            </p>
-          )}
-          {attempt.qr_url && (
-            <img
-              src={attempt.qr_url}
-              alt="Mã QR thanh toán"
-              width={320}
-              height={320}
-              className="w-full max-w-[320px] h-auto"
-            />
-          )}
-          {attempt.payment_code && (
-            <div>
-              <p>
-                {attempt.provider === "INTEGRATION"
-                  ? "Mã mô phỏng:"
-                  : "Nội dung chuyển khoản:"}{" "}
-                <b>{attempt.payment_code}</b>
-              </p>
-              <CopyButton value={attempt.payment_code} />
+        <div data-testid="payment-waiting" className="space-y-6">
+          {/* Method Selection Tabs */}
+          <div className="flex border-b border-slate-200">
+            <button
+              type="button"
+              className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
+                paymentTab === "WALLET"
+                  ? "border-purple-600 text-purple-700 bg-purple-50/50"
+                  : "border-transparent text-slate-500 hover:text-slate-800 bg-transparent"
+              }`}
+              onClick={() => setPaymentTab("WALLET")}
+            >
+              <Wallet size={16} />
+              <span>Ví Số Dư PBL6</span>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
+                {formatVnd(balance_vnd)}
+              </span>
+            </button>
+            <button
+              type="button"
+              className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
+                paymentTab === "SEPAY"
+                  ? "border-blue-600 text-blue-700 bg-blue-50/50"
+                  : "border-transparent text-slate-500 hover:text-slate-800 bg-transparent"
+              }`}
+              onClick={() => setPaymentTab("SEPAY")}
+            >
+              <QrCode size={16} />
+              <span>Chuyển khoản SePay (VietQR)</span>
+            </button>
+          </div>
+
+          {/* TAB 1: WALLET PAYMENT */}
+          {paymentTab === "WALLET" && order && (
+            <div className="p-5 rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/60 to-white space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-purple-100">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold">
+                    <Wallet size={18} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-purple-950 m-0">Ví Điện Tử PBL6</h3>
+                    <p className="text-xs text-purple-700 m-0">Thanh toán an toàn, xác nhận đơn lập tức</p>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-xs text-slate-500 block">Số dư khả dụng</span>
+                  <strong className="text-sm font-bold text-slate-900">{formatVnd(balance_vnd)}</strong>
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs text-slate-700">
+                <div className="flex justify-between">
+                  <span>Số tiền đơn hàng:</span>
+                  <span className="font-semibold text-slate-900">{formatVnd(order.amounts.payable_vnd)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Số dư còn lại sau khi thanh toán:</span>
+                  <span
+                    className={`font-semibold ${
+                      balance_vnd >= order.amounts.payable_vnd ? "text-emerald-700" : "text-rose-600"
+                    }`}
+                  >
+                    {balance_vnd >= order.amounts.payable_vnd
+                      ? formatVnd(balance_vnd - order.amounts.payable_vnd)
+                      : "Không đủ"}
+                  </span>
+                </div>
+              </div>
+
+              {walletPayError && (
+                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+                  {walletPayError}
+                </div>
+              )}
+
+              {balance_vnd >= order.amounts.payable_vnd ? (
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    disabled={walletPaying}
+                    onClick={handlePayWithWallet}
+                    className="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold py-2.5 rounded-xl border-0 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {walletPaying ? (
+                      "Đang trừ tiền ví & xác nhận đơn..."
+                    ) : (
+                      <>
+                        <span>Xác nhận thanh toán {formatVnd(order.amounts.payable_vnd)} bằng Ví</span>
+                        <ArrowRight size={16} />
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-[11px] text-slate-500 text-center mt-2 m-0">
+                    Hệ thống sẽ trừ trực tiếp vào số dư ví của bạn và xác nhận đơn ngay lập tức.
+                  </p>
+                </div>
+              ) : (
+                <div className="pt-2 space-y-3">
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                    ⚠️ Số dư ví của bạn không đủ ({formatVnd(balance_vnd)} / {formatVnd(order.amounts.payable_vnd)}).
+                    Còn thiếu <strong>{formatVnd(order.amounts.payable_vnd - balance_vnd)}</strong>.
+                  </div>
+                  <div className="flex gap-2">
+                    <Link
+                      to="/customer/wallet"
+                      className="flex-1 text-center bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold py-2 px-3 rounded-lg no-underline"
+                    >
+                      Nạp tiền vào ví qua SePay →
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentTab("SEPAY")}
+                      className="flex-1 text-center bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold py-2 px-3 rounded-lg cursor-pointer"
+                    >
+                      Quét mã QR SePay ngay
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
-          {order && (
-            <p>
-              Số tiền: <b>{formatVnd(order.amounts.payable_vnd)}</b>
-            </p>
+
+          {/* TAB 2: SEPAY VIETQR PAYMENT */}
+          {paymentTab === "SEPAY" && (
+            <div className="space-y-4">
+              <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 text-xs text-blue-900">
+                <strong>Hướng dẫn:</strong> Mở app ngân hàng bất kỳ (VCB, MB, Techcombank, VPBank, Momo...) quét mã
+                VietQR bên dưới. Webhook SePay sẽ tự động đối soát và xác nhận đơn trong vài giây!
+              </div>
+
+              {attempt.provider === "INTEGRATION" && (
+                <p role="status" className="text-xs text-amber-700 font-semibold m-0">
+                  Môi trường mô phỏng kiểm thử. Không chuyển tiền thật; kết quả được cấp bởi adapter kiểm thử riêng.
+                </p>
+              )}
+
+              {attempt.qr_url && (
+                <div className="flex justify-center p-4 bg-white rounded-xl border border-slate-200">
+                  <img
+                    src={attempt.qr_url}
+                    alt="Mã QR thanh toán"
+                    width={320}
+                    height={320}
+                    className="w-full max-w-[280px] sm:max-w-[320px] h-auto rounded-lg shadow-sm"
+                  />
+                </div>
+              )}
+
+              {attempt.payment_code && (
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
+                  <div>
+                    <span className="text-xs text-slate-500 block">Nội dung chuyển khoản (bắt buộc):</span>
+                    <strong className="text-sm text-slate-900">{attempt.payment_code}</strong>
+                  </div>
+                  <CopyButton value={attempt.payment_code} />
+                </div>
+              )}
+
+              {order && (
+                <div className="flex justify-between text-xs text-slate-700 px-1">
+                  <span>Số tiền chuyển khoản chính xác:</span>
+                  <strong className="text-sm text-slate-900">{formatVnd(order.amounts.payable_vnd)}</strong>
+                </div>
+              )}
+
+              {remaining !== null && (
+                <p
+                  className={`text-xs text-center ${
+                    remaining < 120000 ? "text-red-700 font-semibold" : "text-slate-500"
+                  }`}
+                >
+                  Mã QR hết hạn sau:{" "}
+                  <span data-testid="payment-countdown">{formatClock(remaining)}</span>
+                </p>
+              )}
+
+              <LoadingState label="Đang chờ xác nhận thanh toán tự động qua SePay..." />
+            </div>
           )}
-          {remaining !== null && (
-            <p
-              className={
-                remaining < 120000 ? "text-red-700 font-semibold" : undefined
-              }
-            >
-              Mã QR hết hạn sau:{" "}
-              <span data-testid="payment-countdown">
-                {formatClock(remaining)}
-              </span>
-            </p>
-          )}
-          <LoadingState label="Đang chờ xác nhận thanh toán..." />
         </div>
       );
   }

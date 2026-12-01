@@ -1,338 +1,226 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { Search, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Package, Search, Store, Truck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
-import {
-  Empty,
-  ErrorView,
-  Loading,
-  Pagination,
-} from "../../bootstrap/components";
+import type { OperationInputs } from "../../api/operations.generated";
+import { Empty, ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { CatalogCard } from "../../live/CatalogCard";
+import { ProductImage } from "../../components/ProductImage";
+import { formatMoney } from "../../live/useLiveData";
 import { ContactStoreButton } from "./ContactStoreButton";
+import { StorefrontSections } from "./StorefrontSections";
+import "./store-page.css";
+
+type Sort = NonNullable<OperationInputs["listStoreProducts"]["query"]["sort"]>;
+const storeSorts: { value: Sort; label: string }[] = [
+  { value: "title", label: "Mặc định" },
+  { value: "newest", label: "Mới nhất" },
+  { value: "best_selling", label: "Bán chạy" },
+  { value: "rating", label: "Đánh giá cao" },
+  { value: "price_asc", label: "Giá thấp đến cao" },
+  { value: "price_desc", label: "Giá cao đến thấp" },
+];
+
+function StoreShelf({ id, title, sort }: { id: string; title: string; sort: Sort }) {
+  const products = useQuery({
+    queryKey: ["store-shelf", id, sort],
+    queryFn: ({ signal }) => callOperation("listStoreProducts", { path: { id }, query: { size: 4, sort } }, { signal }),
+  });
+  if (products.isPending) return <Loading />;
+  if (products.error) return <ErrorView error={products.error} onRetry={() => void products.refetch()} />;
+  const items = products.data.items.filter(product => sort !== "best_selling" || (product.sold_count ?? 0) > 0);
+  return items.length > 0 && (
+    <section className="store-shelf">
+      <div className="store-section-heading">
+        <h2>{title}</h2>
+        <Link to={`?sort=${sort}#store-products`}>Xem tất cả</Link>
+      </div>
+      <div className="market-product-grid">
+        {items.map(product => <CatalogCard key={product.id} product={product} />)}
+      </div>
+    </section>
+  );
+}
 
 export function StorePage() {
-  const { id } = useParams<{ id: string }>();
+  const { id = "" } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
   const location = useLocation();
-
-  const storeQuery = params.get("q") ?? "";
-  const rawSort = params.get("sort");
-  const sortBy = rawSort === "price_asc" || rawSort === "price_desc" || rawSort === "rating" ? rawSort : "default";
+  const query = params.get("q") ?? "";
+  const category = params.get("category_id") ?? "";
+  const sort = storeSorts.find(option => option.value === params.get("sort"))?.value ?? "title";
   const rawPage = Number(params.get("page"));
-  const page =
-    Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= 1000000
-      ? rawPage
-      : 1;
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= 1000000 ? rawPage : 1;
+  const showShelves = !query && !category && !params.has("sort") && page === 1;
+  const [input, setInput] = useState(query);
 
-  const [inputValue, setInputValue] = useState(storeQuery);
-
+  useEffect(() => setInput(query), [query]);
   useEffect(() => {
-    setInputValue(storeQuery);
-  }, [storeQuery]);
-
-  useEffect(() => {
-    const currentPath = location.pathname + location.search;
-    try {
-      sessionStorage.setItem("lastMarketplaceSearch", currentPath);
-    } catch {
-      /* Storage is optional. */
-    }
+    try { sessionStorage.setItem("lastMarketplaceSearch", location.pathname + location.search); }
+    catch { /* Storage is optional. */ }
   }, [location.pathname, location.search]);
 
-  const profile = useQuery({
-    queryKey: ["public-store", id],
-    enabled: !!id,
-    queryFn: () => callOperation("getPublicStore", { path: { id: id! } }),
-  });
-
-  const products = useQuery({
-    queryKey: ["public-store-products", id, page, storeQuery, sortBy],
-    queryFn: ({signal}) =>
-      callOperation("listStoreProducts", {
-        path: { id: id! },
-        query: {
-          page,
-          size: 20,
-          sort: sortBy === "default" ? "title" : sortBy,
-          ...(storeQuery.trim() ? { q: storeQuery.trim() } : {}),
-        },
-      }, {signal}),
-    enabled: !!id,
-  });
-
-  const vouchers = useQuery({
-    queryKey: ["public-store-vouchers", id],
-    enabled: !!id,
-    queryFn: () => callOperation("listAvailableVouchers", { query: { store_ids: id! } }),
-  });
-
-  const setSortBy = (sort: "default" | "price_asc" | "price_desc" | "rating") => {
+  const update = (changes: Record<string, string>) => {
     setParams(current => {
       const next = new URLSearchParams(current);
       next.delete("page");
-      if (sort === "default") next.delete("sort");
-      else next.set("sort", sort);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
       return next;
     });
   };
-  const [copiedCode, setCopiedCode] = useState<string | null>(null);
-
-  const handleCopyCode = (code: string) => {
-    navigator.clipboard.writeText(code).then(() => {
-      setCopiedCode(code);
-      setTimeout(() => setCopiedCode(null), 2500);
-    }).catch(() => {});
-  };
-
-  const applyQuery = (nextQ: string) => {
-    const trimmed = nextQ.trim();
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        next.delete("page");
-        if (trimmed) {
-          next.set("q", trimmed);
-        } else {
-          next.delete("q");
-        }
-        return next;
-      },
-      { replace: true }
-    );
-  };
-
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (inputValue.trim() !== storeQuery.trim()) {
-        applyQuery(inputValue);
-      }
-    }, 350);
+    if (input.trim() === query) return;
+    const timer = setTimeout(() => update({ q: input.trim() }), 350);
     return () => clearTimeout(timer);
-  }, [inputValue, storeQuery]);
-
-  const setPage = (nextPage: number) => {
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      if (nextPage > 1) {
-        next.set("page", String(nextPage));
-      } else {
-        next.delete("page");
-      }
-      return next;
-    });
-  };
-
-  const items = products.data?.items ?? [];
+  }, [input, query]);
+  const profile = useQuery({
+    queryKey: ["public-store", id], enabled: !!id,
+    queryFn: () => callOperation("getPublicStore", { path: { id } }),
+  });
+  const products = useQuery({
+    queryKey: ["public-store-products", id, page, query, sort, category],
+    enabled: !!profile.data,
+    queryFn: ({ signal }) => callOperation("listStoreProducts", {
+      path: { id },
+      query: { page, size: 20, sort, ...(query ? { q: query } : {}), ...(category ? { category_id: category } : {}) },
+    }, { signal }),
+  });
+  const storefront = useQuery({
+    queryKey: ["public-storefront", id], enabled: !!profile.data && showShelves,
+    queryFn: ({ signal }) => callOperation("getPublicStorefront", { path: { id } }, { signal }),
+  });
+  const overview = useQuery({
+    queryKey: ["storefront-overview", id],
+    enabled: !!profile.data,
+    staleTime: 60_000,
+    queryFn: ({ signal }) => callOperation("listStoreProducts", {
+      path: { id }, query: { page: 1, size: 4, sort: "rating", include_categories: true },
+    }, { signal }),
+  });
+  const publishedStorefront = storefront.data?.content?.enabled ? storefront.data : undefined;
+  const publishedGroups = publishedStorefront?.content.groups ?? [];
+  const categories = overview.data?.categories ?? [];
+  const coverProduct = overview.data?.items.find(product => product.images?.[0]?.image_url);
+  const cover = coverProduct?.images?.[0]?.image_url;
+  const name = profile.data?.name;
+  const logo = profile.data?.logo_url;
+  function categoryLink(categoryId: string) {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    next.delete("q");
+    if (categoryId) next.set("category_id", categoryId);
+    else next.delete("category_id");
+    return { pathname: location.pathname, search: next.toString(), hash: "#store-products" };
+  }
 
   return (
-    <section className="new-store-page">
-      <Link to="/">← Tiếp tục khám phá</Link>
-      <header className="new-store-header">
-        <span className="new-kicker">GIAN HÀNG TRÊN PBL6 MARKET</span>
-        <h1>{profile.data?.name ?? "Gian hàng"}</h1>
-        {profile.data?.description && <p>{profile.data.description}</p>}
-        {profile.data && (
-          <p>
-            Phí giao hàng cơ bản:{" "}
-            {profile.data.shipping_fee_vnd.toLocaleString("vi-VN")} ₫. Tổng phí
-            được xác nhận tại bước thanh toán.
-          </p>
-        )}
-      </header>
+    <section className="new-store-page storefront-page">
+      <Link to="/" className="storefront-back"><ArrowLeft size={16} aria-hidden="true" /> Tiếp tục khám phá</Link>
       {profile.isLoading && <Loading />}
-      {profile.error && (
-        <ErrorView
-          error={profile.error}
-          onRetry={() => void profile.refetch()}
-        />
-      )}
-      {profile.data && id && <ContactStoreButton storeId={id} />}
-
-      {vouchers.data?.items && vouchers.data.items.length > 0 && (
-        <section className="store-vouchers-section bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-xl p-4 my-6 shadow-xs">
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-sm font-bold text-slate-800 m-0 flex items-center gap-1.5">
-              <span>🎟️</span> Mã Giảm Giá Của Shop
-            </h3>
-            <span className="text-xs text-slate-500">Lưu mã để sử dụng khi thanh toán</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {vouchers.data.items.map((v) => {
-              const discountText =
-                v.discount_type === "PERCENT"
-                  ? `Giảm ${v.discount_value}%${v.max_discount_vnd ? ` (tối đa ${v.max_discount_vnd.toLocaleString("vi-VN")} ₫)` : ""}`
-                  : `Giảm ${v.discount_value.toLocaleString("vi-VN")} ₫`;
-              const minText = v.min_goods_vnd
-                ? `Đơn tối thiểu ${v.min_goods_vnd.toLocaleString("vi-VN")} ₫`
-                : "Áp dụng cho mọi đơn";
-              return (
-                <div
-                  key={v.id ?? v.code}
-                  className="bg-white border border-amber-300 rounded-lg p-3 flex flex-col justify-between shadow-xs relative overflow-hidden"
-                >
-                  <div className="border-b border-dashed border-slate-200 pb-2 mb-2">
-                    <span className="text-xs font-bold text-rose-600 block">{discountText}</span>
-                    <span className="text-[11px] text-slate-600 block mt-0.5">{minText}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 mt-1">
-                    <span className="font-mono text-xs font-semibold px-2 py-0.5 bg-slate-100 rounded text-slate-700">
-                      {v.code}
-                    </span>
-                    <button
-                      type="button"
-                      className="ui-button ui-button-primary text-xs py-1 px-3"
-                      onClick={() => handleCopyCode(v.code)}
-                    >
-                      {copiedCode === v.code ? "✓ Đã sao chép" : "Sao chép mã"}
-                    </button>
-                  </div>
+      {profile.error && <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />}
+      {profile.data && (
+        <section className={cover ? "storefront-hero has-cover" : "storefront-hero"} aria-label="Thông tin gian hàng">
+          <div className="storefront-hero-identity">
+            <div className="storefront-shop-heading">
+              <div className="storefront-shop-logo">
+                {logo ? (
+                  <ProductImage src={logo} name={name ?? "gian hàng"} alt={`Ảnh đại diện ${name}`} />
+                ) : <Store size={27} aria-hidden="true" />}
+              </div>
+              <h1>{name}</h1>
+            </div>
+            {profile.data.description && <p className="storefront-shop-description">{profile.data.description}</p>}
+            <dl className="storefront-shop-facts">
+              {overview.data && (
+                <div>
+                  <Package size={17} aria-hidden="true" />
+                  <dt>Sản phẩm</dt><dd>{overview.data.total.toLocaleString("vi-VN")}</dd>
                 </div>
-              );
-            })}
+              )}
+              <div>
+                <Truck size={17} aria-hidden="true" />
+                <dt>Phí giao hàng cơ bản</dt><dd>{formatMoney(profile.data.shipping_fee_vnd)}</dd>
+              </div>
+            </dl>
+            <div className="storefront-hero-actions">
+              <Link to="#store-products" className="ui-button ui-button-primary">Xem sản phẩm <ArrowDown size={16} aria-hidden="true" /></Link>
+              <ContactStoreButton storeId={id} />
+            </div>
           </div>
+          {cover && coverProduct && (
+            <div className="storefront-hero-photo">
+              <ProductImage src={cover} name={coverProduct.title} alt={coverProduct.title} />
+            </div>
+          )}
         </section>
       )}
-      {products.isLoading && <Loading />}
-      {products.error && (
-        <ErrorView
-          error={products.error}
-          onRetry={() => void products.refetch()}
-          retryBusy={products.isFetching}
-        />
-      )}
-      {products.data && (
+      {profile.data && (
         <>
-          <div
-            className="new-section-heading"
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "12px",
-            }}
-          >
-            <h2>
-              Sản phẩm{" "}
-              <span className="new-count">/ {products.data.total}</span>
-            </h2>
-            <form
-              role="search"
-              onSubmit={(e) => {
-                e.preventDefault();
-                applyQuery(inputValue);
-              }}
-              className="store-inline-search"
-              style={{
-                display: "flex",
-                alignItems: "center",
-                position: "relative",
-              }}
-            >
-              <Search
-                size={16}
-                style={{
-                  position: "absolute",
-                  left: "10px",
-                  color: "#888",
-                  pointerEvents: "none",
-                }}
-              />
-              <input
-                type="search"
-                aria-label="Tìm trong gian hàng"
-                placeholder="Tìm trong gian hàng…"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                style={{
-                  padding: "7px 32px 7px 32px",
-                  borderRadius: "6px",
-                  border: "1px solid var(--ui-line, #e2e8f0)",
-                  fontSize: "14px",
-                  minWidth: "220px",
-                }}
-              />
-              {inputValue && (
-                <button
-                  type="button"
-                  aria-label="Xóa tìm trong gian hàng"
-                  onClick={() => {
-                    setInputValue("");
-                    applyQuery("");
-                  }}
-                  style={{
-                    position: "absolute",
-                    right: "8px",
-                    background: "none",
-                    border: "none",
-                    padding: "2px",
-                    cursor: "pointer",
-                    color: "#888",
-                  }}
-                >
-                  <X size={15} />
-                </button>
+          {(categories.length > 0 || overview.error) && (
+            <section className="storefront-categories" aria-labelledby="shop-categories-title">
+              <h2 id="shop-categories-title">Danh mục gian hàng</h2>
+              {overview.error ? <ErrorView error={overview.error} onRetry={() => void overview.refetch()} /> : (
+                <nav aria-label="Danh mục sản phẩm">
+                  <Link to={categoryLink("")} aria-current={!category ? "true" : undefined}>Tất cả</Link>
+                  {categories.map(item => (
+                    <Link key={item.id} to={categoryLink(item.id)} aria-current={item.id === category ? "true" : undefined}>
+                      {item.name} <span>{item.product_count}</span>
+                    </Link>
+                  ))}
+                </nav>
               )}
-            </form>
-          </div>
-          <div className="store-sort-bar flex items-center gap-2 mb-4 flex-wrap text-xs">
-            <span className="text-slate-500 font-medium">Sắp xếp theo:</span>
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition ${sortBy === "default" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
-              onClick={() => setSortBy("default")}
-              aria-pressed={sortBy === "default"}
-            >
-              Mặc định
-            </button>
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition ${sortBy === "rating" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
-              onClick={() => setSortBy("rating")}
-              aria-pressed={sortBy === "rating"}
-            >
-              Đánh giá cao
-            </button>
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition ${sortBy === "price_asc" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
-              onClick={() => setSortBy("price_asc")}
-              aria-pressed={sortBy === "price_asc"}
-            >
-              Giá thấp đến cao
-            </button>
-            <button
-              type="button"
-              className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition ${sortBy === "price_desc" ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"}`}
-              onClick={() => setSortBy("price_desc")}
-              aria-pressed={sortBy === "price_desc"}
-            >
-              Giá cao đến thấp
-            </button>
-          </div>
-          {items.length ? (
-            <div className="market-product-grid">
-              {items.map((product) => (
-                <CatalogCard key={product.id} product={product} />
-              ))}
+            </section>
+          )}
+          {showShelves && (
+            <>
+              <StoreShelf id={id} title="Dành cho bạn" sort="title" />
+              {publishedStorefront && <StorefrontSections data={publishedStorefront} />}
+              {!storefront.isPending && (
+                <>
+                  {!publishedGroups.some(group => group.kind === "CURATED") && <StoreShelf id={id} title="Sản phẩm nổi bật" sort="rating" />}
+                  {!publishedGroups.some(group => group.kind === "NEW") && <StoreShelf id={id} title="Sản phẩm mới" sort="newest" />}
+                  {!publishedGroups.some(group => group.kind === "BEST_SELLING") && <StoreShelf id={id} title="Sản phẩm bán chạy" sort="best_selling" />}
+                </>
+              )}
+            </>
+          )}
+          <section className="store-catalog" id="store-products">
+            <div className="store-section-heading">
+              <h2>{categories.find(item => item.id === category)?.name ?? "Sản phẩm của gian hàng"}</h2>
+              <form role="search" className="store-inline-search" onSubmit={event => {
+                event.preventDefault();
+                update({ q: input.trim() });
+              }}>
+                <input type="search" aria-label="Tìm trong gian hàng" placeholder="Tìm trong gian hàng"
+                  maxLength={200} value={input} onChange={event => setInput(event.target.value)} />
+                <button type="submit" aria-label="Tìm trong gian hàng"><Search size={17} /></button>
+              </form>
             </div>
-          ) : (
-            <Empty>
-              {storeQuery.trim()
-                ? `Không tìm thấy sản phẩm nào khớp với “${storeQuery}” trong gian hàng này.`
-                : "Gian hàng chưa có sản phẩm đang bán."}
-            </Empty>
-          )}
-          {products.data.total > products.data.size && (
-            <Pagination
-              page={page}
-              size={products.data.size}
-              total={products.data.total}
-              onPage={setPage}
-            />
-          )}
+            <label className="store-sort">Sắp xếp
+              <select value={sort} onChange={event => update({ sort: event.target.value === "title" ? "" : event.target.value })}>
+                {storeSorts.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+            {products.isLoading && <Loading />}
+            {products.error && <ErrorView error={products.error} onRetry={() => void products.refetch()} />}
+            {products.data && (
+              <>
+                {products.data.items.length ? (
+                  <div className="market-product-grid">
+                    {products.data.items.map(product => <CatalogCard key={product.id} product={product} />)}
+                  </div>
+                ) : <Empty>Không tìm thấy sản phẩm phù hợp.</Empty>}
+                {(page > 1 || products.data.total > products.data.size) && (
+                  <Pagination page={page} size={products.data.size} total={products.data.total}
+                    onPage={value => update({ page: value === 1 ? "" : String(value) })} />
+                )}
+              </>
+            )}
+          </section>
         </>
       )}
     </section>

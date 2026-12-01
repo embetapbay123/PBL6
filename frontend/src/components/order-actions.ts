@@ -11,6 +11,15 @@ export function codToCollect(order: Order) {
 export function canStartOrderPayment(order:Order){
  return order.status==='AWAITING_PAYMENT'&&order.payment_method==='SANDBOX'&&order.amounts.payable_vnd>0&&(!order.payment_status||['PENDING','FAILED'].includes(order.payment_status));
 }
+export function canCancelOrder(order: Order) {
+  return ['AWAITING_PAYMENT', 'PENDING', 'CONFIRMED'].includes(order.status)
+    && order.payment_status !== 'UNKNOWN'
+    && !(order.payment_method === 'COD' && order.payment_status === 'SUCCEEDED');
+}
+export function canRequestOrderReturn(order: Order) {
+  return order.status === "COMPLETED" ||
+    (order.status === "SHIPPED" && !!order.shipping_delivered_at && ["GHN", "PLATFORM"].includes(order.shipping_mode ?? ""));
+}
 export function orderNextStep(order:Order,store=false){
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='PROCESSING')return store?'Đóng gói và đặt lịch lấy hàng.':'Chờ cửa hàng bàn giao cho hãng vận chuyển.';
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='SHIPPED')return order.shipping_delivered_at?'Đã giao hàng, đang xác nhận thanh toán.':'Theo dõi hành trình giao hàng bên dưới.';

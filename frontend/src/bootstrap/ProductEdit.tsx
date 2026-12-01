@@ -60,11 +60,7 @@ export function ProductEdit() {
       productType?.attribute_definitions.filter(
         (definition) => definition.variant_axis,
       ) ?? [];
-  const canAddVariant =
-    !!productType &&
-    (axes.length > 0 || query.data?.variants?.length === 0) &&
-    !types.error &&
-    !types.isFetching;
+  const canAddVariant = !!productType && !types.error && !types.isFetching;
   const [variantValues, setVariantValues] = useState<Record<string, unknown>>(
     {},
   );
@@ -77,6 +73,7 @@ export function ProductEdit() {
   const showStockStatus = !!query.data && status === 'ACTIVE' && !stock.stocked;
   const [sku, setSku] = useState(""),
     [price, setPrice] = useState(""),
+    [displayName, setDisplayName] = useState(""),
     [imageUrl, setImageUrl] = useState("");
   const [extraError, setExtraError] = useState<unknown>(),
     [extraBusy, setExtraBusy] = useState(false),
@@ -86,6 +83,7 @@ export function ProductEdit() {
   useUnsavedChanges(
     dirty ||
       !!sku ||
+      !!displayName ||
       !!price ||
       !!imageUrl ||
       Object.keys(variantValues).length > 0,
@@ -152,7 +150,7 @@ export function ProductEdit() {
   }
   async function addVariant(event: FormEvent) {
     event.preventDefault();
-    if (!id || extraBusy || uncertain || busy || !canAddVariant) return;
+    if (!id || extraBusy || uncertain || busy || !canAddVariant || !displayName.trim()) return;
     setExtraBusy(true);
     setExtraError(undefined);
     setExtraNotice("");
@@ -162,10 +160,11 @@ export function ProductEdit() {
         body: {
           sku: sku.trim(),
           price_vnd: Number(price),
-          variant_values: variantValues,
+          variant_values: { ...variantValues, _display_name: displayName.trim() },
         },
       });
       setSku("");
+      setDisplayName("");
       setPrice("");
       setVariantValues({});
       void Promise.allSettled([
@@ -486,6 +485,10 @@ export function ProductEdit() {
             />
           </label>
           <label>
+            Tên hiển thị
+            <input required maxLength={100} value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+          </label>
+          <label>
             Giá bán (VNĐ)
             <input
               type="number"
@@ -503,13 +506,8 @@ export function ProductEdit() {
               onChange={setVariantValues}
               disabled={extraBusy || uncertain}
             />
-          ) : (
-            <p>
-              Loại này không có trục phân loại. Sản phẩm dùng một phân loại tiêu
-              chuẩn; sửa dòng hiện có thay vì tạo dòng trùng.
-            </p>
-          )}
-          <button disabled={extraBusy || uncertain || !canAddVariant}>
+          ) : null}
+          <button disabled={extraBusy || uncertain || !canAddVariant || !displayName.trim()}>
             Thêm biến thể
           </button>
         </form>

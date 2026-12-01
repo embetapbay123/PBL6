@@ -1,4 +1,4 @@
-import { createHash,randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { moneyNumber } from '../../../shared/src/money';
 import { database } from '../../../shared/src/database';
 import { config } from '../../../shared/src/config';
@@ -19,15 +19,6 @@ export function hasProductPermission(role:string|undefined,permissions:string[])
   return role==='OWNER'
     || permissions.includes('product.store.*')
     || permissions.some(code=>code.startsWith('product.store.'));
-}
-
-/**
- * `product_variant.variant_signature` is NOT NULL and unique per Product, so the same combination of
- * attribute values cannot be inserted twice. Keys are sorted first so `{a,b}` and `{b,a}` hash alike.
- */
-function variantSignatureOf(values:Record<string,unknown>):string {
-  const canonical=Object.keys(values).sort().map(key=>[key,values[key] as unknown]);
-  return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 
 const UNIQUE_CONFLICTS:Record<string,{code:string;message:string}> = {
@@ -242,7 +233,11 @@ export class CatalogService {
   Promise<OperationOutputs['listStoreProducts']> {
     if(!(await this.stores(correlation)).includes(id))
       throw new ApiError(404,'NOT_FOUND','Không tìm thấy Store đang bán.');
-    return new CatalogRepository(database.manager).page([id],{page:query.page ?? 1,size:query.size ?? 20,q:query.q,sort:query.sort});
+    const repository = new CatalogRepository(database.manager);
+    const page = repository.page([id], {page:query.page ?? 1,size:query.size ?? 20,q:query.q,sort:query.sort,category_id:query.category_id});
+    if (!query.include_categories) return page;
+    const [result, categories] = await Promise.all([page, repository.storeCategoryCounts(id)]);
+    return {...result, categories};
   }
 
   /**
@@ -367,7 +362,7 @@ export class CatalogService {
         await this.validateVariantAxes(repository,product.product_type_id,[{...input,status:'ACTIVE'}]);
         if(await repository.skuUsedInStore(storeId,input.sku))
           throw new ApiError(409,'SKU_CONFLICT','SKU đã tồn tại trong Store.',[{field:'sku:'+input.sku}]);
-        const signature=variantSignatureOf(input.variant_values);
+        const signature=variantSignature(input.variant_values);
         if(await repository.signatureUsedInProduct(id,signature))
           throw new ApiError(409,'VARIANT_DUPLICATE','Product đã có Variant với cùng bộ thuộc tính.');
         const existing=await repository.variantRowsOfProduct(id);

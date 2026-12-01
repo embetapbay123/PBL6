@@ -78,7 +78,7 @@ export class ReportRepository extends OwnedRepository {
          o.payable_vnd,
          o.created_at, o.address_snapshot, o.customer_user_id, o.return_policy_snapshot,
          (SELECT h.created_at FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='COMPLETED' ORDER BY h.created_at,h.id LIMIT 1) AS completed_at,
-         (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
+         (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
          p.status AS payment_status,
          p.refunded_vnd,
          (SELECT latest_refund.status FROM refund latest_refund WHERE latest_refund.order_id=o.id ORDER BY latest_refund.created_at DESC,latest_refund.id DESC LIMIT 1) AS refund_status

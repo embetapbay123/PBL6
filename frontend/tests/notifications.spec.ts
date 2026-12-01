@@ -16,8 +16,8 @@ async function setup(page:Page,{failure=false,empty=false}={}){
 }
 test('notifications use real event states, mark read through the API and link to the owned order',async({page})=>{
   const writes=await setup(page);await page.getByRole('banner').getByRole('link',{name:/^Thông báo/}).click();
-  await expect(page.getByText('Đang giao hàng',{exact:true})).toBeVisible();
-  await expect(page.getByText('Mở đơn hàng để xem trạng thái thanh toán hiện tại.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Đang vận chuyển',exact:true})).toBeVisible();
+  await expect(page.getByText(/đang được vận chuyển đến bạn/)).toBeVisible();
   await expect(page.getByText('Đã thanh toán thành công',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
   await expect(page.getByRole('link',{name:'Xem đơn hàng'}).first()).toHaveAttribute('href','/customer/orders/'+order);
@@ -108,7 +108,7 @@ test('grouped notifications expand history and mark group read bounded by up_to'
   await expect(page.getByRole('heading', {name: 'Đã đăng nhập'})).toBeVisible();
 
   await page.getByRole('banner').getByRole('link', {name: /^Thông báo/}).click();
-  await expect(page.getByText('2 chưa đọc')).toBeVisible();
+  await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toBeVisible();
 
   const summary = page.locator('summary', { hasText: 'Xem 2 cập nhật trước của đơn' });
   await expect(summary).toBeVisible();
@@ -120,6 +120,6 @@ test('grouped notifications expand history and mark group read bounded by up_to'
 
   const markReadBtn = page.locator('.notification-actions').getByRole('button', { name: 'Đánh dấu đã đọc', exact: true });
   await markReadBtn.click();
-  expect(groupReadCalled).toBe(true);
-  await expect(page.getByText('Đã đọc', { exact: true })).toBeVisible();
+  await expect.poll(() => groupReadCalled).toBe(true);
+  await expect(page.locator('.notification-actions').getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })).toHaveCount(0);
 });

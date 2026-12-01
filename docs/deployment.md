@@ -1,5 +1,7 @@
 # Hướng dẫn triển khai và demo 2.1 Draft
 
+**Demo công khai hiện tại:** xem [runbook deploy trên `debian2`](implementation/demo-debian2-deployment.md) cho SSH qua Tailscale, cập nhật Web, migration và chuyển máy chủ.
+
 **Chạy khung local 2.2:** dùng [README gốc](../README.md), [recovery/deploy guide](implementation/observability-and-recovery.md) và [validation record](implementation/validation-record.md). Các bước demo nghiệp vụ bên dưới dành cho hệ hoàn thiện, chưa được thực thi đầy đủ.
 
 **Trạng thái:** tài liệu thiết kế, chưa kiểm chứng trên một hệ thống đang chạy. Triển khai bốn service M1–M4, API Gateway, worker M2/M4 và bốn DB/schema PostgreSQL sở hữu riêng. M4 cần pgvector cho ProductEmbedding; M1 cần JSONB/GIN cho catalog và thuộc tính động. Không dùng credentials production cho demo.

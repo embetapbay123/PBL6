@@ -1,9 +1,10 @@
 import type {OperationInputs} from '../../api/operations.generated';
 export type BuyNowSelection=Extract<OperationInputs['quoteCheckout']['body'],{source:'BUY_NOW'}>['buy_now'];
+export const MAX_PURCHASE_QUANTITY = 19;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function isBuyNow(value:unknown):value is BuyNowSelection {
   const line=value as BuyNowSelection|null;
-  return !!line&&uuid.test(line.product_id)&&uuid.test(line.variant_id)&&Number.isSafeInteger(line.quantity)&&line.quantity>=1&&line.quantity<=2147483647;
+  return !!line&&uuid.test(line.product_id)&&uuid.test(line.variant_id)&&Number.isSafeInteger(line.quantity)&&line.quantity>=1&&line.quantity<=MAX_PURCHASE_QUANTITY;
 }
 const intentLifetime=30*60*1000;
 export function checkoutState(user:string,selection:{buyNow:BuyNowSelection}|{cartItemIds:string[]}){return {...selection,checkoutUserId:user,checkoutExpiresAt:Date.now()+intentLifetime};}

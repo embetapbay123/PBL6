@@ -1,3 +1,4 @@
+import { OrderListIdentity } from "../../components/OrderListTools";
 import {Link,useLocation,useNavigate,useSearchParams,useParams} from "react-router-dom";
 import { ReturnActions } from "./ReturnActions";
 import {useCustomerReturnShipping} from '../shipping/ReturnShipping';
@@ -15,7 +16,8 @@ import {
 import { canInspectReturn, customerReturnUrl, ReturnRequestView, returnStatus, type ReturnRequest } from "./ReturnRequestView";
 import { useAdminParties } from "../admin/AdminParties";
 import { AdminReturnContext } from "./AdminReturnContext";
-import { CustomerSubNav } from "../customer/CustomerSubNav";
+import { CustomerOrderCard } from "../customer/CustomerOrderCard";
+import { useProductBatch } from "../customer/useProductBatch";
 import type {OperationInputs, OperationOutputs} from '../../api/operations.generated';
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
 type ReturnListView = {
@@ -35,49 +37,50 @@ function ConfirmExchangeButton({request,busy,onConfirm}:{request:ReturnRequest;b
   return <button disabled={busy} onClick={onConfirm}>Đã nhận hàng</button>;
 }
 
-function CustomerReturnsTable({ requests }: { requests: ReturnRequest[] }) {
-  if (!requests.length) return null;
+function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
+  const { search } = useLocation();
+  const products = useProductBatch(requests.flatMap(request => request.items ?? []).map(item => item.product_id));
+  const images = new Map<string, string>();
+  if (!products.error) for (const product of products.data ?? []) {
+    const image = product.images?.[0]?.image_url;
+    if (product.id && image) images.set(product.id, image);
+  }
   return (
-    <div className="market-table-scroll customer-returns-list">
-      <table aria-label="Danh sách yêu cầu đổi trả">
-        <thead>
-          <tr>
-            <th scope="col">Yêu cầu</th>
-            <th scope="col">Trạng thái</th>
-            <th scope="col">Thao tác</th>
-          </tr>
-        </thead>
-        <tbody>
-          {requests.map((request) => (
-            <tr key={request.id}>
-              <th scope="row">
-                {request.type === "EXCHANGE" ? "Đổi hàng" : "Trả hàng"}
-                <small>Đơn #{request.order_id.slice(-8).toUpperCase()}</small>
-                <small>{request.amount_vnd.toLocaleString("vi-VN")} ₫ · <time dateTime={request.created_at}>
-                  {new Date(request.created_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
-                </time></small>
-              </th>
-              <td>
-                <span className="market-badge">{returnStatus[request.status] ?? request.status}</span>
-                {request.conversion_status === "PROPOSED" && <small>Chờ bạn phản hồi</small>}
-              </td>
-              <td>
-                <Link to={customerReturnUrl(request)} aria-label={`Xem chi tiết đơn ${request.order_id.slice(-8).toUpperCase()}`}>
-                  Xem chi tiết
-                </Link>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <>
+      {requests.map(request => {
+        const orderNumber = request.order_id.slice(-8).toUpperCase();
+        const exchange = request.type === "EXCHANGE";
+        return (
+          <CustomerOrderCard
+            key={request.id}
+            heading={<><strong>{exchange ? "Đổi hàng" : "Trả hàng"}</strong><span>Đơn #{orderNumber}</span></>}
+            status={returnStatus[request.status] ?? request.status}
+            statusCode={request.status}
+            amount={request.amount_vnd}
+            amountLabel={exchange ? "Giá trị yêu cầu" : "Số tiền yêu cầu hoàn"}
+            note={<>
+              <p>Ngày gửi <time dateTime={request.created_at}>
+                {new Date(request.created_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
+              </time></p>
+              {request.conversion_status === "PROPOSED" && <p className="order-microcopy-refund">Chờ bạn phản hồi</p>}
+            </>}
+            actions={<Link className="ui-button ui-button-secondary" to={customerReturnUrl(request)}
+              state={{ customerReturnsSearch: search }} aria-label={`Xem chi tiết đơn ${orderNumber}`}>
+              Xem chi tiết
+            </Link>}
+          >
+            {!!request.items?.length && <OrderListIdentity compact showPrice showCreated={false} currentImages={images}
+              order={{ items: request.items.map(item => ({ ...item, id: item.order_item_id })) }} />}
+          </CustomerOrderCard>
+        );
+      })}
+    </>
   );
 }
 
 export function ReturnsPage({ scope }: { scope: Scope }) {
   const { session } = useAuth(),
     cache = useQueryClient(),
-    [localPage, setLocalPage] = useState(1),
     [error, setError] = useState<unknown>(),
     [busy, setBusy] = useState("");
   const member = session?.context?.store_membership;
@@ -101,11 +104,8 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
   const backLink = useRef<HTMLAnchorElement>(null);
   const origin = location.state?.returnList as ReturnListView | undefined;
   const urlPage = Number(params.get("page"));
-  const page = (scope === "STORE" || scope === "ADMIN")
-    ? Number.isSafeInteger(urlPage) && urlPage > 0 ? urlPage : 1
-    : localPage;
+  const page = Number.isSafeInteger(urlPage) && urlPage > 0 ? urlPage : 1;
   function setPage(nextPage: number) {
-    if (scope !== "STORE" && scope !== "ADMIN") return setLocalPage(nextPage);
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (nextPage > 1) next.set("page", String(nextPage));
@@ -466,14 +466,23 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
 
   return (
     <section>
-      {scope === "CUSTOMER" && <CustomerSubNav />}
-      {customerDetail && <Link to="/customer/returns">← Quay lại danh sách đổi trả</Link>}
-      <h1 ref={listHeading} tabIndex={-1}>
-        {customerDetail ? "Chi tiết yêu cầu đổi trả" : scope === "CUSTOMER"
-          ? "Yêu cầu đổi trả của tôi"
-          : "Quản lý yêu cầu đổi trả"}
-      </h1>
-      <div className="seller-refresh-bar"><button type="button" disabled={query.isFetching || waiting.isFetching} onClick={() => { if(scope!=='ADMIN') setPolling(true); void query.refetch(); if(scope==='STORE')void waiting.refetch(); }}>Làm mới</button></div>
+      {scope === "CUSTOMER" ? (
+        <>
+          {customerDetail && <Link to={{ pathname: "/customer/returns", search: location.state?.customerReturnsSearch ?? "" }}>
+            ← Quay lại danh sách đổi trả
+          </Link>}
+          <div className="order-inline-search-bar customer-returns-toolbar">
+            <h2>{customerDetail ? "Chi tiết yêu cầu đổi trả" : "Yêu cầu đổi trả"}</h2>
+            <button type="button" className="ui-button ui-button-secondary" disabled={query.isFetching}
+              onClick={() => { setPolling(true); void query.refetch(); }}>Làm mới</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <h1 ref={listHeading} tabIndex={-1}>Quản lý yêu cầu đổi trả</h1>
+          <div className="seller-refresh-bar"><button type="button" disabled={query.isFetching || waiting.isFetching} onClick={() => { if(scope!=='ADMIN') setPolling(true); void query.refetch(); if(scope==='STORE')void waiting.refetch(); }}>Làm mới</button></div>
+        </>
+      )}
       {scope === 'STORE' && <p role="status">Chờ xét duyệt: {waiting.isLoading ? 'đang tải' : waiting.error ? 'không tải được' : waiting.data?.total ?? '—'}</p>}
       {scope === "ADMIN" && (
         <form
@@ -784,7 +793,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             </div>
           )}
           {scope === "STORE" ? null : scope === "CUSTOMER" && !customerDetail ? (
-            <CustomerReturnsTable requests={query.data.items} />
+            <CustomerReturnCards requests={query.data.items} />
           ) : scope === "ADMIN" ? (
             (() => {
               const request =

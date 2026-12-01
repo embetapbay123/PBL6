@@ -11,7 +11,7 @@ export function useTryOnSession(owner: string | undefined, productId: string, va
     try { return sessionStorage.getItem(storageKey); } catch { return null; }
   });
   const [tracked, setTracked] = useState<TryOnJob>();
-  const [freshDraft, setFreshDraft] = useState(false);
+  const [freshDraft, setFreshDraft] = useState<{ previousJobId?: string }>();
   const [phase, setPhase] = useState<'idle' | 'uploading' | 'submitting' | 'deleting'>('idle');
   const [error, setError] = useState<string>();
   const [passwordError, setPasswordError] = useState(false);
@@ -28,7 +28,9 @@ export function useTryOnSession(owner: string | undefined, productId: string, va
     queryFn: ({ signal }) => tryOnApi.jobs(productId, variantId, signal), retry: false,
     refetchInterval: pendingKey ? 4000 : false,
   });
-  const recovered = jobs.data?.find(item => pendingKey ? item.idempotency_key === pendingKey : isTryOnPending(item))
+  const recovered = jobs.data?.find(item => pendingKey
+    ? item.idempotency_key === pendingKey
+    : item.id !== freshDraft?.previousJobId && isTryOnPending(item))
     ?? (!pendingKey && !freshDraft ? jobs.data?.[0] : undefined);
   const selected = tracked ?? recovered;
   const detail = useQuery({
@@ -86,7 +88,7 @@ export function useTryOnSession(owner: string | undefined, productId: string, va
       if (!created.id || created.product_id !== productId || created.variant_id !== variantId) throw new Error('Invalid job acknowledgement');
       if (!alive.current) return;
       setTracked(created);
-      setFreshDraft(false);
+      setFreshDraft(undefined);
       remember(null);
     } catch (value) {
       if (!alive.current) return;
@@ -109,8 +111,9 @@ export function useTryOnSession(owner: string | undefined, productId: string, va
 
   function newPhoto() {
     if (blocked) return;
+    // The list can still show the previous job as pending after its detail is final.
+    setFreshDraft(draft => ({ previousJobId: job?.id ?? draft?.previousJobId }));
     setTracked(undefined);
-    setFreshDraft(true);
     setError(undefined);
     setPasswordError(false);
   }
@@ -120,11 +123,12 @@ export function useTryOnSession(owner: string | undefined, productId: string, va
     flight.current = true;
     setPhase('deleting');
     setError(undefined);
+    const removedJobId = job.id;
     try {
-      await tryOnApi.remove(job.id);
+      await tryOnApi.remove(removedJobId);
       if (!alive.current) return;
       setTracked(undefined);
-      setFreshDraft(true);
+      setFreshDraft({ previousJobId: removedJobId });
       cache.removeQueries({ queryKey: [...prefix, 'job'] });
       await jobs.refetch();
     } catch { if (alive.current) setError('Chưa xác nhận ảnh đã được xóa. Hãy kiểm tra lại.'); }

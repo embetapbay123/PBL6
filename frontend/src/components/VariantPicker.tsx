@@ -3,8 +3,9 @@ import {variantCanOrder} from './variant-availability';
 import {variantLabel} from './variant-identity';
 type Variant=NonNullable<OperationOutputs['getProduct']['variants']>[number];
 export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string)=>void}){
+ if (variants.length <= 1) return <p className="product-selection-summary">Phân loại tiêu chuẩn</p>;
  const current=variants.find(v=>v.id===value),groups=(axes??[]).filter(axis=>variants.some(v=>v.variant_values[axis.code]!==undefined));
- if(!groups.length)return variants.length>1?<div className="purchase-variants" aria-label="Chọn phân loại">{variants.map(v=><button type="button" key={v.id} disabled={disabled||!variantCanOrder(v)} aria-pressed={value===v.id} onClick={()=>onChange(v.id!)}>{variantLabel(v.variant_values)}{!variantCanOrder(v)?' · Hết hàng':''}</button>)}</div>:null;
+ if(!groups.length)return <div className="purchase-variants" aria-label="Chọn phân loại">{variants.map(v=><button type="button" key={v.id} disabled={disabled||!variantCanOrder(v)} aria-pressed={value===v.id} onClick={()=>onChange(v.id!)}>{variantLabel(v.variant_values)}{!variantCanOrder(v)?' · Hết hàng':''}</button>)}</div>;
  return <div className="variant-picker">{groups.map((axis,index)=>{
   const standardSizes=['XXS','XS','S','M','L','XL','XXL','XXXL'],defaultValue=String(variants.find(v=>v.is_default)?.variant_values[axis.code]??'');
   const options=[...new Set(variants.map(v=>v.variant_values[axis.code]).filter(v=>v!==undefined&&v!==null).map(String))].sort((a,b)=>standardSizes.includes(a)&&standardSizes.includes(b)?standardSizes.indexOf(a)-standardSizes.indexOf(b):a===defaultValue?-1:b===defaultValue?1:a.localeCompare(b,'vi'));

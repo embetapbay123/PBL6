@@ -1,3 +1,5 @@
+import { ProductReviews } from "./ProductReviews";
+import { MAX_PURCHASE_QUANTITY } from "./checkout-intent";
 import { Button as UiButton } from "../../components/ui/Button";
 import { StarRating } from "../../components/StarRating";
 import { ProductImage } from "../../components/ProductImage";
@@ -9,7 +11,6 @@ import type { OperationOutputs } from "../../api/operations.generated";
 import { ApiError } from "../../api/client";
 import { useAuth } from "../../api/auth-context";
 import { ErrorView, Loading } from "../../bootstrap/components";
-import { ProductReviews } from "./ProductReviews"; // 1. Nhập component đánh giá sản phẩm
 import { CustomerRecommendations } from "./CustomerRecommendations";
 import { ArrowUpRight, Shirt, ImageOff, ShoppingCart, Zap, Minus, Plus, Heart, Truck, RotateCcw } from "lucide-react";
 import "../../components/customer/virtual-try-on.css";
@@ -227,7 +228,11 @@ export function ProductDetail() {
     }
   }, [variantId, product?.id]);
   const stock = availableUnits(variant),
-    tooMany = stock !== undefined && quantity > stock;
+    maximum = Math.min(MAX_PURCHASE_QUANTITY, stock ?? MAX_PURCHASE_QUANTITY),
+    tooMany = quantity > maximum;
+  useEffect(() => {
+    if (maximum > 0) setQuantity((current) => Math.min(current, maximum));
+  }, [maximum]);
   const available =
     product?.id === id &&
     product?.status === "ACTIVE" &&
@@ -448,7 +453,7 @@ export function ProductDetail() {
             disabled={busy || checkingStock}
             onChange={setVariantId}
           />
-          {variant && (
+          {variant && (product.variants?.length ?? 0) > 1 && (
             <p className="product-selection-summary">
               Đã chọn: <strong>{variantLabel(variant.variant_values)}</strong>
             </p>
@@ -462,7 +467,7 @@ export function ProductDetail() {
           )}
           <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "8px 0 10px" }}>
             <label htmlFor="purchase-quantity" style={{ margin: 0, fontWeight: 500, fontSize: "13px" }}>Số lượng:</label>
-            <div className="cart-qty-control" style={{ height: "30px" }}>
+            <div className="cart-qty-control purchase-quantity-control">
               <button
                 type="button"
                 aria-label="Giảm số lượng"
@@ -475,13 +480,13 @@ export function ProductDetail() {
                 id="purchase-quantity"
                 type="number"
                 min={1}
-                max={stock ?? 2147483647}
+                max={maximum}
                 value={quantity}
                 disabled={!available || busy}
                 onChange={(event) =>
                   setQuantity(
                     Math.min(
-                      2147483647,
+                      maximum,
                       Math.max(1, Number.parseInt(event.target.value, 10) || 1),
                     ),
                   )
@@ -490,9 +495,9 @@ export function ProductDetail() {
               <button
                 type="button"
                 aria-label="Tăng số lượng"
-                disabled={!available || busy || quantity >= (stock ?? 2147483647)}
+                disabled={!available || busy || quantity >= (maximum)}
                 onClick={() =>
-                  setQuantity((value) => Math.min(2147483647, value + 1))
+                  setQuantity((value) => Math.min(maximum, value + 1))
                 }
               >
                 +
@@ -641,7 +646,7 @@ export function ProductDetail() {
             <dl>
               {Object.entries({
                 ...product.attributes,
-                ...variant?.variant_values,
+                ...Object.fromEntries(Object.entries(variant?.variant_values ?? {}).filter(([key]) => key !== "_display_name")),
               }).map(([key, value]) => (
                 <div className="flex gap-3" key={key}>
                   <dt>{attributeName(key)}</dt>
@@ -750,7 +755,6 @@ export function ProductDetail() {
         </Modal>
       )}
 
-      {/* 2. Hiển thị phần đánh giá sản phẩm (Product Reviews) */}
       {product?.id && <ProductReviews productId={product.id} />}
       {product?.store_id && product?.id && (
         <StoreProductsSection
@@ -768,7 +772,6 @@ export function ProductDetail() {
       )}
 
       <div className="mt-4 space-x-4">
-        <Link to="/cart">Giỏ hàng</Link>
         <Link to={returnTo}>Quay lại kết quả</Link>
       </div>
     </section>

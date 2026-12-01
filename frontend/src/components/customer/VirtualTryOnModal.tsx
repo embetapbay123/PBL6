@@ -66,11 +66,6 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
     const version = ++photoVersion.current;
     setPhotoError(undefined);
     setDecoding(false);
-    setFile(undefined);
-    setConsent(false);
-    setDemoPassword('');
-    flow.newPhoto();
-    setView('original');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(candidate.type)) { setPhotoError('Chọn ảnh JPG, PNG hoặc WebP.'); return; }
     if (candidate.size > 8 * 1024 * 1024) { setPhotoError('Ảnh vượt quá 8 MB. Hãy chọn ảnh nhỏ hơn.'); return; }
     setDecoding(true);
@@ -79,7 +74,12 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
       const { width, height } = bitmap;
       bitmap.close();
       if (width < 256 || height < 256 || width * height > 24000000) throw new Error('dimensions');
-      if (photoVersion.current === version) setFile(candidate);
+      if (photoVersion.current !== version) return;
+      setFile(candidate);
+      setConsent(false);
+      setDemoPassword('');
+      flow.newPhoto();
+      setView('original');
     } catch (error) {
       if (photoVersion.current === version) setPhotoError(error instanceof Error && error.message === 'dimensions'
         ? 'Chọn ảnh từ 256 px mỗi chiều và không quá 24 megapixel.' : 'Không đọc được ảnh này. Hãy chọn ảnh khác.');
@@ -133,7 +133,10 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
                 <small>hoặc kéo ảnh vào đây · JPG, PNG, WebP · tối đa 8 MB</small>
               </div>}
             {displayResult && resultFailed && <div className="try-on-empty"><CircleAlert size={32} /><h3>Chưa tải được ảnh kết quả</h3><Button variant="secondary" onClick={() => { setResultAttempt(value => value + 1); setResultFailed(false); flow.check(); }}>Thử tải lại</Button></div>}
-            {preview && !displayResult && !waiting && <div className="try-on-photo-tools"><button className="try-on-photo-action" disabled={flow.blocked || decoding} onClick={() => input.current?.click()}><RefreshCw size={15} />Đổi ảnh</button><button className="try-on-photo-action" disabled={flow.blocked} aria-label="Bỏ ảnh đã chọn" onClick={() => { photoVersion.current++; setFile(undefined); setConsent(false); setPhotoError(undefined); flow.newPhoto(); }}><Trash2 size={16} /></button></div>}
+            {(preview || displayResult) && !waiting && <div className="try-on-photo-tools">
+              <button type="button" className="try-on-photo-action" disabled={flow.blocked || decoding} onClick={() => input.current?.click()}><RefreshCw size={15} />{decoding ? 'Đang đọc ảnh…' : 'Đổi ảnh'}</button>
+              {preview && !displayResult && <button type="button" className="try-on-photo-action" disabled={flow.blocked || decoding} aria-label="Bỏ ảnh đã chọn" onClick={() => { photoVersion.current++; setFile(undefined); setConsent(false); setPhotoError(undefined); flow.newPhoto(); }}><Trash2 size={16} /></button>}
+            </div>}
             {(waiting || flow.phase === 'uploading' || flow.phase === 'submitting') && <div className="try-on-processing" role="status"><LoaderCircle size={27} className="try-on-spinner" /><strong>{flow.uncertain || job?.status === 'UNKNOWN' ? 'Đang kiểm tra yêu cầu' : flow.phase === 'uploading' ? 'Đang gửi ảnh' : job?.status === 'QUEUED' ? 'Ảnh của bạn đang chờ xử lý' : 'Đang phối đồ cho bạn'}</strong><p>{flow.uncertain || job?.status === 'UNKNOWN' ? 'Chưa rõ kết quả. Đừng gửi lại yêu cầu.' : 'Bạn có thể đóng cửa sổ và quay lại xem sau.'}</p></div>}
           </div>
           <input ref={input} hidden tabIndex={-1} className="try-on-file-input" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh cá nhân" onChange={(event: ChangeEvent<HTMLInputElement>) => { void choosePhoto(event.target.files?.[0]); event.target.value = ''; }} />
@@ -150,7 +153,7 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
           <div className="try-on-section-label"><span>02</span><h3>Một bức ảnh rõ nét</h3></div>
           <ul className="try-on-tips"><li><Check size={14} />Chỉ có bạn trong khung hình</li><li><Check size={14} />Thấy rõ phần cơ thể cần thử đồ</li><li><Check size={14} />Đủ sáng, không bị che khuất</li></ul>
           <div className={'try-on-quota' + (noQuota ? ' is-empty' : '')} aria-live="polite"><div><span>Lượt thử hôm nay</span>{owner && caps ? <strong>{caps.quota.remaining}<small> / {caps.quota.limit}</small></strong> : <LockKeyhole size={17} />}</div><p>{!owner ? 'Đăng nhập để xem lượt còn lại' : caps ? <>Làm mới lúc {new Date(caps.quota.reset_at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</> : 'Chưa có thông tin hạn mức'}</p></div>
-          {job?.status === 'SUCCEEDED' && <button className="try-on-text-button" disabled={flow.blocked} onClick={() => void flow.removeResult()}><Trash2 size={14} />{flow.phase === 'deleting' ? 'Đang xóa…' : 'Xóa ảnh kết quả'}</button>}
+          {job?.status === 'SUCCEEDED' && <button className="try-on-text-button" disabled={flow.blocked || decoding} onClick={() => void flow.removeResult()}><Trash2 size={14} />{flow.phase === 'deleting' ? 'Đang xóa…' : 'Xóa ảnh kết quả'}</button>}
         </aside>
       </div>
 
@@ -166,10 +169,10 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
             onChange={event => setDemoPassword(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); generate(); } }} />
         </div>}
         {owner && caps?.enabled && !waiting && <label className="try-on-consent"><input type="checkbox" checked={consent} disabled={flow.blocked} onChange={event => setConsent(event.target.checked)} /><span>Tôi đồng ý gửi ảnh tới {caps.privacy.provider_label} để tạo ảnh thử đồ. Ảnh trên sàn được lưu tối đa {caps.privacy.retention_hours} giờ.</span></label>}
-        <div className="try-on-footer-actions"><div className="try-on-footer-note"><LockKeyhole size={15} /><span>{file ? 'Ảnh chỉ được gửi khi bạn bấm tạo.' : 'Chọn ảnh để xem trước.'}</span></div><div className="try-on-buttons">
+        <div className="try-on-footer-actions">{(file || !result) && <div className="try-on-footer-note"><LockKeyhole size={15} /><span>{file ? 'Ảnh chỉ được gửi khi bạn bấm tạo.' : 'Chọn ảnh để xem trước.'}</span></div>}<div className="try-on-buttons">
           {waiting ? <Button variant="secondary" disabled={flow.checking} onClick={flow.check}><RefreshCw size={16} />{flow.checking ? 'Đang kiểm tra…' : 'Kiểm tra kết quả'}</Button>
             : !session ? <Link className="ui-button ui-button-primary" to="/login" onClick={() => rememberAuthReturn('/products/' + product.id + '?variant=' + selectedVariant?.id)}>Đăng nhập để thử<ArrowRight size={16} /></Link>
-            : result && onAddToCart ? <><Button variant="secondary" disabled={!canGenerate} onClick={generate}><RefreshCw size={16} />Tạo ảnh khác · 1 lượt</Button><Button disabled={!canAddToCart} onClick={onAddToCart}><ShoppingBag size={16} />Thêm vào giỏ</Button></>
+            : result && onAddToCart ? <>{file && <Button variant="secondary" disabled={!canGenerate} onClick={generate}><RefreshCw size={16} />Tạo ảnh khác · 1 lượt</Button>}<Button disabled={!canAddToCart} onClick={onAddToCart}><ShoppingBag size={16} />Thêm vào giỏ</Button></>
             : <Button disabled={!canGenerate} loading={flow.phase === 'uploading' || flow.phase === 'submitting'} onClick={generate}><CheckCheck size={17} />Tạo ảnh thử đồ<span className="try-on-cost">1 lượt</span></Button>}
         </div></div>
       </footer>

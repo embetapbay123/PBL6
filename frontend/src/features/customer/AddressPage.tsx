@@ -245,7 +245,7 @@ export const AddressPage: React.FC = () => {
     setEditorOpen(true);
     setEditing(addr.id);
     setNewName(addr.source.recipient_name);
-    setNewPhone(addr.source.phone);
+    setNewPhone(addr.source.phone.replace(/^\+84(?=\d)/, "0").replace(/\D/g, "").slice(0, 10));
     setNewLine1(addr.source.line1);
     setNewWard(addr.source.ward);
     setNewDistrict(addr.source.district);
@@ -413,9 +413,11 @@ export const AddressPage: React.FC = () => {
                     id="addr-phone"
                     type="tel"
                     autoComplete="tel"
-                    maxLength={20}
+                    inputMode="numeric"
+                    maxLength={10}
+                    pattern="[0-9]{10}"
                     value={newPhone}
-                    onChange={(e) => setNewPhone(e.target.value)}
+                    onChange={(e) => setNewPhone(e.target.value.replace(/^\+84(?=\d)/, "0").replace(/\D/g, "").slice(0, 10))}
                     className="w-full border rounded-md p-2"
                     placeholder="090XXXXXXX"
                     required
@@ -512,17 +514,12 @@ export const AddressPage: React.FC = () => {
               <div className="shopee-address-main">
                 <div className="shopee-address-user-line">
                   <span className="shopee-address-name">{addr.name}</span>
-                  <span className="shopee-address-divider">|</span>
                   <span className="shopee-address-phone">{addr.phone}</span>
                 </div>
                 <p className="shopee-address-detail">{addr.detail}</p>
-                {addr.isDefault && (
-                  <div className="shopee-address-badge-row">
-                    <span className="shopee-default-badge">Mặc định</span>
-                  </div>
-                )}
               </div>
               <div className="shopee-address-side-actions">
+                {addr.isDefault && <span className="shopee-default-badge">Mặc định</span>}
                 <div className="shopee-address-text-actions">
                   <button
                     type="button"

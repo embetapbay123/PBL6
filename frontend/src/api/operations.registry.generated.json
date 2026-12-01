@@ -984,6 +984,161 @@
     "path": "/me/chat/sessions/{id}",
     "internal": false
   },
+  "getPublicStorefront": {
+    "method": "GET",
+    "path": "/stores/{id}/storefront",
+    "internal": false
+  },
+  "getOwnStorefront": {
+    "method": "GET",
+    "path": "/store/storefront",
+    "internal": false
+  },
+  "updateOwnStorefront": {
+    "method": "PUT",
+    "path": "/store/storefront",
+    "internal": false
+  },
+  "previewOwnStorefront": {
+    "method": "GET",
+    "path": "/store/storefront/preview",
+    "internal": false
+  },
+  "publishOwnStorefront": {
+    "method": "POST",
+    "path": "/store/storefront/publish",
+    "internal": false
+  },
+  "createStorefrontBanner": {
+    "method": "POST",
+    "path": "/store/storefront/banners",
+    "internal": false
+  },
+  "uploadStorefrontBanner": {
+    "method": "PUT",
+    "path": "/store/storefront/banners/{banner_id}/content",
+    "internal": false
+  },
+  "readOwnStorefrontBanner": {
+    "method": "GET",
+    "path": "/store/storefront/banners/{banner_id}/content",
+    "internal": false
+  },
+  "readPublicStorefrontBanner": {
+    "method": "GET",
+    "path": "/stores/{id}/storefront/banners/{banner_id}/content",
+    "internal": false
+  },
+  "suggestCheckoutVouchers": {
+    "method": "POST",
+    "path": "/checkout/voucher-suggestions",
+    "internal": false
+  },
+  "getOwnConversationMediaCapabilities": {
+    "method": "GET",
+    "path": "/me/conversations/{id}/attachments/capabilities",
+    "internal": false
+  },
+  "createOwnConversationAttachment": {
+    "method": "POST",
+    "path": "/me/conversations/{id}/attachments",
+    "internal": false
+  },
+  "uploadOwnConversationAttachment": {
+    "method": "PUT",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "readOwnConversationAttachment": {
+    "method": "GET",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "getOwnConversationAttachment": {
+    "method": "GET",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "deleteOwnConversationAttachment": {
+    "method": "DELETE",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "getStoreConversationMediaCapabilities": {
+    "method": "GET",
+    "path": "/store/conversations/{id}/attachments/capabilities",
+    "internal": false
+  },
+  "createStoreConversationAttachment": {
+    "method": "POST",
+    "path": "/store/conversations/{id}/attachments",
+    "internal": false
+  },
+  "uploadStoreConversationAttachment": {
+    "method": "PUT",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "readStoreConversationAttachment": {
+    "method": "GET",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "getStoreConversationAttachment": {
+    "method": "GET",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "deleteStoreConversationAttachment": {
+    "method": "DELETE",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "getAiChatMediaCapabilities": {
+    "method": "GET",
+    "path": "/chat/media-capabilities",
+    "internal": false
+  },
+  "createAiChatAttachment": {
+    "method": "POST",
+    "path": "/chat/sessions/{id}/attachments",
+    "internal": false
+  },
+  "uploadAiChatAttachment": {
+    "method": "PUT",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "readAiChatAttachment": {
+    "method": "GET",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}/content",
+    "internal": false
+  },
+  "getAiChatAttachment": {
+    "method": "GET",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "deleteAiChatAttachment": {
+    "method": "DELETE",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}",
+    "internal": false
+  },
+  "createAiChatMediaTurn": {
+    "method": "POST",
+    "path": "/chat/sessions/{id}/media-messages",
+    "internal": false
+  },
+  "getAiChatMediaTurn": {
+    "method": "GET",
+    "path": "/chat/sessions/{id}/media-messages/{client_message_id}",
+    "internal": false
+  },
+  "deleteOwnConversation": {
+    "method": "DELETE",
+    "path": "/me/conversations/{id}",
+    "internal": false
+  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",
@@ -1057,6 +1212,21 @@
   "RestockExchangeItems": {
     "method": "POST",
     "path": "/internal/inventory/exchange-restock",
+    "internal": true
+  },
+  "ResolveStorefrontCatalog": {
+    "method": "POST",
+    "path": "/internal/storefront/catalog",
+    "internal": true
+  },
+  "RankStorefrontSales": {
+    "method": "POST",
+    "path": "/internal/storefront/sales",
+    "internal": true
+  },
+  "ResolveStorefrontVoucher": {
+    "method": "POST",
+    "path": "/internal/storefront/voucher",
     "internal": true
   }
 }

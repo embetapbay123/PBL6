@@ -6,7 +6,7 @@ const id = (n: number) => '96000000-0000-4000-8000-' + String(n).padStart(12, '0
 const productPath = '/products/' + id(1);
 const fixtureDemoPassword = 'fixture-demo-access';
 
-async function model(page: Page, options: { guest?: boolean; unavailable?: boolean; remaining?: number; unknown?: boolean; title?: string; demo?: boolean } = {}) {
+async function model(page: Page, options: { guest?: boolean; unavailable?: boolean; remaining?: number; unknown?: boolean; title?: string; demo?: boolean; staleJobsList?: boolean } = {}) {
   const state = { jobs: [] as any[], uploads: 0, creates: 0, deletes: 0, bodies: [] as any[], headers: [] as Record<string, string>[], errors: [] as string[], photoReads: 0 };
   const product = { ...fixtures.getProduct.response, id: id(1), store_id: id(2), product_type_id: id(3), title: options.title ?? 'Áo sơ mi linen cổ đứng', status: 'ACTIVE',
     variants: [{ id: id(4), sku: 'LINEN-BE-M', status: 'ACTIVE', price_vnd: 329000, quantity: 8, reserved_quantity: 0, available_quantity: 8, is_default: true, variant_values: { color: 'Be', size: 'M' } }],
@@ -30,19 +30,22 @@ async function model(page: Page, options: { guest?: boolean; unavailable?: boole
       state.uploads++; state.headers.push(req.headers());
       if (options.demo && req.headers()['x-try-on-demo-password'] !== fixtureDemoPassword) return route.fulfill({ status: 403, json: { code: 'DEMO_PASSWORD_INVALID', message: 'Mật khẩu demo chưa đúng.' } });
       expect(req.postDataBuffer()?.toString()).toContain('name="photo"');
-      return route.fulfill({ status: 201, json: { id: id(10) } });
+      return route.fulfill({ status: 201, json: { id: id(9 + state.uploads) } });
     }
     if (path === '/ai/try-on/jobs' && req.method() === 'POST') {
       if (options.demo && req.headers()['x-try-on-demo-password'] !== fixtureDemoPassword) return route.fulfill({ status: 403, json: { code: 'DEMO_PASSWORD_INVALID', message: 'Mật khẩu demo chưa đúng.' } });
       state.creates++; state.bodies.push(req.postDataJSON()); state.headers.push(req.headers());
-      const job = { id: id(11), product_id: product.id, variant_id: id(4), idempotency_key: req.headers()['idempotency-key'], status: 'PROCESSING' };
+      const job = { id: id(10 + state.creates), product_id: product.id, variant_id: id(4), idempotency_key: req.headers()['idempotency-key'], status: 'PROCESSING' };
       if (options.unknown) return route.fulfill({ status: 504, json: { code: 'UPSTREAM_TIMEOUT', message: 'Timeout' } });
-      state.jobs = [job]; return route.fulfill({ status: 202, json: job });
+      state.jobs.unshift(job); return route.fulfill({ status: 202, json: job });
     }
-    if (path === '/ai/try-on/jobs') return route.fulfill({ json: { items: state.jobs } });
-    if (path === '/ai/try-on/jobs/' + id(11)) {
-      if (req.method() === 'DELETE') { state.deletes++; state.jobs = []; return route.fulfill({ status: 204 }); }
-      return route.fulfill({ json: state.jobs[0] });
+    if (path === '/ai/try-on/jobs') return route.fulfill({ json: {
+      items: options.staleJobsList ? state.jobs.map(job => ({ ...job, status: 'PROCESSING' })) : state.jobs,
+    } });
+    if (path.startsWith('/ai/try-on/jobs/')) {
+      const jobId = path.split('/').at(-1);
+      if (req.method() === 'DELETE') { state.deletes++; state.jobs = state.jobs.filter(job => job.id !== jobId); return route.fulfill({ status: 204 }); }
+      return route.fulfill({ json: state.jobs.find(job => job.id === jobId) });
     }
     if (path === '/cart/items' && req.method() === 'POST') return route.fulfill({ status: 201, json: { id: id(20) } });
     return route.fulfill({ json: { items: [], total: 0, page: 1, size: 20 } });
@@ -58,7 +61,7 @@ async function open(page: Page) {
   await expect(dialog).toBeVisible(); return dialog;
 }
 
-async function photo(page: Page) {
+async function portrait(page: Page, name: string) {
   const bytes = await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 960;
     const ctx = canvas.getContext('2d')!;
@@ -67,7 +70,11 @@ async function photo(page: Page) {
     ctx.fillRect(215, 355, 290, 380); ctx.fillRect(240, 730, 95, 230); ctx.fillRect(385, 730, 95, 230);
     return canvas.toDataURL('image/png').split(',')[1];
   });
-  await page.getByLabel('Chọn ảnh cá nhân', { exact: true }).setInputFiles({ name: 'portrait.png', mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') });
+  return { name, mimeType: 'image/png', buffer: Buffer.from(bytes, 'base64') };
+}
+
+async function photo(page: Page) {
+  await page.getByLabel('Chọn ảnh cá nhân', { exact: true }).setInputFiles(await portrait(page, 'portrait.png'));
   await expect(page.getByAltText('Ảnh cá nhân đã chọn', { exact: true })).toBeVisible();
 }
 
@@ -112,6 +119,48 @@ test('photo stays local until explicit consent; one request preserves product/va
   await dialog.getByRole('button', { name: 'Xóa ảnh kết quả', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'Xóa ảnh kết quả', exact: true })).toHaveCount(0);
   expect(state.deletes).toBe(1); expect(state.errors).toEqual([]);
+});
+
+test('a finished result allows a replacement photo even after reopening', async ({ page }) => {
+  const { state, product } = await model(page, { staleJobsList: true });
+  let dialog = await open(page);
+  await photo(page);
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: /Tạo ảnh thử đồ/ }).click();
+  await expect(dialog.getByText('Đang phối đồ cho bạn', { exact: true })).toBeVisible();
+  state.jobs[0] = { ...state.jobs[0], status: 'SUCCEEDED', result_url: '/catalog/simple-beige-mens-shirt.webp', expires_at: new Date(Date.now() + 86400000).toISOString() };
+  await dialog.getByRole('button', { name: 'Kiểm tra kết quả', exact: true }).click();
+  const result = page.getByAltText('Ảnh AI thử ' + product.title, { exact: true });
+  await expect(result).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Đổi ảnh', exact: true })).toBeEnabled();
+
+  await dialog.getByRole('button', { name: 'Đóng phòng thử đồ', exact: true }).click();
+  dialog = await open(page);
+  await expect(result).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Ảnh gốc', exact: true })).toHaveCount(0);
+
+  const change = dialog.getByRole('button', { name: 'Đổi ảnh', exact: true });
+  const [invalidPicker] = await Promise.all([page.waitForEvent('filechooser'), change.click()]);
+  await invalidPicker.setFiles({ name: 'invalid.png', mimeType: 'image/png', buffer: Buffer.from('invalid image') });
+  await expect(dialog.getByRole('alert')).toContainText('Không đọc được ảnh này.');
+  await expect(result).toBeVisible();
+
+  const [replacementPicker] = await Promise.all([page.waitForEvent('filechooser'), change.click()]);
+  await replacementPicker.setFiles(await portrait(page, 'replacement.png'));
+  await expect(dialog.getByAltText('Ảnh cá nhân đã chọn')).toBeVisible();
+  await expect(result).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Xóa ảnh kết quả', exact: true })).toHaveCount(0);
+  const consent = dialog.getByRole('checkbox');
+  const create = dialog.getByRole('button', { name: /Tạo ảnh thử đồ/ });
+  await expect(consent).not.toBeChecked();
+  await expect(create).toBeDisabled();
+  expect(state.uploads).toBe(1); expect(state.creates).toBe(1); expect(state.deletes).toBe(0);
+  await consent.check(); await create.click();
+  await expect(dialog.getByText('Đang phối đồ cho bạn', { exact: true })).toBeVisible();
+  expect(state.uploads).toBe(2); expect(state.creates).toBe(2);
+  expect(state.bodies[1].photo_id).toBe(id(11));
+  expect(state.headers[3]['idempotency-key']).not.toBe(state.headers[1]['idempotency-key']);
+  expect(state.errors).toEqual([]);
 });
 
 test('unavailable backend never invents quota or sends a photo', async ({ page }) => {

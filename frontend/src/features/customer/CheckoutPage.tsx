@@ -1,6 +1,6 @@
 import { Button as UiButton } from "../../components/ui/Button";
-import { VoucherPicker } from "./VoucherPicker";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Wallet } from "lucide-react";
+import { useWallet, walletService } from "./walletService";
 import { paymentMethodLabel } from "../../components/OrderListTools";
 import {
   ReturnPolicyNotice,
@@ -318,7 +318,6 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
 
   const [validatingVouchers, setValidatingVouchers] = useState(false);
   const voucherFlight = useRef(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -373,6 +372,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
   const [showAddressPicker, setShowAddressPicker] = useState(false);
   const [quote, setQuote] = useState<Quote | null>(null);
   const [quotedInput, setQuotedInput] = useState("");
+  const acceptedVoucherQuote = useRef<{fingerprint: string; quote: Quote} | null>(null);
   const [selectedMethods, setSelectedMethods] = useState<
     Record<string, "COD" | "SANDBOX">
   >(draft?.methods ?? {});
@@ -393,15 +393,9 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     }
   })();
 
-  const [voucherDraft, setVoucherDraft] = useState<Record<string, string>>(() => {
-    if (draft?.voucherDraft && Object.keys(draft.voucherDraft).length > 0)
-      return draft.voucherDraft;
-    return incomingVouchers?.store_vouchers ?? {};
-  });
-  const [platformDraft, setPlatformDraft] = useState<string>(() => {
-    if (draft?.platformDraft) return draft.platformDraft;
-    return incomingVouchers?.platform_voucher_code ?? "";
-  });
+  const [voucherSearch, setVoucherSearch] = useState("");
+  const [voucherError, setVoucherError] = useState("");
+  const triedAutomatic = useRef(false);
   const [vouchers, setVouchers] = useState<
     Pick<ConfirmPayload, "platform_voucher_code" | "store_vouchers">
   >(() => {
@@ -424,6 +418,30 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
   const [createdOrders, setCreatedOrders] = useState<
     OperationOutputs["confirmCheckout"]["orders"]
   >(savedResult?.orders ?? []);
+
+  const [isWalletMode, setIsWalletMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("pbl6_checkout_wallet_mode_" + userId) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const { wallet, reload: refreshWallet } = useWallet();
+  const [payingWalletOrders, setPayingWalletOrders] = useState(false);
+  const [walletPaidMap, setWalletPaidMap] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!userId) return;
+    try {
+      if (isWalletMode) {
+        sessionStorage.setItem("pbl6_checkout_wallet_mode_" + userId, "1");
+      } else {
+        sessionStorage.removeItem("pbl6_checkout_wallet_mode_" + userId);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [userId, isWalletMode]);
 
   const [loading, setLoading] = useState(false);
   const [quoting, setQuoting] = useState(false);
@@ -450,8 +468,8 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
           savedAt: Date.now(),
           addressId,
           methods: selectedMethods,
-          voucherDraft,
-          platformDraft,
+          voucherDraft: vouchers.store_vouchers ?? {},
+          platformDraft: vouchers.platform_voucher_code ?? "",
           vouchers,
         }),
       );
@@ -465,8 +483,6 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     created,
     addressId,
     selectedMethods,
-    voucherDraft,
-    platformDraft,
     vouchers,
   ]);
 
@@ -608,25 +624,58 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
 
   useEffect(() => {
     if (hasAttempt || created || items.length === 0 || !addressId) return;
+    if (acceptedVoucherQuote.current?.fingerprint === inputFingerprint) {
+      setQuote(acceptedVoucherQuote.current.quote);
+      setQuotedInput(inputFingerprint);
+      setQuoteError(null);
+      setQuoting(false);
+      acceptedVoucherQuote.current = null;
+      return;
+    }
+    acceptedVoucherQuote.current = null;
     let cancelled = false;
     setQuote(null);
     setQuoteError(null);
     setQuoting(true);
-    callOperation("quoteCheckout", {
-      body: JSON.parse(inputFingerprint),
-    })
-      .then((result) => {
-        if (!cancelled) {
-          setQuote(result);
-          setQuotedInput(inputFingerprint);
+    const readQuote = async () => {
+      try {
+        const input: OperationInputs["quoteCheckout"]["body"] = JSON.parse(inputFingerprint);
+        if (!triedAutomatic.current && !input.platform_voucher_code && !Object.keys(input.store_vouchers ?? {}).length) {
+          try {
+            const result = await callOperation("suggestCheckoutVouchers", { body: { ...input, mode: "AUTO" } });
+            if (cancelled) return;
+            triedAutomatic.current = true;
+            if (result.quote) {
+              if (result.selected.platform_voucher_code || Object.keys(result.selected.store_vouchers ?? {}).length) {
+                acceptedVoucherQuote.current = {
+                  fingerprint: JSON.stringify({ ...input, ...result.selected }), quote: result.quote,
+                };
+                setVouchers(result.selected);
+              } else {
+                setQuote(result.quote);
+                setQuotedInput(inputFingerprint);
+              }
+              return;
+            }
+          } catch {
+            if (cancelled) return;
+            triedAutomatic.current = true;
+          }
         }
-      })
-      .catch((error) => {
-        if (!cancelled) setQuoteError(describe(error));
-      })
-      .finally(() => {
+        const result = await callOperation("quoteCheckout", { body: input });
+        if (!cancelled) { setQuote(result); setQuotedInput(inputFingerprint); }
+      } catch (error) {
+        if (cancelled) return;
+        if (error instanceof ApiError && error.status === 422 && error.code.includes("VOUCHER") &&
+            (vouchers.platform_voucher_code || vouchers.store_vouchers)) {
+          triedAutomatic.current = false;
+          setVouchers({});
+        } else setQuoteError(describe(error));
+      } finally {
         if (!cancelled) setQuoting(false);
-      });
+      }
+    };
+    void readQuote();
     return () => {
       cancelled = true;
     };
@@ -660,6 +709,12 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         setQuoteTick((n) => n + 1);
         return;
       }
+      if (isWalletMode && wallet.balance_vnd < quote.payable_total_vnd) {
+        setConfirmError(
+          `Số dư ví (${formatVnd(wallet.balance_vnd)}) không đủ để thanh toán toàn bộ đơn (${formatVnd(quote.payable_total_vnd)}). Vui lòng nạp thêm tiền vào ví hoặc chuyển sang Chuyển khoản / COD.`,
+        );
+        return;
+      }
       const address = addresses.find((a) => a.id === addressId);
       current = {
         quote,
@@ -687,11 +742,27 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         headers: { "idempotency-key": current.key },
         body: current.payload,
       });
-      setCreatedOrders(result.orders ?? []);
+      const rawOrders = result.orders ?? [];
+      if (isWalletMode) {
+        for (const ord of rawOrders) {
+          if (ord.payment_method === "SANDBOX" && ord.amounts.payable_vnd > 0) {
+            try {
+              await walletService.payOrder(ord.id);
+              ord.status = "PREPARING";
+              setWalletPaidMap((prev) => ({ ...prev, [ord.id]: true }));
+            } catch (payErr: any) {
+              console.error("Lỗi tự động trừ ví:", payErr);
+              alert(payErr?.message || "Không thể tự động trừ ví cho đơn hàng.");
+            }
+          }
+        }
+        refreshWallet();
+      }
+      setCreatedOrders(rawOrders);
       try {
         sessionStorage.setItem(
           "pbl6_checkout_result_" + userId,
-          JSON.stringify({ ...result, navigationKey: location.key }),
+          JSON.stringify({ ...result, orders: rawOrders, navigationKey: location.key }),
         );
       } catch {
         /* Server purchase-group lookup remains available. */
@@ -740,50 +811,26 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     }
   };
 
-  const applyVouchers = async (
-    targetPlatformCode: string,
-    targetStoreDraft: Record<string, string>,
-  ) => {
-    if (submitting || quoting || voucherFlight.current) return;
+  const applyVoucher = async () => {
+    if (!addressId || submitting || quoting || voucherFlight.current) return;
+    const code = voucherSearch.trim().toUpperCase();
+    const { platform_voucher_code: _platform, store_vouchers: _stores, ...base } = quoteInput;
     voucherFlight.current = true;
     setValidatingVouchers(true);
-    setQuoteError(null);
-    const fingerprint = inputFingerprint;
-    const store_vouchers = Object.fromEntries(
-      storeGroups
-        .map(([id]) => [id, (targetStoreDraft[id] ?? "").trim()])
-        .filter(([, code]) => code),
-    );
-    const voucherPayload = {
-      ...(targetPlatformCode.trim()
-        ? { platform_voucher_code: targetPlatformCode.trim() }
-        : {}),
-      ...(Object.keys(store_vouchers).length ? { store_vouchers } : {}),
-    };
-    const {
-      platform_voucher_code: _oldPlatform,
-      store_vouchers: _oldStore,
-      ...base
-    } = quoteInput;
+    setVoucherError("");
     try {
-      if (
-        voucherPayload.platform_voucher_code ||
-        voucherPayload.store_vouchers
-      ) {
-        await callOperation("validateVouchers", {
-          body: { ...base, ...voucherPayload },
-        });
-      }
-      if (latestInput.current !== fingerprint) {
-        setQuoteError(
-          "Thông tin đặt hàng vừa thay đổi. Kiểm tra lại rồi áp dụng mã lần nữa.",
-        );
+      const result = await callOperation("suggestCheckoutVouchers", {
+        body: code ? { ...base, ...vouchers, mode: "MANUAL", code } : { ...base, mode: "AUTO" },
+      });
+      if (latestInput.current !== inputFingerprint || !result.quote) {
+        setVoucherError("Thông tin đơn vừa thay đổi. Hãy áp dụng lại mã.");
         return;
       }
-      setVouchers(voucherPayload);
-      setQuoteTick((n) => n + 1);
+      acceptedVoucherQuote.current = { fingerprint: JSON.stringify({ ...base, ...result.selected }), quote: result.quote };
+      setVouchers(result.selected);
+      setQuoteTick(value => value + 1);
     } catch (error) {
-      setQuoteError(describe(error));
+      setVoucherError(error instanceof Error ? error.message : "Chưa áp dụng được mã.");
     } finally {
       voucherFlight.current = false;
       setValidatingVouchers(false);
@@ -829,15 +876,43 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
               </p>
             )}
             <Link to={`/customer/orders/${order.id}`}>Xem chi tiết đơn</Link>
-            {order.payment_method === "SANDBOX" &&
+            {walletPaidMap[order.id] ? (
+              <p className="text-emerald-700 font-semibold text-xs flex items-center gap-1 mt-2">
+                ✓ Đã thanh toán thành công bằng Ví số dư (Đơn đang được chuẩn bị)
+              </p>
+            ) : order.payment_method === "SANDBOX" &&
               order.status === "AWAITING_PAYMENT" &&
-              order.amounts.payable_vnd > 0 && (
-                <p>
-                  <Link to={`/orders/${order.id}/pay`}>
-                    Chuyển khoản
+              order.amounts.payable_vnd > 0 ? (
+                <div className="flex flex-wrap items-center gap-2 pt-2">
+                  <button
+                    type="button"
+                    className="ui-button ui-button-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
+                    disabled={payingWalletOrders}
+                    onClick={async () => {
+                      setPayingWalletOrders(true);
+                      try {
+                        await walletService.payOrder(order.id);
+                        setWalletPaidMap((prev) => ({ ...prev, [order.id]: true }));
+                        order.status = "PREPARING";
+                        refreshWallet();
+                      } catch (err: any) {
+                        alert(err.message || "Không thể thanh toán bằng ví.");
+                      } finally {
+                        setPayingWalletOrders(false);
+                      }
+                    }}
+                  >
+                    <Wallet size={14} />
+                    Thanh toán ngay bằng Ví ({formatVnd(wallet.balance_vnd)})
+                  </button>
+                  <Link
+                    to={`/orders/${order.id}/pay`}
+                    className="ui-button ui-button-secondary text-xs py-1.5 px-3"
+                  >
+                    Chuyển khoản SePay
                   </Link>
-                </p>
-              )}
+                </div>
+              ) : null}
           </div>
         ))}
         <Link to="/" className="text-indigo-600 hover:underline">
@@ -1122,31 +1197,89 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <button
                             type="button"
                             className={`ui-button text-xs py-1.5 px-3 rounded ${
-                              currentUnified === "COD"
+                              !isWalletMode && currentUnified === "COD"
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
                             disabled={submitting}
-                            onClick={() => applyUnified("COD")}
+                            onClick={() => {
+                              setIsWalletMode(false);
+                              applyUnified("COD");
+                            }}
                           >
                             Thanh toán khi nhận hàng (COD)
                           </button>
                           <button
                             type="button"
                             className={`ui-button text-xs py-1.5 px-3 rounded ${
-                              currentUnified === "SANDBOX"
+                              !isWalletMode && currentUnified === "SANDBOX"
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
                             disabled={submitting}
-                            onClick={() => applyUnified("SANDBOX")}
+                            onClick={() => {
+                              setIsWalletMode(false);
+                              applyUnified("SANDBOX");
+                            }}
                           >
                             Chuyển khoản qua SePay
+                          </button>
+                          <button
+                            type="button"
+                            className={`ui-button text-xs py-1.5 px-3 rounded flex items-center gap-1.5 ${
+                              isWalletMode
+                                ? "ui-button-primary"
+                                : "ui-button-secondary bg-white"
+                            }`}
+                            disabled={submitting}
+                            onClick={() => {
+                              setIsWalletMode(true);
+                              applyUnified("SANDBOX");
+                            }}
+                          >
+                            <Wallet size={14} />
+                            Ví số dư ({formatVnd(wallet.balance_vnd)})
                           </button>
                         </>
                       );
                     })()}
                   </div>
+                  {isWalletMode && (
+                    <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Wallet className="text-emerald-700" size={16} />
+                          <span className="font-semibold text-emerald-900">Số dư ví khả dụng:</span>
+                          <span className="font-bold text-emerald-800 text-sm">{formatVnd(wallet.balance_vnd)}</span>
+                        </div>
+                        <Link
+                          to="/customer/wallet"
+                          target="_blank"
+                          className="text-emerald-700 hover:text-emerald-900 underline font-medium"
+                        >
+                          Quản lý ví & Nạp tiền ↗
+                        </Link>
+                      </div>
+                      {shownQuote && wallet.balance_vnd >= shownQuote.payable_total_vnd ? (
+                        <p className="text-emerald-700 m-0">
+                          ✓ Số dư ví đủ thanh toán ({formatVnd(shownQuote.payable_total_vnd)}). Khi bấm <strong>Đặt hàng</strong>, hệ thống sẽ tự động trừ ví và kích hoạt chuẩn bị hàng ngay lập tức.
+                        </p>
+                      ) : (
+                        <div className="text-amber-800 flex items-center justify-between pt-1">
+                          <span>
+                            ⚠️ Số dư hiện tại không đủ (cần {formatVnd(shownQuote?.payable_total_vnd ?? 0)}, còn thiếu {formatVnd(Math.max(0, (shownQuote?.payable_total_vnd ?? 0) - wallet.balance_vnd))}).
+                          </span>
+                          <Link
+                            to="/customer/wallet"
+                            target="_blank"
+                            className="ui-button ui-button-secondary text-xs py-1 px-2 bg-white"
+                          >
+                            Nạp tiền ngay
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
               {storeGroups.length > 1 && !attempt ? (
@@ -1197,36 +1330,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
               id="checkout-vouchers"
               className="bg-white p-6 rounded-lg shadow"
             >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <h2 className="text-lg font-bold m-0">4. Mã ưu đãi</h2>
-                {!attempt && (
-                  <UiButton
-                    type="button"
-                    variant="secondary"
-                    className="text-xs py-1.5 px-3"
-                    onClick={() => setPickerOpen(true)}
-                  >
-                    Chọn mã ưu đãi
-                  </UiButton>
-                )}
-              </div>
-              {pickerOpen && !attempt && (
-                <VoucherPicker
-                  storeIds={storeGroups.map(([id]) => id)}
-                  onClose={() => setPickerOpen(false)}
-                  initialVouchers={{
-                    platform_voucher_code: platformDraft,
-                    store_vouchers: voucherDraft,
-                  }}
-                  onPick={(picked) => {
-                    const nextPlatform = picked.platform_voucher_code ?? "";
-                    const nextStore = picked.store_vouchers ?? {};
-                    setPlatformDraft(nextPlatform);
-                    setVoucherDraft(nextStore);
-                    void applyVouchers(nextPlatform, nextStore);
-                  }}
-                />
-              )}
+              <h2 className="text-lg font-bold">4. Mã ưu đãi</h2>
               {attempt ? (
                 <>
                   <p>
@@ -1258,80 +1362,22 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                       ))}
                     </div>
                   )}
-                  <details className="text-xs text-slate-600 mt-2">
-                    <summary className="cursor-pointer text-slate-500 hover:text-slate-700 font-medium">
-                      Hoặc nhập mã voucher trực tiếp
-                    </summary>
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        await applyVouchers(platformDraft, voucherDraft);
-                      }}
-                      className="mt-2 p-3 bg-slate-50 border border-slate-200 rounded space-y-2"
-                    >
-                      <label htmlFor="platform-voucher-input" className="block">
-                        <span className="block font-medium mb-1">
-                          Voucher toàn sàn
-                          {platformDraft.trim() ? (
-                            platformDraft.trim() === (vouchers.platform_voucher_code ?? "").trim() ? (
-                              <span style={{ marginLeft: 8, fontSize: "12px", color: "#15803d", fontWeight: 600 }}>✓ Đã áp dụng</span>
-                            ) : (
-                              <span style={{ marginLeft: 8, fontSize: "12px", color: "#b45309" }}>(Chưa áp dụng - bấm Áp dụng để tính lại)</span>
-                            )
-                          ) : null}
-                        </span>
-                        <input
-                          id="platform-voucher-input"
-                          value={platformDraft}
-                          maxLength={50}
-                          className="w-full text-xs p-1.5 border rounded"
-                          onChange={(e) =>
-                            setPlatformDraft(e.target.value.toUpperCase())
-                          }
-                        />
-                      </label>
-                      {storeGroups.map(([id]) => {
-                        const isStoreApplied =
-                          !!(voucherDraft[id] ?? "").trim() &&
-                          (voucherDraft[id] ?? "").trim() === (vouchers.store_vouchers?.[id] ?? "").trim();
-                        return (
-                          <label key={id} htmlFor={"store-voucher-" + id} className="block">
-                            <span className="block font-medium mb-1">
-                              Voucher gian hàng <StoreLabel id={id} />
-                              {(voucherDraft[id] ?? "").trim() ? (
-                                isStoreApplied ? (
-                                  <span style={{ marginLeft: 8, fontSize: "12px", color: "#15803d", fontWeight: 600 }}>✓ Đã áp dụng</span>
-                                ) : (
-                                  <span style={{ marginLeft: 8, fontSize: "12px", color: "#b45309" }}>(Chưa áp dụng - bấm Áp dụng để tính lại)</span>
-                                )
-                              ) : null}
-                            </span>
-                            <input
-                              id={"store-voucher-" + id}
-                              aria-label={"Voucher cửa hàng " + id}
-                              value={voucherDraft[id] ?? ""}
-                              maxLength={50}
-                              className="w-full text-xs p-1.5 border rounded"
-                              onChange={(e) =>
-                                setVoucherDraft((current) => ({
-                                  ...current,
-                                  [id]: e.target.value.toUpperCase(),
-                                }))
-                              }
-                            />
-                          </label>
-                        );
-                      })}
-                      <UiButton
-                        type="submit"
-                        variant="secondary"
-                        className="text-xs py-1 px-3 mt-1"
-                        disabled={submitting || quoting || validatingVouchers}
-                      >
-                        Áp dụng
-                      </UiButton>
-                    </form>
-                  </details>
+                  <form className="checkout-voucher-search" onSubmit={event => {
+                    event.preventDefault();
+                    void applyVoucher();
+                  }}>
+                    <label className="sr-only" htmlFor="checkout-voucher-code">Tìm mã ưu đãi</label>
+                    <input id="checkout-voucher-code" type="search" maxLength={50}
+                      placeholder="Tìm mã ưu đãi" value={voucherSearch}
+                      onChange={event => setVoucherSearch(event.target.value)} />
+                    <UiButton type="submit" variant="secondary"
+                      disabled={!addressId || submitting || quoting || validatingVouchers}>
+                      Áp dụng
+                    </UiButton>
+                  </form>
+                  {validatingVouchers && <p role="status">Đang kiểm tra ưu đãi…</p>}
+                  {voucherError && <p role="alert">{voucherError}</p>}
+
                 </>
               )}
             </div>

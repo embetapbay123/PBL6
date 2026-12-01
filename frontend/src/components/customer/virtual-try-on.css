@@ -106,7 +106,7 @@
 .try-on-footer-actions { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .try-on-footer-note { display: flex; align-items: center; gap: 7px; font-size: 10px; color: #818676; }
 .try-on-footer-note svg { flex: 0 0 auto; }
-.try-on-buttons { display: flex; gap: 8px; }
+.try-on-buttons { display: flex; gap: 8px; margin-inline-start: auto; }
 .virtual-try-on .try-on-buttons .ui-button { font-size: 12px; min-height: 42px; white-space: nowrap; border-radius: 6px; }
 .try-on-cost { border-left: 1px solid #ffffff55; padding-left: 10px; margin-left: 4px; font-size: 10px; font-weight: 400; }
 .virtual-try-on .try-on-text-button { display: flex; align-items: center; gap: 6px; padding: 8px 0 0; border: 0; background: transparent; color: #757b6b; font-size: 10px; }

@@ -127,7 +127,7 @@ export function ChatCenter() {
       dialog.current?.style.removeProperty("--chat-viewport-top");
     };
   }, [mobile]);
-  const close = () => chat.closeChat();
+  const close = () => { setExpanded(false); chat.closeChat(); };
   return (
     <div
       className={
@@ -181,11 +181,13 @@ export function ChatCenter() {
         aria-label="Trung tâm chat"
         aria-modal={open && mobile ? true : undefined}
         onCancel={(event) => {
+          if (event.target !== event.currentTarget) return;
           event.preventDefault();
           close();
         }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") {
+          if (event.key === "Escape" && event.target instanceof HTMLElement &&
+              event.target.closest("dialog") === event.currentTarget) {
             event.preventDefault();
             close();
           }
@@ -296,7 +298,7 @@ export function ChatCenter() {
           aria-labelledby="chat-tab-ai"
           hidden={ui.tab !== "ai"}
         >
-          <AiChatPanel active={open && visible && ui.tab === "ai"} />
+          <AiChatPanel key={session?.context?.user_id ?? 'guest'} active={open && visible && ui.tab === "ai"} />
         </section>
         <section
           role="tabpanel"

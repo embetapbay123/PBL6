@@ -31,16 +31,16 @@
       "store": "A",
       "price_vnd": 149000,
       "color": "Xanh dương",
-      "material": "Cotton dệt jersey",
-      "dimensions": "S–M–L; dáng regular",
+      "material": "100% cotton jersey, 180 g/m²",
+      "dimensions": "Phom suông",
       "photos": [
         "blue-t-shirt",
         "green-t-shirt",
         "red-t-shirt",
         "purple-t-shirt"
       ],
-      "description": "Áo thun cổ tròn tối giản, dễ phối với jeans hoặc quần vải. Bề mặt vải mềm, đường may gọn và phom regular cho sinh hoạt hằng ngày. Chọn màu và cỡ trước khi thêm vào giỏ.",
-      "care": "Giặt nhẹ với nước mát, lộn trái áo và phơi trong bóng râm.",
+      "description": "Áo thun cổ tròn tối giản, dễ phối với jeans hoặc quần vải. Bề mặt vải mềm, đường may gọn và phom regular cho sinh hoạt hằng ngày. Chọn màu và cỡ trước khi thêm vào giỏ. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt máy chế độ nhẹ ở 30 °C. Lộn trái trước khi giặt và phơi trong bóng râm.",
       "sizes": [
         "S",
         "M",
@@ -51,7 +51,24 @@
         "Xanh lá",
         "Đỏ",
         "Tím"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 48,
+          "body_length": 64,
+          "shoulder_width": 43
+        },
+        "M": {
+          "chest_width": 50,
+          "body_length": 66,
+          "shoulder_width": 44
+        },
+        "L": {
+          "chest_width": 52,
+          "body_length": 68,
+          "shoulder_width": 45
+        }
+      }
     },
     {
       "id": "AN-TS02",
@@ -60,19 +77,41 @@
       "store": "A",
       "price_vnd": 169000,
       "color": "Xám",
-      "material": "Cotton pha",
-      "dimensions": "S–M–L–XL; dáng regular",
+      "material": "95% cotton, 5% elastane",
+      "dimensions": "Phom vừa",
       "photos": [
         "grey-t-shirt"
       ],
-      "description": "Áo thun tông xám lạnh, cổ bo tròn và tay ngắn. Thiết kế trơn gọn, dễ kết hợp cùng quần jeans hoặc mặc trong sơ mi khoác ngoài.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Áo thun tông xám lạnh, cổ bo tròn và tay ngắn. Thiết kế trơn gọn, dễ kết hợp cùng quần jeans hoặc mặc trong sơ mi khoác ngoài. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt với đồ cùng tông màu ở 30 °C. Phơi tự nhiên để giữ độ đàn hồi.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 46,
+          "body_length": 64,
+          "shoulder_width": 41
+        },
+        "M": {
+          "chest_width": 48,
+          "body_length": 66,
+          "shoulder_width": 42
+        },
+        "L": {
+          "chest_width": 50,
+          "body_length": 68,
+          "shoulder_width": 43
+        },
+        "XL": {
+          "chest_width": 52,
+          "body_length": 70,
+          "shoulder_width": 44
+        }
+      }
     },
     {
       "id": "AN-TS03",
@@ -81,19 +120,41 @@
       "store": "A",
       "price_vnd": 179000,
       "color": "Xanh teal",
-      "material": "Cotton dệt jersey",
-      "dimensions": "S–M–L–XL; dáng regular",
+      "material": "100% cotton jersey, 200 g/m²",
+      "dimensions": "Phom suông",
       "photos": [
         "teal-t-shirt"
       ],
-      "description": "Áo thun màu xanh teal, thiết kế không họa tiết để dễ phối đồ. Phù hợp mặc riêng hoặc phối trong sơ mi khoác ngoài.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Áo thun màu xanh teal, thiết kế không họa tiết để dễ phối đồ. Phù hợp mặc riêng hoặc phối trong sơ mi khoác ngoài. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lộn trái khi giặt ở 30 °C. Tránh chất tẩy có clo.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 49,
+          "body_length": 65,
+          "shoulder_width": 44
+        },
+        "M": {
+          "chest_width": 51,
+          "body_length": 67,
+          "shoulder_width": 45
+        },
+        "L": {
+          "chest_width": 53,
+          "body_length": 69,
+          "shoulder_width": 46
+        },
+        "XL": {
+          "chest_width": 55,
+          "body_length": 71,
+          "shoulder_width": 47
+        }
+      }
     },
     {
       "id": "AN-TS04",
@@ -102,19 +163,41 @@
       "store": "A",
       "price_vnd": 159000,
       "color": "Trắng",
-      "material": "Cotton dệt jersey",
-      "dimensions": "S–M–L–XL; dáng regular",
+      "material": "95% cotton, 5% elastane",
+      "dimensions": "Phom vừa",
       "photos": [
         "white-tshirt-template"
       ],
-      "description": "Áo thun trắng cổ tim và tay ngắn, phom thoải mái cho trang phục thường ngày. Dễ phối cùng quần vải hoặc jeans.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Áo thun trắng cổ tim và tay ngắn, phom thoải mái cho trang phục thường ngày. Dễ phối cùng quần vải hoặc jeans. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ ở 30 °C. Vuốt phẳng cổ tim khi phơi để giữ dáng.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 45,
+          "body_length": 61,
+          "shoulder_width": 39
+        },
+        "M": {
+          "chest_width": 47,
+          "body_length": 63,
+          "shoulder_width": 40
+        },
+        "L": {
+          "chest_width": 49,
+          "body_length": 65,
+          "shoulder_width": 41
+        },
+        "XL": {
+          "chest_width": 51,
+          "body_length": 67,
+          "shoulder_width": 42
+        }
+      }
     },
     {
       "id": "AN-TS05",
@@ -123,19 +206,41 @@
       "store": "A",
       "price_vnd": 219000,
       "color": "Sọc",
-      "material": "Vải dệt kim",
-      "dimensions": "S–M–L–XL; dáng regular",
+      "material": "100% cotton dệt kim sọc sợi nhuộm, 210 g/m²",
+      "dimensions": "Phom suông",
       "photos": [
         "striped-t-shirt"
       ],
-      "description": "Họa tiết sọc ngang và đường cổ đơn giản tạo điểm nhấn vừa đủ. Phom áo gọn, phù hợp phối cùng jeans hoặc chân váy trơn.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Họa tiết sọc ngang và đường cổ đơn giản tạo điểm nhấn vừa đủ. Phom áo gọn, phù hợp phối cùng jeans hoặc chân váy trơn. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt với màu tương tự ở 30 °C. Phơi trong bóng râm và ủi ở nhiệt độ thấp.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 48,
+          "body_length": 63,
+          "shoulder_width": 42
+        },
+        "M": {
+          "chest_width": 50,
+          "body_length": 65,
+          "shoulder_width": 43
+        },
+        "L": {
+          "chest_width": 52,
+          "body_length": 67,
+          "shoulder_width": 44
+        },
+        "XL": {
+          "chest_width": 54,
+          "body_length": 69,
+          "shoulder_width": 45
+        }
+      }
     },
     {
       "id": "AN-TS06",
@@ -144,19 +249,41 @@
       "store": "A",
       "price_vnd": 189000,
       "color": "Trắng phối màu",
-      "material": "Cotton dệt jersey",
-      "dimensions": "S–M–L–XL; dáng regular",
+      "material": "100% cotton jersey, bo cổ và tay có elastane",
+      "dimensions": "Phom vừa",
       "photos": [
         "white-tee-with-pocket"
       ],
-      "description": "Áo thun trắng có viền màu ở cổ và tay áo, tạo điểm nhấn vui mắt. Cổ tròn, tay ngắn, phù hợp trang phục thường ngày.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Áo thun trắng có viền màu ở cổ và tay áo, tạo điểm nhấn vui mắt. Cổ tròn, tay ngắn, phù hợp trang phục thường ngày. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt riêng lần đầu ở 30 °C. Tránh ngâm lâu để giữ màu phần bo.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 47,
+          "body_length": 63,
+          "shoulder_width": 42
+        },
+        "M": {
+          "chest_width": 49,
+          "body_length": 65,
+          "shoulder_width": 43
+        },
+        "L": {
+          "chest_width": 51,
+          "body_length": 67,
+          "shoulder_width": 44
+        },
+        "XL": {
+          "chest_width": 53,
+          "body_length": 69,
+          "shoulder_width": 45
+        }
+      }
     },
     {
       "id": "AN-HD01",
@@ -165,19 +292,41 @@
       "store": "A",
       "price_vnd": 389000,
       "color": "Xám",
-      "material": "Vải nỉ",
-      "dimensions": "S–M–L–XL; dáng thoải mái",
+      "material": "80% cotton, 20% polyester, nỉ chải mặt trong 320 g/m²",
+      "dimensions": "Phom rộng",
       "photos": [
         "close-up-grey-marl-hoodie"
       ],
-      "description": "Hoodie có mũ với bề mặt vải nỉ và tông xám dễ phối. Thích hợp khoác ngoài khi thời tiết mát, đi học hoặc di chuyển hằng ngày.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Hoodie có mũ với bề mặt vải nỉ và tông xám dễ phối. Thích hợp khoác ngoài khi thời tiết mát, đi học hoặc di chuyển hằng ngày. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lộn trái áo khi giặt ở 30 °C. Phơi ngang, tránh sấy nóng.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 54,
+          "body_length": 66,
+          "shoulder_width": 49
+        },
+        "M": {
+          "chest_width": 56,
+          "body_length": 68,
+          "shoulder_width": 50
+        },
+        "L": {
+          "chest_width": 58,
+          "body_length": 70,
+          "shoulder_width": 51
+        },
+        "XL": {
+          "chest_width": 60,
+          "body_length": 72,
+          "shoulder_width": 52
+        }
+      }
     },
     {
       "id": "AN-SH01",
@@ -186,19 +335,41 @@
       "store": "A",
       "price_vnd": 329000,
       "color": "Be",
-      "material": "Vải dệt kim",
-      "dimensions": "S–M–L–XL; dáng thoải mái",
+      "material": "70% cotton, 30% lyocell, dệt jersey 185 g/m²",
+      "dimensions": "Phom rộng nhẹ",
       "photos": [
         "simple-beige-mens-shirt"
       ],
-      "description": "Áo thun màu be, cổ tròn và tay ngắn. Tông màu ấm dễ phối với quần sáng hoặc tối màu; phom thoải mái cho sinh hoạt hằng ngày.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Áo thun màu be, cổ tròn và tay ngắn. Tông màu ấm dễ phối với quần sáng hoặc tối màu; phom thoải mái cho sinh hoạt hằng ngày. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giặt nhẹ ở 30 °C. Giũ nhẹ trước khi phơi, tránh vắt xoắn.",
       "sizes": [
         "S",
         "M",
         "L",
         "XL"
-      ]
+      ],
+      "garment_measurements_cm": {
+        "S": {
+          "chest_width": 50,
+          "body_length": 64,
+          "shoulder_width": 44
+        },
+        "M": {
+          "chest_width": 52,
+          "body_length": 66,
+          "shoulder_width": 45
+        },
+        "L": {
+          "chest_width": 54,
+          "body_length": 68,
+          "shoulder_width": 46
+        },
+        "XL": {
+          "chest_width": 56,
+          "body_length": 70,
+          "shoulder_width": 47
+        }
+      }
     },
     {
       "id": "AN-BP01",
@@ -207,15 +378,15 @@
       "store": "A",
       "price_vnd": 429000,
       "color": "Đen",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Balo dùng hằng ngày",
+      "material": "Polyester 600D, lót polyester, khóa kéo kim loại",
+      "dimensions": "28 × 13 × 40 cm (ngang × sâu × cao). Khoảng 14 L. Có ngăn chính và túi khóa kéo phía trước.",
       "photos": [
         "black-fashion-backpack",
         "black-gold-fashion-backpack",
         "gold-zipper-on-black-fashion-backpack"
       ],
-      "description": "Balo đen với điểm nhấn khóa kéo ánh kim, quai đeo điều chỉnh và ngăn chính đóng mở thuận tiện. Phù hợp mang đồ cá nhân khi đi làm hoặc dạo phố.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Balo đen với điểm nhấn khóa kéo ánh kim, quai đeo điều chỉnh và ngăn chính đóng mở thuận tiện. Phù hợp mang đồ cá nhân khi đi làm hoặc dạo phố. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Chấm sạch vết bẩn bằng khăn ẩm và xà phòng nhẹ. Phơi mở túi."
     },
     {
       "id": "AN-HB01",
@@ -224,13 +395,13 @@
       "store": "A",
       "price_vnd": 359000,
       "color": "Xanh",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Túi xách tay",
+      "material": "Da PU vân mịn, lót polyester",
+      "dimensions": "29 × 11 × 23 cm (ngang × sâu × cao). Quai xách cao 13 cm. Có một ngăn chính và một ngăn nhỏ bên trong.",
       "photos": [
         "modern-blue-handbag"
       ],
-      "description": "Túi xách màu xanh với dáng gọn và quai cầm chắc tay. Dễ phối với trang phục đơn sắc; xem ảnh để cân nhắc kiểu dáng phù hợp.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Túi xách màu xanh với dáng gọn và quai cầm chắc tay. Dễ phối với trang phục đơn sắc; xem ảnh để cân nhắc kiểu dáng phù hợp. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn mềm hơi ẩm. Cất túi đứng, tránh nắng trực tiếp."
     },
     {
       "id": "AN-HB02",
@@ -239,13 +410,13 @@
       "store": "A",
       "price_vnd": 289000,
       "color": "Hồng nhạt",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Túi đeo vai cỡ nhỏ",
+      "material": "Da PU màu hồng, lót polyester",
+      "dimensions": "22 × 7 × 15 cm (ngang × sâu × cao). Lọt điện thoại dài tối đa 16 cm.",
       "photos": [
         "light-pink-purse"
       ],
-      "description": "Túi màu hồng pastel, kích thước gọn cho các vật dụng thiết yếu. Thiết kế nhẹ nhàng phù hợp những buổi đi chơi và hẹn gặp bạn bè.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Túi màu hồng pastel, kích thước gọn cho các vật dụng thiết yếu. Thiết kế nhẹ nhàng phù hợp những buổi đi chơi và hẹn gặp bạn bè. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau vết bẩn bằng khăn ẩm. Tránh cọ vào vải denim sẫm màu."
     },
     {
       "id": "AN-HB03",
@@ -254,13 +425,13 @@
       "store": "A",
       "price_vnd": 399000,
       "color": "Đỏ",
-      "material": "Chất liệu tổng hợp và kim loại",
-      "dimensions": "Túi đeo vai cỡ nhỏ",
+      "material": "Da PU, lót polyester và quai xích hợp kim",
+      "dimensions": "20 × 6 × 13 cm (ngang × sâu × cao). Dây xích dài khoảng 108 cm.",
       "photos": [
         "red-purse-with-gold-chain"
       ],
-      "description": "Sắc đỏ kết hợp quai xích ánh kim tạo điểm nhấn cho trang phục. Dáng túi nhỏ, phù hợp điện thoại, ví mỏng và vật dụng cá nhân.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Sắc đỏ kết hợp quai xích ánh kim tạo điểm nhấn cho trang phục. Dáng túi nhỏ, phù hợp điện thoại, ví mỏng và vật dụng cá nhân. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau phần thân và dây xích riêng bằng khăn mềm. Cất trong túi vải khi để lâu."
     },
     {
       "id": "AN-HB04",
@@ -269,13 +440,13 @@
       "store": "A",
       "price_vnd": 449000,
       "color": "Nâu",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Túi đeo vai",
+      "material": "Da PU màu nâu, lót polyester",
+      "dimensions": "27 × 9 × 19 cm (ngang × sâu × cao). Có ngăn chính và một túi khóa kéo.",
       "photos": [
         "brown-purse-with-shoulder-strap"
       ],
-      "description": "Túi màu nâu ấm, dáng cổ điển dễ dùng hằng ngày. Quai đeo và ngăn chính tiện mang theo các vật dụng cá nhân khi ra ngoài.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Túi màu nâu ấm, dáng cổ điển dễ dùng hằng ngày. Quai đeo và ngăn chính tiện mang theo các vật dụng cá nhân khi ra ngoài. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau khô sau khi gặp mưa. Tránh ngâm nước hoặc dùng dung môi."
     },
     {
       "id": "AN-HB05",
@@ -284,13 +455,13 @@
       "store": "A",
       "price_vnd": 319000,
       "color": "Đen",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Túi xách tay",
+      "material": "Da PU trơn, lót polyester, phụ kiện kim loại",
+      "dimensions": "30 × 12 × 24 cm (ngang × sâu × cao). Lọt sổ A5. Quai xách cao 15 cm.",
       "photos": [
         "black-over-the-shoulder-bag"
       ],
-      "description": "Túi xách đen có quai cầm, thiết kế tối giản cho trang phục đi làm hoặc dạo phố. Ngăn chính dành cho các vật dụng cá nhân thường dùng.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Túi xách đen có quai cầm, thiết kế tối giản cho trang phục đi làm hoặc dạo phố. Ngăn chính dành cho các vật dụng cá nhân thường dùng. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Nhét giấy mềm để giữ phom khi cất. Lau bề mặt bằng khăn ẩm."
     },
     {
       "id": "AN-BP02",
@@ -299,13 +470,13 @@
       "store": "A",
       "price_vnd": 379000,
       "color": "Đen",
-      "material": "Vải tổng hợp",
-      "dimensions": "Balo dùng hằng ngày",
+      "material": "Polyester dệt oxford, lưng đệm mút",
+      "dimensions": "29 × 14 × 42 cm (ngang × sâu × cao). Khoảng 16 L. Ngăn máy tính tối đa 14 inch.",
       "photos": [
         "casual-black-backpack"
       ],
-      "description": "Balo đen có thiết kế gọn, phù hợp sách vở và đồ cá nhân. Quai đeo có thể điều chỉnh theo chiều cao người sử dụng.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Balo đen có thiết kế gọn, phù hợp sách vở và đồ cá nhân. Quai đeo có thể điều chỉnh theo chiều cao người sử dụng. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau vết bẩn bằng bọt biển mềm. Không giặt máy."
     },
     {
       "id": "AN-HB06",
@@ -314,13 +485,13 @@
       "store": "A",
       "price_vnd": 529000,
       "color": "Nâu",
-      "material": "Chất liệu tổng hợp",
-      "dimensions": "Túi xách tay",
+      "material": "Da PU vân hạt, lót polyester",
+      "dimensions": "31 × 10 × 22 cm (ngang × sâu × cao). Lọt sổ A5. Quai xách cao 14 cm.",
       "photos": [
         "leather-handbag-on-bed"
       ],
-      "description": "Tông nâu cổ điển và dáng túi có cấu trúc phù hợp trang phục đi làm. Xem các ảnh để lựa chọn kiểu phối đồ mong muốn.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tông nâu cổ điển và dáng túi có cấu trúc phù hợp trang phục đi làm. Xem các ảnh để lựa chọn kiểu phối đồ mong muốn. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn mềm. Tránh ép túi dưới vật nặng."
     },
     {
       "id": "MX-PL01",
@@ -329,13 +500,13 @@
       "store": "B",
       "price_vnd": 149000,
       "color": "Xanh và trắng",
-      "material": "Cây trang trí, chậu gốm",
-      "dimensions": "Chậu để bàn",
+      "material": "Cây lá trang trí và chậu gốm phủ men",
+      "dimensions": "Chậu rộng 10 cm, cao 9 cm. Tổng chiều cao cả cây khoảng 18–22 cm.",
       "photos": [
         "house-plant-in-white-pot"
       ],
-      "description": "Một chậu cây xanh trong chậu trắng đơn giản để làm mềm góc bàn hoặc kệ. Đặt ở nơi có ánh sáng phù hợp và điều chỉnh chăm sóc theo môi trường thực tế.",
-      "care": "Lau mặt ngoài chậu, kiểm tra độ ẩm trước khi tưới."
+      "description": "Một chậu cây xanh trong chậu trắng đơn giản để làm mềm góc bàn hoặc kệ. Đặt ở nơi có ánh sáng phù hợp và điều chỉnh chăm sóc theo môi trường thực tế. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Đặt ở nơi có ánh sáng gián tiếp. Kiểm tra độ ẩm đất trước khi tưới."
     },
     {
       "id": "MX-CD01",
@@ -344,13 +515,13 @@
       "store": "B",
       "price_vnd": 159000,
       "color": "Trắng",
-      "material": "Sáp nến, hũ đựng",
-      "dimensions": "Một hũ nến",
+      "material": "Sáp đậu nành, bấc cotton, hũ thủy tinh",
+      "dimensions": "150 g sáp. Hũ đường kính 7 cm, cao 8 cm. Một bấc.",
       "photos": [
         "diy-organic-candle"
       ],
-      "description": "Nến hũ phong cách tối giản cho góc đọc sách hoặc bàn trang trí. Ánh nến tạo cảm giác ấm cúng cho không gian buổi tối.",
-      "care": "Đặt trên bề mặt chịu nhiệt; không để nến cháy khi không có người trông."
+      "description": "Nến hũ phong cách tối giản cho góc đọc sách hoặc bàn trang trí. Ánh nến tạo cảm giác ấm cúng cho không gian buổi tối. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Cắt bấc còn khoảng 5 mm trước khi đốt. Luôn đặt trên mặt phẳng chịu nhiệt và tắt nến khi rời phòng."
     },
     {
       "id": "MX-MG01",
@@ -359,13 +530,13 @@
       "store": "B",
       "price_vnd": 129000,
       "color": "Xanh mint",
-      "material": "Gốm tráng men",
-      "dimensions": "Một cốc có quai",
+      "material": "Gốm tráng men xanh mint",
+      "dimensions": "Dung tích 320 mL. Miệng 8 cm, cao 9 cm. Gồm một cốc có quai.",
       "photos": [
         "mint-green-mug-full-of-black-coffee-on-top-of-books"
       ],
-      "description": "Cốc gốm màu xanh mint có quai cầm, phù hợp cà phê hoặc trà hằng ngày. Tông màu dịu dễ kết hợp với không gian bếp và góc làm việc.",
-      "care": "Rửa nhẹ, tránh thay đổi nhiệt độ đột ngột."
+      "description": "Cốc gốm màu xanh mint có quai cầm, phù hợp cà phê hoặc trà hằng ngày. Tông màu dịu dễ kết hợp với không gian bếp và góc làm việc. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa bằng miếng bọt biển mềm. Tránh rót nước nóng khi cốc đang lạnh."
     },
     {
       "id": "MX-TP01",
@@ -374,13 +545,13 @@
       "store": "B",
       "price_vnd": 349000,
       "color": "Bạc",
-      "material": "Kim loại",
-      "dimensions": "Một ấm trà",
+      "material": "Thân thép không gỉ, tay cầm và núm nắp cách nhiệt",
+      "dimensions": "Dung tích 750 mL. Thân cao 13 cm, rộng 19 cm tính cả vòi. Gồm ấm và nắp.",
       "photos": [
         "a-close-up-view-of-a-geometric-teapot"
       ],
-      "description": "Ấm trà kim loại có dáng hình học, bề mặt ánh bạc và đường nét rõ. Phù hợp tạo điểm nhấn cho bàn trà; bộ sản phẩm chỉ gồm ấm, không gồm phụ kiện trong bối cảnh ảnh.",
-      "care": "Rửa bằng miếng bọt biển mềm, tránh va đập."
+      "description": "Ấm trà kim loại có dáng hình học, bề mặt ánh bạc và đường nét rõ. Phù hợp tạo điểm nhấn cho bàn trà; bộ sản phẩm chỉ gồm ấm, không gồm phụ kiện trong bối cảnh ảnh. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa tay và lau khô sau khi dùng. Dùng để rót trà, tránh đun trực tiếp."
     },
     {
       "id": "MX-BW01",
@@ -389,13 +560,13 @@
       "store": "B",
       "price_vnd": 99000,
       "color": "Trắng",
-      "material": "Sứ tráng men",
-      "dimensions": "Một tô",
+      "material": "Sứ tráng men trắng",
+      "dimensions": "Miệng 16 cm, cao 7 cm, dung tích khoảng 650 mL. Gồm một tô.",
       "photos": [
         "white-bowl-surrounded-by-herbs-chilis-and-lime-slices"
       ],
-      "description": "Tô sứ trắng kiểu dáng đơn giản cho món súp, bún hoặc món trộn. Dễ phối với chén đĩa hiện có; thực phẩm trong ảnh chỉ là bối cảnh sử dụng.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tô sứ trắng kiểu dáng đơn giản cho món súp, bún hoặc món trộn. Dễ phối với chén đĩa hiện có; thực phẩm trong ảnh chỉ là bối cảnh sử dụng. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa nhẹ sau khi dùng. Tránh thay đổi nhiệt độ đột ngột."
     },
     {
       "id": "MX-CB01",
@@ -404,13 +575,13 @@
       "store": "B",
       "price_vnd": 189000,
       "color": "Gỗ tự nhiên",
-      "material": "Gỗ",
-      "dimensions": "Một thớt",
+      "material": "Gỗ keo ghép, hoàn thiện dầu thực phẩm",
+      "dimensions": "32 × 22 × 1,8 cm (dài × rộng × dày). Gồm một thớt.",
       "photos": [
         "cutting-board-with-veg"
       ],
-      "description": "Thớt gỗ cho công việc sơ chế nguyên liệu trong bếp. Mặt phẳng dễ thao tác và tông gỗ ấm; không bao gồm dao hay nguyên liệu trong ảnh.",
-      "care": "Rửa nhanh và dựng khô sau khi dùng; không ngâm lâu trong nước."
+      "description": "Thớt gỗ cho công việc sơ chế nguyên liệu trong bếp. Mặt phẳng dễ thao tác và tông gỗ ấm; không bao gồm dao hay nguyên liệu trong ảnh. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa nhanh bằng tay và dựng cho ráo. Tránh ngâm nước hoặc cho vào máy rửa bát."
     },
     {
       "id": "MX-KT01",
@@ -419,13 +590,13 @@
       "store": "B",
       "price_vnd": 269000,
       "color": "Gỗ tự nhiên",
-      "material": "Gỗ và chất liệu phối",
-      "dimensions": "Bộ dụng cụ bếp",
+      "material": "Gỗ tre nhẵn",
+      "dimensions": "Bộ 3 món gồm muỗng, vá dẹt và vá có khe. Chiều dài mỗi món khoảng 28–30 cm.",
       "photos": [
         "beautiful-kitchen-utensils-in-bright-wooden-kitchen"
       ],
-      "description": "Bộ dụng cụ nấu ăn phong cách mộc, dành cho góc bếp sáng và gọn. Sản phẩm là dụng cụ bếp, không bao gồm đồ nội thất hay thiết bị trong bối cảnh ảnh.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Bộ dụng cụ nấu ăn phong cách mộc, dành cho góc bếp sáng và gọn. Sản phẩm là dụng cụ bếp, không bao gồm đồ nội thất hay thiết bị trong bối cảnh ảnh. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Rửa bằng tay sau khi dùng, lau hoặc phơi khô. Tránh ngâm qua đêm."
     },
     {
       "id": "MX-SH01",
@@ -434,13 +605,13 @@
       "store": "B",
       "price_vnd": 849000,
       "color": "Gỗ tự nhiên",
-      "material": "Gỗ",
-      "dimensions": "Kệ đứng trang trí",
+      "material": "Gỗ ghép phủ sơn mờ",
+      "dimensions": "48 × 34 × 120 cm (ngang × sâu × cao). 4 tầng để đồ.",
       "photos": [
         "ladder-plant-shelf"
       ],
-      "description": "Kệ kiểu thang giúp trưng bày cây nhỏ và vật dụng trang trí theo chiều cao. Phù hợp đặt sát tường ở góc phòng; cây và đồ trang trí trong ảnh không thuộc bộ sản phẩm.",
-      "care": "Đặt trên nền phẳng, phân bổ đồ vật đều và tránh môi trường ẩm lâu ngày."
+      "description": "Kệ kiểu thang giúp trưng bày cây nhỏ và vật dụng trang trí theo chiều cao. Phù hợp đặt sát tường ở góc phòng; cây và đồ trang trí trong ảnh không thuộc bộ sản phẩm. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Đặt trên nền phẳng và cố định theo hướng dẫn lắp. Lau khô nếu bị đổ nước."
     },
     {
       "id": "MX-HP01",
@@ -449,13 +620,13 @@
       "store": "B",
       "price_vnd": 549000,
       "color": "Đen",
-      "material": "Nhựa, kim loại, đệm tai",
-      "dimensions": "Tai nghe chụp tai",
+      "material": "Khung nhựa ABS, gọng gia cường kim loại và đệm tai bọc PU",
+      "dimensions": "Tai nghe chụp tai, cổng 3,5 mm. Dây dài 1,2 m. Khối lượng khoảng 230 g.",
       "photos": [
         "headphones-over-ear"
       ],
-      "description": "Tai nghe dạng chụp tai, thích hợp nghe nội dung giải trí và làm việc tại bàn. Xem kiểu dáng, phụ kiện và mô tả kết nối trước khi lựa chọn.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tai nghe dạng chụp tai, thích hợp nghe nội dung giải trí và làm việc tại bàn. Xem kiểu dáng, phụ kiện và mô tả kết nối trước khi lựa chọn. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau đệm tai bằng khăn mềm hơi ẩm. Cầm đầu cắm khi rút dây."
     },
     {
       "id": "MX-HP02",
@@ -464,13 +635,13 @@
       "store": "B",
       "price_vnd": 649000,
       "color": "Đen",
-      "material": "Nhựa và đệm tai",
-      "dimensions": "Tai nghe không dây",
+      "material": "Vỏ nhựa ABS, nút tai silicone",
+      "dimensions": "Bluetooth. Hộp sạc 6 × 4,5 × 2,5 cm, cổng USB-C. Gồm hai tai nghe và hộp sạc.",
       "photos": [
         "wireless-headphones"
       ],
-      "description": "Tai nghe không dây với thiết kế gọn cho sinh hoạt thường ngày. Chọn theo kiểu đeo phù hợp; thiết bị phát nhạc trong bối cảnh ảnh không đi kèm.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tai nghe không dây với thiết kế gọn cho sinh hoạt thường ngày. Chọn theo kiểu đeo phù hợp; thiết bị phát nhạc trong bối cảnh ảnh không đi kèm. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau khô tai nghe trước khi cất vào hộp. Tránh chất lỏng ở cổng sạc."
     },
     {
       "id": "MX-HP03",
@@ -479,13 +650,13 @@
       "store": "B",
       "price_vnd": 329000,
       "color": "Đen",
-      "material": "Nhựa và đệm tai",
-      "dimensions": "Tai nghe có dây",
+      "material": "Vỏ nhựa ABS, dây bọc TPE",
+      "dimensions": "Đầu cắm 3,5 mm. Dây dài 1,2 m, có mic trên dây.",
       "photos": [
         "black-headphones"
       ],
-      "description": "Tai nghe tông đen theo phong cách cổ điển, có dây kết nối. Phù hợp sử dụng tại góc học tập hoặc bàn làm việc.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tai nghe tông đen theo phong cách cổ điển, có dây kết nối. Phù hợp sử dụng tại góc học tập hoặc bàn làm việc. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Cuộn dây lỏng khi cất. Tránh gập sát đầu cắm."
     },
     {
       "id": "MX-HP04",
@@ -494,13 +665,13 @@
       "store": "B",
       "price_vnd": 279000,
       "color": "Cam",
-      "material": "Nhựa và silicone",
-      "dimensions": "Tai nghe thể thao",
+      "material": "Vỏ nhựa ABS, nút và móc tai silicone",
+      "dimensions": "Bluetooth. Hộp sạc USB-C rộng 8 cm. Gồm hai tai nghe có móc giữ và ba cặp nút tai.",
       "photos": [
         "sport-headphones"
       ],
-      "description": "Tai nghe gọn để sử dụng khi di chuyển và tập luyện nhẹ. Kiểm tra kiểu đeo trong ảnh để lựa chọn theo nhu cầu; không suy ra khả năng chống nước khi chưa có thông số công bố.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Tai nghe gọn để sử dụng khi di chuyển và tập luyện nhẹ. Kiểm tra kiểu đeo trong ảnh để lựa chọn theo nhu cầu; không suy ra khả năng chống nước khi chưa có thông số công bố. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau mồ hôi sau khi tập và để khô trước khi sạc."
     },
     {
       "id": "MX-NB01",
@@ -509,13 +680,13 @@
       "store": "B",
       "price_vnd": 79000,
       "color": "Trung tính",
-      "material": "Giấy và bìa",
-      "dimensions": "Một sổ ghi chép",
+      "material": "Giấy 80 g/m², bìa giấy cứng",
+      "dimensions": "Khổ A5, 14,8 × 21 cm. 80 tờ (160 trang) kẻ dòng.",
       "photos": [
         "notebook-and-coffee"
       ],
-      "description": "Sổ tay dùng ghi ý tưởng, lịch làm việc hoặc ghi chép học tập. Thiết kế đơn giản, dễ mang theo; bút, cốc và đồ vật trong bối cảnh ảnh không đi kèm.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng.",
+      "description": "Sổ tay dùng ghi ý tưởng, lịch làm việc hoặc ghi chép học tập. Thiết kế đơn giản, dễ mang theo; bút, cốc và đồ vật trong bối cảnh ảnh không đi kèm. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Giữ nơi khô. Dùng khăn khô lau bìa.",
       "previous_titles": [
         "Sổ còng ghi chép Daily Notes"
       ]
@@ -527,13 +698,13 @@
       "store": "B",
       "price_vnd": 89000,
       "color": "Trung tính",
-      "material": "Giấy và bìa",
-      "dimensions": "Một sổ ghi chép",
+      "material": "Giấy 100 g/m², bìa kraft",
+      "dimensions": "Khổ A5, 14,8 × 21 cm. 60 tờ (120 trang) chấm lưới.",
       "photos": [
         "flatlay-of-a-notebook-with-pen-and-cellphone"
       ],
-      "description": "Sổ ghi chép cho các đầu việc và ý tưởng trong ngày. Bề mặt giấy phù hợp ghi tay; sản phẩm không gồm điện thoại và phụ kiện trong ảnh.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Sổ ghi chép cho các đầu việc và ý tưởng trong ngày. Bề mặt giấy phù hợp ghi tay; sản phẩm không gồm điện thoại và phụ kiện trong ảnh. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Cất nằm phẳng để tránh cong bìa. Tránh hơi ẩm."
     },
     {
       "id": "MX-LM01",
@@ -542,13 +713,13 @@
       "store": "B",
       "price_vnd": 459000,
       "color": "Bạc",
-      "material": "Kim loại",
-      "dimensions": "Một đèn bàn",
+      "material": "Thân thép sơn tĩnh điện, đế có đệm chống trượt",
+      "dimensions": "Cao 42 cm, đế đường kính 16 cm. Đui E27, dây dài 1,5 m. Bóng đèn bán riêng.",
       "photos": [
         "silver-lamp-on-a-white-table-next-to-books"
       ],
-      "description": "Đèn bàn màu bạc theo phong cách tối giản, phù hợp góc đọc sách hoặc làm việc. Ảnh thể hiện bối cảnh sắp đặt; sách và bàn không đi kèm.",
-      "care": "Ngắt nguồn trước khi lau; sử dụng theo hướng dẫn an toàn điện."
+      "description": "Đèn bàn màu bạc theo phong cách tối giản, phù hợp góc đọc sách hoặc làm việc. Ảnh thể hiện bối cảnh sắp đặt; sách và bàn không đi kèm. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Ngắt nguồn và chờ đèn nguội trước khi lau. Dùng khăn khô."
     },
     {
       "id": "MX-TR01",
@@ -557,13 +728,13 @@
       "store": "B",
       "price_vnd": 199000,
       "color": "Gỗ tự nhiên",
-      "material": "Gỗ",
-      "dimensions": "Một khay để bàn",
+      "material": "Gỗ keo phủ dầu mờ",
+      "dimensions": "26 × 15 × 2,5 cm (dài × rộng × cao). Gồm một khay để vật dụng khô.",
       "photos": [
         "a-laptop-with-potted-plants-and-wooden-tray"
       ],
-      "description": "Khay gỗ để gom các vật dụng nhỏ và giữ mặt bàn gọn hơn. Laptop, cây và những vật dụng trong bối cảnh chỉ minh họa cách sử dụng.",
-      "care": "Lau sạch bằng khăn mềm; bảo quản nơi khô thoáng."
+      "description": "Khay gỗ để gom các vật dụng nhỏ và giữ mặt bàn gọn hơn. Laptop, cây và những vật dụng trong bối cảnh chỉ minh họa cách sử dụng. Thông số trong trang này là dữ liệu mẫu dùng cho demo.",
+      "care": "Lau bằng khăn mềm hơi ẩm rồi lau khô. Tránh ngâm nước."
     }
   ],
   "visual_review": {

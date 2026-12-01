@@ -3888,6 +3888,7 @@ workspaces retain table density. */
 .product-attributes dd {
   color: #4c4439;
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .product-description {
