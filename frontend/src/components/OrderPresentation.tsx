@@ -30,7 +30,7 @@ const labels: Record<string, string> = {
   COMPLETED: "Đã giao / Hoàn tất",
   CANCELLED: "Đã hủy",
   EXPIRED: "Hết hạn thanh toán",
-  RECOVERING: "Đang đối soát hoàn hàng",
+  RECOVERING: "Đang đối soát",
 };
 export const orderStatusLabel = (status: string) => labels[status] ?? status;
 const cancellationLabels = { CUSTOMER: 'Khách hàng đã hủy', STORE: 'Shop đã hủy', SYSTEM: 'Hệ thống đã hủy' };
@@ -235,7 +235,7 @@ export function ReturnPolicyNotice({
     return (
       <p>
         {scope === "STORE" || scope === "ADMIN"
-          ? "Đơn cũ chưa lưu snapshot chính sách. Cửa hàng xét từng ca; không áp hồi tố hạn 7 ngày."
+          ? "Đơn cũ chưa lưu chính sách đổi trả tại thời điểm đặt. Cửa hàng xét từng ca; không áp hồi tố hạn 7 ngày."
           : "Áp dụng theo chính sách đổi trả tiêu chuẩn của sàn và gian hàng."}
       </p>
     );

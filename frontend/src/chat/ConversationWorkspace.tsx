@@ -393,7 +393,7 @@ export function MessagesWorkspace({
           ) : (
             <>
               <header className="chat-thread-header">
-                {compact && (
+                {compact ? (
                   <button
                     type="button"
                     className="chat-back-button chat-icon-button"
@@ -402,6 +402,14 @@ export function MessagesWorkspace({
                   >
                     <ArrowLeft size={18} />
                   </button>
+                ) : (
+                  <Link
+                    to={scope === "STORE" ? "/seller/messages" : "/customer/messages"}
+                    className="chat-back-button chat-icon-button"
+                    aria-label="Quay lại danh sách hội thoại"
+                  >
+                    <ArrowLeft size={18} />
+                  </Link>
                 )}
                 <ChatAvatar name={name} />
                 <div>

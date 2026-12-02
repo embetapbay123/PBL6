@@ -165,7 +165,7 @@ export function ShippingAdmin(){
   const locations=useQuery({queryKey:['shipping-locations'],queryFn:({signal})=>callOperation('listShippingLocations',{}, {signal})});
   const [editing,setEditing]=useState<string>();
   return <section className="shipping-admin"><h1>Giao nhận hàng</h1>
-    <p>Kết nối Delivery qua API · Theo dõi vận đơn và đối soát kết quả giao nhận.</p>
+    <p>Theo dõi vận đơn và đối soát kết quả giao nhận qua Delivery.</p>
     <p><a href="/delivery/ops" target="_blank" rel="noopener noreferrer">Delivery ↗</a></p>
     <details><summary>Kho giao hàng PBL6</summary>
       {locations.error?<ErrorView error={locations.error}/>:locations.data?.items.filter(location=>location.provider==='PLATFORM').map(location=><article key={location.id} className="shipping-card"><div className="shipping-title"><strong>{location.name}</strong><span>{location.enabled?'Đang hoạt động':'Đã tắt'}</span><button onClick={()=>setEditing(editing===location.id?undefined:location.id)}>Sửa kho</button></div>{editing===location.id&&<PlatformPickupEditor key={location.id+':'+location.version} location={location} done={async()=>{await locations.refetch();setEditing(undefined);}}/>}</article>)}

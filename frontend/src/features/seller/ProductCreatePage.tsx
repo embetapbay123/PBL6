@@ -405,7 +405,7 @@ export function ProductCreatePage() {
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-900 m-0">Thêm sản phẩm mới</h1>
             <span className="shopee-tag-pill" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px' }}>
-              Quy trình 1 pha chuẩn Shopee Uni
+              Đăng sản phẩm nhanh
             </span>
           </div>
           <p className="text-sm text-slate-500 m-0 mt-1">
@@ -467,7 +467,7 @@ export function ProductCreatePage() {
               <div className="shopee-seo-tip-box" style={{ margin: '4px 0', padding: '12px 16px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px' }}>
                 <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 mb-1">
                   <Sparkles size={14} className="text-amber-600" />
-                  <span>Công thức đặt tên chuẩn SEO Shopee Uni:</span>
+                  <span>Công thức đặt tên chuẩn SEO:</span>
                 </div>
                 <p className="text-xs text-amber-700 m-0 leading-relaxed">
                   <strong>[Loại SP]</strong> + <strong>[Thương hiệu]</strong> + <strong>[Model / Mã đặc trưng]</strong> + <strong>[Đặc tính nổi bật / Màu sắc / Size]</strong>
@@ -532,7 +532,7 @@ export function ProductCreatePage() {
           <section className="shopee-create-card mb-6 p-6 bg-white border border-slate-200 rounded-xl shadow-sm">
             <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100">
               <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">3</span>
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">{selectedType ? 3 : 2}</span>
                 <h2 className="text-base font-semibold text-slate-800 m-0">Bộ sưu tập hình ảnh sản phẩm</h2>
               </div>
               <span className="text-xs font-medium text-slate-500">
@@ -543,7 +543,7 @@ export function ProductCreatePage() {
             <div className="shopee-image-tip-banner mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-900 flex items-start gap-2">
               <Info size={16} className="text-blue-600 shrink-0 mt-0.5" />
               <div>
-                <strong>Quy chuẩn hình ảnh Shopee:</strong> Tỷ lệ vuông <strong>1:1</strong>, độ phân giải tối thiểu 800x800px, phông nền sáng rõ. Ô ảnh đầu tiên sẽ tự động làm <strong>Ảnh bìa</strong> của sản phẩm trên sàn.
+                <strong>Quy chuẩn hình ảnh:</strong> Tỷ lệ vuông <strong>1:1</strong>, độ phân giải tối thiểu 800x800px, phông nền sáng rõ. Ô ảnh đầu tiên sẽ tự động làm <strong>Ảnh bìa</strong> của sản phẩm trên sàn.
               </div>
             </div>
 
@@ -665,7 +665,7 @@ export function ProductCreatePage() {
           <section className="shopee-create-card mb-6 p-6 bg-white border border-slate-200 rounded-xl shadow-sm">
             <div className="flex items-center justify-between mb-4 pb-2 border-b border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">4</span>
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">{selectedType ? 4 : 3}</span>
                 <h2 className="text-base font-semibold text-slate-800 m-0">Thông tin bán hàng & Phân loại SKU</h2>
               </div>
               
@@ -1163,14 +1163,14 @@ export function ProductCreatePage() {
           {/* KHỐI 5: QUY CHUẨN VẬN CHUYỂN & GIAO HÀNG (SHOPEE SHIPPING) */}
           <section className="shopee-create-card mb-8 p-6 bg-white border border-slate-200 rounded-xl shadow-sm">
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
-              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">5</span>
+              <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">{selectedType ? 5 : 4}</span>
               <h2 className="text-base font-semibold text-slate-800 m-0">Vận chuyển & Đóng gói chuẩn sàn</h2>
             </div>
             <div className="grid sm:grid-cols-2 gap-4 text-xs text-slate-600">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5">
                 <Truck size={18} className="text-slate-500 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-slate-800 block mb-0.5">Thời hạn chuẩn bị hàng (DTS 1.5 ngày):</strong>
+                  <strong className="text-slate-800 block mb-0.5">Thời hạn chuẩn bị hàng (36 giờ):</strong>
                   Người bán cần xác nhận và đóng gói giao cho đơn vị vận chuyển trong vòng 36 giờ kể từ khi đơn phát sinh để duy trì tỷ lệ giao hàng đúng hạn.
                 </div>
               </div>

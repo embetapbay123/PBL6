@@ -112,6 +112,7 @@ export function Pagination({
             variant={p === page ? "primary" : "secondary"}
             size="sm"
             disabled={disabled || p === page}
+            aria-current={p === page ? "page" : undefined}
             onClick={() => onPage(p)}
           >
             {p}

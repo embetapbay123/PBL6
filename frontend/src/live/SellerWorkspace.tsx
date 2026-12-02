@@ -237,7 +237,7 @@ export function SellerOverview() {
               <section className="shopee-onboarding-card boot-card mb-6" aria-label="Lộ trình bắt đầu bán hàng">
                 <div className="shopee-onboarding-header">
                   <div className="shopee-onboarding-title-area">
-                    <span className="shopee-tag-pill">HỌC VIỆN SHOPEE UNI</span>
+                    <span className="shopee-tag-pill">HƯỚNG DẪN BÁN HÀNG</span>
                     <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mt-1">
                       <Sparkles size={18} className="text-amber-500" /> Lộ trình Bắt đầu Bán hàng cùng PBL6
                     </h2>
@@ -413,7 +413,7 @@ export function SellerOverview() {
             const penaltyPoints = 0;
 
             const preferredChecklist = [
-              { label: "Điểm phạt Sao Quả Tạ = 0", achieved: penaltyPoints === 0, desc: "0 / 0 điểm" },
+              { label: "Điểm phạt vi phạm = 0", achieved: penaltyPoints === 0, desc: "0 / 0 điểm" },
               { label: "Tỷ lệ phản hồi Chat ≥ 85%", achieved: true, desc: `${chatRate} (Đạt)` },
               { label: "Đánh giá Shop ≥ 4.5★", achieved: true, desc: "4.9★ (Đạt)" },
               { label: "Đơn hoàn tất tháng qua ≥ 50", achieved: completed >= 50, desc: `${completed}/50 đơn` },
@@ -483,7 +483,7 @@ export function SellerOverview() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
                         <Activity size={16} className="text-orange-600" />
-                        <strong className="text-xs text-slate-800 uppercase tracking-wide">Điểm phạt Sao Quả Tạ</strong>
+                        <strong className="text-xs text-slate-800 uppercase tracking-wide">Điểm phạt vi phạm</strong>
                       </div>
                       <span className="text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded">
                         Mức 0 (Không bị phạt)
@@ -725,13 +725,13 @@ function StoreChatAssistantSettings({ storeId }: { storeId?: string }) {
         color: '#9a3412',
         lineHeight: 1.5,
       }}>
-        💡 <strong>Mẹo Shopee Uni:</strong> Tin nhắn tự động sẽ được gửi ngay lập tức khi Người mua bắt đầu cuộc trò chuyện. Người bán vẫn cần có câu trả lời thủ công trong vòng 12 giờ để không bị trừ điểm phản hồi.
+        💡 <strong>Mẹo vận hành:</strong> Tin nhắn tự động sẽ được gửi ngay lập tức khi Người mua bắt đầu cuộc trò chuyện. Người bán vẫn cần có câu trả lời thủ công trong vòng 12 giờ để không bị trừ điểm phản hồi.
       </div>
 
       <div style={{ opacity: enabled ? 1 : 0.5, pointerEvents: enabled ? 'auto' : 'none' }}>
         <div style={{ marginBottom: '12px' }}>
           <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-            Mẫu tin nhắn gợi ý chuẩn Shopee:
+            Mẫu tin nhắn gợi ý:
           </div>
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             {templates.map((tpl, i) => (
@@ -994,8 +994,7 @@ function StoreSettingsForm({
       <fieldset disabled={command.busy || stale || reading}>
         <legend>Địa chỉ nhận hàng trả</legend>
         <p>
-          Cần hoàn thiện trước khi nhận đơn mới. Thay đổi địa chỉ này không thay
-          snapshot đơn đang mở.
+          Cần hoàn thiện trước khi nhận đơn mới. Thay đổi địa chỉ này không áp dụng cho đơn đang mở.
         </p>
         {Object.entries({
           recipient_name: "Người nhận hàng trả",

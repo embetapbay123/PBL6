@@ -121,6 +121,18 @@
   font-weight: 400;
   outline: none;
 }
+.live-content select,
+.market-native-dialog select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2352525b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .live-content textarea {
   min-height: 90px;
   resize: vertical;
@@ -199,6 +211,13 @@
   background: white;
   color: #3f3f46;
   border-color: var(--line);
+}
+.live-content .boot-pagination button[aria-current="page"] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  opacity: 1;
+  cursor: default;
 }
 .market-badge {
   display: inline-flex;
@@ -3584,11 +3603,20 @@ workspaces retain table density. */
 
 .product-list-view .market-product-link {
   display: grid;
-  grid-template-columns: 40% 1fr;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
 }
 
 .product-list-view .market-card-image {
-  height: 160px;
+  width: 100%;
+  height: 140px;
+  overflow: hidden;
+}
+
+.product-list-view .market-product-content {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .product-list-view .product-card-actions {

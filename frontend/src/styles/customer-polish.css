@@ -1963,7 +1963,21 @@
 .live-market .live-content .customer-order-tabs > :is([aria-pressed="true"], [aria-current="page"]) {
   color: var(--accent); background: var(--paper); box-shadow: inset 0 -2px var(--accent);
 }
+@media (min-width: 768px) {
+  .live-market .shopee-cart-sticky-main-row {
+    padding-right: 116px;
+  }
+}
 @media (max-width: 767px) {
+  .live-market .order-detail-item-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .live-market .order-detail-item-action-wrap {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
   .live-market .cart-page { padding-bottom: 20px; }
   .live-market .shopee-cart-sticky-bar { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); overflow: visible; }
   .live-market .shopee-cart-sticky-main-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
@@ -1975,7 +1989,8 @@
   .live-market .shopee-cart-total-price { font-size: 20px; line-height: 1.3; }
   .live-market .cart-summary-note { font-size: 11px; line-height: 1.5; }
   .live-market .shopee-cart-checkout-btn { min-width: 0; max-width: 100%; padding: 0 16px; white-space: nowrap; }
-  .live-market .chat-center-purchase .shopee-chat-dock { display: none !important; }
+  .live-market .chat-center-purchase .shopee-chat-dock,
+  .live-market:has(.market-mobile-dock) .shopee-chat-dock { display: none !important; }
   .live-market .shopee-noti-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 12px; padding: 14px 12px; }
   .live-market .shopee-noti-row > :first-child { width: 42px; height: 42px; }
   .live-market .shopee-noti-row > :last-child { grid-column: 2; justify-self: start; padding-top: 0; }

@@ -289,7 +289,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
               <>
                 <div className="shopee-marketing-banner mb-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-orange-700">
-                    <Sparkles size={15} className="text-orange-500" /> Bí kíp thiết lập Voucher hiệu quả từ Shopee Uni:
+                    <Sparkles size={15} className="text-orange-500" /> Gợi ý thiết lập Voucher hiệu quả:
                   </div>
                   <p className="text-xs text-slate-600 m-0 mt-1">
                     Thiết lập song song 2 nhóm voucher: <strong>Voucher giảm nhẹ</strong> (kích thích chốt đơn nhanh với giá trị đơn nhỏ) và <strong>Voucher giảm sâu</strong> (đơn giá trị cao để tăng giá trị trung bình đơn hàng AOV).

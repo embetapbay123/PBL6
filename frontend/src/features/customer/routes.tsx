@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router-dom';
 import { lazy } from 'react';
+import { Navigate } from 'react-router-dom';
 import { MarketplaceHome } from './MarketplaceHome';
 import { StorePage } from './StorePage';
 import { FavoritesPage } from './FavoritesPage';
@@ -27,6 +28,7 @@ export const customerRoutes: RouteObject[] = [
   { path: '/products/:id', element: <ProductDetail /> },
   { path: '/stores/:id', element: <StorePage /> },
   { path: '/cart', element: <ProtectedRoute roles={['CUSTOMER']}><CartPage /></ProtectedRoute> },
+  { path: '/customer/cart', element: <Navigate to="/cart" replace /> },
   { path: '/checkout', element: <ProtectedRoute roles={['CUSTOMER']}><CheckoutPage /></ProtectedRoute> },
   { path: '/orders/:id/pay', element: <ProtectedRoute roles={['CUSTOMER']}><PaymentPage /></ProtectedRoute> },
   { path: '/customer/profile', element: <ProtectedRoute roles={['CUSTOMER']}><ProfilePage /></ProtectedRoute> },

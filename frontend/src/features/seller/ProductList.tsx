@@ -707,7 +707,7 @@ function CreateProductModal({
             <div className="shopee-seo-tip-box" style={{ margin: '12px 0 8px', padding: '10px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px' }}>
               <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 mb-1">
                 <Sparkles size={14} className="text-amber-600" />
-                <span>Gợi ý đặt tên chuẩn SEO Shopee Uni:</span>
+                <span>Gợi ý đặt tên chuẩn SEO:</span>
               </div>
               <p className="text-xs text-amber-700 m-0">
                 <strong>[Loại SP]</strong> + <strong>[Thương hiệu]</strong> + <strong>[Model / Mã đặc trưng]</strong> + <strong>[Đặc tính nổi bật / Màu sắc / Size]</strong>

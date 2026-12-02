@@ -376,6 +376,7 @@ function Market() {
     : location.pathname.startsWith("/admin")
       ? "admin"
       : undefined;
+  const hasSidebar = (portal === "seller" && merchant) || (portal === "admin" && admin);
   const account =
     (location.pathname.startsWith("/customer/") &&
       !location.pathname.startsWith("/customer/messages")) ||
@@ -394,14 +395,16 @@ function Market() {
       <MarketplaceHeader />
       {portal && (
         <div className="workspace-topbar market-width">
-          <UiButton
-            variant="secondary" type="submit"
-            aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-            onClick={() => setCollapsed((value) => !value)}
-          >
-            <Menu size={18} />
-            <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
-          </UiButton>
+          {hasSidebar && (
+            <UiButton
+              variant="secondary" type="submit"
+              aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+              onClick={() => setCollapsed((value) => !value)}
+            >
+              <Menu size={18} />
+              <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
+            </UiButton>
+          )}
           <nav aria-label="Breadcrumb">
             <Link to="/">PBL6 Market</Link>
             <span>/</span>
@@ -420,7 +423,7 @@ function Market() {
       <div
         className={
           "market-width market-body " +
-          (portal ? "market-portal" : account ? "account-layout" : "")
+          (hasSidebar ? "market-portal" : account ? "account-layout" : "")
         }
       >
         {portal === "seller" && merchant && (

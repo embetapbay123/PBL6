@@ -1081,6 +1081,11 @@
 .delivery-return-summary strong { font-size: 1.4rem; }
 .delivery-return-summary span { color: #615b56; }
 .seller-chat-launcher { position: fixed; right: 24px; bottom: 20px; z-index: 20; }
+.seller-workspace { padding-bottom: 84px; }
+@media (max-width: 767px) {
+  .seller-chat-launcher { right: 12px; bottom: 12px; }
+  .seller-chat-launcher > button { padding: 9px 12px; font-size: 13px; }
+}
 .seller-return-detail-section,
 .return-inspection-fields,
 .seller-return-detail-page {
