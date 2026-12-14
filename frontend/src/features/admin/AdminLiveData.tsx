@@ -90,15 +90,24 @@ const formatAiDate = (text: string) => {
   return Number.isNaN(date.getTime()) ? null : date.toLocaleString('vi-VN');
 };
 
-const metricValue = (value: unknown): string => {
+/** Numbers read by their meaning: milliseconds, rates, money, then plain counts. */
+const formatMetricNumber = (value: number, key?: string): string => {
+  if (!Number.isFinite(value)) return 'Không hợp lệ';
+  if (key?.endsWith('_ms')) return Math.round(value).toLocaleString('vi-VN') + ' ms';
+  if (key?.endsWith('_rate')) return (value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + '%';
+  if (key?.endsWith('_usd')) return '$' + value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+  return value.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+};
+
+const metricValue = (value: unknown, key?: string): string => {
   if (value === null || value === undefined || value === '') return 'Chưa có dữ liệu';
-  if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('vi-VN', { maximumFractionDigits: 4 }) : 'Không hợp lệ';
+  if (typeof value === 'number') return formatMetricNumber(value, key);
   if (typeof value === 'boolean') return value ? 'Có' : 'Không';
   if (Array.isArray(value)) return value.length ? value.map(v => metricValue(v)).join(', ') : 'Chưa có';
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>);
     if (!entries.length) return 'Chưa có';
-    return entries.map(([k, v]) => `${AI_FIELD_LABELS[k] ?? k}: ${metricValue(v)}`).join(' · ');
+    return entries.map(([k, v]) => `${AI_FIELD_LABELS[k] ?? k}: ${metricValue(v, k)}`).join(' · ');
   }
   const text = String(value);
   return formatAiDate(text) ?? AI_ENUM_LABELS[text] ?? text;
@@ -111,12 +120,12 @@ export function AdminAiMetrics() {
   const metrics = data?.metrics ?? undefined;
   return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
     <dl>{[['Chế độ vận hành', data.mode], ['Trạng thái chỉ mục', data.index_status], ['Phiên bản mô hình', data.model_version], ['Phiên bản bộ dữ liệu', data.dataset_version], ['Đánh giá mô hình', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]].map(([key, value]) =>
-      <div key={String(key)} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{key}</dt><dd style={{ margin: 0 }}>{metricValue(value)}</dd></div>)}</dl>
+      <div key={String(key)} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{key}</dt><dd style={{ margin: 0 }}>{metricValue(value, String(key))}</dd></div>)}</dl>
     {data.mode === 'mock' && <p role="note">Chế độ giả lập: đây không phải số liệu vận hành thật.</p>}
     {data.evaluation_status === 'NOT_RUN' && <p role="status">Chưa có lượt đánh giá. Không có kết quả để báo cáo.</p>}
     {data.evaluation_status === 'RUNNING' && <p role="status">Lượt đánh giá đang chạy.</p>}
     {data.evaluation_status === 'FAILED' && <p role="alert">Lượt đánh giá gần nhất thất bại.</p>}
-    {data && <><h4>{data.evaluation_status === 'COMPLETED' ? 'Chỉ số đánh giá' : 'Thống kê vận hành'}</h4>{metrics && Object.keys(metrics).length ? <dl>{Object.entries(metrics).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{AI_FIELD_LABELS[key] ?? key}</dt><dd style={{ margin: 0 }}>{metricValue(value)}</dd></div>)}</dl> : <p>Chưa có dữ liệu thống kê.</p>}</>}
+    {data && <><h4>{data.evaluation_status === 'COMPLETED' ? 'Chỉ số đánh giá' : 'Thống kê vận hành'}</h4>{metrics && Object.keys(metrics).length ? <dl>{Object.entries(metrics).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{AI_FIELD_LABELS[key] ?? key}</dt><dd style={{ margin: 0 }}>{metricValue(value, String(key))}</dd></div>)}</dl> : <p>Chưa có dữ liệu thống kê.</p>}</>}
     <button onClick={() => void load()}>Tải lại</button>
   </>}</section>;
 }

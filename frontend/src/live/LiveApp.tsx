@@ -360,7 +360,15 @@ const sellerRouteTitle = (pathname: string): string => {
   if (pathname.startsWith("/seller/messages")) return "Tin nhắn";
   if (pathname.startsWith("/seller/reports")) return "Báo cáo tài chính";
   if (pathname.startsWith("/seller/settings")) return "Thông tin gian hàng";
-  return "Tổng quan";
+  if (pathname.startsWith("/seller/shipping")) return "Vận đơn giao hàng";
+  if (pathname.startsWith("/seller/delivery-returns")) return "Giao thất bại & hoàn về";
+  if (pathname.startsWith("/seller/audit")) return "Nhật ký Store";
+  // A page added to the menu but not listed above still gets its menu name, not "Tổng quan".
+  const menuItem = merchantSectionGroups
+    .flatMap((group) => group.items as readonly (readonly [string, string, unknown])[])
+    .filter(([path]) => path !== "/seller" && pathname.startsWith(path))
+    .sort((a, b) => b[0].length - a[0].length)[0];
+  return menuItem?.[1] ?? "Tổng quan";
 };
 
 const adminTabTitles: Record<string, string> = {

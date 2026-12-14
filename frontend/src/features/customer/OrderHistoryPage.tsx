@@ -16,7 +16,7 @@ import {
   orderStatusWithCancellation,
   OrderNextStep,
 } from "../../components/OrderPresentation";
-import { canCancelOrder, canRequestOrderReturn, canStartOrderPayment } from "../../components/order-actions";
+import { canCancelOrder, canStartOrderPayment, returnWindowOpen } from "../../components/order-actions";
 import { CustomerOrderCard } from "./CustomerOrderCard";
 import { useProductBatch } from "./useProductBatch";
 import { ContactStoreButton } from "./ContactStoreButton";
@@ -226,7 +226,7 @@ export function OrderHistoryPage() {
                           >
                             Theo dõi đơn
                           </Link>
-                          {canRequestOrderReturn(order) && (
+                          {returnWindowOpen(order) && (
                             <Link state={state} to={`/customer/orders/${order.id}#returns`} className="ui-button ui-button-secondary">
                               Yêu cầu đổi trả
                             </Link>
@@ -251,13 +251,15 @@ export function OrderHistoryPage() {
                           >
                             Đánh giá
                           </Link>
-                          <Link
-                            state={state}
-                            to={`/customer/orders/${order.id}#returns`}
-                            className="ui-button ui-button-secondary"
-                          >
-                            Yêu cầu đổi trả
-                          </Link>
+                          {returnWindowOpen(order) && (
+                            <Link
+                              state={state}
+                              to={`/customer/orders/${order.id}#returns`}
+                              className="ui-button ui-button-secondary"
+                            >
+                              Yêu cầu đổi trả
+                            </Link>
+                          )}
                         </>
                       )}
 

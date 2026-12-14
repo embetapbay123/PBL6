@@ -1,4 +1,4 @@
-import { canRequestOrderReturn } from "../../components/order-actions";
+import { canRequestOrderReturn, returnDeadlineMs } from "../../components/order-actions";
 import { ReturnPolicyNotice } from "../../components/OrderPresentation";
 import { FormEvent, useEffect, useRef, useState, useId } from "react";
 import { Link } from "react-router-dom";
@@ -28,10 +28,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
     ? order.shipping_delivered_at
     : order.completed_at;
   const hasPolicy = !!order.return_policy_snapshot;
-  const windowHours = order.return_policy_snapshot?.window_hours;
-  const deadlineMs = hasPolicy && deliveredOrCompletedAt && typeof windowHours === 'number'
-    ? new Date(deliveredOrCompletedAt).getTime() + windowHours * 3600000
-    : undefined;
+  const deadlineMs = returnDeadlineMs(order);
   const isExpired = hasPolicy && deadlineMs !== undefined && now > deadlineMs;
 
   useEffect(() => {
@@ -130,9 +127,9 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
       ))}
       {query.data && !query.data.items.length && (
         isExpired && !pending ? (
-          <div className="return-expired-box" style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 8, padding: 16, margin: "14px 0" }}>
-            <h3 style={{ margin: "0 0 6px", fontSize: "15px", color: "#991b1b" }}>Đã hết hạn gửi yêu cầu đổi trả</h3>
-            <p style={{ margin: 0, fontSize: "13px", color: "#7f1d1d" }}>
+          <div className="return-expired-box" style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 8, padding: 16, margin: "14px 0" }}>
+            <h3 style={{ margin: "0 0 6px", fontSize: "15px", color: "#334155" }}>Đã hết hạn gửi yêu cầu đổi trả</h3>
+            <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
               Thời hạn yêu cầu đổi trả cho đơn hàng này đã kết thúc vào{" "}
               <strong>
                 {new Date(deadlineMs!).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}

@@ -83,7 +83,7 @@ function StorefrontForm({initial}:{initial:Draft}){
   <div className="storefront-editor-fields">
    <label className="storefront-check"><input type="checkbox" checked={content.enabled} disabled={blocked} onChange={e=>change({...content,enabled:e.target.checked})}/>Hiển thị nội dung trên trang gian hàng</label>
    <fieldset disabled={blocked}><legend>Banner</legend>
-    <label>Ảnh banner<input type="file" accept="image/jpeg,image/png,image/webp" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadBanner(file);}}/></label><small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB. Ảnh ngang giúp bố cục gọn hơn.</small>
+    <span className="storefront-file-field"><span>Ảnh banner</span><label className={'ui-button ui-button-secondary storefront-file-button'+(blocked?' is-disabled':'')}>{content.banner?'Đổi ảnh banner':'Chọn ảnh banner'}<input className="sr-only" aria-label="Ảnh banner" type="file" accept="image/jpeg,image/png,image/webp" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadBanner(file);}}/></label></span><small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB. Ảnh ngang giúp bố cục gọn hơn.</small>
     {!uploading&&upload.current&&<Button variant="secondary" onClick={()=>void uploadBanner()}>Tải lại banner</Button>}
     {content.banner&&<><img className="storefront-banner-preview" src={bannerUrl} alt="Banner đang chỉnh sửa"/>
      <label>Tiêu đề banner<input maxLength={90} value={content.banner.title} onChange={e=>change({...content,banner:{...content.banner!,title:e.target.value}})}/></label>

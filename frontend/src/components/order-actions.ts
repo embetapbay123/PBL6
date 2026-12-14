@@ -20,6 +20,19 @@ export function canRequestOrderReturn(order: Order) {
   return order.status === "COMPLETED" ||
     (order.status === "SHIPPED" && !!order.shipping_delivered_at && ["GHN", "PLATFORM"].includes(order.shipping_mode ?? ""));
 }
+/** End of the return window from the order's policy snapshot; undefined when unknown. */
+export function returnDeadlineMs(order: Order) {
+  const since = ['GHN', 'PLATFORM'].includes(order.shipping_mode ?? '') ? order.shipping_delivered_at : order.completed_at;
+  const hours = order.return_policy_snapshot?.window_hours;
+  return order.return_policy_snapshot && since && typeof hours === 'number'
+    ? new Date(since).getTime() + hours * 3600000
+    : undefined;
+}
+/** Whether the customer may still open a return; the server enforces the same window. */
+export function returnWindowOpen(order: Order, now = Date.now()) {
+  const deadline = returnDeadlineMs(order);
+  return canRequestOrderReturn(order) && (deadline === undefined || now <= deadline);
+}
 export function orderNextStep(order:Order,store=false){
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='PROCESSING')return store?'Đóng gói và đặt lịch lấy hàng.':'Chờ cửa hàng bàn giao cho hãng vận chuyển.';
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='SHIPPED')return order.shipping_delivered_at?'Đã giao hàng, đang xác nhận thanh toán.':'Theo dõi hành trình giao hàng bên dưới.';

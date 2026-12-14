@@ -475,6 +475,36 @@
   padding: 10px;
   border-radius: 9px;
 }
+.live-market .chat-product-thumb {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #f7f3ec;
+  color: #a17a47;
+  display: grid;
+  place-items: center;
+}
+.live-market .chat-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.live-market .chat-product-text {
+  min-width: 0;
+  flex: 1;
+}
+.live-market .chat-product-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #292524;
+  margin-bottom: 2px;
+}
 .live-market .chat-product-icon {
   background: #f7f3ec;
   color: #a17a47;

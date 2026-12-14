@@ -7,6 +7,8 @@ import {
   useState,
 } from "react";
 import { Link } from "react-router-dom";
+import { ProductImage } from "../../components/ProductImage";
+import { useProductBatch } from "./useProductBatch";
 import {useQuery} from '@tanstack/react-query';
 import {
   ArrowDown,
@@ -584,34 +586,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
                 {!!m.attachments?.length&&current&&<div className="chat-private-media-list">{m.attachments.map(asset=><ChatAttachmentView key={asset.id} scope="AI" id={current.id} asset={asset}/>)}</div>}
                 {m.media_analysis==='VIDEO_FRAMES'&&<small>Phân tích khung hình lấy mẫu, không có âm thanh.</small>}
               </div>
-              {!!m.product_cards?.length && (
-                <div className="chat-product-cards">
-                  {m.product_cards.map((card) => (
-                    <Link
-                      key={card.product_id}
-                      to={"/products/" + card.product_id}
-                    >
-                      <span className="chat-product-icon">
-                        <ShoppingBag size={18} />
-                      </span>
-                      <span>
-                        <strong>
-                          {card.current_price_vnd.toLocaleString("vi-VN")} ₫
-                        </strong>
-                        <small>
-                          {card.status === "PUBLISHED"
-                            ? "Đang bán"
-                            : "Xem tình trạng sản phẩm"}
-                        </small>
-                      </span>
-                      <span className="chat-product-link">
-                        Xem sản phẩm
-                        <ArrowUpRight size={14} />
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
+              {!!m.product_cards?.length && <ChatProductCards cards={m.product_cards} />}
               {m.fallback && (
                 <p className="chat-fallback" role="status">
                   {fallbackText(m.fallback_reason)}
@@ -667,4 +642,41 @@ export function AiChatPanel({ active }: { active: boolean }) {
 export function CustomerChatWidget() {
   const { session } = useAuth();
   return <AiChatPanel key={session?.context?.user_id ?? "guest"} active />;
+}
+
+type ChatProductCard = NonNullable<OperationOutputs["sendChatMessage"]["product_cards"]>[number];
+
+/** Product cards carry only ID, price and status; read title and image from the catalog. */
+function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
+  const batch = useProductBatch(cards.map((card) => card.product_id));
+  return (
+    <div className="chat-product-cards">
+      {cards.map((card) => {
+        const product = batch.data?.find((item) => item.id === card.product_id);
+        const selling = (product?.status ?? card.status) === "ACTIVE";
+        return (
+          <Link key={card.product_id} to={"/products/" + card.product_id}>
+            <span className="chat-product-thumb">
+              {product ? (
+                <ProductImage src={product.images?.[0]?.image_url} name={product.title} alt="" />
+              ) : (
+                <ShoppingBag size={18} />
+              )}
+            </span>
+            <span className="chat-product-text">
+              <span className="chat-product-title">
+                {product?.title ?? (batch.isPending ? "Đang tải sản phẩm…" : "Sản phẩm")}
+              </span>
+              <strong>{card.current_price_vnd.toLocaleString("vi-VN")} ₫</strong>
+              {!selling && <small>Tạm ngừng bán</small>}
+            </span>
+            <span className="chat-product-link">
+              Xem
+              <ArrowUpRight size={14} />
+            </span>
+          </Link>
+        );
+      })}
+    </div>
+  );
 }
