@@ -59,6 +59,7 @@ tester/config/server.config.local.json
 # Local investigation, runtime evidence, and machine recovery data.
 .local/
 _acl_recovery/
+.tmp/
 outputs/
 docs/kiem-thu/minh-chung/
 # Ad-hoc administrative helpers are kept local; reviewed deployment tools live in scripts/.

@@ -2,9 +2,7 @@
 
 **Nền để bắt đầu code:** [contract, DTO runtime, adapter/fixture và mẫu chạy được](docs/implementation/foundation-handoff.md).
 
-**Nhận việc hiện tại:** [Week 3 — BE/provider và điểm nối](docs/implementation/week3.md), [Week 4 — đủ chức năng](docs/implementation/week4.md), [Week 5 — nghiệm thu/diễn tập](docs/implementation/week5.md). Week 1/2 giữ lịch sử handoff.
-
-**Deadline đã chốt: thứ Ba 03/11/2026, demo đủ chức năng**, gồm online Payment/Refund, AI sinh câu trả lời và APK Android. [Roadmap 71 task](docs/implementation/roadmap.md) và [gate demo](docs/implementation/demo-2026-11-03.md): đủ chức năng trước 27/10, tuần cuối kiểm/sửa lỗi/diễn tập. Week 6–8 cũ không còn là hạn hoàn thiện chức năng.
+**Kiến trúc hiện tại:** [hiện trạng triển khai](docs/architecture.md) — ranh giới service, worker, outbox, cache xác thực. Lịch Week 1–5 và mốc demo 03/11/2026 đã qua; các handoff [Week 3](docs/implementation/week3.md), [Week 4](docs/implementation/week4.md), [Week 5](docs/implementation/week5.md) giữ làm lịch sử.
 
 **Schema đã chốt:** [database baseline 2.2](docs/implementation/database-schema.md) — thành viên code theo migration và contract hiện có.
 
@@ -43,7 +41,7 @@ npm run infra:up
 
 Mở [http://localhost:8080](http://localhost:8080). Đăng nhập `customer1@pbl6.test`, `customer2@pbl6.test`, `owner@pbl6.test` hoặc `admin@pbl6.test`. Mật khẩu là `SEED_PASSWORD` trong `infrastructure/.env`, mặc định local `<SEED_PASSWORD từ infrastructure/.env>`. Seed chỉ là dữ liệu giả để phát triển. Script giữ cấu hình/khóa đã có, không in secret.
 
-Web mặc định dùng giao diện marketplace nối API cho Customer, Store và Admin: catalog/detail, cart/checkout/voucher, lịch sử đơn/thanh toán, kho/đơn/COD và các màn quản trị. Xem [bàn giao giao diện live](docs/implementation/live-demo-ui.md) để biết route, phạm vi và kiểm thử. `/?mode=mock` giữ demo dữ liệu local cũ; `/?mode=api-tools` giữ khung API. Review backend, email thật, provider Refund và nghiệm thu thiết bị vẫn còn; không suy Done từ việc đã có UI.
+Web mặc định dùng giao diện marketplace nối API cho Customer, Store và Admin: catalog/detail, cart/checkout/voucher, lịch sử đơn/thanh toán, kho/đơn/COD và các màn quản trị. Xem [bàn giao giao diện live](docs/implementation/live-demo-ui.md) để biết route, phạm vi và kiểm thử. `/?mode=api-tools` (chỉ khi chạy dev) giữ khung API; giao diện mock cũ đã được gỡ bỏ. Review backend, email thật, provider Refund và nghiệm thu thiết bị vẫn còn; không suy Done từ việc đã có UI.
 
 ## Nhận việc
 

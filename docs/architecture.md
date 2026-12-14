@@ -13,6 +13,17 @@ Web Customer, Flutter Android và Management Portal truy cập API Gateway. Gate
 | M3 Identity & Store | User, CustomerProfile, Address, Role/Permission, StoreApplication, StoreMembership, Store | Auth, hồ sơ, địa chỉ, mở/duyệt Store, staff, RBAC | Phát UserLocked/StoreStatusChanged/MembershipChanged; cung cấp quyền hiệu lực |
 | M4 AI | ChatSession/Message, hành vi, preference, ProductEmbedding, training/model/evaluation | Chat, recommendation, tracking, admin AI monitor | Nhận dữ liệu M1/M2/M3 qua event; kiểm tra Product hiện hành qua M1 trước khi trả card |
 
+## Hiện trạng triển khai (12/2026)
+
+Mô tả trên là **đích**. Code hiện tại khớp như sau; cập nhật mục này khi thay đổi cách chạy.
+
+- **Đóng gói:** M1, M2, M3 và delivery-service build chung một image Node (`backend/Dockerfile`) nhưng chạy thành process riêng, mỗi service một database. Đây là ranh giới service ở mức dữ liệu và process, chưa phải image độc lập.
+- **Ranh giới code:** `backend/shared/src` chỉ chứa hạ tầng (DB, bootstrap, auth, outbox, migration). Shared không import code service, và service không import code của service khác. `npm run architecture:check` kiểm tra điều này trong CI. Mỗi service tự truyền entity, migration bắt buộc và provider vào `bootstrap()`.
+- **Worker:** mỗi service có `src/worker.ts` riêng, dùng relay chung `shared/src/outbox-relay.ts`. Job đặc thù như phục hồi đơn hay đồng bộ vận chuyển (M2) và xả invalidation auth (M3) nằm trong worker của service đó.
+- **Event:** M1–M3 chỉ phát event qua outbox. M4 là consumer chính (`pbl6.m4.tracking.v1`); M1–M3 chỉ nhận event mẫu `bootstrap.example.v1`. Relay lấy dòng outbox theo lease 30 giây (`locked_until`), publish ngoài transaction rồi đánh dấu, nên không giữ lock trong lúc chờ RabbitMQ. Từ lần thử thứ 5 trở đi, event lỗi được log mức error (`OUTBOX_PARKED`) để đối soát. Outbox đã publish bị xóa sau 7 ngày, inbox sau 30 ngày (`OUTBOX_RETENTION_DAYS`, `INBOX_RETENTION_DAYS`).
+- **Xác thực:** service kiểm chữ ký JWT tại chỗ, còn context hiện hành (trạng thái, vai trò, membership, phiên) lấy từ M3 và được cache trong Redis khoảng 15 giây theo phiên (`AUTH_CONTEXT_TTL_SECONDS`), **chỉ cho request đọc (GET/HEAD)**. Request ghi luôn hỏi M3 để dùng quyền hiện hành. Trigger trong DB của M3 ghi `auth_invalidation` mỗi khi user, vai trò, membership hoặc phiên thay đổi. M3 xả bảng này thành `authepoch:*` trong Redis ngay trước khi trả response của request ghi; worker M3 xả lại mỗi 0,5 giây làm dự phòng. Cache bị bỏ qua khi epoch đổi. Nếu Redis lỗi, service hỏi lại M3 chứ không bỏ qua bước kiểm tra.
+- **Migration:** M1–M4 chạy qua `dist/shared/src/migrate.js`. Delivery-service dùng cùng bộ chạy (`shared/src/migrations.ts`) khi khởi động. Số migration phải duy nhất trong mỗi service; hai cặp trùng cũ (`028_*` ở M2, `005_*` ở M3) được giữ nguyên vì đã áp dụng trên DB đang chạy.
+
 ## Luồng quan trọng
 
 M2 thực hiện quote rồi cấp purchase_group_id/Order ID dự kiến, M1 reserve nguyên tập Variant. M2 tạo tất cả Order, Payment riêng Order, snapshot, voucher redemption, idempotency result và outbox trong một transaction. Không có bảng CheckoutSession hoặc distributed transaction. Order sandbox bắt đầu AWAITING_PAYMENT, COD PREPARING rồi PENDING sau consume tồn. Payment Success nhưng consume lỗi chỉ đưa Order tương ứng vào RECOVERING; command ID và worker retry, không thu thêm. COD không yêu cầu gateway trước tạo Order.
