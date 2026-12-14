@@ -1184,6 +1184,21 @@
     "path": "/me/orders/{id}/address",
     "internal": false
   },
+  "getOwnReturnEvidence": {
+    "method": "GET",
+    "path": "/me/returns/{id}/evidence/{evidence_id}",
+    "internal": false
+  },
+  "getStoreReturnEvidence": {
+    "method": "GET",
+    "path": "/store/returns/{id}/evidence/{evidence_id}",
+    "internal": false
+  },
+  "getAdminReturnEvidence": {
+    "method": "GET",
+    "path": "/admin/returns/{id}/evidence/{evidence_id}",
+    "internal": false
+  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",

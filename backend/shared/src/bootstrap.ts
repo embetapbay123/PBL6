@@ -1,3 +1,4 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import 'reflect-metadata';
 import { Module, Controller, Get, Header, ValidationPipe, Provider, NestInterceptor } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -36,6 +37,8 @@ export type BootstrapOptions = {
   /** Latest migration file of this service, e.g. `018_reconcile_sold_count.sql`. */
   requiredSchema: string;
   entities?: Function[];
+  /** JSON body size limit; the Nest default is 100kb. */
+  jsonBodyLimit?: string;
   /** Service-owned providers (M3 supplies its AuthService with a real email adapter). */
   providers?: Provider[];
   /** Service-owned global interceptors, run after the shared contract interceptor. */
@@ -47,6 +50,7 @@ export async function bootstrap(id: ServiceId, controllers: any[], options: Boot
   @Module({ controllers: [healthController(options.requiredSchema), ...controllers], providers: options.providers ?? [] }) class ApplicationModule {}
   const app = await NestFactory.create(ApplicationModule, { rawBody: true, logger: ['error','warn'] });
   app.enableShutdownHooks();
+  if (options.jsonBodyLimit) (app as unknown as NestExpressApplication).useBodyParser('json', { limit: options.jsonBodyLimit });
   const redis = new Redis(c.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false });
   redis.on('error', () => {});
   app.getHttpAdapter().getInstance().set('trust proxy', 1);

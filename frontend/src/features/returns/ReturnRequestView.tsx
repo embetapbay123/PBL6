@@ -1,5 +1,6 @@
 import { AfterSaleHistory } from "./AfterSaleHistory";
 import { reasonText } from "./return-reasons";
+import { ReturnEvidence } from "./ReturnEvidence";
 import { refundStatusLabel } from "../../components/OrderListTools";
 import { ReturnPolicyNotice } from "../../components/OrderPresentation";
 import { OrderItemIdentity } from "../../components/OrderPresentation";
@@ -230,6 +231,7 @@ export function ReturnRequestView({
         <details>
           <summary>Chi tiết yêu cầu</summary>
           <p><strong>Lý do yêu cầu</strong><br />{reasonText(request)}</p>
+          <ReturnEvidence request={request} scope={scope} />
           {request.decision_note && request.status !== "REJECTED" && (
             <p><strong>Phản hồi của cửa hàng</strong><br />{request.decision_note}</p>
           )}
@@ -239,6 +241,7 @@ export function ReturnRequestView({
         </details>
       ) : (
       <>
+      <ReturnEvidence request={request} scope={scope} />
       <div className="market-table-scroll return-details-table" style={{ margin: '14px 0' }}>
         <table>
           <tbody>
@@ -247,7 +250,7 @@ export function ReturnRequestView({
               <td><strong>{reasonText(request)}</strong></td>
             </tr>
             <tr>
-              <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Giá trị đơn</th>
+              <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>{request.requested_lines ? "Giá trị hàng trả" : "Giá trị đơn"}</th>
               <td><strong style={{ color: '#0f172a', fontSize: '14px' }}>{request.amount_vnd.toLocaleString("vi-VN")} ₫</strong></td>
             </tr>
             {request.fault_party && (

@@ -120,11 +120,13 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
   const storeOrderId = storeReturnId ? params.get("order_id") : null;
   const adminSearch = scope === "ADMIN" ? (params.get("q") ?? "").trim().toLowerCase() : "";
   const adminOrderId = scope === "ADMIN" ? params.get("order_id") : null;
+  // D-88: Admin queue of open disputes.
+  const disputeFilter = scope === "ADMIN" && params.get("dispute") === "1";
   const statuses=['REQUESTED','APPROVED','REJECTED','RECEIVED','EXCHANGE_SENT','COMPLETED'] as const;
   const statusFilter:NonNullable<OperationInputs['listStoreReturnRequests']['query']['status']>|''=(scope==='STORE'||scope==='ADMIN')?statuses.find(status=>status===params.get('status'))??'':'';
   useEffect(() => {
     setSelectedReturnId(null);
-  }, [statusFilter, adminSearch, adminOrderId, page]);
+  }, [statusFilter, adminSearch, adminOrderId, disputeFilter, page]);
   useEffect(() => {
     if (!polling) return;
     const timer = setTimeout(() => setPolling(false), 60000);
@@ -143,7 +145,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         : false,
     queryKey: storeReturnId
       ? ["return-requests", "STORE", "detail", member?.store_id, storeReturnId, storeOrderId]
-      : ["return-requests", scope, customerOrderId ? 1 : page, statusFilter, customerOrderId, adminSearch, adminOrderId],
+      : ["return-requests", scope, customerOrderId ? 1 : page, statusFilter, customerOrderId, adminSearch, adminOrderId, disputeFilter],
     enabled: allowed,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
@@ -167,7 +169,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           query: { page, size: 20, ...(statusFilter ? { status: statusFilter } : {}) },
         }, { signal });
       if (scope === "ADMIN") {
-        if (statusFilter || adminSearch || adminOrderId) {
+        if (statusFilter || adminSearch || adminOrderId || disputeFilter) {
           let allItems: OperationOutputs["listAdminReturnRequests"]["items"] = [];
           for (let lookupPage = 1; ; lookupPage++) {
             const result = await callOperation("listAdminReturnRequests", { query: { page: lookupPage, size: 50, ...(adminOrderId ? { order_id: adminOrderId } : {}) } }, { signal });
@@ -227,6 +229,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           const filtered = allItems.filter((r) => {
             if (adminOrderId && r.order_id !== adminOrderId) return false;
             if (statusFilter && r.status !== statusFilter) return false;
+            if (disputeFilter && (r.fault_party !== "DISPUTED" || ["COMPLETED", "REJECTED"].includes(r.status))) return false;
             if (adminSearch) {
               const rId = r.id.toLowerCase();
               const rIdShort = r.id.slice(0, 8).toLowerCase();
@@ -566,7 +569,8 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           </button>
         </div>
       )}
-      {(scope === "STORE" || scope === "ADMIN") && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{([['','Tất cả'],['REQUESTED','Chờ duyệt'],['APPROVED','Đã duyệt'],['RECEIVED','Đã nhận hàng'],['EXCHANGE_SENT','Hàng đổi đã gửi'],['COMPLETED','Hoàn tất'],['REJECTED','Đã từ chối']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}</nav>}
+      {(scope === "STORE" || scope === "ADMIN") && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{([['','Tất cả'],['REQUESTED','Chờ duyệt'],['APPROVED','Đã duyệt'],['RECEIVED','Đã nhận hàng'],['EXCHANGE_SENT','Hàng đổi đã gửi'],['COMPLETED','Hoàn tất'],['REJECTED','Đã từ chối']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
+        {scope === "ADMIN" && <button type="button" aria-pressed={disputeFilter} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('status');next.set('dispute','1');return next;});}}>Tranh chấp</button>}</nav>}
       {query.isLoading && <Loading />}
       {query.error && (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />

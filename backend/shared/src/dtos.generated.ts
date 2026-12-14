@@ -1941,6 +1941,10 @@ export class CreateReturnRequestBodyDto {
   "expected_order_version"!: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["MISSING_ITEMS", "WRONG_ITEM", "DAMAGED", "NOT_AS_DESCRIBED", "CHANGE_OF_MIND"], "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."},false),defaultMessage:()=> 'Invalid contract field'}})
   "reason_code"?: "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "NOT_AS_DESCRIBED" | "CHANGE_OF_MIND";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 100, "description": "Các món trả (D-85); bỏ trống là trả cả đơn. Trả một phần không hoàn phí giao.", "items": {"type": "object", "additionalProperties": false, "required": ["order_item_id", "quantity"], "properties": {"order_item_id": {"type": "string", "format": "uuid"}, "quantity": {"type": "integer", "minimum": 1, "maximum": 1000}}}},false),defaultMessage:()=> 'Invalid contract field'}})
+  "lines"?: Array<{"order_item_id": string; "quantity": number}>;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": false, "required": ["content_type", "data_base64"], "description": "Ảnh bằng chứng, tối đa 1 MB sau khi giải mã.", "properties": {"content_type": {"type": "string", "enum": ["image/jpeg", "image/png", "image/webp"]}, "data_base64": {"type": "string", "minLength": 16, "maxLength": 1400000}}}},false),defaultMessage:()=> 'Invalid contract field'}})
+  "evidence"?: Array<{"content_type": "image/jpeg" | "image/png" | "image/webp"; "data_base64": string}>;
 }
 export class CreateReturnRequestPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -3879,6 +3883,42 @@ export class ChangeOwnOrderAddressQueryDto {
 }
 export class ChangeOwnOrderAddressHeadersDto {
 }
+export class GetOwnReturnEvidencePathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "evidence_id"!: string;
+}
+export class GetOwnReturnEvidenceQueryDto {
+}
+export class GetOwnReturnEvidenceHeadersDto {
+}
+export class GetStoreReturnEvidencePathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "evidence_id"!: string;
+}
+export class GetStoreReturnEvidenceQueryDto {
+}
+export class GetStoreReturnEvidenceHeadersDto {
+}
+export class GetAdminReturnEvidencePathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "evidence_id"!: string;
+}
+export class GetAdminReturnEvidenceQueryDto {
+}
+export class GetAdminReturnEvidenceHeadersDto {
+}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -4432,6 +4472,9 @@ export const runtimeDtos = {
   requestOwnOrderCancellation: {body: RequestOwnOrderCancellationBodyDto, path: RequestOwnOrderCancellationPathDto, query: RequestOwnOrderCancellationQueryDto, headers: RequestOwnOrderCancellationHeadersDto},
   decideStoreOrderCancellation: {body: DecideStoreOrderCancellationBodyDto, path: DecideStoreOrderCancellationPathDto, query: DecideStoreOrderCancellationQueryDto, headers: DecideStoreOrderCancellationHeadersDto},
   changeOwnOrderAddress: {body: ChangeOwnOrderAddressBodyDto, path: ChangeOwnOrderAddressPathDto, query: ChangeOwnOrderAddressQueryDto, headers: ChangeOwnOrderAddressHeadersDto},
+  getOwnReturnEvidence: {body: undefined, path: GetOwnReturnEvidencePathDto, query: GetOwnReturnEvidenceQueryDto, headers: GetOwnReturnEvidenceHeadersDto},
+  getStoreReturnEvidence: {body: undefined, path: GetStoreReturnEvidencePathDto, query: GetStoreReturnEvidenceQueryDto, headers: GetStoreReturnEvidenceHeadersDto},
+  getAdminReturnEvidence: {body: undefined, path: GetAdminReturnEvidencePathDto, query: GetAdminReturnEvidenceQueryDto, headers: GetAdminReturnEvidenceHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},

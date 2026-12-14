@@ -2905,5 +2905,42 @@
     "roles": [
       "CUSTOMER"
     ]
+  },
+  {
+    "method": "GET",
+    "path": "/me/returns/{id}/evidence/{evidence_id}",
+    "operation_id": "getOwnReturnEvidence",
+    "service": "M2",
+    "module": "returns",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/returns/{id}/evidence/{evidence_id}",
+    "operation_id": "getStoreReturnEvidence",
+    "service": "M2",
+    "module": "returns",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/returns/{id}/evidence/{evidence_id}",
+    "operation_id": "getAdminReturnEvidence",
+    "service": "M2",
+    "module": "returns",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
   }
 ]

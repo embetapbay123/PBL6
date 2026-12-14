@@ -34506,6 +34506,385 @@
         "x-member-owner": "Hoa",
         "x-implementation-status": "IMPLEMENTED"
       }
+    },
+    "/me/returns/{id}/evidence/{evidence_id}": {
+      "get": {
+        "tags": [
+          "Returns"
+        ],
+        "operationId": "getOwnReturnEvidence",
+        "summary": "Xem ảnh bằng chứng đổi trả của mình",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ảnh bằng chứng của yêu cầu đổi trả",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnEvidenceContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "SELF",
+        "description": "Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.",
+        "x-service-owner": "M2",
+        "x-module": "returns",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-supported-sample-fields": []
+      }
+    },
+    "/store/returns/{id}/evidence/{evidence_id}": {
+      "get": {
+        "tags": [
+          "Returns"
+        ],
+        "operationId": "getStoreReturnEvidence",
+        "summary": "Store xem ảnh bằng chứng đổi trả",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ảnh bằng chứng của yêu cầu đổi trả",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnEvidenceContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "STORE_OWNER",
+          "SELLER"
+        ],
+        "x-data-scope": "ACTIVE_STORE_MEMBERSHIP",
+        "description": "Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.",
+        "x-service-owner": "M2",
+        "x-module": "returns",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-supported-sample-fields": []
+      }
+    },
+    "/admin/returns/{id}/evidence/{evidence_id}": {
+      "get": {
+        "tags": [
+          "Returns"
+        ],
+        "operationId": "getAdminReturnEvidence",
+        "summary": "Admin xem ảnh bằng chứng đổi trả",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ảnh bằng chứng của yêu cầu đổi trả",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReturnEvidenceContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "PLATFORM_ADMIN",
+        "description": "Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.",
+        "x-service-owner": "M2",
+        "x-module": "returns",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-supported-sample-fields": []
+      }
     }
   },
   "components": {
@@ -39183,6 +39562,19 @@
               "CHANGE_OF_MIND"
             ],
             "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+          },
+          "requested_lines": {
+            "type": "array",
+            "description": "Có khi chỉ trả một phần đơn.",
+            "items": {
+              "$ref": "#/components/schemas/ReturnLine"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnEvidence"
+            }
           }
         },
         "required": [
@@ -39260,6 +39652,21 @@
               "CHANGE_OF_MIND"
             ],
             "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Các món trả (D-85); bỏ trống là trả cả đơn. Trả một phần không hoàn phí giao.",
+            "items": {
+              "$ref": "#/components/schemas/ReturnLine"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/ReturnEvidenceUpload"
+            }
           }
         },
         "required": [
@@ -43212,6 +43619,102 @@
           "address_id": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ReturnLine": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_item_id",
+          "quantity"
+        ],
+        "properties": {
+          "order_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "ReturnEvidenceUpload": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "content_type",
+          "data_base64"
+        ],
+        "description": "Ảnh bằng chứng, tối đa 1 MB sau khi giải mã.",
+        "properties": {
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "data_base64": {
+            "type": "string",
+            "minLength": 16,
+            "maxLength": 1400000
+          }
+        }
+      },
+      "ReturnEvidence": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "content_type",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ReturnEvidenceContent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "content_type",
+          "data_base64"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "data_base64": {
+            "type": "string"
           }
         }
       }

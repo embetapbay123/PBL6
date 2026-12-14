@@ -19789,6 +19789,58 @@
               "CHANGE_OF_MIND"
             ],
             "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+          },
+          "lines": {
+            "type": "array",
+            "maxItems": 100,
+            "description": "Các món trả (D-85); bỏ trống là trả cả đơn. Trả một phần không hoàn phí giao.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "order_item_id",
+                "quantity"
+              ],
+              "properties": {
+                "order_item_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000
+                }
+              }
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "content_type",
+                "data_base64"
+              ],
+              "description": "Ảnh bằng chứng, tối đa 1 MB sau khi giải mã.",
+              "properties": {
+                "content_type": {
+                  "type": "string",
+                  "enum": [
+                    "image/jpeg",
+                    "image/png",
+                    "image/webp"
+                  ]
+                },
+                "data_base64": {
+                  "type": "string",
+                  "minLength": 16,
+                  "maxLength": 1400000
+                }
+              }
+            }
           }
         },
         "required": [
@@ -20283,6 +20335,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -20809,6 +20914,59 @@
                       "CHANGE_OF_MIND"
                     ],
                     "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+                  },
+                  "requested_lines": {
+                    "type": "array",
+                    "description": "Có khi chỉ trả một phần đơn.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "order_item_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "order_item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      }
+                    }
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "content_type",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "content_type": {
+                          "type": "string",
+                          "enum": [
+                            "image/jpeg",
+                            "image/png",
+                            "image/webp"
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -21374,6 +21532,59 @@
                       "CHANGE_OF_MIND"
                     ],
                     "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+                  },
+                  "requested_lines": {
+                    "type": "array",
+                    "description": "Có khi chỉ trả một phần đơn.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "order_item_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "order_item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      }
+                    }
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "content_type",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "content_type": {
+                          "type": "string",
+                          "enum": [
+                            "image/jpeg",
+                            "image/png",
+                            "image/webp"
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -22032,6 +22243,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -22558,6 +22822,59 @@
                       "CHANGE_OF_MIND"
                     ],
                     "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+                  },
+                  "requested_lines": {
+                    "type": "array",
+                    "description": "Có khi chỉ trả một phần đơn.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "order_item_id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "order_item_id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000
+                        }
+                      }
+                    }
+                  },
+                  "evidence": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "content_type",
+                        "created_at"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "content_type": {
+                          "type": "string",
+                          "enum": [
+                            "image/jpeg",
+                            "image/png",
+                            "image/webp"
+                          ]
+                        },
+                        "created_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -23211,6 +23528,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -23735,6 +24105,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -27398,6 +27821,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -27952,6 +28428,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -28506,6 +29035,59 @@
                 "CHANGE_OF_MIND"
               ],
               "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
+            },
+            "requested_lines": {
+              "type": "array",
+              "description": "Có khi chỉ trả một phần đơn.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "order_item_id",
+                  "quantity"
+                ],
+                "properties": {
+                  "order_item_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  }
+                }
+              }
+            },
+            "evidence": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "content_type",
+                  "created_at"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              }
             }
           },
           "required": [
@@ -44508,6 +45090,210 @@
             "amounts"
           ],
           "additionalProperties": false
+        }
+      }
+    },
+    "getOwnReturnEvidence": {
+      "method": "GET",
+      "route": "/me/returns/{id}/evidence/{evidence_id}",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "evidence_id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "content_type",
+            "data_base64"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "content_type": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            },
+            "data_base64": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "getStoreReturnEvidence": {
+      "method": "GET",
+      "route": "/store/returns/{id}/evidence/{evidence_id}",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "evidence_id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "content_type",
+            "data_base64"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "content_type": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            },
+            "data_base64": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "getAdminReturnEvidence": {
+      "method": "GET",
+      "route": "/admin/returns/{id}/evidence/{evidence_id}",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "evidence_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "evidence_id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "content_type",
+            "data_base64"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "content_type": {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            },
+            "data_base64": {
+              "type": "string"
+            }
+          }
         }
       }
     },

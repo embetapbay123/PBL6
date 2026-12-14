@@ -13,6 +13,13 @@ def followup(value):
     if re.search(r'\b(tim|muon mua|can mua|doi sang|quay lai)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do)\b',text):return False
     return turn_budget(value) is not None or bool(re.search(r'\b(cai do|cai nay|loai do|loai nay|san pham do|size|mau|ngan sach|tang len|neu tang|so sanh|tom tat|nhac lai|ban nam|ban nu|uu tien|chon|vua|truoc do|con mau|co mau|cach|truoc khi|nguoi nhan|goi qua)\b',text))
 
+def new_topic(value):
+    text=folded(value)
+    search_text=re.sub(r'\bkhong(?: can| muon)? mua\b','',text)
+    searching=re.search(r'\b(tim|muon mua|can mua|doi sang)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do|quay lai)\b',text)
+    service=re.search(r'\b(chinh sach|doi tra|tra hang|hoan tien|phi giao|phi ship|van chuyen|thanh toan|don hang|giao hang)\b',text)
+    return bool(searching or service)
+
 def turn_budget(question):
     maximum=budget(question)
     if maximum is not None:return maximum
@@ -30,7 +37,8 @@ def search_question(question,history):
     topic=next((q for q in reversed(users) if not followup(q)),users[0]) if followup(question) else ''
     maximum=turn_budget(question)
     cleared=budget_cleared(question)
-    if maximum is None and not cleared:
+    # D-61: an earlier budget belongs to its topic; a new search or a policy question starts without it.
+    if maximum is None and not cleared and not new_topic(question):
         for q in reversed(users):
             if budget_cleared(q):break
             if turn_budget(q) is not None:
@@ -72,3 +80,20 @@ def grounded_numbers(prose,question,products,history,ids):
         if title:check=check.replace(title,'')
     check=MONEY.sub(remove_money,check)
     return valid
+
+def previous_product_ids(history):
+    """D-60: products shown in the latest answer that had cards, for "so sánh 2 cái đó"."""
+    for message in reversed(list(history)):
+        if message.get('role')!='ASSISTANT':continue
+        refs=message.get('product_refs')
+        if isinstance(refs,str):
+            import json
+            try:refs=json.loads(refs)
+            except ValueError:refs=None
+        ids=[r.get('product_id') for r in refs if isinstance(r,dict) and isinstance(r.get('product_id'),str)] if isinstance(refs,list) else []
+        if ids:return ids[:3]
+    return []
+
+def vnd(value):
+    """D-62: one price format everywhere, e.g. 559.000 ₫."""
+    return f"{int(value):,}".replace(',','.')+' ₫'

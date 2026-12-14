@@ -122,8 +122,9 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
   const ready =
     request.inventory_status === "APPLIED" ||
     request.inventory_status === "LEGACY_RECONCILED";
+  // D-88: the Admin only settles disputes; processing and inspection stay with the Store.
   const actionable =
-    scope !== "CUSTOMER" &&
+    scope === "STORE" &&
     ["REQUESTED", "APPROVED", "RECEIVED"].includes(request.status);
   const refundPending =
     request.type === "REFUND" &&
@@ -381,8 +382,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                 value={inspectionNote}
                 onChange={(e) => setInspectionNote(e.target.value)}
               />
-              {(scope === "ADMIN" ||
-                session?.context?.store_membership?.role === "OWNER") && (
+              {session?.context?.store_membership?.role === "OWNER" && (
                 <details className="return-inspection-advanced">
                   <summary>Kiểm tra đơn cũ</summary>
                   <label>
@@ -563,7 +563,8 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
           </button>
         </details>
       )}
-      {["APPROVED", "RECEIVED"].includes(request.status) &&
+      {(["APPROVED", "RECEIVED"].includes(request.status) ||
+        (scope === "ADMIN" && request.status === "REQUESTED")) &&
         request.exchange_status !== "PENDING" &&
         request.exchange_status !== "APPLIED" &&
         ((scope === "STORE" && request.type === "EXCHANGE" && request.conversion_status !== "PROPOSED") ||
@@ -629,26 +630,29 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
             )}
             {scope === "ADMIN" && request.fault_party === "DISPUTED" && (
               <>
-                <label>
-                  Kết luận bên chịu phí
-                  <select
-                    disabled={locked}
-                    value={resolutionFault}
-                    onChange={(e) =>
-                      setResolutionFault(
-                        e.target.value as typeof resolutionFault,
-                      )
-                    }
-                  >
-                    <option value="STORE">Store có lỗi</option>
-                    <option value="CUSTOMER">Khách đổi ý / chọn sai</option>
-                  </select>
-                </label>
+                <fieldset className="admin-dispute-verdict">
+                  <legend>Phán quyết</legend>
+                  <label>
+                    <input type="radio" name={fieldId + "-verdict"} disabled={locked} checked={resolutionFault === "STORE"} onChange={() => setResolutionFault("STORE")} />
+                    Khách đúng, Shop chịu: hoàn {formatVnd(expectedRefund(request, "STORE"))}
+                  </label>
+                  <label>
+                    <input type="radio" name={fieldId + "-verdict"} disabled={locked} checked={resolutionFault === "CUSTOMER"} onChange={() => setResolutionFault("CUSTOMER")} />
+                    {request.status === "REQUESTED"
+                      ? "Khách không đúng: từ chối yêu cầu"
+                      : `Khách đổi ý: hoàn ${formatVnd(expectedRefund(request, "CUSTOMER"))}, không hoàn phí giao`}
+                  </label>
+                </fieldset>
+                {request.status === "REQUESTED" && resolutionFault === "STORE" && (
+                  <p className="text-xs text-slate-500">Yêu cầu được duyệt và hệ thống đặt lấy hàng trả.</p>
+                )}
                 <button
                   disabled={locked || !resolutionNote.trim()}
-                  onClick={() => void decide("RESOLVE")}
+                  onClick={() => {
+                    if (window.confirm("Phán quyết là cuối cùng. Lưu phán quyết?")) void decide("RESOLVE");
+                  }}
                 >
-                  Lưu kết luận
+                  Lưu phán quyết
                 </button>
               </>
             )}

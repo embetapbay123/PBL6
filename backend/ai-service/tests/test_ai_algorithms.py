@@ -14,7 +14,7 @@ def test_missing_provider_is_explicit_fallback():
     selected=asyncio.run(CatalogSelector(provider='none').select('máy ảnh',products()))
     answer,cards=compose(selected,products())
     assert selected.fallback and selected.reason=='PROVIDER_NOT_CONFIGURED'
-    assert 'model chưa sẵn sàng' in answer and cards[0]['current_price_vnd']==100000
+    assert '100.000 ₫' in answer and cards[0]['current_price_vnd']==100000
 
 @pytest.mark.parametrize('content', ['not json','{"product_ids":["foreign"]}','{"product_ids":["p1","p1"]}','{"product_ids":["p1"],"price":1}','{"product_ids":null}'])
 def test_model_cannot_invent_products_or_prices(content):
@@ -29,7 +29,7 @@ def test_model_input_is_bounded_and_redacted_and_prices_are_server_owned():
         return httpx.Response(200,json={'message':{'content':'{"product_ids":["p1"],"answer":"Bạn có thể tham khảo máy ảnh trong danh mục."}'},'prompt_eval_count':10,'eval_count':17})
     selected=asyncio.run(CatalogSelector(provider='ollama',url='http://localhost:11434',model='test',transport=httpx.MockTransport(handler)).select('person@example.com api_key=hidden',products()))
     assert not selected.fallback and selected.actual_tokens==27
-    answer,cards=compose(selected,products());assert selected.answer in answer and '100,000' in answer and cards[0]['product_id']=='p1'
+    answer,cards=compose(selected,products());assert answer==selected.answer and cards[0]['product_id']=='p1' and cards[0]['current_price_vnd']==100000
 
 def test_provider_connection_error_and_no_retry():
     calls=[]

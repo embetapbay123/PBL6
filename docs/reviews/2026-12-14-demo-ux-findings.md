@@ -171,3 +171,4 @@ Còn lại:
 - D-88: hàng đợi tranh chấp riêng cho Admin.
 - Đợt 6 (chat/AI: D-18, D-19, D-60…D-70).
 - Toàn bộ P2.
+- Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.

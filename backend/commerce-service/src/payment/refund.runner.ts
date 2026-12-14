@@ -8,6 +8,7 @@ import { PaymentService } from './payment.service';
 import {refundOrderEligible} from './refund-eligibility';
 import { PaymentFollowupPort } from './payment.followup.port';
 import {executionId,registerRefundExecution} from './refund-execution';
+import {returnRefundFor} from '../returns/returns.service';
 import {usesWallet,reconcileWalletJob} from './wallet-refund';
 import {ORDER_SYSTEM_ACTOR} from '../order/order-timeline';
 import {creditRefundToWallet,returnRefundAmount,walletRefundsEnabled} from './wallet-credit';
@@ -55,7 +56,7 @@ export class RefundRunner {
       await manager.query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE',[row.order_id]);
       const [request]=await manager.query('SELECT type,status,inventory_status,fault_party,fee_payer FROM order_return_request WHERE id=$1 FOR UPDATE',[row.id]);
       if(request?.type!=='REFUND'||request.status!=='RECEIVED'||!['APPLIED','LEGACY_RECONCILED'].includes(request.inventory_status)||!['STORE','CUSTOMER'].includes(request.fault_party)||request.fee_payer!==request.fault_party)return;
-      const amount=walletRefundsEnabled()?returnRefundAmount(row,request.fault_party):BigInt(row.payable_vnd);
+      const amount=await returnRefundFor(manager,row.id);
       await new PaymentService(manager).requestRefund({order_id:row.order_id,payment_id:row.payment_id,amount_vnd:amount,operation_id:row.id,correlation_id:'return-refund-'+row.id});
       const [refund]=await manager.query("SELECT status FROM refund WHERE order_id=$1",[row.order_id]);
       if(refund?.status==='SUCCEEDED'){

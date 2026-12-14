@@ -45,7 +45,7 @@ bootstrap('M2', [
   PaymentSkeletonController,
   PaymentController,
   ReportSkeletonController,
-], { requiredSchema: REQUIRED_SCHEMA, entities }).catch(() => {
+], { requiredSchema: REQUIRED_SCHEMA, entities, jsonBodyLimit: '3mb' }).catch(() => {
   console.error('Startup failed: check service configuration and dependencies.');
   process.exit(1);
 });

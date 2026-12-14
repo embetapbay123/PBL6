@@ -9,7 +9,8 @@ import {
 import { Link } from "react-router-dom";
 import { ProductImage } from "../../components/ProductImage";
 import { useProductBatch } from "./useProductBatch";
-import {useQuery} from '@tanstack/react-query';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
+import { useChat } from "../../chat/ChatProvider";
 import {
   ArrowDown,
   ArrowUpRight,
@@ -582,7 +583,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
                 )}
               </span>
               <div className="chat-bubble">
-                <ChatMessageContent content={m.content} />
+                <ChatMessageContent content={m.content} markdown={m.role !== "USER"} />
                 {!!m.attachments?.length&&current&&<div className="chat-private-media-list">{m.attachments.map(asset=><ChatAttachmentView key={asset.id} scope="AI" id={current.id} asset={asset}/>)}</div>}
                 {m.media_analysis==='VIDEO_FRAMES'&&<small>Phân tích khung hình lấy mẫu, không có âm thanh.</small>}
               </div>
@@ -597,7 +598,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
           {busy && (
             <p className="chat-thinking" role="status">
               <LoaderCircle size={16} className="chat-spinner" />
-              {preparingMedia?'Đang chuẩn bị…':'Đang tải phản hồi…'}
+              {preparingMedia?'Đang chuẩn bị…':<ThinkingText />}
             </p>
           )}
         </div>
@@ -649,13 +650,30 @@ type ChatProductCard = NonNullable<OperationOutputs["sendChatMessage"]["product_
 /** Product cards carry only ID, price and status; read title and image from the catalog. */
 function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
   const batch = useProductBatch(cards.map((card) => card.product_id));
+  const chat = useChat(), { session } = useAuth(), cache = useQueryClient();
+  const customer = !!session?.context?.roles.includes("CUSTOMER");
+  const [added, setAdded] = useState<Record<string, "busy" | "done" | "error">>({});
+  // D-68: one-variant products go straight to the cart; others open the product to choose.
+  async function addToCart(productId: string, variantId: string) {
+    setAdded((current) => ({ ...current, [productId]: "busy" }));
+    try {
+      await callOperation("addCartItem", { body: { product_id: productId, variant_id: variantId, quantity: 1 } });
+      await cache.invalidateQueries({ queryKey: ["cart-summary"] });
+      setAdded((current) => ({ ...current, [productId]: "done" }));
+    } catch {
+      setAdded((current) => ({ ...current, [productId]: "error" }));
+    }
+  }
   return (
     <div className="chat-product-cards">
       {cards.map((card) => {
         const product = batch.data?.find((item) => item.id === card.product_id);
         const selling = (product?.status ?? card.status) === "ACTIVE";
+        const variants = (product?.variants ?? []).filter((variant) => variant.id && variant.status === "ACTIVE");
+        const state = added[card.product_id];
         return (
-          <Link key={card.product_id} to={"/products/" + card.product_id}>
+          <div key={card.product_id} className="chat-product-card">
+          <Link to={"/products/" + card.product_id} onClick={() => chat.minimizeChat()}>
             <span className="chat-product-thumb">
               {product ? (
                 <ProductImage src={product.images?.[0]?.image_url} name={product.title} alt="" />
@@ -675,8 +693,32 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
               <ArrowUpRight size={14} />
             </span>
           </Link>
+          {customer && selling && variants.length === 1 && (
+            <button
+              type="button"
+              className="chat-product-add"
+              disabled={state === "busy" || state === "done"}
+              onClick={() => void addToCart(card.product_id, String(variants[0].id))}
+            >
+              {state === "done" ? "Đã thêm vào giỏ" : state === "busy" ? "Đang thêm…" : state === "error" ? "Thử thêm lại" : "Thêm vào giỏ"}
+            </button>
+          )}
+          {customer && selling && variants.length > 1 && (
+            <Link className="chat-product-add" to={"/products/" + card.product_id} onClick={() => chat.minimizeChat()}>Chọn phân loại</Link>
+          )}
+          </div>
         );
       })}
     </div>
   );
+}
+
+/** D-66: say what is happening, and that long answers take a while. */
+function ThinkingText() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds((value) => value + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return <>{seconds < 5 ? "Trợ lý đang soạn câu trả lời…" : "Vẫn đang soạn, câu trả lời dài có thể mất 10–15 giây…"}</>;
 }

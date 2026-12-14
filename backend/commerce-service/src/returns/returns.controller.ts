@@ -10,6 +10,9 @@ export class ReturnsController {
   @Get('store/orders/:id/after-sale-history') @Roles('STORE_OWNER','SELLER') storeHistory(@Param('id') id:string,@Req() req:any){return this.history.list(id,req.auth,'STORE',req.contract.query);}
   @Get('admin/orders/:id/after-sale-history') @Roles('ADMIN') adminHistory(@Param('id') id:string,@Req() req:any){return this.history.list(id,req.auth,'ADMIN',req.contract.query);}
   @Post('me/orders/:id/returns') @Roles('CUSTOMER') create(@Param('id') id:string,@Req() req:any){return this.service.create(id,req.contract.body,req.auth,req.correlationId);}
+  @Get('me/returns/:id/evidence/:evidence_id') @Roles('CUSTOMER') ownEvidence(@Param('id') id:string,@Param('evidence_id') evidence:string,@Req() req:any){return this.service.evidence(id,evidence,req.auth,'CUSTOMER');}
+  @Get('store/returns/:id/evidence/:evidence_id') @Roles('STORE_OWNER','SELLER') storeEvidence(@Param('id') id:string,@Param('evidence_id') evidence:string,@Req() req:any){return this.service.evidence(id,evidence,req.auth,'STORE');}
+  @Get('admin/returns/:id/evidence/:evidence_id') @Roles('ADMIN') adminEvidence(@Param('id') id:string,@Param('evidence_id') evidence:string,@Req() req:any){return this.service.evidence(id,evidence,req.auth,'ADMIN');}
   @Get('me/returns') @Roles('CUSTOMER') own(@Req() req:any){return this.service.list(req.auth,'CUSTOMER',req.contract.query);}
   @Get('store/returns') @Roles('STORE_OWNER','SELLER') store(@Req() req:any){return this.service.list(req.auth,'STORE',req.contract.query);}
   @Get('admin/returns') @Roles('ADMIN') admin(@Req() req:any){return this.service.list(req.auth,'ADMIN',req.contract.query);}

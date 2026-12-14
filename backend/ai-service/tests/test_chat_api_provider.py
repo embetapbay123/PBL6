@@ -24,7 +24,7 @@ def test_compatible_api_generates_prose_and_keeps_key_out_of_payload_and_shared_
     assert result.actual_tokens==80 and result.model=='account-model'
     content,cards=compose(result,PRODUCTS)
     assert content.startswith(result.answer) and cards[0]['current_price_vnd']==100
-    assert PROMPT_VERSION=='shopping-conversation-v5'
+    assert PROMPT_VERSION=='shopping-conversation-v6'
 
 @pytest.mark.parametrize('answer',['Giá chỉ 1 VND','<script>alert()</script>','https://evil.invalid','[click](evil)','api_key=private','', 'x'*4001])
 def test_unsafe_or_unbounded_prose_is_rejected(answer):

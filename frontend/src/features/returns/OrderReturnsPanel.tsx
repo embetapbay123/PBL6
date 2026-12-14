@@ -10,13 +10,17 @@ import { ErrorView, Loading } from "../../bootstrap/components";
 import { customerReturnUrl, ReturnRequestView } from "./ReturnRequestView";
 import { ReturnActions } from "./ReturnActions";
 import { returnReasonLabels, type ReasonCode } from "./return-reasons";
-import { ContactStoreButton } from "../customer/ContactStoreButton";
+import { compressEvidence, MAX_EVIDENCE, type EvidenceUpload } from "./return-evidence";
 type Body = {
   type: "REFUND" | "EXCHANGE";
   reason: string;
   expected_order_version: number;
   reason_code: ReasonCode;
+  lines?: { order_item_id: string; quantity: number }[];
+  evidence?: { content_type: "image/jpeg"; data_base64: string }[];
 };
+const itemTitle = (item: { product_snapshot?: unknown }) =>
+  String((item.product_snapshot as Record<string, unknown> | undefined)?.title ?? "Sản phẩm");
 export function OrderReturnsPanel({
   order,
 }: {
@@ -54,7 +58,17 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
     [reasonCode, setReasonCode] = useState<ReasonCode | "">(""),
     [pending, setPending] = useState<Body>(),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<unknown>();
+    [error, setError] = useState<unknown>(),
+    // D-85: which lines and how many; every line in full by default.
+    [quantities, setQuantities] = useState<Record<string, number>>(() =>
+      Object.fromEntries((order.items ?? []).filter((item) => item.id).map((item) => [String(item.id), Number(item.quantity ?? 1)])),
+    ),
+    [evidence, setEvidence] = useState<EvidenceUpload[]>([]),
+    [evidenceError, setEvidenceError] = useState("");
+  const chosenLines = (order.items ?? [])
+    .filter((item) => item.id && (quantities[String(item.id)] ?? 0) > 0)
+    .map((item) => ({ order_item_id: String(item.id), quantity: quantities[String(item.id)] }));
+  const wholeOrder = (order.items ?? []).every((item) => quantities[String(item.id)] === Number(item.quantity));
   const query = useQuery({
     queryKey: ["return-requests", "CUSTOMER", order.id],
     refetchOnWindowFocus: false,
@@ -65,7 +79,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
   });
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (flight.current || (!pending && (!reason.trim() || !reasonCode))) return;
+    if (flight.current || (!pending && (!reason.trim() || !reasonCode || !chosenLines.length))) return;
     const currentExpired = hasPolicy && deadlineMs !== undefined && Date.now() > deadlineMs;
     if (currentExpired && !pending) {
       setNow(Date.now());
@@ -76,6 +90,8 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
       reason: reason.trim(),
       expected_order_version: order.version,
       reason_code: reasonCode as ReasonCode,
+      ...(wholeOrder ? {} : { lines: chosenLines }),
+      ...(evidence.length ? { evidence: evidence.map(({ content_type, data_base64 }) => ({ content_type, data_base64 })) } : {}),
     };
     flight.current = true;
     setBusy(true);
@@ -92,6 +108,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
       ]);
       setPending(undefined);
       setReason("");
+      setEvidence([]);
     } catch (e) {
       setError(e);
       if (
@@ -148,7 +165,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
           </div>
         ) : (
           <form className="return-create-form customer-return-create" onSubmit={submit}>
-            <p>Yêu cầu áp dụng cho toàn đơn. Chờ cửa hàng duyệt rồi mới gửi trả hàng.</p>
+            <p>Chờ cửa hàng duyệt rồi mới gửi trả hàng.</p>
             {hasPolicy && deliveredOrCompletedAt && (
               <p>Hạn gửi yêu cầu{" "}
                 <strong>{new Date(deadlineMs!).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</strong>
@@ -186,6 +203,41 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
                 </label>
               ))}
             </fieldset>
+            <fieldset disabled={busy || !!pending} className="return-lines">
+              <legend>Sản phẩm trả</legend>
+              {(order.items ?? []).filter((item) => item.id).map((item) => {
+                const key = String(item.id), max = Number(item.quantity ?? 1), value = quantities[key] ?? 0;
+                return (
+                  <label key={key} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={value > 0}
+                      onChange={(event) => setQuantities((current) => ({ ...current, [key]: event.target.checked ? max : 0 }))}
+                    />
+                    <span className="flex-1">{itemTitle(item)}</span>
+                    {max > 1 && value > 0 && (
+                      <input
+                        type="number"
+                        min={1}
+                        max={max}
+                        value={value}
+                        aria-label={"Số lượng trả: " + itemTitle(item)}
+                        className="w-16"
+                        onChange={(event) => {
+                          const next = Math.min(max, Math.max(1, Number.parseInt(event.target.value, 10) || 1));
+                          setQuantities((current) => ({ ...current, [key]: next }));
+                        }}
+                      />
+                    )}
+                    <span className="text-xs text-slate-500">/ {max}</span>
+                  </label>
+                );
+              })}
+              {!chosenLines.length && <p role="alert">Chọn ít nhất một sản phẩm.</p>}
+              {chosenLines.length > 0 && !wholeOrder && (
+                <p className="text-xs text-slate-600">Trả một phần: hoàn tiền phần hàng đã chọn, không hoàn phí giao.</p>
+              )}
+            </fieldset>
             <label htmlFor={fieldId + "-reason"}>Mô tả chi tiết</label>
             <textarea
               id={fieldId + "-reason"}
@@ -196,11 +248,40 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
               value={pending ? pending.reason : reason}
               onChange={(event) => setReason(event.target.value)}
             />
-            <p className="text-xs text-slate-600">
-              Ảnh chụp hàng giúp Shop duyệt nhanh hơn: gửi qua <ContactStoreButton storeId={order.store_id} orderId={order.id} compact /> kèm mã đơn.
-            </p>
+            <label htmlFor={fieldId + "-evidence"}>Ảnh hàng nhận được (tối đa {MAX_EVIDENCE})</label>
+            <input
+              id={fieldId + "-evidence"}
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={busy || !!pending || evidence.length >= MAX_EVIDENCE}
+              onChange={async (event) => {
+                const files = Array.from(event.target.files ?? []).slice(0, MAX_EVIDENCE - evidence.length);
+                event.target.value = "";
+                setEvidenceError("");
+                for (const file of files) {
+                  try {
+                    const photo = await compressEvidence(file);
+                    setEvidence((current) => current.length < MAX_EVIDENCE ? [...current, photo] : current);
+                  } catch (cause) {
+                    setEvidenceError(cause instanceof Error ? cause.message : "Không đọc được ảnh.");
+                  }
+                }
+              }}
+            />
+            {evidenceError && <p role="alert">{evidenceError}</p>}
+            {evidence.length > 0 && (
+              <ul className="return-evidence-list">
+                {evidence.map((photo, index) => (
+                  <li key={index}>
+                    <img src={photo.preview} alt={"Ảnh " + (index + 1)} />
+                    <button type="button" disabled={busy || !!pending} onClick={() => setEvidence((current) => current.filter((_, i) => i !== index))}>Bỏ</button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-              <button disabled={busy || (!pending && (!reason.trim() || !reasonCode)) || (isExpired && !pending)}>
+              <button disabled={busy || (!pending && (!reason.trim() || !reasonCode || !chosenLines.length)) || (isExpired && !pending)}>
                 {busy
                   ? "Đang gửi…"
                   : pending

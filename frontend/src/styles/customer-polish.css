@@ -2054,3 +2054,21 @@
   .live-market .shopee-cart-sticky-actions > :not(.shopee-cart-select-all-label) { display: none; }
   .live-market .shopee-cart-total-price { font-size: 17px; }
 }
+
+/* D-85: return photos. */
+.return-evidence-list { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 8px 0; }
+.return-evidence-list li { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+.return-evidence-list img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; border: 1px solid #e2e8f0; }
+.return-lines { display: grid; gap: 6px; }
+
+/* D-63: assistant Markdown. */
+.chat-markdown ul, .chat-markdown ol { margin: 4px 0 6px; padding-left: 18px; }
+.chat-markdown ul { list-style: disc; }
+.chat-markdown ol { list-style: decimal; }
+.chat-markdown li { margin: 2px 0; }
+.chat-markdown p + p { margin-top: 6px; }
+
+/* D-68: add to cart from an assistant card. */
+.chat-product-card { display: grid; gap: 4px; }
+.chat-product-add { justify-self: end; font-size: 12px; padding: 4px 10px; border: 1px solid #ddb29f; border-radius: 6px; background: #fff7f1; color: #b54120; }
+.chat-product-add:disabled { opacity: .7; }

@@ -966,3 +966,9 @@
   .live-market .chat-contact-delete, .live-market .chat-delete-action { min-height: 44px; }
   .live-market .chat-contact-delete { width: 44px; }
 }
+
+/* D-69: on desktop the chat sits below the sticky header (z-index 30), so the account menu stays usable. */
+@media (min-width: 768px) {
+  .live-market .chat-dialog { z-index: 25; max-height: calc(100dvh - 140px); }
+  .live-market .chat-dialog-expanded { height: calc(100dvh - 140px); }
+}

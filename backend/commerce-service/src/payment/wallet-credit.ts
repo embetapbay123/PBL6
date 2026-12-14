@@ -46,3 +46,20 @@ export async function creditRefundToWallet(manager:EntityManager,input:{order:an
   await audit(manager,'M2',order.customer_user_id,'Refund',refund.id,'WALLET_CREDIT_SUCCEEDED',input.trace,{status:refund.status},{status:'SUCCEEDED',amount_vnd:amount.toString(),wallet_transaction_id:credit.id});
   return {...refund,status:'SUCCEEDED'};
 }
+
+/**
+ * D-85: a return of only some lines refunds that share of the goods, after discounts,
+ * and never the delivery fee. Covering every line in full keeps the whole-order amounts.
+ */
+export function partialReturnBase(
+  order:{payable_vnd:string|bigint|number;shipping_vnd:string|bigint|number;goods_vnd:string|bigint|number},
+  requested:boolean,
+  returnedItems:{quantity:number;unit_price_vnd:string|bigint|number}[],
+):{payable_vnd:bigint;shipping_vnd:bigint} {
+  const payable=BigInt(order.payable_vnd),shipping=BigInt(order.shipping_vnd),goods=BigInt(order.goods_vnd);
+  if(!requested||goods<=0n)return {payable_vnd:payable,shipping_vnd:shipping};
+  const returned=returnedItems.reduce((sum,item)=>sum+BigInt(item.unit_price_vnd)*BigInt(item.quantity),0n);
+  if(returned>=goods)return {payable_vnd:payable,shipping_vnd:shipping};
+  const base=payable>shipping?payable-shipping:0n;
+  return {payable_vnd:base*returned/goods,shipping_vnd:0n};
+}

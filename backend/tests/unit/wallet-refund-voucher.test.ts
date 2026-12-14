@@ -59,3 +59,22 @@ describe('BR-30 voucher use comes back when the purchase closes before delivery'
     expect(calls.some(call=>call.sql.includes("SET status='RELEASED'"))).toBe(true);
   });
 });
+
+describe('D-85 partial returns',()=>{
+  const {partialReturnBase}=require('../../commerce-service/src/payment/wallet-credit');
+  const {decodeEvidence}=require('../../commerce-service/src/returns/returns.service');
+  const order={payable_vnd:'190000',shipping_vnd:'20000',goods_vnd:'200000'};
+  test('a whole-order return keeps payable and shipping',()=>{
+    expect(partialReturnBase(order,false,[])).toEqual({payable_vnd:190000n,shipping_vnd:20000n});
+    expect(partialReturnBase(order,true,[{quantity:2,unit_price_vnd:100000}])).toEqual({payable_vnd:190000n,shipping_vnd:20000n});
+  });
+  test('some lines refund their share of the discounted goods, never shipping',()=>{
+    // goods 200k, discount 30k, shipping 20k: goods paid 170k; one of two units is half.
+    expect(partialReturnBase(order,true,[{quantity:1,unit_price_vnd:100000}])).toEqual({payable_vnd:85000n,shipping_vnd:0n});
+  });
+  test('evidence must really be an image of the declared type',()=>{
+    const jpeg=Buffer.concat([Buffer.from([0xff,0xd8,0xff,0xe0]),Buffer.alloc(20)]).toString('base64');
+    expect(decodeEvidence({content_type:'image/jpeg',data_base64:jpeg}).data.length).toBe(24);
+    expect(()=>decodeEvidence({content_type:'image/png',data_base64:jpeg})).toThrow('JPG, PNG hoặc WebP');
+  });
+});

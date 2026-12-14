@@ -6,6 +6,7 @@ from ..internal_client import InternalError
 from ..safety import redact,budget,price
 from .provider import CatalogSelector, compose, PROMPT_VERSION,request_estimate,CHAT_SESSION
 from .retrieval import retrieve,contextual_question
+from .conversation import followup,previous_product_ids
 
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
 
@@ -53,7 +54,7 @@ class ChatRuntime:
             if not owned:raise InternalError(404,'NOT_FOUND','Không tìm thấy phiên chat của bạn.')
             if db.execute(text("SELECT 1 FROM paid_ai_call WHERE session_id=:s AND status IN ('QUEUED','PROCESSING') AND content_deleted_at IS NULL LIMIT 1"),{'s':id}).first():
                 raise InternalError(409,'CHAT_MEDIA_PENDING','Có câu hỏi đang chờ kết quả. Hãy đọc lại kết quả trước khi gửi tiếp.')
-            history=db.execute(text('SELECT role,content FROM chat_message WHERE session_id=:s ORDER BY message_sequence DESC LIMIT 40'),{'s':id}).mappings().all()
+            history=db.execute(text('SELECT role,content,product_refs FROM chat_message WHERE session_id=:s ORDER BY message_sequence DESC LIMIT 40'),{'s':id}).mappings().all()
             return row['version'],list(reversed([dict(r) for r in history]))
 
     def list(self,user,query):
@@ -120,6 +121,10 @@ class ChatRuntime:
                 candidates=await self.catalog.snapshot(correlation)
                 search=contextual_question(question,history)
                 retrieved=await run_in_threadpool(retrieve,self.engine,search,candidates)
+                # D-60: a follow-up ("so sánh 2 cái đó") keeps the products just shown.
+                if followup(question):
+                    shown=[p for i in previous_product_ids(history) for p in candidates if p['id']==i]
+                    retrieved=(shown+[p for p in retrieved if p['id'] not in {s['id'] for s in shown}])[:8]
                 if user:
                     from ..recommendation.runtime import RecommendationRuntime
                     personalized,_,_=await run_in_threadpool(RecommendationRuntime(self.engine,self.catalog).personal,user,retrieved)
@@ -139,7 +144,8 @@ class ChatRuntime:
                     if isinstance(item,BaseException):raise item
                     current.append(item)
                 maximum=budget(search)
-                if maximum is not None:current=[p for p in current if price(p)<=maximum]
+                kept={i for i in previous_product_ids(history)} if followup(question) else set()
+                if maximum is not None:current=[p for p in current if price(p)<=maximum or p['id'] in kept]
                 # A model explanation belongs to the exact source snapshot, not merely its IDs.
                 before={p['id']:p for p in retrieved}
                 changed=len(current)!=len(selection.ids) or any(any(p.get(k)!=before[p['id']].get(k) for k in ('title','description','version','store_id')) for p in current)

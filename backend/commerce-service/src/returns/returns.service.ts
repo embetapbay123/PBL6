@@ -1,7 +1,7 @@
 import {once} from '../../../shared/src/idempotency';
 import {bookPlatformReturnPickup} from '../shipping/platform-delivery.service';
 import {deliveryApiConfigured} from '../shipping/delivery-api';
-import {returnRefundAmount,walletRefundsEnabled} from '../payment/wallet-credit';
+import {partialReturnBase,returnRefundAmount,walletRefundsEnabled} from '../payment/wallet-credit';
 import {commandId} from '../order/checkout.runner';
 import type {OperationInputs,OperationOutputs} from '../../../shared/src/operations.generated';
 import {readReturnPolicy} from './return-policy';
@@ -14,9 +14,12 @@ import { audit } from '../../../shared/src/audit';
 import { moneyNumber } from '../../../shared/src/money';
 type Scope='CUSTOMER'|'STORE'|'ADMIN';
 const WITHDRAWN_NOTE='Khách đã rút yêu cầu.';
-const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',i.quantity,'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id) AS items
+const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,o.goods_vnd,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',coalesce((SELECT (l->>'quantity')::int FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id LIMIT 1),i.quantity),'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id AND (r.requested_lines IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id))) AS items,
+  (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id,'content_type',e.content_type,'created_at',e.created_at) ORDER BY e.created_at,e.id),'[]'::jsonb) FROM order_return_evidence e WHERE e.request_id=r.id) AS evidence
   FROM order_return_request r JOIN "order" o ON o.id=r.order_id LEFT JOIN payment p ON p.order_id=o.id LEFT JOIN refund f ON f.order_id=o.id`;
-const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['reason_code','original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:moneyNumber(row.payable_vnd),...(row.shipping_vnd!=null?{shipping_vnd:moneyNumber(row.shipping_vnd)}:{}),...(row.refund_status==='SUCCEEDED'&&row.refunded_vnd!=null?{refunded_vnd:moneyNumber(row.refunded_vnd)}:{}),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
+/** D-85: amounts of the lines this request covers. */
+export function returnBase(row:any){return partialReturnBase({payable_vnd:row.payable_vnd,shipping_vnd:row.shipping_vnd??0,goods_vnd:row.goods_vnd??0},!!row.requested_lines,row.items??[]);}
+const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['reason_code','original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:Number(returnBase(row).payable_vnd),...(row.shipping_vnd!=null?{shipping_vnd:Number(returnBase(row).shipping_vnd)}:{}),...(row.requested_lines?{requested_lines:row.requested_lines}:{}),evidence:(row.evidence??[]).map((e:any)=>({id:e.id,content_type:e.content_type,created_at:new Date(e.created_at).toISOString()})),...(row.refund_status==='SUCCEEDED'&&row.refunded_vnd!=null?{refunded_vnd:moneyNumber(row.refunded_vnd)}:{}),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
 export class ReturnsService {
   constructor(private readonly source?:DataSource) {}
   private get db():DataSource{return this.source ?? database;}
@@ -44,7 +47,13 @@ export class ReturnsService {
     const rows=await this.db.manager.query(projection+where+' ORDER BY r.updated_at DESC,r.id LIMIT $5 OFFSET $6',[...args,size,(page-1)*size]);
     return {items:rows.map((row:any)=>({...map(row),...(scope==='ADMIN'?{admin_context:{store_id:row.store_id,customer_user_id:row.customer_user_id,order_created_at:new Date(row.order_created_at).toISOString(),order_status:row.order_status,...(row.payment_status?{payment_status:row.payment_status}:{}),...(row.collected_vnd==null?{}:{collected_vnd:moneyNumber(row.collected_vnd)}),...(row.refunded_vnd==null?{}:{refunded_vnd:moneyNumber(row.refunded_vnd)})}}:{})})),page,size,total:count.total};
   }
-  async create(orderId:string,input:{type:'REFUND'|'EXCHANGE';reason:string;expected_order_version:number;reason_code?:string},auth:any,trace:string){
+  async evidence(id:string,evidenceId:string,auth:any,scope:Scope){
+    const [row]=await this.db.manager.query(projection+' WHERE r.id=$1',[id]);this.authorize(row,auth,scope);
+    const [item]=await this.db.manager.query('SELECT id,content_type,data FROM order_return_evidence WHERE id=$1 AND request_id=$2',[evidenceId,id]);
+    if(!item)throw new ApiError(404,'NOT_FOUND','Không tìm thấy ảnh.');
+    return {id:item.id,content_type:item.content_type,data_base64:Buffer.from(item.data).toString('base64')};
+  }
+  async create(orderId:string,input:{type:'REFUND'|'EXCHANGE';reason:string;expected_order_version:number;reason_code?:string;lines?:{order_item_id:string;quantity:number}[];evidence?:{content_type:string;data_base64:string}[]},auth:any,trace:string){
     const reason=input.reason.trim();if(!reason)throw new ApiError(422,'VALIDATION_FAILED','Cần lý do đổi trả.');
     return this.db.transaction(async manager=>{
       const [order]=await manager.query('SELECT * FROM "order" WHERE id=$1 FOR UPDATE',[orderId]);this.authorize(order,auth,'CUSTOMER');
@@ -59,7 +68,10 @@ export class ReturnsService {
         if(new Date(completion.checked_at).getTime()>new Date(completion.created_at).getTime()+168*3600000)throw new ApiError(409,'RETURN_WINDOW_EXPIRED','Đã quá thời hạn 7×24 giờ đổi trả của đơn. Yêu cầu đã gửi đúng hạn vẫn tiếp tục được xử lý.');
       }
 
-      const [row]=await manager.query('INSERT INTO order_return_request(order_id,type,reason,original_type,reason_code) VALUES($1,$2,$3,$2,$4) RETURNING id',[orderId,input.type,reason,input.reason_code??null]);
+      const requested=await requestedLines(manager,orderId,input.lines);
+      const evidence=(input.evidence??[]).map(decodeEvidence);
+      const [row]=await manager.query('INSERT INTO order_return_request(order_id,type,reason,original_type,reason_code,requested_lines) VALUES($1,$2,$3,$2,$4,$5) RETURNING id',[orderId,input.type,reason,input.reason_code??null,requested?JSON.stringify(requested):null]);
+      for(const item of evidence)await manager.query('INSERT INTO order_return_evidence(request_id,content_type,data) VALUES($1,$2,$3)',[row.id,item.content_type,item.data]);
       await this.history(manager,row.id,null,'REQUESTED',auth.user_id,reason);
       const [result]=await manager.query(projection+' WHERE r.id=$1',[row.id]);
       await audit(manager,'M2',auth.user_id,'ReturnRequest',row.id,'CREATE',trace,{},map(result));return map(result);
@@ -192,10 +204,23 @@ export class ReturnsService {
         }else{
           if(scope!=='ADMIN'||before.fault_party!=='DISPUTED'||!input.fault_party)throw new ApiError(403,'ADMIN_RESOLUTION_REQUIRED','Chỉ Admin có quyền chốt bên chịu trách nhiệm cho tranh chấp.');
           await manager.query('UPDATE order_return_request SET fault_party=$2,fee_payer=$2 WHERE id=$1',[id,input.fault_party]);
+          // D-88: a dispute still waiting for approval is settled by the Admin's verdict.
+          if(before.status==='REQUESTED'){
+            if(input.fault_party==='STORE'){
+              const address=readReturnPolicy(before.return_policy_snapshot)?.return_address;
+              const instructions=address?'Gửi trả tới: '+[address.recipient_name,address.phone,address.line1,address.ward,address.district,address.city].filter(Boolean).join(', '):'Shop sẽ liên hệ để nhận hàng trả.';
+              resolvedStatus='APPROVED';
+              await manager.query("UPDATE order_return_request SET status='APPROVED',return_instructions=$2,decision_note=$3 WHERE id=$1",[id,instructions,note]);
+            }else{
+              resolvedStatus='REJECTED';
+              await manager.query("UPDATE order_return_request SET status='REJECTED',decision_note=$2 WHERE id=$1",[id,note]);
+            }
+          }
         }
         await manager.query('UPDATE order_return_request SET version=version+1,updated_at=now() WHERE id=$1',[id]);
         await this.record(manager,id,auth,input.action,{note,...(input.fault_party?{fault_party:input.fault_party}:{})});
         await this.history(manager,id,before.status,resolvedStatus,auth.user_id,note);
+        if(before.status==='REQUESTED'&&resolvedStatus==='APPROVED')await scheduleReturnPickup(manager,id);
         const [after]=await manager.query(projection+' WHERE r.id=$1',[id]);await audit(manager,'M2',auth.user_id,'ReturnRequest',id,input.action,trace,map(before),map(after));return map(after);
       });
     });
@@ -207,7 +232,13 @@ export function returnSettlementReady(row:any):boolean {
 }
 /** Wallet refunds keep the delivery fee of a change-of-mind return (BR-46); provider refunds stay full. */
 export function expectedReturnRefund(row:any):bigint {
-  return walletRefundsEnabled()?returnRefundAmount({payable_vnd:row.payable_vnd,shipping_vnd:row.shipping_vnd??0},row.fault_party):BigInt(row.payable_vnd);
+  const base=returnBase(row);
+  return walletRefundsEnabled()?returnRefundAmount(base,row.fault_party):base.payable_vnd;
+}
+/** The refund for a return request, read with its covered lines (D-85). */
+export async function returnRefundFor(manager:EntityManager,id:string):Promise<bigint>{
+  const [row]=await manager.query(projection+' WHERE r.id=$1',[id]);
+  return expectedReturnRefund(row);
 }
 
 /** D-107: an approved return on platform delivery gets its carrier pickup without a customer step. */
@@ -216,4 +247,29 @@ export async function scheduleReturnPickup(manager:EntityManager,id:string){
   const [order]=request?await manager.query('SELECT * FROM "order" WHERE id=$1',[request.order_id]):[];
   if(!order||order.shipping_mode!=='PLATFORM'||request.fault_party==='DISPUTED'||!deliveryApiConfigured())return;
   await bookPlatformReturnPickup(manager,order,request);
+}
+
+/** D-85: the chosen lines, or null when they cover every line in full. */
+async function requestedLines(manager:EntityManager,orderId:string,lines?:{order_item_id:string;quantity:number}[]){
+  if(!lines?.length)return null;
+  const items:{id:string;quantity:number}[]=await manager.query('SELECT id,quantity FROM order_item WHERE order_id=$1',[orderId]);
+  if(new Set(lines.map(line=>line.order_item_id)).size!==lines.length)throw new ApiError(422,'RETURN_LINES_INVALID','Mỗi sản phẩm chỉ chọn một lần.');
+  for(const line of lines){
+    const item=items.find(row=>row.id===line.order_item_id);
+    if(!item||!Number.isSafeInteger(line.quantity)||line.quantity<1||line.quantity>item.quantity)throw new ApiError(422,'RETURN_LINES_INVALID','Số lượng trả phải từ 1 đến số đã mua của sản phẩm đó.');
+  }
+  const whole=items.every(item=>lines.some(line=>line.order_item_id===item.id&&line.quantity===item.quantity));
+  return whole?null:lines.map(line=>({order_item_id:line.order_item_id,quantity:line.quantity}));
+}
+const IMAGE_SIGNATURES:Record<string,(b:Buffer)=>boolean>={
+  'image/jpeg':b=>b[0]===0xff&&b[1]===0xd8&&b[2]===0xff,
+  'image/png':b=>b.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])),
+  'image/webp':b=>b.subarray(0,4).toString('latin1')==='RIFF'&&b.subarray(8,12).toString('latin1')==='WEBP',
+};
+/** Photos are checked by their bytes, not only by the declared type. */
+export function decodeEvidence(item:{content_type:string;data_base64:string}){
+  const data=Buffer.from(item.data_base64,'base64');
+  const check=IMAGE_SIGNATURES[item.content_type];
+  if(!check||data.length<12||data.length>1048576||!check(data))throw new ApiError(422,'RETURN_EVIDENCE_INVALID','Ảnh phải là JPG, PNG hoặc WebP, tối đa 1 MB.');
+  return {content_type:item.content_type,data};
 }
