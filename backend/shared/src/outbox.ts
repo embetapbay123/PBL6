@@ -8,8 +8,12 @@ import { returnedRow } from './postgres-returning';
 export type Queryable = { query: (sql: string, params?: unknown[]) => Promise<any> };
 
 export type OutboxRow = {
-  id: string; event_type: string; payload: unknown; correlation_id: string;
-  created_at: Date | string; attempts: number;
+  id: string;
+  event_type: string;
+  payload: unknown;
+  correlation_id: string;
+  created_at: Date | string;
+  attempts: number;
 };
 
 /** Attempts after which a still-failing event is reported for reconciliation (docs/architecture.md). */
@@ -26,7 +30,12 @@ export async function claimOutbox(db: Queryable, limit = 20): Promise<OutboxRow[
     [limit, LEASE_SECONDS],
   );
   // TypeORM returns `[rows, count]` for UPDATE ... RETURNING; plain pg returns rows.
-  const rows: OutboxRow[] = Array.isArray(result) && Array.isArray(result[0]) ? result[0] : Array.isArray(result) ? result : result?.rows ?? [];
+  const rows: OutboxRow[] =
+    Array.isArray(result) && Array.isArray(result[0])
+      ? result[0]
+      : Array.isArray(result)
+        ? result
+        : (result?.rows ?? []);
   // RETURNING has no defined order; keep publication in creation order.
   return [...rows].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 }
@@ -36,7 +45,11 @@ export async function markPublished(db: Queryable, id: string) {
 }
 
 /** Schedules a retry with the existing capped exponential backoff; returns the new attempt count. */
-export async function markFailed(db: Queryable, row: Pick<OutboxRow, 'id' | 'attempts'>, random = Math.random): Promise<number> {
+export async function markFailed(
+  db: Queryable,
+  row: Pick<OutboxRow, 'id' | 'attempts'>,
+  random = Math.random,
+): Promise<number> {
   const delay = Math.min(300, 2 ** Math.min(row.attempts, 8)) + random();
   const result = await db.query(
     "UPDATE outbox SET attempts=attempts+1,next_attempt_at=now()+$2*interval '1 second',locked_until=NULL WHERE id=$1 RETURNING attempts",

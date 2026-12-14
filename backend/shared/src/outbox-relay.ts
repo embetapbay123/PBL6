@@ -47,31 +47,35 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
     if (message.properties.messageId) returned.add(message.properties.messageId);
   });
 
-  await channel.consume(queue, async message => {
-    if (!message) return;
-    try {
-      let event: any;
+  await channel.consume(
+    queue,
+    async message => {
+      if (!message) return;
       try {
-        event = JSON.parse(message.content.toString());
+        let event: any;
+        try {
+          event = JSON.parse(message.content.toString());
+        } catch {
+          channel.nack(message, false, false);
+          return;
+        }
+        if (!validSampleEnvelope(event)) {
+          channel.nack(message, false, false);
+          return;
+        }
+        await database.transaction(m =>
+          applyEvent(m, event.producer, event.event_id, async () => {
+            await m.query('INSERT INTO bootstrap_effect(event_id) VALUES($1) ON CONFLICT DO NOTHING', [event.event_id]);
+          }),
+        );
+        channel.ack(message);
       } catch {
-        channel.nack(message, false, false);
-        return;
+        await new Promise(r => setTimeout(r, 1000));
+        channel.nack(message, false, true);
       }
-      if (!validSampleEnvelope(event)) {
-        channel.nack(message, false, false);
-        return;
-      }
-      await database.transaction(m =>
-        applyEvent(m, event.producer, event.event_id, async () => {
-          await m.query('INSERT INTO bootstrap_effect(event_id) VALUES($1) ON CONFLICT DO NOTHING', [event.event_id]);
-        }),
-      );
-      channel.ack(message);
-    } catch {
-      await new Promise(r => setTimeout(r, 1000));
-      channel.nack(message, false, true);
-    }
-  }, { noAck: false });
+    },
+    { noAck: false },
+  );
 
   // Claim with a lease in one short statement, publish without holding locks, then mark each row.
   const publishOutbox = async () => {
@@ -80,21 +84,31 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
       let published = false;
       try {
         const event = {
-          event_id: row.id, event_type: row.event_type, schema_version: '1.0', producer: id,
-          occurred_at: row.created_at, correlation_id: row.correlation_id, payload: row.payload,
+          event_id: row.id,
+          event_type: row.event_type,
+          schema_version: '1.0',
+          producer: id,
+          occurred_at: row.created_at,
+          correlation_id: row.correlation_id,
+          payload: row.payload,
         };
         returned.delete(row.id);
         channel.publish('pbl6.events', row.event_type, Buffer.from(JSON.stringify(event)), {
-          persistent: true, mandatory: true, messageId: row.id,
+          persistent: true,
+          mandatory: true,
+          messageId: row.id,
         });
         await channel.waitForConfirms();
         if (returned.has(row.id)) throw new Error('No consumer route');
         published = true;
       } catch {
         const attempts = await markFailed(database, row);
-        log(attempts >= OUTBOX_ALERT_ATTEMPTS ? 'error' : 'warn', id,
+        log(
+          attempts >= OUTBOX_ALERT_ATTEMPTS ? 'error' : 'warn',
+          id,
           attempts >= OUTBOX_ALERT_ATTEMPTS ? 'OUTBOX_PARKED' : 'OUTBOX_RETRY',
-          { correlation_id: row.correlation_id, event_type: row.event_type, attempts });
+          { correlation_id: row.correlation_id, event_type: row.event_type, attempts },
+        );
       }
       // A failed mark after a confirmed publish leaves the lease to expire and the row is sent again;
       // consumers deduplicate by event_id (inbox), so at-least-once delivery stays safe.

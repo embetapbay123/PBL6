@@ -17,14 +17,19 @@ runWorker({
   entities,
   // Order recovery keeps running right after each outbox pass, in the same single-flight loop.
   afterOutboxTick: () => orders.recoverOrders(),
-  tasks: [{
-    name: 'SHIPPING_WORKER',
-    intervalMs: 5000,
-    run: async () => {
-      // `database` is initialised by the relay before any task runs; build the runners once.
-      shipping ??= { runner: new ShippingRunner(database, shippingSettings, new GhnAdapter(shippingSettings)), delivery: new DeliverySync(database) };
-      await shipping.runner.tick();
-      await shipping.delivery.tick();
+  tasks: [
+    {
+      name: 'SHIPPING_WORKER',
+      intervalMs: 5000,
+      run: async () => {
+        // `database` is initialised by the relay before any task runs; build the runners once.
+        shipping ??= {
+          runner: new ShippingRunner(database, shippingSettings, new GhnAdapter(shippingSettings)),
+          delivery: new DeliverySync(database),
+        };
+        await shipping.runner.tick();
+        await shipping.delivery.tick();
+      },
     },
-  }],
+  ],
 });

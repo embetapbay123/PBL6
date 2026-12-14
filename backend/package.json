@@ -14,40 +14,42 @@
     "worker:m2": "tsx commerce-service/src/worker.ts",
     "worker:m3": "tsx identity-store-service/src/worker.ts",
     "test": "jest --runInBand",
-    "test:integration": "jest --runInBand --config jest.integration.cjs"
+    "test:integration": "jest --runInBand --config jest.integration.cjs",
+    "format:check": "prettier --check shared/src/outbox*.ts shared/src/auth-cache.ts shared/src/migrations.ts commerce-service/src/order/checkout*.ts commerce-service/src/order/order.service.ts commerce-service/src/order/order-dto.ts delivery-service/src/server.ts \"*-service/src/worker.ts\" \"identity-store-service/src/auth/auth-invalidation*.ts\""
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
+    "amqplib": "^0.10.5",
     "bcryptjs": "^3.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
     "helmet": "^8.0.0",
+    "ioredis": "^5.4.2",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.0",
-    "typeorm": "^0.3.20",
+    "prom-client": "^15.1.3",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
-    "amqplib": "^0.10.5",
-    "ioredis": "^5.4.2",
-    "prom-client": "^15.1.3"
+    "typeorm": "^0.3.20"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/express": "^5.0.0",
-    "@types/cookie-parser": "^1.4.8",
-    "@types/jsonwebtoken": "^9.0.7",
-    "@types/pg": "^8.11.0",
     "@types/amqplib": "^0.10.5",
+    "@types/cookie-parser": "^1.4.8",
+    "@types/express": "^5.0.0",
     "@types/jest": "^29.5.14",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0",
     "@types/supertest": "^6.0.2",
     "jest": "^29.7.0",
-    "ts-jest": "^29.2.5",
+    "prettier": "^3.10.3",
     "supertest": "^7.0.0",
-    "typescript": "^5.7.2",
-    "tsx": "^4.19.0"
+    "ts-jest": "^29.2.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.2"
   }
 }
