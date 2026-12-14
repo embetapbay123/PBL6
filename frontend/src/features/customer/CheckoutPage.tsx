@@ -947,6 +947,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
+                            aria-pressed={!isWalletMode && currentUnified === "COD"}
                             disabled={submitting}
                             onClick={() => {
                               setIsWalletMode(false);
@@ -962,6 +963,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
+                            aria-pressed={!isWalletMode && currentUnified === "SANDBOX"}
                             disabled={submitting}
                             onClick={() => {
                               setIsWalletMode(false);
@@ -977,6 +979,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
+                            aria-pressed={isWalletMode}
                             disabled={submitting}
                             onClick={() => {
                               setIsWalletMode(true);

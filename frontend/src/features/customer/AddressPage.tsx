@@ -108,9 +108,20 @@ export const AddressPage: React.FC = () => {
     dirty || uncertain || adding || busyId !== null,
   );
 
+  // Focus the first field once each time the editor opens. Never move focus while
+  // the customer is already typing in the form (for example when the list loads late).
+  const focusedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!editorOpen || loading || loadError) return;
+    if (!editorOpen) {
+      focusedFor.current = null;
+      return;
+    }
+    if (loading || loadError) return;
+    const key = editing ?? "new";
+    if (focusedFor.current === key) return;
     const frame = requestAnimationFrame(() => {
+      focusedFor.current = key;
+      if (form.current?.contains(document.activeElement)) return;
       form.current?.scrollIntoView({ block: "nearest" });
       form.current?.querySelector("input")?.focus();
     });

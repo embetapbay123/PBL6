@@ -112,11 +112,12 @@ export function OrderHistoryPage() {
         }}
       >
         <div className="order-search-input-wrap">
-          <Search size={17} className="order-search-icon" />
+          <Search size={17} className="order-search-icon" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
+            aria-label="Tìm đơn hàng"
             maxLength={200}
-            placeholder="Bạn có thể tìm kiếm theo tên Shop, ID đơn hàng hoặc Tên Sản phẩm"
+            placeholder="Tìm theo tên Shop, mã đơn hoặc tên sản phẩm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />

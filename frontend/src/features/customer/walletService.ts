@@ -50,7 +50,11 @@ async function callWalletApi<T>(path: string, options: RequestInit = {}): Promis
 
 export const walletService = {
   async fetchWallet(): Promise<WalletState> {
-    return callWalletApi<WalletState>("/me/wallet");
+    const wallet = await callWalletApi<WalletState>("/me/wallet");
+    // Checkout and the wallet page do arithmetic on the balance: an unreadable reply
+    // must show "Không thể tải ví", not crash the page.
+    if (!wallet || !Number.isFinite(wallet.balance_vnd)) throw new Error("WALLET_UNREADABLE");
+    return { ...wallet, bank_links: wallet.bank_links ?? [], transactions: wallet.transactions ?? [] };
   },
 
   async createTopupQr(amountVnd: number): Promise<TopupQrResponse> {

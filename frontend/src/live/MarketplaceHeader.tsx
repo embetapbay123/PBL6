@@ -52,6 +52,7 @@ export function MarketplaceHeader() {
     [search, setSearch] = useState(""),
     [mobile, setMobile] = useState(false),
     root = useRef<HTMLDivElement>(null),
+    headerRef = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
     composing = useRef(false);
   const cache = useQueryClient(),
@@ -140,12 +141,28 @@ export function MarketplaceHeader() {
     if (!composing.current)
       navigate("/?q=" + encodeURIComponent(search.trim()));
   }
+  // The header stays on screen while scrolling. Publish its height so anything scrolled
+  // into view (links to #reviews, focused buttons) stops below it instead of under it.
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--sticky-header-height", header.offsetHeight + "px");
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--sticky-header-height");
+    };
+  }, []);
   return (
     <>
       <a className="skip-link" href="#main-content">
         Đến nội dung chính
       </a>
       <header
+        ref={headerRef}
         className={
           "commerce-header" + (portal ? " commerce-workspace-header" : "")
         }

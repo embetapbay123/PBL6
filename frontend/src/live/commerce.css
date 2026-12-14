@@ -252,6 +252,11 @@
   top: 12px;
 }
 /* Storefront header and accessible account disclosure. */
+html {
+  /* Keep content scrolled into view below the sticky header (set by MarketplaceHeader). */
+  scroll-padding-top: calc(var(--sticky-header-height, 0px) + 12px);
+}
+
 .commerce-header {
   position: sticky;
   top: 0;

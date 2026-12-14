@@ -120,14 +120,35 @@ function Detail({ id }: { id?: string }) {
       active = false;
     };
   }, [id, reload]);
+  // The order list's "Hủy đơn" link (#cancel) opens the cancel form once the order has
+  // loaded. Like RouteFocus for other anchors, a click or key press while the order is
+  // still loading means the customer moved on, so the form then stays closed.
+  const cancelVisit = useRef<{ key: string; interrupted: boolean; handled: boolean } | null>(null);
   useEffect(() => {
-    if (location.hash && !loading && data) {
-      const el = document.getElementById(location.hash.slice(1));
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
+    if (location.hash !== "#cancel") {
+      cancelVisit.current = null;
+      return;
     }
-  }, [location.hash, loading, data]);
+    const visit = { key: location.key, interrupted: false, handled: false };
+    cancelVisit.current = visit;
+    const interrupted = (event: Event) => {
+      if (event.isTrusted) visit.interrupted = true;
+    };
+    document.addEventListener("pointerdown", interrupted, true);
+    document.addEventListener("keydown", interrupted, true);
+    return () => {
+      document.removeEventListener("pointerdown", interrupted, true);
+      document.removeEventListener("keydown", interrupted, true);
+    };
+  }, [location.key, location.hash]);
+  useEffect(() => {
+    const visit = cancelVisit.current;
+    if (!visit || visit.handled || loading || !data) return;
+    visit.handled = true;
+    if (visit.interrupted || !canCancelOrder(data)) return;
+    setError(undefined);
+    setShowCancelModal(true);
+  }, [location.key, loading, data]);
 
   const handleRepurchase = async () => {
     if (!data?.items?.length) return;
@@ -227,6 +248,7 @@ function Detail({ id }: { id?: string }) {
   const cancelModalOpen = showCancelModal && canCancel;
   return (
     <section className="boot-card order-detail-page">
+      <h1 className="sr-only">Chi tiết đơn hàng</h1>
 
       {/* Shopee-style Top Bar */}
       <div className="order-detail-topbar">
@@ -311,6 +333,7 @@ function Detail({ id }: { id?: string }) {
               </div>
 
               <div className="order-detail-items-list" id="order-items">
+                <h2 className="sr-only">Sản phẩm trong đơn</h2>
                 {data.items?.length ? (
                   data.items.map((item, i) => (
                     <article key={typeof item.id === "string" ? item.id : i} className="order-detail-item-row">
