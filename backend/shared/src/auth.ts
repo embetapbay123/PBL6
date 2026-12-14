@@ -5,6 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { config, ServiceId } from './config';
 import { ApiError } from './errors';
 import { internalRequest } from './http-client';
+import { authContextCache } from './auth-cache';
 export const Public = () => SetMetadata('public', true);
 export const Roles = (...roles: string[]) => SetMetadata('roles', roles);
 export const Permissions = (...permissions: string[]) => SetMetadata('permissions', permissions);
@@ -32,8 +33,18 @@ export class AuthGuard implements CanActivate {
     const c = config(process.env.SERVICE_ID as ServiceId);
     const token = request.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
     if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
-    verifyToken(token, c.publicKey);
-    const context = await internalRequest<any>(`${c.identityUrl}/internal/context`, c.id, c.internalKeys[c.id], request.correlationId, { token });
+    const claims = verifyToken(token, c.publicKey);
+    // Signature/expiry are checked locally; the live context (status, roles, membership, session)
+    // comes from M3. Only reads may use the short per-session cache (dropped as soon as M3 reports
+    // a change); every write is authorised against M3's current state (docs/architecture.md).
+    const readOnly = request.method === 'GET' || request.method === 'HEAD';
+    const cache = c.id === 'M3' || !readOnly ? null : authContextCache(c.redisUrl);
+    const cached = cache ? await cache.read(claims.sub as string, claims.sid as string) : {};
+    let context = cached.context;
+    if (!context) {
+      context = await internalRequest<any>(`${c.identityUrl}/internal/context`, c.id, c.internalKeys[c.id], request.correlationId, { token });
+      await cache?.write(claims.sub as string, claims.sid as string, cached.epochs, context);
+    }
     const path=request.path??request.url?.split('?')[0]??'';
     const expected=request.headers['x-store-context'];
     // This is an assertion about the caller's Store, never a Store selector.

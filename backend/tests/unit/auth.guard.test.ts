@@ -74,3 +74,29 @@ describe('AuthGuard expected Store assertion',()=>{
   for(const path of ['/api/v1/stores/'+a,'/api/v1/me/orders','/api/v1/admin/stores/'+a]){const y=setup(path);await expect(y.guard.canActivate(y.ctx)).resolves.toBe(true);expect(y.request.auth.store_membership.store_id).toBe(b);}
  });
 });
+
+describe('AuthGuard auth context cache', () => {
+  const reflector = { getAllAndOverride: jest.fn(() => undefined) };
+  const run = async (method: string) => {
+    jest.resetModules();
+    const read = jest.fn().mockResolvedValue({ context: { user_id: 'u1', roles: [], role_permissions: [] }, epochs: { user: '0', all: '0' } });
+    jest.doMock('../../shared/src/auth-cache', () => ({ authContextCache: () => ({ read, write: jest.fn() }) }));
+    const { AuthGuard: Guard } = require('../../shared/src/auth');
+    const { internalRequest: internalMock } = require('../../shared/src/http-client');
+    internalMock.mockResolvedValue({ user_id: 'u1', roles: [], role_permissions: [] });
+    const req = { method, headers: { authorization: 'Bearer valid-token' }, correlationId: 'c' };
+    const ctx: any = { getHandler: () => ({}), getClass: () => ({}), switchToHttp: () => ({ getRequest: () => req }) };
+    await new Guard(reflector as any).canActivate(ctx);
+    return { read, internal: internalMock as jest.Mock };
+  };
+  test('reads may use the cache', async () => {
+    const { read, internal } = await run('GET');
+    expect(read).toHaveBeenCalled();
+    expect(internal).not.toHaveBeenCalled();
+  });
+  test('writes always ask M3 for the current context', async () => {
+    const { read, internal } = await run('POST');
+    expect(read).not.toHaveBeenCalled();
+    expect(internal).toHaveBeenCalledTimes(1);
+  });
+});

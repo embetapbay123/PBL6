@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, Controller, Get, Header, ValidationPipe, Provider } from '@nestjs/common';
+import { Module, Controller, Get, Header, ValidationPipe, Provider, NestInterceptor } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
@@ -38,6 +38,8 @@ export type BootstrapOptions = {
   entities?: Function[];
   /** Service-owned providers (M3 supplies its AuthService with a real email adapter). */
   providers?: Provider[];
+  /** Service-owned global interceptors, run after the shared contract interceptor. */
+  interceptors?: NestInterceptor[];
 };
 export async function bootstrap(id: ServiceId, controllers: any[], options: BootstrapOptions) {
   const c = config(id);
@@ -84,7 +86,7 @@ export async function bootstrap(id: ServiceId, controllers: any[], options: Boot
   });
   app.setGlobalPrefix('api/v1', { exclude: ['health/live','health/ready','metrics',...Object.values(contractBundle.operations).filter(r=>r.internal && r.service===id).map(r=>r.route.slice(1))] });
   app.useGlobalFilters(new ErrorFilter());
-  app.useGlobalInterceptors(new RequestContractInterceptor());
+  app.useGlobalInterceptors(new RequestContractInterceptor(), ...(options.interceptors ?? []));
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true,
     exceptionFactory: errors => new ApiError(422,'VALIDATION_FAILED','Dữ liệu không hợp lệ.',errors.map(e => ({field:e.property,reason:Object.values(e.constraints ?? {}).join(', ')}))) }));
   await app.listen(c.port, '0.0.0.0');
