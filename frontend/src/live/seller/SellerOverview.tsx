@@ -58,7 +58,7 @@ export function SellerOverview() {
     enabled: access.owner,
     queryFn: () => callOperation('listStoreVouchers', { query: { page: 1, size: 1 } }),
   });
-  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
+  const [onboardingExpanded, setOnboardingExpanded] = useState(false);
   const counts: Record<
     string,
     { data?: { total: number }; error: unknown; isPending: boolean }
@@ -97,146 +97,7 @@ export function SellerOverview() {
       {store.isPending && <Loading />}
       {store.data && !store.error && (
         <>
-          {/* 1. Store Owner Onboarding Checklist Card */}
-          {access.owner && (() => {
-            const readyAddress = !!store.data.return_address && ['recipient_name','phone','line1','ward','district','city'].every(key=>String(store.data.return_address?.[key as keyof typeof store.data.return_address] ?? '').trim());
-            const hasProducts = (productCount.data?.total ?? 0) > 0;
-            const hasInventory = (inventoryCount.data?.total ?? 0) > 0;
-            const hasVouchers = (storeVouchers.data?.total ?? 0) > 0;
-
-            const onboardingSteps = [
-              {
-                step: 1,
-                title: "Cài đặt địa chỉ nhận trả hàng & kho",
-                desc: readyAddress ? "Đã cấu hình địa chỉ nhận trả hàng" : "Bắt buộc hoàn tất trước khi mở bán và nhận đơn mới",
-                done: readyAddress,
-                href: "/seller/settings",
-                actionLabel: readyAddress ? "Xem lại" : "Cài đặt ngay",
-                canAct: access.owner,
-                roleTip: !access.owner ? "Chủ gian hàng thiết lập" : undefined,
-              },
-              {
-                step: 2,
-                title: "Đăng sản phẩm đầu tiên lên kệ",
-                desc: hasProducts ? `Đã đăng bán ${productCount.data?.total} sản phẩm trên gian hàng` : "Thêm hình ảnh tỷ lệ 1:1, phân loại và mô tả chuẩn SEO",
-                done: hasProducts,
-                href: "/seller/products/new",
-                actionLabel: hasProducts ? "Thêm tiếp" : "Đăng sản phẩm",
-                canAct: access.can("product.store.read_write"),
-                roleTip: !access.can("product.store.read_write") ? "Cần quyền sản phẩm" : undefined,
-              },
-              {
-                step: 3,
-                title: "Kiểm tra và cấu hình tồn kho khả dụng",
-                desc: hasInventory ? `Đã có dữ liệu tồn kho cho ${inventoryCount.data?.total} phân loại` : "Đảm bảo phân loại có số lượng tồn > 0 để người mua đặt được",
-                done: hasInventory,
-                href: "/seller/inventory",
-                actionLabel: hasInventory ? "Xem kho" : "Cập nhật kho",
-                canAct: access.can("inventory.store.read_adjust"),
-                roleTip: !access.can("inventory.store.read_adjust") ? "Cần quyền kho" : undefined,
-              },
-              {
-                step: 4,
-                title: "Tạo voucher mở bán chào mừng người mua",
-                desc: hasVouchers ? `Đã kích hoạt ${storeVouchers.data?.total} mã ưu đãi của Shop` : "Thu hút khách hàng chốt đơn đầu tiên với Voucher Shop",
-                done: hasVouchers,
-                href: "/seller/vouchers",
-                actionLabel: hasVouchers ? "Quản lý" : "Tạo Voucher",
-                canAct: access.owner,
-                roleTip: !access.owner ? "Chủ gian hàng thiết lập" : undefined,
-              },
-            ];
-
-            const completedCount = onboardingSteps.filter(s => s.done).length;
-            const progressPercent = Math.round((completedCount / onboardingSteps.length) * 100);
-            const allCompleted = completedCount === onboardingSteps.length;
-
-            if (onboardingDismissed && allCompleted) {
-              return (
-                <div className="shopee-onboarding-completed-badge mb-6">
-                  <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
-                    <CheckCircle2 size={18} className="text-emerald-600" />
-                    <span>Gian hàng đã hoàn tất 4/4 bước thiết lập mở bán.</span>
-                  </div>
-                  <button 
-                    type="button" 
-                    onClick={() => setOnboardingDismissed(false)} 
-                    className="shopee-link-btn btn-emerald"
-                    style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0, minHeight: 'auto', height: 'auto', color: '#047857', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
-                  >
-                    Xem chi tiết
-                  </button>
-                </div>
-              );
-            }
-
-            return (
-              <section className="shopee-onboarding-card boot-card mb-6" aria-label="Lộ trình bắt đầu bán hàng">
-                <div className="shopee-onboarding-header">
-                  <div className="shopee-onboarding-title-area">
-                    <span className="shopee-tag-pill">HƯỚNG DẪN BÁN HÀNG</span>
-                    <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mt-1">
-                      <Sparkles size={18} className="text-amber-500" /> Lộ trình Bắt đầu Bán hàng cùng PBL6
-                    </h2>
-                    <p className="text-xs text-slate-500 mt-0.5">Hoàn thiện 4 bước cơ bản để gian hàng sẵn sàng đón nhận những đơn đặt hàng đầu tiên.</p>
-                  </div>
-                  <div className="shopee-onboarding-progress-badge">
-                    <span className="text-xs font-bold text-slate-600">Tiến độ mở bán:</span>
-                    <strong className="text-sm font-extrabold text-orange-600 ml-1">{completedCount}/{onboardingSteps.length} bước ({progressPercent}%)</strong>
-                  </div>
-                </div>
-
-                <div className="shopee-progress-bar-track mt-3">
-                  <div className="shopee-progress-bar-fill" style={{ width: `${progressPercent}%` }} />
-                </div>
-
-                <div className="shopee-onboarding-steps mt-4">
-                  {onboardingSteps.map((step) => (
-                    <div key={step.step} className={`shopee-onboarding-step-row ${step.done ? 'is-done' : 'is-pending'}`}>
-                      <div className="shopee-step-icon-wrap">
-                        {step.done ? (
-                          <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0" />
-                        ) : (
-                          <div className="shopee-step-number-bubble">{step.step}</div>
-                        )}
-                      </div>
-                      <div className="shopee-step-text-content">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold text-slate-800 m-0">{step.title}</h3>
-                          {step.done && <span className="shopee-done-badge">Hoàn thành</span>}
-                          {step.roleTip && <span className="text-[11px] text-slate-400 font-normal">({step.roleTip})</span>}
-                        </div>
-                        <p className="text-xs text-slate-500 m-0 mt-0.5">{step.desc}</p>
-                      </div>
-                      <div className="shopee-step-action-area">
-                        {step.canAct ? (
-                          <Link to={step.href} className={`shopee-step-btn ${step.done ? 'btn-secondary' : 'btn-primary'}`}>
-                            {step.actionLabel} <ChevronRight size={13} />
-                          </Link>
-                        ) : (
-                          <span className="text-xs text-slate-400 italic">Chờ cấp quyền</span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {allCompleted && (
-                  <div className="text-right mt-3">
-                    <button 
-                      type="button" 
-                      onClick={() => setOnboardingDismissed(true)} 
-                      className="shopee-link-btn"
-                      style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0, minHeight: 'auto', height: 'auto', color: '#64748b', textDecoration: 'underline', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
-                    >
-                      Thu gọn lộ trình mở bán
-                    </button>
-                  </div>
-                )}
-              </section>
-            );
-          })()}
-
-          {/* 2. Shopee To-Do List Matrix */}
+          {/* 1. Today's to-do list comes first */}
           {(() => {
             const todoListCards = [
               {
@@ -307,9 +168,8 @@ export function SellerOverview() {
               <div className="shopee-todo-section boot-card mb-6 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-sm font-bold tracking-wide text-slate-800 uppercase flex items-center gap-2 m-0">
-                    <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse inline-block" /> Việc cần xử lý ngay (Danh sách cần làm)
+                    <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" aria-hidden="true" /> Việc cần làm hôm nay
                   </h2>
-                  <span className="text-xs text-slate-500 font-medium">Cập nhật thời gian thực</span>
                 </div>
                 <div className="shopee-todo-matrix">
                   {todoListCards.map((card) => {
@@ -334,6 +194,145 @@ export function SellerOverview() {
                   })}
                 </div>
               </div>
+            );
+          })()}
+
+          {/* 2. Setup checklist; collapsed once every step is done */}
+          {access.owner && (() => {
+            const readyAddress = !!store.data.return_address && ['recipient_name','phone','line1','ward','district','city'].every(key=>String(store.data.return_address?.[key as keyof typeof store.data.return_address] ?? '').trim());
+            const hasProducts = (productCount.data?.total ?? 0) > 0;
+            const hasInventory = (inventoryCount.data?.total ?? 0) > 0;
+            const hasVouchers = (storeVouchers.data?.total ?? 0) > 0;
+
+            const onboardingSteps = [
+              {
+                step: 1,
+                title: "Cài đặt địa chỉ nhận trả hàng & kho",
+                desc: readyAddress ? "Đã cấu hình địa chỉ nhận trả hàng" : "Bắt buộc hoàn tất trước khi mở bán và nhận đơn mới",
+                done: readyAddress,
+                href: "/seller/settings",
+                actionLabel: readyAddress ? "Xem lại" : "Cài đặt ngay",
+                canAct: access.owner,
+                roleTip: !access.owner ? "Chủ gian hàng thiết lập" : undefined,
+              },
+              {
+                step: 2,
+                title: "Đăng sản phẩm đầu tiên lên kệ",
+                desc: hasProducts ? `Đã đăng bán ${productCount.data?.total} sản phẩm trên gian hàng` : "Thêm hình ảnh tỷ lệ 1:1, phân loại và mô tả chuẩn SEO",
+                done: hasProducts,
+                href: "/seller/products/new",
+                actionLabel: hasProducts ? "Thêm tiếp" : "Đăng sản phẩm",
+                canAct: access.can("product.store.read_write"),
+                roleTip: !access.can("product.store.read_write") ? "Cần quyền sản phẩm" : undefined,
+              },
+              {
+                step: 3,
+                title: "Kiểm tra và cấu hình tồn kho khả dụng",
+                desc: hasInventory ? `Đã có dữ liệu tồn kho cho ${inventoryCount.data?.total} phân loại` : "Đảm bảo phân loại có số lượng tồn > 0 để người mua đặt được",
+                done: hasInventory,
+                href: "/seller/inventory",
+                actionLabel: hasInventory ? "Xem kho" : "Cập nhật kho",
+                canAct: access.can("inventory.store.read_adjust"),
+                roleTip: !access.can("inventory.store.read_adjust") ? "Cần quyền kho" : undefined,
+              },
+              {
+                step: 4,
+                title: "Tạo voucher mở bán chào mừng người mua",
+                desc: hasVouchers ? `Đã kích hoạt ${storeVouchers.data?.total} mã ưu đãi của Shop` : "Thu hút khách hàng chốt đơn đầu tiên với Voucher Shop",
+                done: hasVouchers,
+                href: "/seller/vouchers",
+                actionLabel: hasVouchers ? "Quản lý" : "Tạo Voucher",
+                canAct: access.owner,
+                roleTip: !access.owner ? "Chủ gian hàng thiết lập" : undefined,
+              },
+            ];
+
+            const completedCount = onboardingSteps.filter(s => s.done).length;
+            const progressPercent = Math.round((completedCount / onboardingSteps.length) * 100);
+            const allCompleted = completedCount === onboardingSteps.length;
+
+            if (allCompleted && !onboardingExpanded) {
+              return (
+                <div className="shopee-onboarding-completed-badge mb-6">
+                  <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+                    <CheckCircle2 size={18} className="text-emerald-600" />
+                    <span>Gian hàng đã hoàn tất 4/4 bước thiết lập mở bán.</span>
+                  </div>
+                  <button 
+                    type="button" 
+                    onClick={() => setOnboardingExpanded(true)} 
+                    className="shopee-link-btn btn-emerald"
+                    style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0, minHeight: 'auto', height: 'auto', color: '#047857', fontWeight: 600, textDecoration: 'underline', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    Xem chi tiết
+                  </button>
+                </div>
+              );
+            }
+
+            return (
+              <section className="shopee-onboarding-card boot-card mb-6" aria-label="Lộ trình bắt đầu bán hàng">
+                <div className="shopee-onboarding-header">
+                  <div className="shopee-onboarding-title-area">
+                    <span className="shopee-tag-pill">HƯỚNG DẪN BÁN HÀNG</span>
+                    <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mt-1">
+                      <Sparkles size={18} className="text-amber-500" /> Lộ trình Bắt đầu Bán hàng cùng PBL6
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Hoàn thiện 4 bước cơ bản để gian hàng sẵn sàng đón nhận những đơn đặt hàng đầu tiên.</p>
+                  </div>
+                  <div className="shopee-onboarding-progress-badge">
+                    <span className="text-xs font-bold text-slate-600">Tiến độ mở bán:</span>
+                    <strong className="text-sm font-extrabold text-orange-600 ml-1">{completedCount}/{onboardingSteps.length} bước ({progressPercent}%)</strong>
+                  </div>
+                </div>
+
+                <div className="shopee-progress-bar-track mt-3">
+                  <div className="shopee-progress-bar-fill" style={{ width: `${progressPercent}%` }} />
+                </div>
+
+                <div className="shopee-onboarding-steps mt-4">
+                  {onboardingSteps.map((step) => (
+                    <div key={step.step} className={`shopee-onboarding-step-row ${step.done ? 'is-done' : 'is-pending'}`}>
+                      <div className="shopee-step-icon-wrap">
+                        {step.done ? (
+                          <CheckCircle2 size={20} className="text-emerald-600 flex-shrink-0" />
+                        ) : (
+                          <div className="shopee-step-number-bubble">{step.step}</div>
+                        )}
+                      </div>
+                      <div className="shopee-step-text-content">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-semibold text-slate-800 m-0">{step.title}</h3>
+                          {step.done && <span className="shopee-done-badge">Hoàn thành</span>}
+                          {step.roleTip && <span className="text-[11px] text-slate-400 font-normal">({step.roleTip})</span>}
+                        </div>
+                        <p className="text-xs text-slate-500 m-0 mt-0.5">{step.desc}</p>
+                      </div>
+                      <div className="shopee-step-action-area">
+                        {step.canAct ? (
+                          <Link to={step.href} className={`shopee-step-btn ${step.done ? 'btn-secondary' : 'btn-primary'}`}>
+                            {step.actionLabel} <ChevronRight size={13} />
+                          </Link>
+                        ) : (
+                          <span className="text-xs text-slate-400 italic">Chờ cấp quyền</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {allCompleted && (
+                  <div className="text-right mt-3">
+                    <button 
+                      type="button" 
+                      onClick={() => setOnboardingExpanded(false)} 
+                      className="shopee-link-btn"
+                      style={{ background: 'transparent', backgroundColor: 'transparent', border: 'none', boxShadow: 'none', padding: 0, minHeight: 'auto', height: 'auto', color: '#64748b', textDecoration: 'underline', cursor: 'pointer', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      Thu gọn lộ trình mở bán
+                    </button>
+                  </div>
+                )}
+              </section>
             );
           })()}
 

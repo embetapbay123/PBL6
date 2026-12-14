@@ -16,7 +16,7 @@ import {
   orderStatusWithCancellation,
   OrderNextStep,
 } from "../../components/OrderPresentation";
-import { canCancelOrder, canStartOrderPayment, returnWindowOpen } from "../../components/order-actions";
+import { canCancelOrder, canConfirmReceived, canStartOrderPayment, returnWindowOpen } from "../../components/order-actions";
 import { CustomerOrderCard } from "./CustomerOrderCard";
 import { useProductBatch } from "./useProductBatch";
 import { ContactStoreButton } from "./ContactStoreButton";
@@ -294,6 +294,16 @@ export function OrderHistoryPage() {
                             Thanh toán ngay →
                           </Link>
                         </>
+                      )}
+
+                      {canConfirmReceived(order) && (
+                        <Link
+                          state={state}
+                          to={`/customer/orders/${order.id}#received`}
+                          className="ui-button ui-button-primary order-btn-highlight"
+                        >
+                          Đã nhận hàng
+                        </Link>
                       )}
 
                       {canCancelOrder(order) && (

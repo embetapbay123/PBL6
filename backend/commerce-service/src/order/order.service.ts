@@ -8,6 +8,7 @@ import {
   changeOrderStatus,
   requestClosedRefund,
 } from './order-inventory.runner';
+import { ORDER_SYSTEM_ACTOR } from './order-timeline';
 import { randomUUID } from 'node:crypto';
 import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
@@ -27,6 +28,31 @@ import { OrderRepository, OrderRow, OrderItemRow } from './order.repository';
 import { CheckoutService } from './checkout.service';
 import { toOrderDto } from './order-dto';
 import type { OperationOutputs, OperationInputs } from '../../../shared/src/operations.generated';
+
+const positiveSetting = (name: string, fallback: number): number => {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+};
+
+async function emitOrderCompleted(
+  manager: EntityManager,
+  order: OrderRow & { items: OrderItemRow[] },
+  version: number,
+  correlation: string,
+): Promise<void> {
+  await emitEvent(
+    manager,
+    'OrderCompleted',
+    {
+      order_id: order.id,
+      store_id: order.store_id,
+      user_id: order.customer_user_id,
+      version,
+      items: order.items.map(it => ({ product_id: it.product_id, variant_id: it.variant_id, quantity: it.quantity })),
+    },
+    correlation,
+  );
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -90,6 +116,7 @@ export class OrderService {
 
   async recoverOrders() {
     await this.checkout.checkoutRunner().tick();
+    await this.runOrderDeadlines();
     await new OrderInventoryRunner(this.source, (op, body, corr) =>
       this.getInternalClients().call(op, body, corr),
     ).tick();
@@ -312,29 +339,99 @@ export class OrderService {
       );
 
       // If transition to COMPLETED: emit OrderCompleted outbox event (BR: OrderCompleted outbox cùng transaction)
-      if (toStatus === 'COMPLETED') {
-        await emitEvent(
-          manager,
-          'OrderCompleted',
-          {
-            order_id: id,
-            store_id: storeId,
-            user_id: order.customer_user_id,
-            version: updated.version,
-            items: order.items.map(it => ({
-              product_id: it.product_id,
-              variant_id: it.variant_id,
-              quantity: it.quantity,
-            })),
-          },
-          correlation,
-        );
-      }
+      if (toStatus === 'COMPLETED') await emitOrderCompleted(manager, order, updated.version, correlation);
 
       const current = await repo.findStoreOrderById(id, storeId);
       if (!current) throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Không đọc được Order sau khi cập nhật.');
       return this.mapOrderRowToDto(current);
     });
+  }
+
+  /** BR-43: the Customer confirms receipt of an Order the Store delivered itself. */
+  async confirmOwnOrderReceived(
+    id: string,
+    input: OperationInputs['confirmOwnOrderReceived']['body'],
+    auth: any,
+    correlation: string,
+  ): Promise<OperationOutputs['confirmOwnOrderReceived']> {
+    if (!auth?.user_id) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    if (!UUID_REGEX.test(id) || !Number.isInteger(input?.expected_version) || input.expected_version < 0)
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Yêu cầu xác nhận không hợp lệ.');
+    return this.source.transaction(async manager => {
+      const repo = new OrderRepository(manager);
+      const order = await repo.lockCustomerOrderById(id, auth.user_id);
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
+      if (order.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Order đã thay đổi.');
+      if (['GHN', 'PLATFORM'].includes(order.shipping_mode ?? ''))
+        throw new ApiError(409, 'CARRIER_MANAGED_ORDER', 'Đơn do hãng vận chuyển giao; trạng thái được cập nhật theo hãng.');
+      if (order.status !== 'SHIPPED')
+        throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Chỉ xác nhận đã nhận hàng khi đơn đang giao.');
+      await this.completeLocked(manager, order, auth.user_id, correlation);
+      const current = await repo.findCustomerOrderById(id, auth.user_id);
+      if (!current) throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Không đọc được Order sau khi xác nhận.');
+      return this.mapOrderRowToDto(current);
+    });
+  }
+
+  /** SHIPPED -> COMPLETED for a locked, fully paid Order; emits OrderCompleted in the same transaction. */
+  private async completeLocked(
+    manager: EntityManager,
+    order: OrderRow & { items: OrderItemRow[] },
+    actorUserId: string,
+    correlation: string,
+  ): Promise<void> {
+    const repo = new OrderRepository(manager);
+    await assertDeliveryNotReturning(manager, order.id);
+    const payment = await repo.lockPaymentByOrderId(order.id);
+    if (!payment || payment.status !== 'SUCCEEDED' || BigInt(payment.collected_vnd) < BigInt(order.payable_vnd))
+      throw new ApiError(409, 'PAYMENT_NOT_COLLECTED', 'Shop chưa ghi nhận đã thu đủ tiền. Hãy liên hệ Shop.');
+    const updated = await repo.updateOrderStatusWithHistory({
+      order_id: order.id,
+      from_status: order.status,
+      to_status: 'COMPLETED',
+      expected_version: order.version,
+      actor_user_id: actorUserId,
+    });
+    if (!updated) throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản đơn hàng đã thay đổi.');
+    await repo.deliver(order.id);
+    await audit(manager, 'M2', actorUserId, 'Order', order.id, 'TRANSITION_ORDER', correlation,
+      { status: order.status, version: order.version }, { status: updated.status, version: updated.version });
+    await emitOrderCompleted(manager, order, updated.version, correlation);
+  }
+
+  /**
+   * BR-42 and BR-43, run by the M2 worker: cancel orders the Store left unconfirmed past the deadline
+   * (refunding what was paid) and complete Store-delivered orders the Customer never confirmed.
+   * Each order is its own transaction; one that cannot close yet is skipped and retried next tick.
+   */
+  async runOrderDeadlines(): Promise<void> {
+    const repo = new OrderRepository(this.source.manager);
+    const hours = positiveSetting('ORDER_CONFIRM_DEADLINE_HOURS', 48);
+    const days = positiveSetting('ORDER_AUTO_COMPLETE_DAYS', 7);
+    for (const candidate of await repo.findUnconfirmedPastDeadline(hours, 20))
+      await this.closeOnDeadline(candidate, 'PENDING', async (manager, order, correlation) =>
+        this.closeCancelled(manager, order, 'CONFIRM_TIMEOUT', correlation, ORDER_SYSTEM_ACTOR));
+    for (const candidate of await repo.findShippedPastAutoComplete(days, 20))
+      await this.closeOnDeadline(candidate, 'SHIPPED', async (manager, order, correlation) =>
+        this.completeLocked(manager, order, ORDER_SYSTEM_ACTOR, correlation));
+  }
+  private async closeOnDeadline(
+    candidate: { id: string; store_id: string },
+    expectedStatus: string,
+    close: (manager: EntityManager, order: OrderRow & { items: OrderItemRow[] }, correlation: string) => Promise<void>,
+  ): Promise<void> {
+    const correlation = randomUUID();
+    try {
+      await this.source.transaction(async manager => {
+        const order = await new OrderRepository(manager).lockStoreOrderById(candidate.id, candidate.store_id);
+        if (order?.status === expectedStatus) await close(manager, order, correlation);
+      });
+    } catch (error) {
+      console.warn(JSON.stringify({
+        level: 'warn', service: 'M2', event: 'ORDER_DEADLINE_SKIPPED', order_id: candidate.id, correlation_id: correlation,
+        code: error instanceof ApiError ? (error.getResponse() as { code?: string }).code : 'UNEXPECTED',
+      }));
+    }
   }
 
   async cancelOwnOrder(
@@ -378,7 +475,27 @@ export class OrderService {
       if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
       if (storeId && !input.reason?.trim())
         throw new ApiError(422, 'VALIDATION_FAILED', 'Store cần nhập lý do hủy đơn.');
-      this.checkCancellation(order, input.expected_version);
+      this.checkCancellation(order, input.expected_version, storeId ? 'STORE' : 'CUSTOMER');
+      const reason = input.reason?.trim() || (storeId ? 'STORE_CANCELLED' : 'CUSTOMER_CANCELLED');
+      await this.closeCancelled(manager, order, reason, correlation, auth.user_id, storeId ? 'STORE' : 'CUSTOMER');
+      const current = storeId
+        ? await repo.findStoreOrderById(id, storeId)
+        : await repo.findCustomerOrderById(id, auth.user_id);
+      if (!current) throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Không đọc được Order sau khi hủy.');
+      return this.mapOrderRowToDto(current);
+    });
+  }
+  /** Cancel a locked, cancellable Order: refund what was paid, return stock and voucher holds. */
+  private async closeCancelled(
+    manager: EntityManager,
+    order: OrderRow & { items: OrderItemRow[] },
+    reason: string,
+    correlation: string,
+    actorUserId: string,
+    actorKind?: 'CUSTOMER' | 'STORE',
+  ): Promise<void> {
+    const id = order.id;
+    const repo = new OrderRepository(manager);
       const payment = await repo.lockPaymentByOrderId(id);
       if (!payment) throw new ApiError(409, 'PAYMENT_CONTEXT_MISSING', 'Order thiếu Payment; cần đối soát.');
       const uncertain = await manager.query("SELECT id FROM payment_attempt WHERE payment_id=$1 AND status='UNKNOWN'", [
@@ -394,16 +511,7 @@ export class OrderService {
         throw new ApiError(409, 'COD_ALREADY_COLLECTED', 'Đơn đã thu COD cần đối soát hoàn tiền.');
       const [stock] = await manager.query('SELECT * FROM order_inventory_state WHERE order_id=$1 FOR UPDATE', [id]);
       if (!stock) throw new ApiError(409, 'INVENTORY_CONTEXT_MISSING', 'Order thiếu reservation thực; cần đối soát.');
-      const reason = input.reason?.trim() || (storeId ? 'STORE_CANCELLED' : 'CUSTOMER_CANCELLED');
-      const updated = await changeOrderStatus(
-        manager,
-        order,
-        'CANCELLED',
-        reason,
-        correlation,
-        auth.user_id,
-        storeId ? 'STORE' : 'CUSTOMER',
-      );
+      const updated = await changeOrderStatus(manager, order, 'CANCELLED', reason, correlation, actorUserId, actorKind);
       await requestClosedRefund(manager, updated, payment, correlation);
       // Never overwrite an uncertain Consume: first replay it, then Restock if it applied.
       if (!stock.command_kind) {
@@ -411,15 +519,16 @@ export class OrderService {
         else if (stock.state === 'CONSUMED') await queueInventoryCommand(manager, id, 'RESTOCK', correlation);
       }
       await this.vouchers(manager).releaseVoucherReservations(order.purchase_group_id);
-      const current = storeId
-        ? await repo.findStoreOrderById(id, storeId)
-        : await repo.findCustomerOrderById(id, auth.user_id);
-      if (!current) throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Không đọc được Order sau khi hủy.');
-      return this.mapOrderRowToDto(current);
-    });
   }
-  private checkCancellation(order: OrderRow, version: number): void {
+  private checkCancellation(order: OrderRow, version: number, actor: 'CUSTOMER' | 'STORE'): void {
     if (order.version !== version) throw new ApiError(409, 'VERSION_CONFLICT', 'Order đã thay đổi.');
+    // BR-44: once the Store has confirmed, it may already be packing; only the Store cancels then.
+    if (actor === 'CUSTOMER' && order.status === 'CONFIRMED')
+      throw new ApiError(
+        409,
+        'CANCEL_NEEDS_STORE',
+        'Shop đã xác nhận đơn. Hãy nhắn tin cho Shop để yêu cầu hủy.',
+      );
     if (!['AWAITING_PAYMENT', 'PENDING', 'CONFIRMED'].includes(order.status))
       throw new ApiError(409, 'ORDER_CANNOT_BE_CANCELLED', 'Không thể hủy ở trạng thái này.');
   }

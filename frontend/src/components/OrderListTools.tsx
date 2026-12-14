@@ -120,6 +120,7 @@ export function OrderStatusTabs({
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
         ["CANCELLED", "Đã hủy"],
+        ["EXPIRED", "Hết hạn thanh toán"],
       ]
     : [
         ["", "Tất cả"],
@@ -131,10 +132,9 @@ export function OrderStatusTabs({
         ["COMPLETED", "Đã giao"],
         ["CANCELLED", "Đã hủy"],
       ];
-  if (filters.storeScope && ["PREPARING", "EXPIRED", "RECOVERING"].includes(filters.query.status ?? "")) {
+  if (filters.storeScope && ["PREPARING", "RECOVERING"].includes(filters.query.status ?? "")) {
     const techLabels: Record<string, string> = {
       PREPARING: "Đang tạo đơn",
-      EXPIRED: "Hết hạn",
       RECOVERING: "Đang khôi phục",
     };
     tabs.push([filters.query.status!, techLabels[filters.query.status!]]);

@@ -27,7 +27,7 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-21 | Một địa chỉ được snapshot trên từng Order; M2 tạo toàn bộ Order/Payment của nhóm trong một transaction. Sandbox bắt đầu AWAITING_PAYMENT; COD bắt đầu PREPARING rồi PENDING sau consume tồn. | TC-COD-01 |
 | BR-22 | Payment sandbox thành công nhưng consume tồn lỗi: chỉ Order đó RECOVERING; retry cùng operation ID, không thu thêm tiền. | TC-CHK-05 |
 | BR-23 | Order AWAITING_PAYMENT hết hạn chỉ EXPIRED/release tồn sau khi đối soát Attempt chưa Success. Success đến muộn sau release tạo Refund cho Order đó, không mở lại Order. | TC-CHK-06 |
-| BR-24 | Customer hủy Order AWAITING_PAYMENT/PENDING/CONFIRMED; Seller/Owner cũng được hủy và phải ghi lý do. PROCESSING trở đi từ chối. | TC-ORD-01 |
+| BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING; từ CONFIRMED chỉ Seller/Owner hủy (Customer nhắn Shop) và phải ghi lý do. PROCESSING trở đi từ chối. | TC-ORD-01 |
 | BR-25 | Order sandbox đã trả tiền bị hủy tạo Refund đúng payable snapshot gồm phí; Order chưa trả hoặc COD hủy không tạo Refund. | TC-ORD-02 |
 | BR-26 | Order, Payment và Refund có trạng thái riêng; Order hủy không đồng nghĩa tiền đã hoàn. | TC-ORD-02 |
 | BR-27 | Mỗi Order tối đa một voucher Store; mỗi purchase_group_id tối đa một voucher sàn. Owner quản lý voucher Store, Admin quản lý voucher sàn. Voucher `ACTIVE` chỉ áp dụng trong khoảng hiệu lực và khi còn lượt; `STOPPED` là ngừng thủ công, không đổi Redemption đã chốt. | TC-VCH-01 |
@@ -45,6 +45,10 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-39 | Mọi cập nhật Order theo version hiện hành; thao tác trễ/trùng không ghi đè hủy hoặc chuyển trạng thái. | TC-ORD-03 |
 | BR-40 | Một Payment sandbox/Order có nhiều Attempt nhưng tối đa một Success; Payment.payable_vnd = Order.payable_vnd; không có PaymentAllocation. | TC-PAY-02 |
 | BR-41 | M1 reserve đủ SKU mọi Store trước khi M2 tạo nguyên tập Order. Transaction M2 lỗi: release toàn bộ reservation/lượt voucher. COD consume sau tạo; lỗi command giữ Order PREPARING và worker retry, chưa cho Seller xử lý. | TC-COD-02 |
+| BR-42 | Order PENDING mà Store không xác nhận trong ORDER_CONFIRM_DEADLINE_HOURS (mặc định 48 giờ) bị hệ thống hủy với lý do CONFIRM_TIMEOUT; tiền đã trả được hoàn, tồn và lượt voucher giữ được trả lại như khi hủy tay. | TC-ORD-01 |
+| BR-43 | Với Order Store tự giao (không qua hãng vận chuyển), Customer bấm "Đã nhận hàng" để chuyển SHIPPED → COMPLETED khi tiền đã thu đủ; quá ORDER_AUTO_COMPLETE_DAYS (mặc định 7 ngày) kể từ khi giao đi, hệ thống tự hoàn tất. Thời hạn đổi trả tính từ lúc hoàn tất. | TC-ORD-04 |
+| BR-44 | Customer không tự hủy Order đã CONFIRMED vì Shop có thể đã chuẩn bị hàng; API trả CANCEL_NEEDS_STORE và giao diện hướng Customer nhắn tin cho Shop. | TC-ORD-01 |
+| BR-45 | Danh sách "Tất cả" đơn của Store không gồm Order EXPIRED (hết hạn thanh toán, Store không cần xử lý); các Order này vẫn xem được qua bộ lọc riêng. | TC-ORD-01 |
 
 ## Bảng trạng thái
 

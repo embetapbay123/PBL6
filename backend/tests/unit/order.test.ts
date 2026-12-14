@@ -1015,6 +1015,57 @@ describe('OrderService.verifyReviewEligibility (REVIEW-ELIG-01 & BR-37)', () => 
       });
     });
 
+    const lockedOrder = (fields: Record<string, unknown>) => {
+      mockQuery.mockResolvedValueOnce([{ id: testOrderId }]); // lock
+      mockQuery.mockResolvedValueOnce([{ id: testOrderId, customer_user_id: customerAuth.user_id, version: 1, items: [], ...fields }]);
+      mockQuery.mockResolvedValueOnce([]); // order_item
+      mockQuery.mockResolvedValueOnce([]); // status history
+    };
+
+    test('BR-44: Customer cannot cancel once the Store has confirmed; the Store still can', async () => {
+      lockedOrder({ status: 'CONFIRMED' });
+      await expect(
+        orderService.cancelOwnOrder(testOrderId, { expected_version: 1 }, customerAuth, correlation)
+      ).rejects.toMatchObject({ status: 409, response: { code: 'CANCEL_NEEDS_STORE' } });
+    });
+
+    test('BR-43: confirmOwnOrderReceived validates identity and input before reading', async () => {
+      await expect(orderService.confirmOwnOrderReceived(testOrderId, { expected_version: 1 }, null, correlation))
+        .rejects.toMatchObject({ status: 401 });
+      await expect(orderService.confirmOwnOrderReceived('bad', { expected_version: 1 }, customerAuth, correlation))
+        .rejects.toMatchObject({ status: 422, response: { code: 'VALIDATION_FAILED' } });
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    test('BR-43: carrier-delivered orders follow the carrier, not the Customer', async () => {
+      lockedOrder({ status: 'SHIPPED', shipping_mode: 'GHN' });
+      await expect(orderService.confirmOwnOrderReceived(testOrderId, { expected_version: 1 }, customerAuth, correlation))
+        .rejects.toMatchObject({ status: 409, response: { code: 'CARRIER_MANAGED_ORDER' } });
+    });
+
+    test('BR-43: only an order being delivered can be confirmed as received', async () => {
+      lockedOrder({ status: 'CONFIRMED', shipping_mode: 'LEGACY_MANUAL' });
+      await expect(orderService.confirmOwnOrderReceived(testOrderId, { expected_version: 1 }, customerAuth, correlation))
+        .rejects.toMatchObject({ status: 409, response: { code: 'INVALID_STATE_TRANSITION' } });
+    });
+
+    test('BR-42/43: the deadline sweep re-reads each order and leaves one that already moved on', async () => {
+      const storeId = '22222222-2222-4222-8222-222222222222';
+      mockQuery.mockResolvedValueOnce([{ id: testOrderId, store_id: storeId }]); // unconfirmed past deadline
+      mockQuery.mockResolvedValueOnce([{ id: testOrderId }]); // lock
+      mockQuery.mockResolvedValueOnce([{ id: testOrderId, store_id: storeId, status: 'CONFIRMED', version: 2, items: [] }]);
+      mockQuery.mockResolvedValueOnce([]); // order_item
+      mockQuery.mockResolvedValueOnce([]); // status history
+      mockQuery.mockResolvedValueOnce([]); // shipped past auto-complete
+      await orderService.runOrderDeadlines();
+      const sql = mockQuery.mock.calls.map(call => String(call[0]));
+      expect(sql[0]).toContain("o.status='PENDING'");
+      expect(mockQuery.mock.calls[0][1]).toEqual([48, 20]);
+      expect(sql.at(-1)).toContain("o.shipping_mode NOT IN ('GHN','PLATFORM')");
+      expect(mockQuery.mock.calls.at(-1)![1]).toEqual([7, 20]);
+      expect(sql.some(text => /UPDATE "order"|INSERT INTO order_status_history/.test(text))).toBe(false);
+    });
+
     test('cancelStoreOrder throws 403 when user has no store membership or permission', async () => {
       await expect(
         orderService.cancelStoreOrder(testOrderId, { expected_version: 1 }, { user_id: 'some-user' }, correlation)

@@ -185,7 +185,7 @@ function StoreOrderActions({
             },
           });
         else if (kind === "cancel") {
-          if (!cancelReason || !canCancelOrder(order) || stale) return;
+          if (!cancelReason || !canCancelOrder(order, true) || stale) return;
           result = await callOperation("cancelStoreOrder", {
             path: { id: order.id },
             body: { reason: cancelReason, expected_version: order.version },
@@ -296,7 +296,7 @@ function StoreOrderActions({
           }
         </button>
       )}
-      {canCancelOrder(order) && (
+      {canCancelOrder(order, true) && (
         <div className="seller-order-cancel-box" style={{ marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
           <form
             className="seller-order-cancel"

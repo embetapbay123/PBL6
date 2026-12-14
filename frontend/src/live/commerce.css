@@ -5620,3 +5620,29 @@ workspaces retain table density. */
   color: #475569;
   font-size: 14px;
 }
+
+/* Admin dashboard: work waiting on an Administrator, shown above the totals. */
+.admin-todo-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-todo-list a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #fed7aa;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #7c2d12;
+  text-decoration: none;
+}
+.admin-todo-list a:hover,
+.admin-todo-list a:focus-visible { border-color: #ea580c; }
+.admin-todo-list strong { font-size: 1.125rem; }
+.admin-todo { margin-bottom: 16px; }

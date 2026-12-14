@@ -593,14 +593,14 @@ Luồng thay thế/ngoại lệ:
 ### UC-ORDER-CANCEL — Hủy một Order còn cho phép
 
 - **Actor chính:** Customer. **Actor phụ:** không có actor ngoài hệ thống. **Phạm vi:** PBL6 Marketplace. **Nền tảng:** Web/Mobile. **Service:** M2.
-- **Mục tiêu:** Hủy một Order còn cho phép. **Trigger:** Customer mở Order của mình ở AWAITING_PAYMENT/Pending/Confirmed.
-- **Tiền điều kiện:** Customer sở hữu Order ở AWAITING_PAYMENT/PENDING/CONFIRMED. **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
+- **Mục tiêu:** Hủy một Order còn cho phép. **Trigger:** Customer mở Order của mình ở AWAITING_PAYMENT/Pending.
+- **Tiền điều kiện:** Customer sở hữu Order ở AWAITING_PAYMENT/PENDING; Order CONFIRMED cần Shop hủy (BR-44). **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
 - **Hậu điều kiện thành công:** Chỉ Order được chọn bị CANCELLED; release/hoàn kho và Refund nếu đã trả online. **Bảo đảm khi thất bại:** Giữ trạng thái/operation ID để retry hoặc đối soát đúng Order; không tạo đơn, thu tiền hay hoàn tiền lặp.
 - **Dữ liệu vào/ra:** order_id, expected_version → Order và Refund nếu có. **Yêu cầu:** FR-ORDER-04,FR-ORDER-05,FR-PAY-05. **Story:** US-ORDER-05, US-REFUND-01. **Quy tắc:** BR-24/25/26/39. **OpenAPI operationId:** cancelOwnOrder. **Dữ liệu:** Order. **AC:** tiêu chí Given–When–Then ở [User Stories](user-stories.md) và các test nhóm ORDER trong [Test Plan](test-plan.md).
 
 Luồng chính:
 
-1. Customer mở Order của mình ở AWAITING_PAYMENT/Pending/Confirmed.
+1. Customer mở Order của mình ở AWAITING_PAYMENT/Pending.
 2. M2 kiểm tra ownership, status và version.
 3. M2 đổi CANCELLED; nếu chưa trả tiền release tồn, nếu đã consume thì hoàn kho chống lặp.
 4. Sandbox đã trả tiền tạo Refund mock theo payable snapshot của Order; COD xóa nghĩa vụ thu.

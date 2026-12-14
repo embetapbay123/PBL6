@@ -70,3 +70,29 @@ for (const [status,label] of [['CANCELLED','Đã hủy'],['EXPIRED','Hết hạn
 for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390]))test('order guidance and cash controls remain readable at '+width+'px',async({page},info)=>{
  await page.setViewportSize({width,height:900});const s=await model(page,'SHIPPED','PENDING',true);s.order.payment_method='COD';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store',exact:true});await expect(dialog.getByRole('region',{name:'Bước tiếp theo',exact:true})).toContainText('Chỉ hoàn tất sau khi giao thành công');await expect(dialog).toContainText('Bạn thiếu quyền ghi nhận COD');const reload=dialog.getByRole('button',{name:'Làm mới',exact:true});await reload.focus();await expect(reload).toBeFocused();await page.keyboard.press('Enter');await expect(dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true})).toBeDisabled();await reload.scrollIntoViewIfNeeded();expect(await reload.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===e||e.contains(top);})).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('order-guidance-'+width+'.png')});expect(s.posts).toEqual([]);
 });
+test('BR-44: a confirmed order points the customer to the Store instead of offering cancel',async({page})=>{
+ await model(page,'CONFIRMED','PENDING');
+ await page.goto('/customer/orders/'+id(1));
+ await expect(page.getByText('Muốn hủy, hãy nhắn tin cho Shop.',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toHaveCount(0);
+ await page.goto('/customer/orders');
+ await expect(page.getByRole('link',{name:'Hủy đơn',exact:true})).toHaveCount(0);
+});
+test('BR-43: received needs a confirmation, sends the current version and shows the completed order',async({page})=>{
+ const s=await model(page,'SHIPPED','SUCCEEDED');
+ await page.route('**/api/v1/me/orders/'+id(1)+'/received',route=>{const body=route.request().postDataJSON();s.posts.push({path:'received',body});s.order={...s.order,status:'COMPLETED',version:5,completed_at:new Date().toISOString()};return route.fulfill({json:s.order});});
+ await page.goto('/customer/orders');
+ await page.getByRole('link',{name:'Đã nhận hàng',exact:true}).click();
+ const dialog=page.getByRole('dialog',{name:'Xác nhận đã nhận hàng'});
+ await expect(dialog).toContainText('thời hạn đổi trả bắt đầu tính');
+ await dialog.getByRole('button',{name:'Đã nhận hàng',exact:true}).click();
+ await expect(dialog).toHaveCount(0);
+ await expect(page.getByText('ĐÃ GIAO / HOÀN TẤT',{exact:true})).toBeVisible();
+ expect(s.posts).toEqual([{path:'received',body:{expected_version:4}}]);
+});
+test('BR-43: carrier-delivered orders have no received button',async({page})=>{
+ const s=await model(page,'SHIPPED','SUCCEEDED');s.order.shipping_mode='GHN';
+ await page.goto('/customer/orders/'+id(1));
+ await expect(page.getByText('ĐANG GIAO HÀNG',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Đã nhận hàng',exact:true})).toHaveCount(0);
+});

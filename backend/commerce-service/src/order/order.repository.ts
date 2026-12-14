@@ -475,8 +475,10 @@ export class OrderRepository extends OwnedRepository {
     size: number,
     filters:OrderSearch={}
   ): Promise<{ items: Array<OrderRow & { items: OrderItemRow[] }>; total: number }> {
-    const args:unknown[]=[storeId],extra=orderSearch(filters,args);
-    const [countRow] = await this.manager.query(extra?`SELECT count(*)::int AS total FROM "order" o WHERE o.store_id = $1${extra}`:`SELECT count(*)::int AS total FROM "order" WHERE store_id = $1`,args);
+    // BR-45: a Store's "all orders" view leaves out orders whose payment expired; they never
+    // needed the Store's work and are still listed under their own EXPIRED filter.
+    const args:unknown[]=[storeId],extra=orderSearch(filters,args)+(filters.status?'':` AND o.status<>'EXPIRED'`);
+    const [countRow] = await this.manager.query(`SELECT count(*)::int AS total FROM "order" o WHERE o.store_id = $1${extra}`,args);
     const offset = (page - 1) * size;
     const orders: OrderRow[] = await this.manager.query(
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
@@ -667,6 +669,22 @@ export class OrderRepository extends OwnedRepository {
   async lockStoreOrderById(id:string,storeId:string) {
     await this.manager.query('SELECT id FROM "order" WHERE id=$1 AND store_id=$2 FOR UPDATE',[id,storeId]);
     return this.findStoreOrderById(id,storeId);
+  }
+  /** BR-42: PENDING orders the Store has not confirmed within the deadline, oldest first. */
+  async findUnconfirmedPastDeadline(hours:number,limit:number):Promise<Array<{id:string;store_id:string}>> {
+    return this.manager.query(`SELECT o.id,o.store_id FROM "order" o
+      WHERE o.status='PENDING'
+        AND coalesce((SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='PENDING'),o.created_at)
+            < now()-make_interval(hours=>$1)
+      ORDER BY o.created_at,o.id LIMIT $2`,[hours,limit]);
+  }
+  /** BR-43: Store-delivered orders shipped long enough ago and fully paid, oldest first. */
+  async findShippedPastAutoComplete(days:number,limit:number):Promise<Array<{id:string;store_id:string}>> {
+    return this.manager.query(`SELECT o.id,o.store_id FROM "order" o JOIN shipment s ON s.order_id=o.id
+      WHERE o.status='SHIPPED' AND o.shipping_mode NOT IN ('GHN','PLATFORM') AND s.status='SHIPPED'
+        AND s.shipped_at < now()-make_interval(days=>$1)
+        AND EXISTS(SELECT 1 FROM payment p WHERE p.order_id=o.id AND p.status='SUCCEEDED' AND p.collected_vnd>=o.payable_vnd)
+      ORDER BY s.shipped_at,o.id LIMIT $2`,[days,limit]);
   }
   async lockPaymentByOrderId(id:string):Promise<PaymentRow|undefined> {
     const [row]=await this.manager.query('SELECT * FROM payment WHERE order_id=$1 FOR UPDATE',[id]);return row;

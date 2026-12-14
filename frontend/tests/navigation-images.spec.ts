@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 const f=JSON.parse(readFileSync(new URL('../src/api/fixtures.generated.json',import.meta.url),'utf8'));
 const id=(n:number)=>'7d000000-0000-4000-8000-'+String(n).padStart(12,'0');
-async function model(page:Page,{delay=0,status='CONFIRMED'}={}){
+async function model(page:Page,{delay=0,status='PENDING'}={}){
  let held:any[]=[],paused=!!delay;const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  const order={...f.getOwnOrder.response,id:id(1),store_id:id(2),purchase_group_id:id(3),status,version:3,completed_at:new Date().toISOString(),shipping_delivered_at:new Date().toISOString(),payment_method:'COD',payment_status:status==='COMPLETED'?'SUCCEEDED':'PENDING',address_snapshot:{recipient_name:'Người nhận',phone:'0912345678',line1:'Đường dài kiểm thử',ward:'Phường',district:'Quận',city:'Huế'},items:Array.from({length:8},(_,n)=>({id:id(n+10),product_id:id(4),product_snapshot:{title:'Món đã mua có tên dài '+n,variant_values:{size:'M',color:'Đỏ'}},quantity:2,unit_price_vnd:100000,line_total_vnd:200000})),amounts:{goods_vnd:1600000,store_discount_vnd:0,platform_discount_vnd:0,shipping_vnd:20000,payable_vnd:1620000}};
  const product={...f.getProduct.response,id:id(4),store_id:id(2),title:'Áo có ảnh bị lỗi',status:'ACTIVE',moderation_status:'VISIBLE',variants:[{id:id(5),sku:'009264',price_vnd:100000,variant_values:{size:'M'},is_default:true,status:'ACTIVE'}],images:[{id:id(6),product_id:id(4),image_url:'https://image.fixture.test/broken.png',position:0},{id:id(7),product_id:id(4),image_url:'https://image.fixture.test/good.svg',position:1}]};

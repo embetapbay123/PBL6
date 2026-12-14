@@ -4,6 +4,7 @@ import {
   TransitionStoreOrderBodyDto,
   CancelOwnOrderBodyDto,
   CancelStoreOrderBodyDto,
+  ConfirmOwnOrderReceivedBodyDto,
   CollectCodBodyDto,
 } from '../../../shared/src/dtos.generated';
 import { OrderService } from './order.service';
@@ -68,6 +69,13 @@ export class OrderController {
   @Roles('CUSTOMER')
   cancelOwnOrder(@Param('id') id: string, @Body() dto: CancelOwnOrderBodyDto, @Req() req: any) {
     return this.service.cancelOwnOrder(id, dto, req.auth, req.correlationId);
+  }
+
+  @Post('me/orders/:id/received')
+  @HttpCode(200)
+  @Roles('CUSTOMER')
+  confirmOwnOrderReceived(@Param('id') id: string, @Body() dto: ConfirmOwnOrderReceivedBodyDto, @Req() req: any) {
+    return this.service.confirmOwnOrderReceived(id, dto, req.auth, req.correlationId);
   }
 
   @Get('store/orders')

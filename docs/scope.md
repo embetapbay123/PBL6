@@ -1,21 +1,23 @@
 # Phạm vi và thuật ngữ — 2.1 Draft
 
-**Trạng thái:** Draft, cập nhật 29/09/2026. Các quyết định trong bảng dưới là chỉ đạo đã chốt cho bản thiết kế này; các con số vận hành là mặc định thiết kế có thể cấu hình. [Nguồn cũ](legacy/srs.md) chỉ để truy vết.
+**Trạng thái:** Draft, cập nhật 14/12/2026. Các quyết định trong bảng dưới là chỉ đạo đã chốt cho bản thiết kế này; các con số vận hành là mặc định thiết kế có thể cấu hình. [Nguồn cũ](legacy/srs.md) chỉ để truy vết.
 
 | Chủ đề | Quyết định MVP |
 | --- | --- |
 | Marketplace | Nhiều Store hoạt động; một Customer mua từ nhiều Store trong một checkout; một Order cho mỗi Store. |
 | Xác nhận giỏ và thanh toán | Một địa chỉ cho lần xác nhận; chọn SANDBOX/COD theo Store, tạo một Order/Store trước thanh toán; mỗi Order có Payment và hạn trả riêng. |
 | Voucher | Một voucher toàn sàn mỗi checkout và tối đa một voucher mỗi Store; cộng dồn, áp Store trước rồi toàn sàn. |
-| Sau mua | Theo dõi và hủy riêng từng Order ở Pending/Confirmed; trả trước có Refund mock; COD bỏ nghĩa vụ thu. |
+| Sau mua | Theo dõi từng Order. Customer tự hủy ở AWAITING_PAYMENT/Pending; từ Confirmed chỉ Shop hủy. Shop không xác nhận trong 48 giờ thì hệ thống hủy và hoàn tiền. Customer bấm "Đã nhận hàng" với đơn Shop tự giao; sau 7 ngày hệ thống tự hoàn tất. Đổi trả/hoàn hàng sau khi giao theo chính sách của Store. |
+| Thanh toán | COD, SePay (chuyển khoản QR, đối soát qua webhook) và ví trong ứng dụng (nạp, thanh toán, nhận tiền hoàn). Trả trước bị hủy tạo Refund về nguồn đã trả. |
+| Giao hàng | Store tự giao hoặc giao qua GHN; đơn GHN cập nhật trạng thái theo hãng. |
 | Tài khoản | Một User có thể vừa là Customer vừa là Seller/Owner. Chỉ một Store membership đang hoạt động của User trong MVP. |
 | Store | Customer nộp đơn mở Store, Administrator duyệt/từ chối. Mỗi Store có đúng một Owner đang hoạt động. |
 | Sản phẩm | Catalog đa loại, thuộc tính động, Variant/SKU, tồn kho theo Variant, ảnh, đánh giá sau mua. |
-| AI | RAG grounded từ Product còn hiển thị; recommendation baseline Content/Behavioral và model CF/MF huấn luyện offline. |
+| AI | RAG grounded từ Product còn hiển thị; recommendation baseline Content/Behavioral và model CF/MF huấn luyện offline; thử đồ ảo (virtual try-on) từ ảnh Customer. |
 | Nền tảng | Client Web và Flutter/Android cho Customer; Management Portal cho Owner/Seller/Admin theo quyền. |
 | Kiến trúc | M1 Catalog & Inventory; M2 Order & Payment; M3 Identity & Store; M4 AI. Bốn service độc lập, sở hữu DB riêng. |
 
-**Ngoài phạm vi:** commission, payout, settlement, wallet, tranh chấp/đổi trả sau Processing, hãng vận chuyển và cổng thanh toán production, COD do Shipper thật thu, huấn luyện LLM, Mobile quản trị, voucher dùng nhiều mã cùng phạm vi, ảnh/video review. Promotion trong tài liệu nguồn được hiện thực bằng Voucher của MVP; không có chương trình khuyến mãi khác.
+**Ngoài phạm vi:** commission, payout và settlement cho Store (sàn chưa thu phí, chưa chuyển doanh thu cho Store); tranh chấp do Admin phân xử; cổng thanh toán thẻ; COD do Shipper thật thu, huấn luyện LLM, Mobile quản trị, voucher dùng nhiều mã cùng phạm vi, ảnh/video review. Promotion trong tài liệu nguồn được hiện thực bằng Voucher của MVP; không có chương trình khuyến mãi khác.
 
 ## Thuật ngữ
 

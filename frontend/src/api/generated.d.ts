@@ -4066,6 +4066,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/orders/{id}/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer xác nhận đã nhận hàng
+         * @description Customer xác nhận đã nhận một Order SHIPPED do Store tự giao; Order chuyển COMPLETED và thời hạn đổi trả bắt đầu tính. Đơn do hãng vận chuyển giao trả CARRIER_MANAGED_ORDER; đơn chưa thu đủ tiền trả PAYMENT_NOT_COLLECTED. Order SHIPPED quá ORDER_AUTO_COMPLETE_DAYS được hệ thống tự hoàn tất (BR-43). Phạm vi dữ liệu: OWN_USER; quyền: CUSTOMER.
+         */
+        post: operations["confirmOwnOrderReceived"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6338,6 +6358,9 @@ export interface components {
             amount_paid_vnd: number;
             new_wallet_balance_vnd: number;
             message: string;
+        };
+        ConfirmOrderReceived: {
+            expected_version: number;
         };
     };
     responses: never;
@@ -28047,6 +28070,109 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    confirmOwnOrderReceived: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expected_version": 5
+                 *     }
+                 */
+                "application/json": components["schemas"]["ConfirmOrderReceived"];
+            };
+        };
+        responses: {
+            /** @description Thành công: Order đã hoàn tất */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

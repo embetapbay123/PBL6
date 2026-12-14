@@ -34,6 +34,39 @@ export function AdminOrders() {
   </section>;
 }
 
+/** Work waiting on an Administrator, counted from the existing list endpoints (one row each). */
+const adminTodos = [
+  { key: 'applications', label: 'Đơn mở gian hàng chờ duyệt', to: '/admin/store-applications',
+    count: (signal: AbortSignal) => callOperation('listStoreApplications', { query: { page: 1, size: 1, status: 'PENDING' } }, { signal }) },
+  { key: 'refund-failed', label: 'Hoàn tiền thất bại', to: '/admin?tab=orders&refund_status=FAILED',
+    count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, refund_status: 'FAILED' } }, { signal }) },
+  { key: 'refund-unknown', label: 'Hoàn tiền chưa rõ kết quả', to: '/admin?tab=orders&refund_status=UNKNOWN',
+    count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, refund_status: 'UNKNOWN' } }, { signal }) },
+  { key: 'payment-unknown', label: 'Thanh toán chưa rõ kết quả', to: '/admin?tab=orders&payment_status=UNKNOWN',
+    count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, payment_status: 'UNKNOWN' } }, { signal }) },
+  { key: 'recovering', label: 'Đơn đang đối soát', to: '/admin?tab=orders&status=RECOVERING',
+    count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, status: 'RECOVERING' } }, { signal }) },
+] as const;
+
+function AdminTodoList() {
+  const query = useQuery({
+    queryKey: ['admin-todos'],
+    staleTime: 30_000,
+    queryFn: ({ signal }) => Promise.all(adminTodos.map(async todo => {
+      try { return { ...todo, total: (await todo.count(signal)).total }; }
+      catch { return { ...todo, total: undefined }; }
+    })),
+  });
+  const open = query.data?.filter(todo => todo.total !== 0) ?? [];
+  return <section className="boot-card admin-todo" aria-labelledby="admin-todo-title">
+    <h3 id="admin-todo-title">Việc cần xử lý</h3>
+    {query.isPending ? <Loading /> : open.length === 0 ? <p role="status">Không có việc tồn đọng.</p> :
+      <ul className="admin-todo-list">{open.map(todo => <li key={todo.key}>
+        <Link to={todo.to}><span>{todo.label}</span><strong>{todo.total === undefined ? 'Không tải được' : todo.total.toLocaleString('vi-VN')}</strong></Link>
+      </li>)}</ul>}
+  </section>;
+}
+
 export function AdminDashboardSummary() {
   const [data, setData] = useState<Record<string, number | null>>(); const [error, setError] = useState<unknown>(); const [loading, setLoading] = useState(true);
   const load = useCallback(async () => { setLoading(true); setError(undefined); try { setData(await callOperation('getPlatformDashboard', {}) as Record<string, number | null>); } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
@@ -46,10 +79,10 @@ export function AdminDashboardSummary() {
     store_count: "Gian hàng",
     user_count: "Người dùng",
   };
-  return <section className="boot-card"><h3>Tổng quan nền tảng</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
+  return <><AdminTodoList /><section className="boot-card"><h3>Tổng quan nền tảng</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
     <dl className="admin-metric-grid">{Object.entries(data).map(([key, value]) => <div key={key}><dt>{metricLabels[key] ?? key}</dt><dd>{value == null ? 'Chưa có dữ liệu' : key.endsWith('_vnd') ? money(value) : value.toLocaleString('vi-VN')}</dd></div>)}</dl>
     <div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={() => void load()}>Tải lại</UiButton><Link className="ui-button ui-button-primary" to="/admin?tab=orders">Quản lý đơn hàng</Link><Link className="ui-button ui-button-secondary" to="/admin/store-applications">Duyệt gian hàng</Link></div>
-  </>}</section>;
+  </>}</section></>;
 }
 
 type MetricsResponse = {

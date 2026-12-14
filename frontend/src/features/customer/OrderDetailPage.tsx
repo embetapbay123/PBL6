@@ -22,7 +22,7 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { OrderReturnsPanel } from "../returns/OrderReturnsPanel";
-import { canCancelOrder, canStartOrderPayment } from "../../components/order-actions";
+import { canCancelOrder, canConfirmReceived, canStartOrderPayment } from "../../components/order-actions";
 import {
   OrderStoreLabel,
   paymentMethodLabel,
@@ -61,6 +61,7 @@ function Detail({ id }: { id?: string }) {
   // States for Cancel Modal & Repurchase & In-page Review
   const [repurchasing, setRepurchasing] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [showReceivedModal, setShowReceivedModal] = useState(false);
   const [cancelReasonPreset, setCancelReasonPreset] = useState("");
   const cancelReason = cancelReasonPreset === "Khác" ? reason.trim() : cancelReasonPreset;
   const [reviewingItem, setReviewingItem] = useState<NonNullable<OperationOutputs["getOwnOrder"]["items"]>[number] | null>(null);
@@ -120,12 +121,12 @@ function Detail({ id }: { id?: string }) {
       active = false;
     };
   }, [id, reload]);
-  // The order list's "Hủy đơn" link (#cancel) opens the cancel form once the order has
-  // loaded. Like RouteFocus for other anchors, a click or key press while the order is
-  // still loading means the customer moved on, so the form then stays closed.
+  // The order list's "Hủy đơn" (#cancel) and "Đã nhận hàng" (#received) links open their
+  // dialog once the order has loaded. Like RouteFocus for other anchors, a click or key press
+  // while the order is still loading means the customer moved on, so the dialog stays closed.
   const cancelVisit = useRef<{ key: string; interrupted: boolean; handled: boolean } | null>(null);
   useEffect(() => {
-    if (location.hash !== "#cancel") {
+    if (location.hash !== "#cancel" && location.hash !== "#received") {
       cancelVisit.current = null;
       return;
     }
@@ -145,10 +146,17 @@ function Detail({ id }: { id?: string }) {
     const visit = cancelVisit.current;
     if (!visit || visit.handled || loading || !data) return;
     visit.handled = true;
-    if (visit.interrupted || !canCancelOrder(data)) return;
+    if (visit.interrupted) return;
+    if (location.hash === "#received") {
+      if (!canConfirmReceived(data)) return;
+      setError(undefined);
+      setShowReceivedModal(true);
+      return;
+    }
+    if (!canCancelOrder(data)) return;
     setError(undefined);
     setShowCancelModal(true);
-  }, [location.key, loading, data]);
+  }, [location.key, location.hash, loading, data]);
 
   const handleRepurchase = async () => {
     if (!data?.items?.length) return;
@@ -214,6 +222,34 @@ function Detail({ id }: { id?: string }) {
     }
   }
 
+  async function confirmReceived() {
+    if (!id || !data || flight.current || stale) return;
+    flight.current = true;
+    setBusy(true);
+    setError(undefined);
+    setNotice("");
+    try {
+      const value = await callOperation("confirmOwnOrderReceived", {
+        path: { id },
+        body: { expected_version: data.version },
+      });
+      if (alive.current) {
+        setData(value);
+        setShowReceivedModal(false);
+        setNotice("Đã xác nhận nhận hàng. Bạn có thể đánh giá sản phẩm.");
+      }
+    } catch (e) {
+      if (alive.current) {
+        setShowReceivedModal(false);
+        setError(e);
+        if (isUncertainMutation(e) || (e instanceof ApiError && e.status === 409)) setStale(true);
+      }
+    } finally {
+      flight.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+
   async function cancel(event: FormEvent) {
     event.preventDefault();
     await performCancel(cancelReason);
@@ -246,6 +282,7 @@ function Detail({ id }: { id?: string }) {
   const money = (v: number) => v.toLocaleString("vi-VN") + " ₫";
   const canCancel = !!data && canCancelOrder(data);
   const cancelModalOpen = showCancelModal && canCancel;
+  const canReceive = !!data && canConfirmReceived(data);
   return (
     <section className="boot-card order-detail-page">
       <h1 className="sr-only">Chi tiết đơn hàng</h1>
@@ -448,6 +485,19 @@ function Detail({ id }: { id?: string }) {
                     Hủy đơn hàng
                   </button>
                 )}
+                {canReceive && (
+                  <button
+                    type="button"
+                    className="ui-button ui-button-primary order-btn-highlight"
+                    disabled={busy || stale}
+                    onClick={() => { setError(undefined); setShowReceivedModal(true); }}
+                  >
+                    Đã nhận hàng
+                  </button>
+                )}
+                {data.status === "CONFIRMED" && (
+                  <p className="order-microcopy-refund">Shop đã xác nhận đơn. Muốn hủy, hãy nhắn tin cho Shop.</p>
+                )}
                 {canStartOrderPayment(data) && (
                   <Link
                     to={"/orders/" + data.id + "/pay"}
@@ -483,6 +533,21 @@ function Detail({ id }: { id?: string }) {
             )}
             {notice && <p role="status" className="text-xs text-emerald-700 bg-emerald-50 p-3 rounded-lg border border-emerald-200 mt-3">{notice}</p>}
             {data && <OrderReturnsPanel order={data} />}
+
+            {showReceivedModal && canReceive && (
+              <Modal label="Xác nhận đã nhận hàng" busy={busy} onClose={() => setShowReceivedModal(false)}>
+                <h2>Bạn đã nhận đủ hàng?</h2>
+                <p>Chỉ xác nhận khi đã nhận đúng và đủ sản phẩm. Sau khi xác nhận, đơn hoàn tất và thời hạn đổi trả bắt đầu tính.</p>
+                <div className="order-footer-actions">
+                  <button type="button" className="ui-button ui-button-secondary" disabled={busy} onClick={() => setShowReceivedModal(false)}>
+                    Chưa nhận
+                  </button>
+                  <button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={confirmReceived}>
+                    {busy ? "Đang xác nhận..." : "Đã nhận hàng"}
+                  </button>
+                </div>
+              </Modal>
+            )}
 
             {/* Cancel Order Modal */}
             {cancelModalOpen && (
