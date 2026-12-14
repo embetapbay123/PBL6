@@ -426,9 +426,10 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       return false;
     }
   });
-  const { wallet, reload: refreshWallet } = useWallet();
+  const { wallet, error: walletError, hasLoaded: walletLoaded, reload: refreshWallet } = useWallet();
   const [payingWalletOrders, setPayingWalletOrders] = useState(false);
   const [walletPaidMap, setWalletPaidMap] = useState<Record<string, boolean>>({});
+  const [walletPayError, setWalletPayError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -709,9 +710,16 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         setQuoteTick((n) => n + 1);
         return;
       }
-      if (isWalletMode && wallet.balance_vnd < quote.payable_total_vnd) {
+      if (isWalletMode && (!walletLoaded || walletError)) {
+        setConfirmError("Chưa kiểm tra được số dư ví. Hãy làm mới trước khi thanh toán.");
+        return;
+      }
+      const walletPayableVnd = (quote.stores ?? [])
+        .filter((s) => paymentMethods[s.store_id] === "SANDBOX")
+        .reduce((sum, s) => sum + s.amounts.payable_vnd, 0);
+      if (isWalletMode && walletPayableVnd > 0 && wallet.balance_vnd < walletPayableVnd) {
         setConfirmError(
-          `Số dư ví (${formatVnd(wallet.balance_vnd)}) không đủ để thanh toán toàn bộ đơn (${formatVnd(quote.payable_total_vnd)}). Vui lòng nạp thêm tiền vào ví hoặc chuyển sang Chuyển khoản / COD.`,
+          `Số dư ví (${walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"}) không đủ để thanh toán phần trả trước (${formatVnd(walletPayableVnd)}). Vui lòng nạp thêm tiền vào ví hoặc chuyển sang Chuyển khoản / COD.`,
         );
         return;
       }
@@ -748,11 +756,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
           if (ord.payment_method === "SANDBOX" && ord.amounts.payable_vnd > 0) {
             try {
               await walletService.payOrder(ord.id);
-              ord.status = "PREPARING";
+              try { Object.assign(ord, await callOperation("getOwnOrder", { path: { id: ord.id } })); }
+              catch { setLoadError("Đã nhận thanh toán. Chưa tải được trạng thái đơn; hãy kiểm tra trong Đơn hàng của tôi."); }
               setWalletPaidMap((prev) => ({ ...prev, [ord.id]: true }));
             } catch (payErr: any) {
-              console.error("Lỗi tự động trừ ví:", payErr);
-              alert(payErr?.message || "Không thể tự động trừ ví cho đơn hàng.");
+              setWalletPayError(payErr?.message || "Không thể tự động trừ ví cho đơn hàng. Bạn có thể bấm thanh toán lại ngay bên dưới.");
             }
           }
         }
@@ -858,6 +866,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
           </div>
         </header>
         {loadError && <p role="alert">{loadError}</p>}
+        {walletPayError && <p role="alert">{walletPayError}</p>}
         <Link to="/customer/orders">Xem đơn hàng của tôi</Link>
         {createdOrders.map((order) => (
           <div key={order.id} className="boot-card">
@@ -876,9 +885,9 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
               </p>
             )}
             <Link to={`/customer/orders/${order.id}`}>Xem chi tiết đơn</Link>
-            {walletPaidMap[order.id] ? (
+            {walletPaidMap[order.id] || order.payment_status === "SUCCEEDED" ? (
               <p className="text-emerald-700 font-semibold text-xs flex items-center gap-1 mt-2">
-                ✓ Đã thanh toán thành công bằng Ví số dư (Đơn đang được chuẩn bị)
+                ✓ Đã nhận thanh toán.
               </p>
             ) : order.payment_method === "SANDBOX" &&
               order.status === "AWAITING_PAYMENT" &&
@@ -893,17 +902,20 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                       try {
                         await walletService.payOrder(order.id);
                         setWalletPaidMap((prev) => ({ ...prev, [order.id]: true }));
-                        order.status = "PREPARING";
+                        try {
+                          const latest = await callOperation("getOwnOrder", { path: { id: order.id } });
+                          setCreatedOrders(rows => rows.map(row => row.id === order.id ? { ...row, ...latest } : row));
+                        } catch { setLoadError("Đã nhận thanh toán. Chưa tải được trạng thái đơn; hãy kiểm tra trong Đơn hàng của tôi."); }
                         refreshWallet();
                       } catch (err: any) {
-                        alert(err.message || "Không thể thanh toán bằng ví.");
+                        setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
                       } finally {
                         setPayingWalletOrders(false);
                       }
                     }}
                   >
                     <Wallet size={14} />
-                    Thanh toán ngay bằng Ví ({formatVnd(wallet.balance_vnd)})
+                    Thanh toán ngay bằng Ví ({walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"})
                   </button>
                   <Link
                     to={`/orders/${order.id}/pay`}
@@ -1238,7 +1250,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             }}
                           >
                             <Wallet size={14} />
-                            Ví số dư ({formatVnd(wallet.balance_vnd)})
+                            Ví số dư ({walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"})
                           </button>
                         </>
                       );
@@ -1250,7 +1262,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                         <div className="flex items-center gap-2">
                           <Wallet className="text-emerald-700" size={16} />
                           <span className="font-semibold text-emerald-900">Số dư ví khả dụng:</span>
-                          <span className="font-bold text-emerald-800 text-sm">{formatVnd(wallet.balance_vnd)}</span>
+                          <span className="font-bold text-emerald-800 text-sm">{walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"}</span>
                         </div>
                         <Link
                           to="/customer/wallet"
@@ -1260,24 +1272,35 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           Quản lý ví & Nạp tiền ↗
                         </Link>
                       </div>
-                      {shownQuote && wallet.balance_vnd >= shownQuote.payable_total_vnd ? (
-                        <p className="text-emerald-700 m-0">
-                          ✓ Số dư ví đủ thanh toán ({formatVnd(shownQuote.payable_total_vnd)}). Khi bấm <strong>Đặt hàng</strong>, hệ thống sẽ tự động trừ ví và kích hoạt chuẩn bị hàng ngay lập tức.
-                        </p>
-                      ) : (
-                        <div className="text-amber-800 flex items-center justify-between pt-1">
-                          <span>
-                            ⚠️ Số dư hiện tại không đủ (cần {formatVnd(shownQuote?.payable_total_vnd ?? 0)}, còn thiếu {formatVnd(Math.max(0, (shownQuote?.payable_total_vnd ?? 0) - wallet.balance_vnd))}).
-                          </span>
-                          <Link
-                            to="/customer/wallet"
-                            target="_blank"
-                            className="ui-button ui-button-secondary text-xs py-1 px-2 bg-white"
-                          >
-                            Nạp tiền ngay
-                          </Link>
-                        </div>
-                      )}
+                      {(!walletLoaded || walletError) ? (
+                        <div role="alert">{walletError || "Đang tải số dư ví."} <button type="button" onClick={() => void refreshWallet()}>Làm mới</button></div>
+                      ) : !shownQuote ? (
+                        <p className="text-slate-600 m-0">Đang tính báo giá đơn hàng…</p>
+                      ) : (() => {
+                        const sandboxNeed = (shownQuote.stores ?? [])
+                          .filter((st) => paymentMethods[st.store_id] === "SANDBOX")
+                          .reduce((sum, st) => sum + st.amounts.payable_vnd, 0);
+                        return sandboxNeed === 0 ? (
+                          <p className="text-slate-600 m-0">Các gian hàng đang chọn thanh toán khi nhận hàng (COD).</p>
+                        ) : wallet.balance_vnd >= sandboxNeed ? (
+                          <p className="text-emerald-700 m-0">
+                            ✓ Số dư ví đủ thanh toán ({formatVnd(sandboxNeed)}). Khi bấm <strong>Đặt hàng</strong>, ví sẽ bị trừ khi xác nhận thanh toán thành công.
+                          </p>
+                        ) : (
+                          <div className="text-amber-800 flex items-center justify-between pt-1">
+                            <span>
+                              ⚠️ Số dư hiện tại không đủ (cần {formatVnd(sandboxNeed)}, còn thiếu {formatVnd(Math.max(0, sandboxNeed - wallet.balance_vnd))}).
+                            </span>
+                            <Link
+                              to="/customer/wallet"
+                              target="_blank"
+                              className="ui-button ui-button-secondary text-xs py-1 px-2 bg-white"
+                            >
+                              Nạp tiền ngay
+                            </Link>
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>
@@ -1301,12 +1324,16 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             value={paymentMethods[storeId]}
                             disabled={submitting}
                             className="text-xs p-1 border rounded"
-                            onChange={(e) =>
-                              setSelectedMethods((current) => ({
-                                ...current,
-                                [storeId]: e.target.value as "COD" | "SANDBOX",
-                              }))
-                            }
+                            onChange={(e) => {
+                              const nextMethod = e.target.value as "COD" | "SANDBOX";
+                              setSelectedMethods((current) => {
+                                const updated = { ...current, [storeId]: nextMethod };
+                                if (!storeGroups.some(([sid]) => (updated[sid] ?? paymentMethods[sid]) === "SANDBOX")) {
+                                  setIsWalletMode(false);
+                                }
+                                return updated;
+                              });
+                            }}
                           >
                             <option value="COD">COD</option>
                             <option value="SANDBOX">SePay</option>
@@ -1455,7 +1482,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <strong className="text-emerald-800">{formatVnd(codTotal)}</strong>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>Chuyển khoản (SePay):</span>
+                          <span>{isWalletMode ? "Ví số dư:" : "Chuyển khoản (SePay):"}</span>
                           <strong className="text-indigo-700">{formatVnd(sandboxTotal)}</strong>
                         </div>
                       </div>
@@ -1547,12 +1574,10 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             <StoreLabel id={store.store_id} />
                           </strong>
                           {store.return_policy_snapshot && (
-                            <details className="checkout-policy-details text-[11px]" open>
-                              <summary className="cursor-pointer text-indigo-600 font-medium">Đổi trả</summary>
-                              <div className="mt-1 bg-slate-50 p-1.5 rounded">
-                                <ReturnPolicyNotice policy={store.return_policy_snapshot} />
-                              </div>
-                            </details>
+                            <div className="checkout-policy-details text-[11px] bg-slate-50 p-1.5 rounded">
+                              <strong className="text-indigo-600 block mb-0.5">Đổi trả:</strong>
+                              <ReturnPolicyNotice policy={store.return_policy_snapshot} />
+                            </div>
                           )}
                           <div className="flex justify-between">
                             <span>Hàng hóa:</span>

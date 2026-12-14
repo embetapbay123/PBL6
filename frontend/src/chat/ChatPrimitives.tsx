@@ -16,6 +16,7 @@ export function ChatAvatar({
   ai?: boolean;
 }) {
   const initials = (name ?? "")
+    .replace(/^(?:\[[^\]]+\]\s*)+/g, "")
     .trim()
     .split(/\s+/)
     .slice(0, 2)

@@ -114,7 +114,7 @@ export function OrderHistoryPage() {
         <div className="order-search-input-wrap">
           <Search size={17} className="order-search-icon" />
           <input
-            type="search"
+            type="text"
             maxLength={200}
             placeholder="Bạn có thể tìm kiếm theo tên Shop, ID đơn hàng hoặc Tên Sản phẩm"
             value={searchQuery}
@@ -196,9 +196,14 @@ export function OrderHistoryPage() {
                       </Link>
                   </>}
                   note={<>
+                      {order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 && order.status === "AWAITING_PAYMENT" && (
+                        <p className="order-microcopy-hint">
+                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd)}
+                        </p>
+                      )}
                       {order.status === "SHIPPED" ? (
                         <p className="order-microcopy-hint">
-                          Chỉ xác nhận sau khi đã nhận đủ hàng.
+                          Đơn đang được giao đến bạn.
                         </p>
                       ) : order.status === "CANCELLED" ? (
                         <>
@@ -219,7 +224,7 @@ export function OrderHistoryPage() {
                             to={`/customer/orders/${order.id}`}
                             className="ui-button ui-button-primary order-btn-highlight"
                           >
-                            Đã nhận hàng
+                            Theo dõi đơn
                           </Link>
                           {canRequestOrderReturn(order) && (
                             <Link state={state} to={`/customer/orders/${order.id}#returns`} className="ui-button ui-button-secondary">
@@ -276,7 +281,7 @@ export function OrderHistoryPage() {
                         </>
                       )}
 
-                      {order.status === "AWAITING_PAYMENT" && (
+                      {canStartOrderPayment(order) && (
                         <>
                           <Link
                             state={state}

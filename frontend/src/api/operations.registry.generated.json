@@ -1139,6 +1139,36 @@
     "path": "/me/conversations/{id}",
     "internal": false
   },
+  "getWallet": {
+    "method": "GET",
+    "path": "/me/wallet",
+    "internal": false
+  },
+  "createWalletTopupQr": {
+    "method": "POST",
+    "path": "/me/wallet/topup-qr",
+    "internal": false
+  },
+  "addWalletBankLink": {
+    "method": "POST",
+    "path": "/me/wallet/bank-links",
+    "internal": false
+  },
+  "deleteWalletBankLink": {
+    "method": "DELETE",
+    "path": "/me/wallet/bank-links/{id}",
+    "internal": false
+  },
+  "withdrawWallet": {
+    "method": "POST",
+    "path": "/me/wallet/withdraw",
+    "internal": false
+  },
+  "payOrderWithWallet": {
+    "method": "POST",
+    "path": "/me/wallet/pay-order",
+    "internal": false
+  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",

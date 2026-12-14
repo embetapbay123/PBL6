@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "../../api/auth-context";
 import { request } from "../../api/client";
 
 export interface BankLink {
@@ -48,18 +50,7 @@ async function callWalletApi<T>(path: string, options: RequestInit = {}): Promis
 
 export const walletService = {
   async fetchWallet(): Promise<WalletState> {
-    try {
-      const data = await callWalletApi<WalletState>("/me/wallet");
-      return data;
-    } catch {
-      // Fallback local memory for testing if unauthenticated
-      return {
-        balance_vnd: 0,
-        status: "ACTIVE",
-        bank_links: [],
-        transactions: [],
-      };
-    }
+    return callWalletApi<WalletState>("/me/wallet");
   },
 
   async createTopupQr(amountVnd: number): Promise<TopupQrResponse> {
@@ -122,39 +113,29 @@ export const walletService = {
 };
 
 export function useWallet() {
-  const [wallet, setWallet] = useState<WalletState>({
-    balance_vnd: 0,
-    status: "ACTIVE",
-    bank_links: [],
-    transactions: [],
+  const { session } = useAuth();
+  const query = useQuery({
+    queryKey: ["wallet", session?.context?.user_id],
+    queryFn: walletService.fetchWallet,
+    enabled: !!session?.context?.user_id,
+    retry: false,
   });
-  const [loading, setLoading] = useState(true);
-
-  const reload = async () => {
-    setLoading(true);
-    try {
-      const w = await walletService.fetchWallet();
-      setWallet(w);
-    } finally {
-      setLoading(false);
-    }
+  const reload = async (): Promise<boolean> => {
+    const res = await query.refetch();
+    return !res.isError;
   };
-
   useEffect(() => {
-    void reload();
-    const handleUpdate = () => {
-      void reload();
-    };
+    const handleUpdate = () => { void query.refetch(); };
     window.addEventListener(WALLET_EVENT, handleUpdate);
-    return () => {
-      window.removeEventListener(WALLET_EVENT, handleUpdate);
-    };
-  }, []);
-
+    return () => window.removeEventListener(WALLET_EVENT, handleUpdate);
+  }, [query.refetch]);
+  const wallet = query.data ?? { balance_vnd: 0, status: "UNKNOWN", bank_links: [], transactions: [] };
   return {
     ...wallet,
     wallet,
-    loading,
+    loading: query.isFetching,
+    hasLoaded: !!query.data,
+    error: query.error ? "Không thể tải ví. Hãy làm mới để kiểm tra số dư." : "",
     reload,
     createTopupQr: walletService.createTopupQr,
     addBankLink: walletService.addBankLink,

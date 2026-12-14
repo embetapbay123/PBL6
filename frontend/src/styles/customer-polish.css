@@ -213,6 +213,8 @@
 }
 .order-header-status-section {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
   margin-left: auto;
@@ -235,6 +237,8 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .order-status-tag.status-completed {
   color: #16a34a;

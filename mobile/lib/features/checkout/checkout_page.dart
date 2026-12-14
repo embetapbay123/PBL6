@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../main.dart';
@@ -254,11 +255,20 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         );
       }
     } catch (e) {
+      if (e is DioException) {
+        final code = e.response?.statusCode;
+        if (code != null && code >= 400 && code < 500) {
+          _checkoutKey = null;
+        }
+      }
       if (mounted) {
         final errText = errorMessage(e);
-        if (errText.contains('PRICE_CHANGED') ||
-            errText.contains('QUOTE_EXPIRED') ||
-            errText.contains('409')) {
+        final isQuoteConflict =
+            (e is DioException && e.response?.statusCode == 409) ||
+            errText.contains('PRICE_CHANGED') ||
+            errText.contains('QUOTE_CHANGED') ||
+            errText.contains('QUOTE_EXPIRED');
+        if (isQuoteConflict) {
           setState(() {
             _warningMessage =
                 'Báo giá hoặc giá sản phẩm đã biến động. Đang tự động cập nhật báo giá mới...';
@@ -624,7 +634,8 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               ButtonSegment(value: 'COD', label: Text('COD')),
                               ButtonSegment(
                                 value: 'SANDBOX',
-                                label: Text('SANDBOX'),
+                                label: Text('Online'),
+                                enabled: false,
                               ),
                             ],
                             selected: {selectedPayment},
@@ -851,12 +862,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       if (_quote!['stores'] is List)
                         ...(_quote!['stores'] as List).map((sq) {
                           final stId = sq['store_id']?.toString() ?? 'Store';
-                          final subtotal = sq['items_subtotal_vnd'] ?? 0;
-                          final ship = sq['shipping_fee_vnd'] ?? 0;
+                          final amounts = (sq['amounts'] is Map)
+                              ? Map<String, dynamic>.from(sq['amounts'] as Map)
+                              : <String, dynamic>{};
+                          final subtotal = (amounts['goods_vnd'] as num?)?.toInt() ?? 0;
+                          final ship = (amounts['shipping_vnd'] as num?)?.toInt() ?? 0;
                           final storeVch =
-                              sq['store_voucher_discount_vnd'] ?? 0;
+                              (amounts['store_discount_vnd'] as num?)?.toInt() ?? 0;
                           final platVch =
-                              sq['platform_voucher_discount_vnd'] ?? 0;
+                              (amounts['platform_discount_vnd'] as num?)?.toInt() ?? 0;
 
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8.0),

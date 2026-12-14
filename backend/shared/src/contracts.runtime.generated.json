@@ -42084,6 +42084,552 @@
         "204": {}
       }
     },
+    "getWallet": {
+      "method": "GET",
+      "route": "/me/wallet",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "user_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "balance_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "type": "string"
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "bank_links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "bank_code": {
+                    "type": "string"
+                  },
+                  "account_number": {
+                    "type": "string"
+                  },
+                  "account_holder": {
+                    "type": "string"
+                  },
+                  "is_default": {
+                    "type": "boolean"
+                  },
+                  "linked_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "bank_code",
+                  "account_number",
+                  "account_holder",
+                  "is_default",
+                  "linked_at"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "transactions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "TOPUP",
+                      "PAYMENT",
+                      "REFUND",
+                      "WITHDRAW"
+                    ]
+                  },
+                  "amount_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "balance_after_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "reference_code": {
+                    "type": "string"
+                  },
+                  "order_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "COMPLETED",
+                      "PENDING",
+                      "FAILED"
+                    ]
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type",
+                  "amount_vnd",
+                  "balance_after_vnd",
+                  "reference_code",
+                  "order_id",
+                  "description",
+                  "status",
+                  "created_at"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "user_id",
+            "balance_vnd",
+            "status",
+            "created_at",
+            "updated_at",
+            "bank_links",
+            "transactions"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "createWalletTopupQr": {
+      "method": "POST",
+      "route": "/me/wallet/topup-qr",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 10000,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "amount_vnd"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "reference_code": {
+              "type": "string"
+            },
+            "amount_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "qr_url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "bank_account": {
+              "type": "string"
+            },
+            "bank_name": {
+              "type": "string"
+            },
+            "expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "instructions": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reference_code",
+            "amount_vnd",
+            "qr_url",
+            "bank_account",
+            "bank_name",
+            "expires_at",
+            "instructions"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "addWalletBankLink": {
+      "method": "POST",
+      "route": "/me/wallet/bank-links",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "account_number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "account_holder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "is_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bank_code",
+          "account_number",
+          "account_holder"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "201": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "bank_code": {
+              "type": "string"
+            },
+            "account_number": {
+              "type": "string"
+            },
+            "account_holder": {
+              "type": "string"
+            },
+            "is_default": {
+              "type": "boolean"
+            },
+            "linked_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "id",
+            "bank_code",
+            "account_number",
+            "account_holder",
+            "is_default",
+            "linked_at"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "deleteWalletBankLink": {
+      "method": "DELETE",
+      "route": "/me/wallet/bank-links/{id}",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "success": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "success"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "withdrawWallet": {
+      "method": "POST",
+      "route": "/me/wallet/withdraw",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 10000
+          },
+          "bank_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank_code": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "account_holder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_vnd"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "success": {
+              "type": "boolean"
+            },
+            "reference_code": {
+              "type": "string"
+            },
+            "amount_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_balance_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "success",
+            "reference_code",
+            "amount_vnd",
+            "new_balance_vnd",
+            "description"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "payOrderWithWallet": {
+      "method": "POST",
+      "route": "/me/wallet/pay-order",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "success": {
+              "type": "boolean"
+            },
+            "order_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "amount_paid_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "new_wallet_balance_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "success",
+            "order_id",
+            "amount_paid_vnd",
+            "new_wallet_balance_vnd",
+            "message"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
     "ResolveContext": {
       "method": "POST",
       "route": "/internal/context",

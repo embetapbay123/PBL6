@@ -413,7 +413,7 @@ export function MarketplaceHeader() {
               Tin nhắn
             </NavLink>
           )}
-          <NavLink to="/profile" aria-label="Hồ sơ của tôi">
+          <NavLink to="/customer/profile" aria-label="Hồ sơ của tôi">
             <User />
             Cá nhân
           </NavLink>

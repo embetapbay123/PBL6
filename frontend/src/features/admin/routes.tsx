@@ -85,24 +85,25 @@ function RolesManagement() {
       </select></label>
       {selectedRole && <>
         <p>Phiên bản {selectedRole.version}. Quyền áp dụng trên mọi dịch vụ từ request tiếp theo.</p>
-        {selectedRole.name === 'ADMIN' && !selectedPermissionIds.some(id => permissions.find(p => p.id === id)?.code === 'platform.admin') ? (
-          <div role="alert" style={{ background: '#fef2f2', border: '1px solid #f87171', color: '#991b1b', padding: '10px 14px', borderRadius: '8px', margin: '12px 0', fontSize: '13px' }}>
-            ⚠️ <strong>Cảnh báo mất quyền quản trị:</strong> Bạn đang bỏ quyền <code>platform.admin</code> của vai trò ADMIN. Thành viên thuộc vai trò này sẽ không còn quyền truy cập các chức năng quản trị!
-          </div>
-        ) : selectedRole.name === 'ADMIN' && (
-          <p role="note" style={{ color: '#475569', fontSize: '13px', margin: '8px 0' }}>Quyền <code>platform.admin</code> cho phép truy cập toàn bộ các khu vực quản trị.</p>
+        {selectedRole.name === 'ADMIN' && (
+          <p role="note" style={{ color: '#475569', fontSize: '13px', margin: '8px 0' }}>Quyền <code>platform.admin</code> được khóa bắt buộc cho vai trò ADMIN để đảm bảo không mất quyền quản trị hệ thống.</p>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: '.6rem', margin: '1rem 0' }}>
-          {permissions.map(permission => <label key={permission.id} style={{ display: 'flex', gap: '.6rem', alignItems: 'flex-start', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
-            <input type="checkbox" style={{ marginTop: '3px' }} checked={selectedPermissionIds.includes(permission.id)}
-              onChange={event => setSelectedPermissionIds(current => event.target.checked
-                ? [...new Set([...current, permission.id])]
-                : current.filter(id => id !== permission.id))} />
-            <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <strong style={{ fontSize: '13px', color: '#0f172a' }}>{permissionLabels[permission.code] ?? permission.code}</strong>
-              <code style={{ fontSize: '11px', color: '#64748b' }}>{permission.code}</code>
-            </div>
-          </label>)}
+          {permissions.map(permission => {
+            const lockedForCustomer = selectedRole.name === 'CUSTOMER';
+            const lockedPlatformAdmin = permission.code === 'platform.admin' && (selectedRole.name === 'ADMIN' || !selectedPermissionIds.includes(permission.id));
+            const disabled = lockedForCustomer || lockedPlatformAdmin;
+            return <label key={permission.id} style={{ display: 'flex', gap: '.6rem', alignItems: 'flex-start', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', background: disabled ? '#f1f5f9' : '#f8fafc', opacity: disabled ? 0.78 : 1 }}>
+              <input type="checkbox" style={{ marginTop: '3px' }} checked={selectedPermissionIds.includes(permission.id)} disabled={disabled}
+                onChange={event => setSelectedPermissionIds(current => event.target.checked
+                  ? [...new Set([...current, permission.id])]
+                  : current.filter(id => id !== permission.id))} />
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <strong style={{ fontSize: '13px', color: '#0f172a' }}>{permissionLabels[permission.code] ?? permission.code}{lockedPlatformAdmin ? ' (Khóa bảo vệ)' : ''}</strong>
+                <code style={{ fontSize: '11px', color: '#64748b' }}>{permission.code}</code>
+              </div>
+            </label>;
+          })}
         </div>
         <button disabled={busy || selectedRole.name === 'CUSTOMER'} onClick={save}>
           {busy ? 'Đang lưu…' : 'Lưu quyền'}
@@ -134,9 +135,13 @@ function AdminDashboard() {
   const value = params.get('tab') ?? 'dashboard';
   const tab = ['users','stores','roles','catalog','orders','shipping','returns','delivery-returns','vouchers','dashboard','ai','audit','reports'].includes(value) ? value : 'dashboard';
 
+  const showShellHeading = ['dashboard', 'users', 'stores', 'roles', 'catalog', 'orders', 'ai'].includes(tab);
+
   return (
     <section className="admin-workspace">
-      <header className="admin-workspace-heading"><div><p className="market-eyebrow">ĐIỀU HÀNH MARKETPLACE</p><h1>{adminTabHeadingTitles[tab] ?? 'Quản trị hệ thống'}</h1></div><div><Link to="/admin/store-applications">Duyệt gian hàng →</Link><Link to="/">Về cửa hàng</Link></div></header>
+      {showShellHeading && (
+        <header className="admin-workspace-heading"><div><p className="market-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h1>{adminTabHeadingTitles[tab] ?? 'Quản trị hệ thống'}</h1></div><div><Link to="/admin/store-applications">Duyệt gian hàng →</Link><Link to="/">Về cửa hàng</Link></div></header>
+      )}
       {tab === 'users' ? <AccountDirectory key="users" kind="users" /> : tab === 'stores' ? <AccountDirectory key="stores" kind="stores" /> : tab === 'roles' ? <RolesManagement />
         : tab === 'catalog' ? <AdminCatalogManagement /> : tab === 'orders' ? <AdminOrders /> : tab === 'returns' ? <ReturnsPage scope="ADMIN"/> : tab === 'delivery-returns' ? <DeliveryReturnsPage admin/> : tab === 'vouchers' ? <VoucherPanel scope="PLATFORM"/>
           : tab === 'shipping' ? <ShippingAdmin/> : tab === 'reports' ? <FinancialReport scope="ADMIN"/> : tab === 'dashboard' ? <AdminDashboardSummary /> : tab === 'audit' ? <AuditLogPage/> : <AdminAiMetrics />}

@@ -88,9 +88,10 @@ export class ReportService {
     correlation: string
   ): Promise<OperationOutputs['getPlatformDashboard']> {
     this.verifyAdmin(auth);
-    const repo = new ReportRepository(this.source.manager);
-    const data = await repo.getPlatformDashboardData();
-    const counts=await this.identity.counts(accessToken(auth),correlation);
+    const [data, counts] = await Promise.all([
+      this.source.transaction('REPEATABLE READ', manager => new ReportRepository(manager).getPlatformDashboardData()),
+      this.identity.counts(accessToken(auth), correlation),
+    ]);
 
     return {
       order_value_vnd: moneyNumber(data.order_value_vnd),

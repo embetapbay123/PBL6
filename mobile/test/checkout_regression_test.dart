@@ -161,27 +161,33 @@ void main() {
     },
   );
   testWidgets(
-    'late old quote cannot replace the quote for the new payment selection',
+    'unfinished online payment is disabled and quote amounts use the API structure',
     (tester) async {
       final client = ControlledCheckout();
       await open(tester, client);
-      expect(client.requests.length, 1);
       await tester.scrollUntilVisible(
-        find.text('SANDBOX'),
+        find.text('Online'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('SANDBOX'));
+      await tester.tap(find.text('Online'));
       await tester.pump();
-      expect(client.requests.length, 2);
-      client.requests[1].complete(quote(150000));
+      expect(client.requests.length, 1);
+      final result = quote(105000);
+      result['stores'][0]['amounts'] = {
+        'goods_vnd': 100000,
+        'shipping_vnd': 20000,
+        'store_discount_vnd': 10000,
+        'platform_discount_vnd': 5000,
+        'payable_vnd': 105000,
+      };
+      client.requests.single.complete(result);
       await tester.pump();
       await tester.pump();
-      client.requests[0].complete(quote(100000));
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('150000 ₫'), findsWidgets);
-      expect(find.text('100000 ₫'), findsNothing);
+      expect(find.text('100000 ₫'), findsWidgets);
+      expect(find.text('+20000 ₫'), findsOneWidget);
+      expect(find.text('-10000 ₫'), findsOneWidget);
+      expect(find.text('-5000 ₫'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );

@@ -371,6 +371,47 @@ export const AddressPage: React.FC = () => {
           )}
         </div>
       </div>
+      {actionError && (
+        <p role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
+          {actionError}
+        </p>
+      )}
+      {uncertain && (
+        <section
+          className="mb-4 p-4 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2"
+          aria-label="Đối chiếu thao tác địa chỉ"
+        >
+          <p className="m-0">
+            {knownSaved
+              ? "Đã lưu địa chỉ trên máy chủ nhưng chưa tải lại được danh sách mới. Hãy bấm Làm mới để xác nhận danh sách hiện tại trước khi thao tác tiếp."
+              : "Chưa rõ thao tác địa chỉ vừa gửi đã được lưu hay chưa. Hãy bấm Làm mới để đối chiếu danh sách từ máy chủ trước khi gửi lại."}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="ui-button ui-button-secondary text-xs"
+              disabled={reading}
+              onClick={() => void reconcile()}
+            >
+              {reading ? "Đang làm mới…" : "Làm mới"}
+            </button>
+            {reconciled && (
+              <button
+                type="button"
+                className="ui-button ui-button-primary text-xs"
+                onClick={() => {
+                  setUncertain(false);
+                  setKnownSaved(false);
+                  setReconciled(false);
+                  setActionError(null);
+                }}
+              >
+                Đã kiểm tra
+              </button>
+            )}
+          </div>
+        </section>
+      )}
       {editorOpen && (
         <>
           {/* Form thêm địa chỉ mới */}

@@ -90,6 +90,7 @@ export function ProductCreatePage() {
   // Status & Async handling
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [imageUploadWarning, setImageUploadWarning] = useState("");
   const [createdId, setCreatedId] = useState("");
   const [uncertain, setUncertain] = useState(false);
 
@@ -100,14 +101,39 @@ export function ProductCreatePage() {
   const axis1 = variantAxes[0];
   const axis2 = variantAxes[1];
 
-  // Auto-align group names with taxonomy axes if present
+const COLOR_SUGGESTIONS = ["Đen", "Trắng", "Xám", "Xanh Navy", "Be", "Đỏ", "Vàng"];
+const SIZE_SUGGESTIONS = ["S", "M", "L", "XL", "XXL", "Free Size"];
+const isSizeAxis = (name: string) => /kích|size/i.test(name);
+
+  // Auto-align group names & default tags with taxonomy axes if present
   useEffect(() => {
-    if (axis1) setGroup1Name(axis1.name);
+    if (axis1) {
+      setGroup1Name(axis1.name);
+      setGroup1Tags(
+        axis1.allowed_values?.length
+          ? axis1.allowed_values.slice(0, 2)
+          : isSizeAxis(axis1.name)
+            ? ["M", "L", "XL"]
+            : ["Đen", "Trắng"]
+      );
+    } else {
+      setGroup1Name("Màu sắc");
+      setGroup1Tags(["Đen", "Trắng"]);
+    }
     if (axis2) {
       setHasGroup2(true);
       setGroup2Name(axis2.name);
+      setGroup2Tags(
+        axis2.allowed_values?.length
+          ? axis2.allowed_values.slice(0, 2)
+          : isSizeAxis(axis2.name)
+            ? ["M", "L", "XL"]
+            : ["Đen", "Trắng"]
+      );
+    } else {
+      setHasGroup2(false);
     }
-  }, [axis1?.name, axis2?.name]);
+  }, [axis1?.code, axis1?.name, axis2?.code, axis2?.name]);
 
   // Sync / Recompute SKU rows whenever variation tags change
   useEffect(() => {
@@ -279,7 +305,7 @@ export function ProductCreatePage() {
       return;
     }
     if (images.length >= 9) {
-      alert("Đã đạt giới hạn tối đa 9 ảnh cho mỗi sản phẩm chuẩn Shopee.");
+      alert("Đã đạt giới hạn tối đa 9 ảnh cho mỗi sản phẩm.");
       return;
     }
     setImages((prev) => [...prev, url]);
@@ -307,6 +333,7 @@ export function ProductCreatePage() {
 
     setSubmitting(true);
     setError(undefined);
+    setImageUploadWarning("");
 
     try {
       const variantsPayload = !hasVariations
@@ -329,6 +356,51 @@ export function ProductCreatePage() {
             is_default: index === 0,
           }));
 
+      const normalizedSkus = variantsPayload.map((v) => v.sku.trim());
+      if (new Set(normalizedSkus).size !== normalizedSkus.length) {
+        throw new Error("Các mã SKU phân loại không được trùng nhau.");
+      }
+
+      if (hasVariations && variantsPayload.length > 1) {
+        if (!axis1 && !axis2) {
+          throw new Error("Loại sản phẩm này chưa cấu hình trục phân loại, vui lòng dùng chế độ 1 phân loại.");
+        }
+        const signatures = variantsPayload.map((v) =>
+          JSON.stringify(
+            Object.entries(v.variant_values ?? {})
+              .filter(([key]) => key !== "_display_name")
+              .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+          )
+        );
+        if (new Set(signatures).size !== signatures.length) {
+          throw new Error("Giá trị phân loại bị trùng giữa các dòng SKU. Hãy chỉnh lại trước khi lưu.");
+        }
+      }
+
+      if (hasVariations && axis1?.allowed_values?.length) {
+        const allowed = new Set(axis1.allowed_values);
+        const badRow = variantsPayload.find(
+          (v) => !allowed.has(String((v.variant_values as Record<string, unknown>)[axis1.code] ?? ""))
+        );
+        if (badRow) {
+          throw new Error(
+            `Phân loại "${axis1.name}" chỉ chấp nhận các giá trị: ${axis1.allowed_values.join(", ")}.`
+          );
+        }
+      }
+
+      if (hasVariations && hasGroup2 && axis2?.allowed_values?.length) {
+        const allowed = new Set(axis2.allowed_values);
+        const badRow = variantsPayload.find(
+          (v) => !allowed.has(String((v.variant_values as Record<string, unknown>)[axis2.code] ?? ""))
+        );
+        if (badRow) {
+          throw new Error(
+            `Phân loại "${axis2.name}" chỉ chấp nhận các giá trị: ${axis2.allowed_values.join(", ")}.`
+          );
+        }
+      }
+
       const prod = await callOperation("createProduct", {
         body: {
           product_type_id: productTypeId,
@@ -348,7 +420,8 @@ export function ProductCreatePage() {
       }
       setCreatedId(prodId);
 
-      // Upload gallery images sequentially
+      // Upload gallery images sequentially and report any failure explicitly
+      let failedImages = 0;
       if (images.length > 0) {
         for (let i = 0; i < images.length; i++) {
           try {
@@ -359,8 +432,8 @@ export function ProductCreatePage() {
                 position: i,
               },
             });
-          } catch (imgErr) {
-            console.warn(`Lỗi tải ảnh vị trí ${i}:`, imgErr);
+          } catch {
+            failedImages++;
           }
         }
       }
@@ -372,10 +445,17 @@ export function ProductCreatePage() {
         queryClient.invalidateQueries({ queryKey: ["seller-overview"] }),
       ]);
 
+      if (failedImages > 0) {
+        setImageUploadWarning(
+          `Đã tạo sản phẩm “${title.trim()}”, nhưng ${failedImages}/${images.length} ảnh tải lên thất bại. Bạn có thể mở trang chỉnh sửa sản phẩm để thêm ảnh lại.`
+        );
+        return;
+      }
+
       // Redirect back to seller product list
       navigate("/seller/products", {
         replace: true,
-        state: { notice: `Đã tạo sản phẩm “${title.trim()}” thành công theo chuẩn Shopee!` },
+        state: { notice: `Đã tạo sản phẩm “${title.trim()}” thành công!` },
       });
     } catch (err) {
       if (
@@ -424,6 +504,20 @@ export function ProductCreatePage() {
         <div className="mb-6 p-4 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-sm flex items-start gap-2">
           <ShieldAlert size={18} className="text-amber-600 shrink-0 mt-0.5" />
           <span>Chưa thể xác nhận kết quả tạo từ máy chủ. Vui lòng kiểm tra lại danh sách trước khi nhấn lưu lại để tránh tạo trùng lặp.</span>
+        </div>
+      )}
+
+      {imageUploadWarning && createdId && (
+        <div role="alert" className="mb-6 p-4 bg-amber-50 border border-amber-300 rounded-xl text-amber-900 text-sm flex flex-wrap items-center justify-between gap-3">
+          <span>{imageUploadWarning}</span>
+          <div className="flex gap-2">
+            <Link className="ui-button ui-button-primary" to={`/seller/products/${createdId}/edit`}>
+              Mở trang sửa sản phẩm
+            </Link>
+            <Link className="ui-button ui-button-secondary" to="/seller/products">
+              Về danh sách sản phẩm
+            </Link>
+          </div>
         </div>
       )}
 
@@ -737,7 +831,7 @@ export function ProductCreatePage() {
                         title="Tự động sinh mã SKU theo tên sản phẩm"
                         onClick={handleAutoGenerateSingleSku}
                       >
-                        <Zap size={13} /> ⚡ Tự sinh mã SKU
+                        <Zap size={13} /> Tự sinh mã SKU
                       </button>
                     </div>
                     <input
@@ -749,7 +843,7 @@ export function ProductCreatePage() {
                       onChange={(e) => setSingleSku(e.target.value)}
                     />
                     <span className="text-[11px] text-slate-500 mt-1 block">
-                      Mã quản lý tồn kho và nhặt hàng trong kho. Bấm nút <strong>⚡ Tự sinh mã SKU</strong> nếu không muốn tự đặt mã.
+                      Mã quản lý tồn kho và nhặt hàng trong kho. Bấm nút <strong>Tự sinh mã SKU</strong> nếu không muốn tự đặt mã.
                     </span>
                   </div>
                 </div>
@@ -800,7 +894,7 @@ export function ProductCreatePage() {
                       <div className="flex gap-2">
                         <input
                           value={group1NewTag}
-                          placeholder="VD: Xanh Navy, Đỏ đô, Trắng..."
+                          placeholder={isSizeAxis(group1Name) ? "VD: S, M, L, XL, XXL..." : "VD: Xanh Navy, Đỏ đô, Trắng..."}
                           className="flex-1 rounded-lg border border-slate-300 p-2 text-sm text-slate-900 bg-white focus:border-orange-500"
                           onChange={(e) => setGroup1NewTag(e.target.value)}
                           onKeyDown={(e) => {
@@ -847,7 +941,7 @@ export function ProductCreatePage() {
                   {/* Gợi ý chọn nhanh nhóm 1 */}
                   <div className="flex items-center gap-1.5 flex-wrap mt-2.5 text-[11px] text-slate-500">
                     <span>Gợi ý thêm nhanh:</span>
-                    {["Đen", "Trắng", "Xám", "Xanh Navy", "Be", "Đỏ", "Vàng"].map((suggest) => (
+                    {(axis1?.allowed_values?.length ? axis1.allowed_values : isSizeAxis(group1Name) ? SIZE_SUGGESTIONS : COLOR_SUGGESTIONS).map((suggest) => (
                       <button
                         key={suggest}
                         type="button"
@@ -916,7 +1010,7 @@ export function ProductCreatePage() {
                         <div className="flex gap-2">
                           <input
                             value={group2NewTag}
-                            placeholder="VD: S, M, L, XL, 64GB, 128GB..."
+                            placeholder={isSizeAxis(group2Name) ? "VD: S, M, L, XL, 64GB, 128GB..." : "VD: Xanh Navy, Đỏ đô, Trắng..."}
                             className="flex-1 rounded-lg border border-slate-300 p-2 text-sm text-slate-900 bg-white focus:border-blue-500"
                             onChange={(e) => setGroup2NewTag(e.target.value)}
                             onKeyDown={(e) => {
@@ -963,7 +1057,7 @@ export function ProductCreatePage() {
                     {/* Gợi ý chọn nhanh nhóm 2 */}
                     <div className="flex items-center gap-1.5 flex-wrap mt-2.5 text-[11px] text-slate-500">
                       <span>Gợi ý thêm nhanh:</span>
-                      {["S", "M", "L", "XL", "XXL", "Free Size"].map((suggest) => (
+                      {(axis2?.allowed_values?.length ? axis2.allowed_values : isSizeAxis(group2Name) ? SIZE_SUGGESTIONS : COLOR_SUGGESTIONS).map((suggest) => (
                         <button
                           key={suggest}
                           type="button"
@@ -991,7 +1085,7 @@ export function ProductCreatePage() {
                 {/* THANH ÁP DỤNG HÀNG LOẠT (BATCH APPLY BAR) */}
                 <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl flex items-center justify-between flex-wrap gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-amber-900">⚡ Thao tác nhanh cho tất cả dòng:</span>
+                    <span className="text-xs font-bold text-amber-900">Thao tác nhanh cho tất cả dòng:</span>
                     <div className="flex items-center gap-1.5">
                       <input
                         type="number"
@@ -1019,7 +1113,7 @@ export function ProductCreatePage() {
                     onClick={handleAutoGenerateAllTableSkus}
                   >
                     <Zap size={14} className="text-amber-600" />
-                    ⚡ Tự động tạo lại toàn bộ mã SKU
+                    Tự động tạo lại toàn bộ mã SKU
                   </button>
                 </div>
 
@@ -1160,18 +1254,17 @@ export function ProductCreatePage() {
             )}
           </section>
 
-          {/* KHỐI 5: QUY CHUẨN VẬN CHUYỂN & GIAO HÀNG (SHOPEE SHIPPING) */}
           <section className="shopee-create-card mb-8 p-6 bg-white border border-slate-200 rounded-xl shadow-sm">
             <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
               <span className="flex items-center justify-center w-6 h-6 rounded-full bg-orange-100 text-orange-600 text-xs font-bold">{selectedType ? 5 : 4}</span>
-              <h2 className="text-base font-semibold text-slate-800 m-0">Vận chuyển & Đóng gói chuẩn sàn</h2>
+              <h2 className="text-base font-semibold text-slate-800 m-0">Lưu ý đóng gói & vận chuyển</h2>
             </div>
             <div className="grid sm:grid-cols-2 gap-4 text-xs text-slate-600">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5">
                 <Truck size={18} className="text-slate-500 shrink-0 mt-0.5" />
                 <div>
-                  <strong className="text-slate-800 block mb-0.5">Thời hạn chuẩn bị hàng (36 giờ):</strong>
-                  Người bán cần xác nhận và đóng gói giao cho đơn vị vận chuyển trong vòng 36 giờ kể từ khi đơn phát sinh để duy trì tỷ lệ giao hàng đúng hạn.
+                  <strong className="text-slate-800 block mb-0.5">Chuẩn bị & bàn giao đơn:</strong>
+                  Xác nhận, đóng gói đúng quy cách và bàn giao cho đơn vị vận chuyển đúng hạn sau khi có đơn hàng mới.
                 </div>
               </div>
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg flex items-start gap-2.5">
@@ -1186,14 +1279,14 @@ export function ProductCreatePage() {
 
           {/* STICKY BOTTOM ACTION BAR */}
           <div 
-            className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur border-t border-slate-200 py-3 px-6 shadow-lg z-40"
+            className="sticky bottom-0 bg-white/95 backdrop-blur border border-slate-200 rounded-xl py-3 px-5 shadow-lg z-10 mt-6"
             style={{ boxShadow: '0 -4px 16px rgba(0,0,0,0.06)' }}
           >
-            <div className="max-w-[1040px] mx-auto flex items-center justify-between flex-wrap gap-3">
+            <div className="max-w-[1040px] mx-auto flex items-center justify-between flex-wrap gap-3 md:pr-56">
               <div className="flex items-center gap-2 text-xs text-slate-500">
                 <span>Trạng thái sau khi lưu:</span>
                 <span className="font-semibold text-slate-800">
-                  {status === "ACTIVE" ? "Đăng bán ngay (ACTIVE)" : "Lưu bản nháp (DRAFT)"}
+                  {status === "ACTIVE" ? "Đăng bán ngay" : "Lưu bản nháp"}
                 </span>
                 <span className="text-slate-300">|</span>
                 <span>Số lượng phân loại: <strong>{!hasVariations ? 1 : skuRows.length} SKU</strong></span>

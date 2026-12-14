@@ -96,7 +96,7 @@ test('FAILED stops polling and offers a new attempt', async ({ page }) => {
 test('provider disabled (503) is an error with retry, not a QR', async ({ page }) => {
   await login(page);
   await open(page, { attempt: apiError(503, 'disabled'), payment: () => ({ json: payment('PENDING') }) });
-  await expect(page.getByTestId('payment-setup-error')).toContainText('chưa được bật');
+  await expect(page.getByTestId('payment-disabled')).toContainText('Chuyển khoản chưa khả dụng');
   await expect(page.getByRole('button', { name: 'Thử lại' })).toBeEnabled();
   await expect(page.getByAltText('Mã QR thanh toán')).toHaveCount(0);
 });

@@ -1,6 +1,7 @@
 import type {RouteObject} from 'react-router-dom';
 import {lazy} from 'react';
-import {ProtectedRoute,OwnerLanding} from '../../bootstrap/components';
+import {Link} from 'react-router-dom';
+import {ProtectedRoute} from '../../bootstrap/components';
 const ProductEdit=lazy(()=>import('../../bootstrap/ProductEdit').then(module=>({default:module.ProductEdit})));
 const ProductCreatePage=lazy(()=>import('./ProductCreatePage').then(module=>({default:module.ProductCreatePage})));
 const StaffPage=lazy(()=>import('./StaffPage').then(module=>({default:module.StaffPage})));
@@ -35,4 +36,4 @@ export const sellerRoutes:RouteObject[]=[
   {path:'/seller/products/:id/edit',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><ProductEdit/></ProtectedRoute>},
   {path:'/seller/audit',element:<ProtectedRoute roles={['STORE_OWNER']}><StoreAuditPage/></ProtectedRoute>},
   {path:'/seller/staff',element:<ProtectedRoute roles={['STORE_OWNER']}><StaffPage/></ProtectedRoute>},
-  {path:'/seller/*',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><OwnerLanding owner="Thịnh" feature="Seller Web"/></ProtectedRoute>}];
+  {path:'/seller/*',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><section className="boot-card"><h1>Không tìm thấy trang</h1><p>Đường dẫn quản lý gian hàng không tồn tại.</p><Link className="ui-button ui-button-secondary" to="/seller">Về tổng quan gian hàng</Link></section></ProtectedRoute>}];

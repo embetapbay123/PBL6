@@ -71,6 +71,12 @@ async def lifespan(app):
 
 app=FastAPI(title='PBL6 M4 skeleton',lifespan=lifespan)
 
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get('x-pbl6-client-ip', '').split(',')[0].strip()
+    if forwarded:
+        return forwarded
+    return request.client.host if request.client else 'unknown'
+
 @app.middleware('http')
 async def correlation(request: Request, call_next):
     value=request.headers.get('x-correlation-id','')
@@ -78,7 +84,7 @@ async def correlation(request: Request, call_next):
     started=time.monotonic()
     if request.url.path.startswith('/api/v1'):
         try:
-            count=await limiter.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",1,f"rate:M4:api:{request.client.host}:{int(time.time()//60)}")
+            count=await limiter.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],60) end; return n",1,f"rate:M4:api:{_client_ip(request)}:{int(time.time()//60)}")
             if count>600:
                 response=JSONResponse(status_code=429,headers={'Retry-After':'60'},content={'code':'RATE_LIMITED','message':'Vui lòng thử lại sau.','correlation_id':request.state.correlation_id,'details':[]})
             else: response=await call_next(request)
@@ -123,7 +129,7 @@ def live(): return {'status':'alive','service':'M4'}
 def ready():
     if engine is None: raise ApiError(503,'DEPENDENCY_UNAVAILABLE','Database chưa sẵn sàng.')
     with engine.connect() as db:
-        expected='009_virtual_try_on.sql'
+        expected='012_chat_message_sequence.sql'
         row=db.execute(text('SELECT version FROM schema_migration WHERE version=:version'),{'version':expected}).first()
         if not row: raise ApiError(503,'SCHEMA_NOT_READY','Chưa chạy migration.')
     return {'status':'ready','service':'M4','mode':os.getenv('AI_MODE','mock')}
@@ -162,7 +168,7 @@ def register(record):
             user=identity['user_id'] if identity else None
             try:
                 if op=='createChatSession':
-                    result=await run_in_threadpool(service.create,user,request.client.host,request.state.contract['body'].get('first_message'))
+                    result=await run_in_threadpool(service.create,user,_client_ip(request),request.state.contract['body'].get('first_message'))
                     return JSONResponse(status_code=201,content=result)
                 if op=='listOwnChatSessions':return await run_in_threadpool(service.list,user,request.state.contract['query'])
                 return await service.answer(request.path_params['id'],user,request.headers.get('x-chat-key'),request.state.contract['body']['content'],request.state.correlation_id)
@@ -194,6 +200,8 @@ def register(record):
                     scope=await InternalClient('M4',os.environ['M4_INTERNAL_KEY'],{'M3':os.environ['IDENTITY_URL']},http_client=http_client).call('ResolveAiMetricsScope',{'token':request.headers['authorization'][7:],**({'store_id':request.state.contract['query']['store_id']} if request.state.contract['query'].get('store_id') else {})},request.state.correlation_id)
                     return await run_in_threadpool(read_metrics,engine,scope)
                 except InternalError as error:raise ApiError(error.status,error.code,error.message)
+            if 'platform.admin' not in (identity.get('role_permissions') or []):
+                raise ApiError(403,'FORBIDDEN','Không có quyền.')
             return {'index_status':'MOCK','model_version':'mock','evaluation_status':'NOT_RUN','metrics':{},'mode':'mock'}
         if op=='sendChatMessage':
             try: input=ChatMessageInput.model_validate(payload)

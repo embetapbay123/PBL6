@@ -686,7 +686,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                               display: "inline-block",
                             }}
                           >
-                            🔍 Xem chi tiết
+                            Xem chi tiết
                           </Link>
                         </td>
                       </tr>
@@ -893,7 +893,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           />}
         </>
       )}
-      {!polling && (
+      {scope !== "ADMIN" && !polling && (
         <p>Đã dừng tự làm mới sau 60 giây. Bấm Làm mới để kiểm tra.</p>
       )}
     </section>

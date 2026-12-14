@@ -319,7 +319,8 @@ export function ProductEdit() {
       <div style={{ marginBottom: "1rem" }}>
         <Link
           to={returnTo}
-          style={{ color: "#2563eb", textDecoration: "underline" }}
+          className="ui-button ui-button-secondary"
+          style={{ textDecoration: "none" }}
         >
           ← Quay lại danh sách sản phẩm
         </Link>
@@ -369,7 +370,7 @@ export function ProductEdit() {
           </FormField>
           <div className="shopee-seo-tip-box mb-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-orange-700">
-              <Sparkles size={14} className="text-orange-500" /> Công thức đặt tên chuẩn SEO Shopee Uni:
+              <Sparkles size={14} className="text-orange-500" /> Công thức đặt tên chuẩn SEO:
             </div>
             <p className="text-xs text-slate-600 m-0 mt-1">
               <code>[Loại sản phẩm]</code> + <code>[Thương hiệu]</code> + <code>[Model/Mã]</code> + <code>[Đặc tính nổi bật]</code>
@@ -523,7 +524,7 @@ export function ProductEdit() {
         </div>
         <div className="shopee-image-guide-banner mb-4">
           <div className="flex items-center gap-1.5 text-xs font-bold text-orange-700">
-            <ImageIcon size={14} className="text-orange-500" /> Tiêu chuẩn hình ảnh Shopee Uni:
+            <ImageIcon size={14} className="text-orange-500" /> Tiêu chuẩn hình ảnh:
           </div>
           <ul className="text-xs text-slate-600 m-0 mt-1 pl-4 list-disc space-y-0.5">
             <li>Ảnh bìa (ô số 1) bắt buộc khung hình tỷ lệ <strong>1:1</strong> (tối thiểu 500x500px, đề xuất 800x800px).</li>

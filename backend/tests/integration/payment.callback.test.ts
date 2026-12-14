@@ -19,7 +19,7 @@ const schema='callback_test_'+randomUUID().replace(/-/g,'');
 const root=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL});
 const source=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL,extra:{options:'-csearch_path='+schema+',public'}});
 const account='0000000000',secret='isolated-callback-test-secret';
-const keys=['PAYMENT_PROVIDER_MODE','SEPAY_TEST_ACCOUNT','SEPAY_WEBHOOK_SECRET','SANDBOX_WEBHOOK_SECRET'] as const;
+const keys=['PAYMENT_PROVIDER_MODE','SEPAY_TEST_ACCOUNT','SEPAY_TEST_BANK','SEPAY_WEBHOOK_SECRET','SANDBOX_WEBHOOK_SECRET'] as const;
 const previous=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
 let service:PaymentCallbackService,app:any,base:string;
 beforeAll(async()=>{
@@ -27,7 +27,7 @@ beforeAll(async()=>{
   const folder=resolve(process.cwd(),'commerce-service/migrations');
   await source.transaction(async m=>{for(const file of readdirSync(folder).filter(x=>x.endsWith('.sql')).sort())await m.query(readFileSync(resolve(folder,file),'utf8'));});
   service=new PaymentCallbackService(source);
-  process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_TEST_ACCOUNT=account;
+  process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_TEST_BANK='MB';process.env.SEPAY_TEST_ACCOUNT=account;
   process.env.SEPAY_WEBHOOK_SECRET=secret;process.env.SANDBOX_WEBHOOK_SECRET=secret;
   @Module({controllers:[SePayController]}) class TestApp {}
   app=await NestFactory.create(TestApp,{rawBody:true,logger:false});
@@ -94,7 +94,7 @@ test('account/amount/reference/body/config errors cannot record money',async()=>
   expect((await post({...input,transferAmount:'100'})).status).toBe(422);
   expect((await post({...input,transferAmount:Number.MAX_SAFE_INTEGER+1})).status).toBe(422);
   expect((await post({...input,unexpected:true})).status).toBe(422);
-  process.env.PAYMENT_PROVIDER_MODE='disabled';await expect(service.sepay(input,'disabled')).rejects.toMatchObject({status:503});process.env.PAYMENT_PROVIDER_MODE='sepay_test';
+  process.env.PAYMENT_PROVIDER_MODE='disabled';await expect(service.sepay(input,'disabled')).rejects.toMatchObject({status:503});process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_TEST_BANK='MB';
   expect((await source.query('SELECT status,collected_vnd FROM payment WHERE id=$1',[f.payment]))[0]).toEqual({status:'PENDING',collected_vnd:'0'});
   expect(await source.query('SELECT * FROM payment_callback_receipt WHERE attempt_id=$1',[f.attempt])).toHaveLength(0);
 });

@@ -131,6 +131,10 @@
 .seller-workspace .order-status-tabs button,
 .seller-workspace .workspace-sections > a,
 .seller-workspace .workspace-sections > button {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.4;
+  margin: 0;
   padding: 6px 12px;
   border: 0;
   border-radius: 6px;
@@ -141,6 +145,13 @@
   text-decoration: none;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+.seller-workspace fieldset > legend {
+  padding: 0 8px;
+  background: #ffffff;
+  font-weight: 600;
+  font-size: 13px;
+  color: #334155;
 }
 .seller-workspace .order-status-tabs button:hover,
 .seller-workspace .workspace-sections > a:hover,
@@ -217,15 +228,24 @@
   flex-shrink: 0;
 }
 .seller-workspace .order-filter-panel input,
-.seller-workspace .order-filter-panel select,
-.seller-workspace .seller-filter-bar input,
-.seller-workspace .seller-filter-bar select {
+.seller-workspace .seller-filter-bar input {
   height: 38px;
   padding: 7px 11px;
   font-size: 13px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
+  width: 100%;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.seller-workspace .order-filter-panel select,
+.seller-workspace .seller-filter-bar select {
+  height: 38px;
+  padding: 7px 34px 7px 11px;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #ffffff;
   width: 100%;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }

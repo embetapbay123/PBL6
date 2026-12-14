@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CustomerSubNav } from "./CustomerSubNav";
-import { useWallet, TopupQrResponse, BankLink } from "./walletService";
+import { useWallet, TopupQrResponse } from "./walletService";
 import { CopyButton } from "../../components/CopyButton";
 import {
   Wallet,
@@ -42,11 +42,12 @@ export function WalletPage() {
     bank_links,
     transactions,
     loading,
+    error,
+    hasLoaded,
     reload,
     createTopupQr,
     addBankLink,
     deleteBankLink,
-    withdraw,
   } = useWallet();
 
   const [activeMainTab, setActiveMainTab] = useState<"wallet" | "banks">("wallet");
@@ -60,14 +61,15 @@ export function WalletPage() {
   const [topupLoading, setTopupLoading] = useState(false);
   const [topupQrData, setTopupQrData] = useState<TopupQrResponse | null>(null);
   const [topupError, setTopupError] = useState("");
+  const [refreshNotice, setRefreshNotice] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
-  // WITHDRAW STATE
-  const [showWithdrawModal, setShowWithdrawModal] = useState(false);
-  const [withdrawAmount, setWithdrawAmount] = useState("");
-  const [selectedBankLinkId, setSelectedBankLinkId] = useState<string>("");
-  const [withdrawError, setWithdrawError] = useState("");
-  const [withdrawSuccess, setWithdrawSuccess] = useState("");
-  const [withdrawLoading, setWithdrawLoading] = useState(false);
+  useEffect(() => {
+    if (!topupQrData?.expires_at) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [topupQrData?.expires_at]);
 
   // ADD BANK LINK STATE
   const [showAddBankModal, setShowAddBankModal] = useState(false);
@@ -134,41 +136,6 @@ export function WalletPage() {
     }
   };
 
-  // Handle Withdraw
-  const handleWithdrawSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setWithdrawError("");
-    setWithdrawSuccess("");
-
-    const num = parseInt(withdrawAmount.replace(/\D/g, ""), 10);
-    if (!num || num < 10000) {
-      setWithdrawError("Số tiền rút tối thiểu là 10.000 ₫.");
-      return;
-    }
-    if (num > balance_vnd) {
-      setWithdrawError("Số dư ví không đủ.");
-      return;
-    }
-
-    setWithdrawLoading(true);
-    try {
-      const res = await withdraw({
-        amount_vnd: num,
-        bank_link_id: selectedBankLinkId || undefined,
-      });
-      setWithdrawSuccess(`Đã tạo lệnh rút ${num.toLocaleString("vi-VN")} ₫ thành công (Mã: ${res.reference_code}).`);
-      setWithdrawAmount("");
-      setTimeout(() => {
-        setWithdrawSuccess("");
-        setShowWithdrawModal(false);
-      }, 2500);
-    } catch (err: any) {
-      setWithdrawError(err?.message || "Lỗi rút tiền.");
-    } finally {
-      setWithdrawLoading(false);
-    }
-  };
-
   return (
     <div className="container mx-auto px-4 py-6 max-w-5xl space-y-6 text-slate-800">
       <CustomerSubNav />
@@ -194,6 +161,7 @@ export function WalletPage() {
         </button>
       </div>
 
+      {error && <p role="alert">{error}{hasLoaded ? " Đang hiển thị dữ liệu lần tải thành công gần nhất." : ""}</p>}
       {/* Navigation Tabs */}
       <div className="flex items-center gap-2 border-b border-slate-200">
         <button
@@ -241,7 +209,7 @@ export function WalletPage() {
                       Ví Số Dư PBL6 (E-Wallet)
                     </span>
                     <span className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Đã kết nối SePay & CSDL
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Ví PBL6
                     </span>
                   </div>
                 </div>
@@ -265,7 +233,7 @@ export function WalletPage() {
                   </button>
                 </div>
                 <div className="text-3xl md:text-4xl font-extrabold tracking-tight text-white">
-                  {showBalance ? `${balance_vnd.toLocaleString("vi-VN")} ₫` : "•••••••• ₫"}
+                  {!hasLoaded ? "Chưa tải được số dư" : showBalance ? `${balance_vnd.toLocaleString("vi-VN")} ₫` : "•••••••• ₫"}
                 </div>
               </div>
 
@@ -282,21 +250,7 @@ export function WalletPage() {
                 >
                   <QrCode size={15} /> Nạp tiền qua SePay
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setWithdrawError("");
-                    setWithdrawSuccess("");
-                    if (bank_links.length > 0) {
-                      const def = bank_links.find((b) => b.is_default) ?? bank_links[0];
-                      setSelectedBankLinkId(def.id);
-                    }
-                    setShowWithdrawModal(true);
-                  }}
-                  className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer transition backdrop-blur-sm border-0"
-                >
-                  <Building size={15} /> Rút tiền về ngân hàng
-                </button>
+                <span className="text-xs text-purple-200">Rút tiền chưa khả dụng.</span>
               </div>
             </div>
 
@@ -304,10 +258,10 @@ export function WalletPage() {
             <div className="md:col-span-5 flex flex-col justify-between gap-3">
               <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl space-y-2">
                 <div className="flex items-center gap-2 text-purple-900 font-bold text-xs uppercase tracking-wide">
-                  <Sparkles size={15} className="text-purple-600" /> Tự động hóa hoàn tiền COD
+                  <Sparkles size={15} className="text-purple-600" /> Hoàn tiền đơn hàng
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed m-0">
-                  Khi người bán xác nhận nhận lại hàng trả, tiền hoàn được <strong>ghi có tự động trực tiếp vào CSDL Ví</strong> của bạn. Số dư này có thể dùng để thanh toán đơn hàng mới hoặc rút về ngân hàng.
+                  Đơn trả bằng ví được hoàn vào ví. Khoản COD đã hoàn bên ngoài được ghi nhận theo biên nhận của cửa hàng.
                 </p>
               </div>
 
@@ -324,7 +278,7 @@ export function WalletPage() {
                 </div>
                 {bank_links.length === 0 ? (
                   <p className="text-xs text-slate-500 m-0">
-                    Bạn chưa liên kết tài khoản ngân hàng nào. Hãy liên kết để rút tiền nhanh chóng.
+                    Bạn chưa liên kết tài khoản ngân hàng nào.
                   </p>
                 ) : (
                   <div className="space-y-1.5">
@@ -356,7 +310,7 @@ export function WalletPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <History size={18} className="text-slate-600" />
-                <h3 className="text-base font-bold text-slate-900 m-0">Lịch sử giao dịch ví (CSDL)</h3>
+                <h3 className="text-base font-bold text-slate-900 m-0">Lịch sử giao dịch ví</h3>
                 <span className="text-xs text-slate-400">({transactions.length} bản ghi)</span>
               </div>
 
@@ -413,7 +367,7 @@ export function WalletPage() {
             {/* List */}
             {filteredTransactions.length === 0 ? (
               <div className="text-center py-10 text-slate-400 text-xs">
-                Chưa có giao dịch nào trong danh mục này.
+                {hasLoaded ? "Chưa có giao dịch nào trong danh mục này." : "Chưa tải được lịch sử giao dịch."}
               </div>
             ) : (
               <div className="divide-y divide-slate-100">
@@ -466,8 +420,20 @@ export function WalletPage() {
                         >
                           {isPositive ? "+" : "-"}{tx.amount_vnd.toLocaleString("vi-VN")} ₫
                         </span>
-                        <span className="block text-[10px] text-emerald-600 font-semibold">
-                          Thành công
+                        <span
+                          className={`block text-[10px] font-semibold ${
+                            tx.status === "COMPLETED"
+                              ? "text-emerald-600"
+                              : tx.status === "PENDING"
+                                ? "text-amber-600"
+                                : "text-rose-600"
+                          }`}
+                        >
+                          {tx.status === "COMPLETED"
+                            ? "Thành công"
+                            : tx.status === "PENDING"
+                              ? "Đang xử lý"
+                              : "Thất bại"}
                         </span>
                       </div>
                     </div>
@@ -489,7 +455,7 @@ export function WalletPage() {
                 Tài Khoản Ngân Hàng Đã Liên Kết
               </h3>
               <p className="text-xs text-slate-500 m-0 mt-0.5">
-                Các tài khoản ngân hàng dùng để rút tiền từ Ví Số Dư về tài khoản thực tế.
+                Rút tiền về ngân hàng chưa khả dụng.
               </p>
             </div>
             <button
@@ -701,19 +667,35 @@ export function WalletPage() {
                   </div>
                 </div>
 
+                {topupQrData.expires_at && (() => {
+                  const left = Math.max(0, Date.parse(topupQrData.expires_at) - now);
+                  const mm = String(Math.floor(left / 60000)).padStart(2, "0");
+                  const ss = String(Math.floor((left % 60000) / 1000)).padStart(2, "0");
+                  return (
+                    <p className={`text-xs m-0 ${left <= 0 ? "text-rose-600 font-semibold" : "text-slate-600"}`}>
+                      {left <= 0 ? "Mã QR nạp tiền đã hết hạn. Vui lòng tạo mã mới." : `Mã có hiệu lực còn ${mm}:${ss}`}
+                    </p>
+                  );
+                })()}
+                {refreshNotice && <p role="status" className="text-xs text-slate-700 m-0">{refreshNotice}</p>}
                 <div className="flex items-center justify-between gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setTopupQrData(null)}
+                    onClick={() => {
+                      setRefreshNotice("");
+                      setTopupQrData(null);
+                    }}
                     className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 cursor-pointer"
                   >
                     ← Chọn số tiền khác
                   </button>
                   <button
                     type="button"
+                    disabled={loading}
                     onClick={async () => {
-                      await reload();
-                      alert("Đã làm mới số dư ví từ máy chủ.");
+                      setRefreshNotice("");
+                      const ok = await reload();
+                      setRefreshNotice(ok ? "Đã làm mới số dư ví từ máy chủ." : "Chưa thể làm mới số dư ví lúc này.");
                     }}
                     className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition border-0 flex items-center gap-1.5"
                   >
@@ -812,7 +794,7 @@ export function WalletPage() {
                   disabled={bankLinkLoading}
                   className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer transition border-0 disabled:opacity-50"
                 >
-                  {bankLinkLoading ? "Đang lưu CSDL..." : "Lưu liên kết"}
+                  {bankLinkLoading ? "Đang lưu..." : "Lưu liên kết"}
                 </button>
               </div>
             </form>
@@ -820,111 +802,6 @@ export function WalletPage() {
         </div>
       )}
 
-      {/* MODAL 3: RÚT TIỀN VỀ NGÂN HÀNG */}
-      {showWithdrawModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 m-0">
-                <Building size={18} className="text-purple-600" /> Rút tiền về tài khoản ngân hàng
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowWithdrawModal(false)}
-                className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-3 bg-purple-50 rounded-xl text-xs text-slate-700 flex justify-between items-center">
-              <span>Số dư khả dụng:</span>
-              <strong className="text-purple-900 text-sm font-bold">
-                {balance_vnd.toLocaleString("vi-VN")} ₫
-              </strong>
-            </div>
-
-            {withdrawError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-lg flex items-center gap-2">
-                <AlertCircle size={15} className="shrink-0" />
-                <span>{withdrawError}</span>
-              </div>
-            )}
-
-            {withdrawSuccess && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs rounded-lg flex items-center gap-2">
-                <CheckCircle2 size={15} className="shrink-0" />
-                <span>{withdrawSuccess}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleWithdrawSubmit} className="space-y-3">
-              {bank_links.length > 0 ? (
-                <label className="block text-xs font-semibold text-slate-700">
-                  Chọn tài khoản ngân hàng nhận tiền:
-                  <select
-                    value={selectedBankLinkId}
-                    onChange={(e) => setSelectedBankLinkId(e.target.value)}
-                    className="mt-1 w-full text-xs py-2 px-3 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-purple-600"
-                  >
-                    {bank_links.map((link) => (
-                      <option key={link.id} value={link.id}>
-                        {link.bank_code} - {link.account_number} ({link.account_holder})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-lg text-xs space-y-1">
-                  <strong>Chưa có tài khoản liên kết</strong>
-                  <p className="m-0">Vui lòng liên kết tài khoản ngân hàng trước khi rút tiền.</p>
-                </div>
-              )}
-
-              <label className="block text-xs font-semibold text-slate-700">
-                Số tiền muốn rút (VNĐ):
-                <div className="relative mt-1">
-                  <input
-                    type="number"
-                    max={balance_vnd}
-                    min="10000"
-                    step="10000"
-                    placeholder="Ví dụ: 200000"
-                    value={withdrawAmount}
-                    onChange={(e) => setWithdrawAmount(e.target.value)}
-                    className="w-full text-xs py-2 pl-3 pr-16 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-600"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setWithdrawAmount(balance_vnd.toString())}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-bold text-purple-600 hover:text-purple-800 bg-purple-50 px-2 py-0.5 rounded cursor-pointer border-0"
-                  >
-                    Tất cả
-                  </button>
-                </div>
-              </label>
-
-              <div className="flex justify-end gap-2 pt-3 border-t">
-                <button
-                  type="button"
-                  onClick={() => setShowWithdrawModal(false)}
-                  className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={withdrawLoading || balance_vnd < 10000 || bank_links.length === 0}
-                  className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer transition border-0 disabled:opacity-50"
-                >
-                  {withdrawLoading ? "Đang xử lý..." : "Xác nhận rút tiền"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -99,6 +99,7 @@ export class CatalogService {
     const skus=new Set<string>();
     const ids=new Set<string>(),signatures=new Set<string>();
     for(const variant of variants) {
+      if(!variant.sku?.trim())throw new ApiError(422,'VALIDATION_FAILED','SKU không được để trống.');
       if(variant.id&&ids.has(variant.id))throw new ApiError(422,'DUPLICATE_VARIANT_ID','Một phân loại không được xuất hiện hai lần.');
       if(variant.id)ids.add(variant.id);
       const signature=variantSignature(variant.variant_values);
@@ -108,6 +109,16 @@ export class CatalogService {
       skus.add(variant.sku);
     }
     if(defaultVariantCount(variants)>1)throw new ApiError(422,'MULTIPLE_DEFAULT_VARIANTS','Chỉ một Variant được là mặc định.');
+  }
+
+  private validatePublishRequirements(moderationStatus:string,variants:Array<{status?:string;is_default?:boolean}>,requireExplicitDefault:boolean):void {
+    if(moderationStatus!=='VISIBLE')throw new ApiError(409,'PRODUCT_MODERATION_HIDDEN','Sản phẩm đang bị ẩn kiểm duyệt, không thể đăng bán.');
+    const active=variants.filter(variant=>(variant.status ?? 'ACTIVE')==='ACTIVE');
+    if(!active.length)throw new ApiError(422,'ACTIVE_VARIANT_REQUIRED','Sản phẩm đang bán phải có ít nhất một phân loại đang bán.');
+    if(variants.some(variant=>variant.is_default===true)&&!active.some(variant=>variant.is_default===true))
+      throw new ApiError(422,'DEFAULT_VARIANT_STOPPED','Phân loại mặc định của sản phẩm đang bán phải đang hoạt động.');
+    if(requireExplicitDefault&&active.length>1&&!active.some(variant=>variant.is_default===true))
+      throw new ApiError(422,'ACTIVE_DEFAULT_VARIANT_REQUIRED','Cần chọn một phân loại đang bán làm mặc định.');
   }
 
   private async validateVariantAxes(repository:CatalogRepository,typeId:string,variants:VariantPayload[],existing:any[]=[]){
@@ -257,13 +268,18 @@ export class CatalogService {
     // updateProduct, which proves ownership first, and the repository scopes the SQL as well.
     if(input.variants?.some(variant=>variant.id!==undefined))
       throw new ApiError(422,'VARIANT_ID_NOT_ALLOWED','Tạo Product không nhận Variant có id; chỉ gửi Variant mới.');
+    const variants=input.variants ?? [];
+    const targetStatus=input.status ?? 'DRAFT';
+    if(targetStatus==='ACTIVE'){
+      const projected=variants.map((variant,index)=>({status:variant.status ?? 'ACTIVE',is_default:variant.is_default ?? (variants.length===1&&index===0)}));
+      this.validatePublishRequirements('VISIBLE',projected,true);
+    }
     return database.transaction(async manager=>{
       const repository=new CatalogRepository(manager);
       await this.validateTaxonomy(repository,input.product_type_id,input.attributes);
-      await this.validateVariantAxes(repository,input.product_type_id,input.variants??[]);
+      await this.validateVariantAxes(repository,input.product_type_id,variants);
       const created=await repository.insertProduct({storeId,productTypeId:input.product_type_id,title:input.title,
-        description:input.description ?? null,attributes:input.attributes,status:input.status ?? 'DRAFT'});
-      const variants=input.variants ?? [];
+        description:input.description ?? null,attributes:input.attributes,status:targetStatus});
       await this.writeVariants(repository,created.id,storeId,variants,variants.length===1);
       await audit(manager,'M1',actorUserId,'Product',created.id,'CREATE',correlation,null,
         {id:created.id,title:created.title,status:created.status,version:created.version});
@@ -295,13 +311,29 @@ export class CatalogService {
       // missing a required attribute of its new type, or keeping keys that belong only to the old one.
       const finalProductTypeId=input.product_type_id ?? current.product_type_id;
       const finalAttributes=input.attributes ?? current.attributes;
+      const finalStatus=input.status ?? current.status;
       const onlyRetiring=input.status==='STOPPED'&&input.product_type_id===undefined&&input.attributes===undefined&&input.variants===undefined;
       if(!onlyRetiring)await this.validateTaxonomy(repository,finalProductTypeId,finalAttributes);
 
-      const checkAxes=!!input.variants||finalProductTypeId!==current.product_type_id||input.status==='ACTIVE';
+      const checkAxes=!!input.variants||finalProductTypeId!==current.product_type_id||finalStatus==='ACTIVE';
       const variantsBefore=checkAxes?await repository.variantsOfProduct(id):undefined;
       if(input.variants){const owned=new Set(variantsBefore!.map((v:any)=>v.id));for(const v of input.variants)if(v.id&&!owned.has(v.id))throw new ApiError(404,'VARIANT_NOT_FOUND','Variant không thuộc sản phẩm này.');}
       if(checkAxes)await this.validateVariantAxes(repository,finalProductTypeId,input.variants??variantsBefore!,variantsBefore);
+      if(finalStatus==='ACTIVE'&&!onlyRetiring){
+        let projected:Array<{status?:string;is_default?:boolean}>;
+        if(input.variants){
+          const byId=new Map<string,any>(variantsBefore!.map((v:any)=>[v.id,v]));
+          const hasExplicitDefault=input.variants.some(variant=>variant.is_default===true);
+          projected=input.variants.map((variant,index,arr)=>{
+            const prior=variant.id?byId.get(variant.id):undefined;
+            return {status:variant.status ?? prior?.status ?? 'ACTIVE',
+              is_default:variant.is_default ?? (hasExplicitDefault ? false : (prior?.is_default ?? (arr.length===1&&!prior&&index===0)))};
+          });
+        }else{
+          projected=variantsBefore!;
+        }
+        this.validatePublishRequirements(current.moderation_status,projected,Boolean(input.variants));
+      }
       const after=await repository.updateProductFields(id,{productTypeId:input.product_type_id,title:input.title,
         description:input.description,attributes:input.attributes,status:input.status});
 
@@ -357,6 +389,7 @@ export class CatalogService {
       // first, so the two write paths share one lock order.
       const product=await repository.lockProductForVariants(id,storeId);
       if(!product)throw new ApiError(404,'NOT_FOUND','Không tìm thấy sản phẩm trong Store.');
+      if(!input.sku?.trim())throw new ApiError(422,'VALIDATION_FAILED','SKU không được để trống.');
       try {
         await this.validateTaxonomy(repository,product.product_type_id,undefined);
         await this.validateVariantAxes(repository,product.product_type_id,[{...input,status:'ACTIVE'}]);

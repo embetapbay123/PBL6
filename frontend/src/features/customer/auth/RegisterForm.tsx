@@ -57,23 +57,20 @@ export function RegisterForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {password && (
-          <div className="password-guidance">
-            <meter
-              min={0}
-              max={12}
-              value={Math.min(password.length, 12)}
-              aria-label="Độ dài mật khẩu"
-            />
-            <p>
-              {password.length < 8
-                ? "Cần ít nhất 8 ký tự."
-                : "Đã đủ độ dài tối thiểu."}{" "}
-              Nên dùng từ 12 ký tự, tránh thông tin dễ đoán. Đây là gợi ý, không
-              phải xác nhận mật khẩu an toàn.
-            </p>
-          </div>
-        )}
+        <div className="password-guidance">
+          <meter
+            min={0}
+            max={12}
+            value={Math.min(password.length, 12)}
+            aria-label="Độ dài mật khẩu"
+          />
+          <p>
+            {password.length < 8
+              ? "Cần ít nhất 8 ký tự."
+              : "Đã đủ độ dài tối thiểu."}{" "}
+            Nên dùng từ 12 ký tự, tránh thông tin dễ đoán.
+          </p>
+        </div>
         <label>
           Tên hiển thị
           <input

@@ -4,6 +4,7 @@ import { ApiError } from '../../../shared/src/errors';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { audit } from '../../../shared/src/audit';
 import { recordMoneyMovement } from '../payment/money-journal';
+import { sepayTestQr } from '../payment/qr.provider';
 
 export interface AddBankLinkDto {
   bank_code: string;
@@ -27,18 +28,15 @@ export class WalletService {
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
 
     return this.source.transaction(async (manager) => {
-      // Ensure wallet exists for this customer
-      let [wallet] = await manager.query(
+      // Ensure wallet exists for this customer safely under concurrency
+      await manager.query(
+        'INSERT INTO customer_wallet (user_id, balance_vnd, status) VALUES ($1, 0, $2) ON CONFLICT (user_id) DO NOTHING',
+        [userId, 'ACTIVE']
+      );
+      const [wallet] = await manager.query(
         'SELECT * FROM customer_wallet WHERE user_id = $1 FOR UPDATE',
         [userId]
       );
-      if (!wallet) {
-        const [created] = await manager.query(
-          'INSERT INTO customer_wallet (user_id, balance_vnd, status) VALUES ($1, 0, $2) RETURNING *',
-          [userId, 'ACTIVE']
-        );
-        wallet = created;
-      }
 
       // Fetch linked bank accounts
       const bankLinks = await manager.query(
@@ -90,11 +88,10 @@ export class WalletService {
     // SePay standard reference: PBL6 + 32 uppercase hex characters
     const reference = 'PBL6' + randomBytes(16).toString('hex').toUpperCase();
 
-    const bank = process.env.SEPAY_TEST_BANK || 'MB';
-    const account = process.env.SEPAY_TEST_ACCOUNT || '0000000000';
+    const qrUrl = sepayTestQr(reference, amountVnd);
+    const bank = process.env.SEPAY_TEST_BANK!;
+    const account = process.env.SEPAY_TEST_ACCOUNT!;
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
-
-    const qrUrl = `https://vietqr.app/img?acc=${encodeURIComponent(account)}&bank=${encodeURIComponent(bank)}&amount=${amountVnd}&des=${encodeURIComponent(reference)}&template=compact`;
 
     await this.source.query(
       `INSERT INTO wallet_topup_intent (user_id, reference_code, amount_vnd, qr_url, status, expires_at)
@@ -123,35 +120,43 @@ export class WalletService {
       throw new ApiError(422, 'MISSING_FIELDS', 'Vui lòng nhập đầy đủ ngân hàng, số tài khoản và họ tên chủ thẻ.');
     }
 
-    return this.source.transaction(async (manager) => {
-      // Check existing
-      const [existing] = await manager.query(
-        'SELECT id FROM wallet_bank_link WHERE user_id = $1 AND bank_code = $2 AND account_number = $3',
-        [userId, bankCode, accountNumber]
-      );
-      if (existing) {
+    try {
+      return await this.source.transaction(async (manager) => {
+        // Check existing
+        const [existing] = await manager.query(
+          'SELECT id FROM wallet_bank_link WHERE user_id = $1 AND bank_code = $2 AND account_number = $3',
+          [userId, bankCode, accountNumber]
+        );
+        if (existing) {
+          throw new ApiError(409, 'BANK_ALREADY_LINKED', 'Tài khoản ngân hàng này đã được liên kết trước đó.');
+        }
+
+        if (input.is_default) {
+          await manager.query('UPDATE wallet_bank_link SET is_default = FALSE WHERE user_id = $1', [userId]);
+        }
+
+        const [row] = await manager.query(
+          `INSERT INTO wallet_bank_link (user_id, bank_code, account_number, account_holder, is_default)
+           VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+          [userId, bankCode, accountNumber, accountHolder, !!input.is_default]
+        );
+
+        return {
+          id: row.id,
+          bank_code: row.bank_code,
+          account_number: row.account_number,
+          account_holder: row.account_holder,
+          is_default: row.is_default,
+          linked_at: row.linked_at,
+        };
+      });
+    } catch (error: any) {
+      const dbError = error?.driverError ?? error;
+      if (dbError?.code === '23505') {
         throw new ApiError(409, 'BANK_ALREADY_LINKED', 'Tài khoản ngân hàng này đã được liên kết trước đó.');
       }
-
-      if (input.is_default) {
-        await manager.query('UPDATE wallet_bank_link SET is_default = FALSE WHERE user_id = $1', [userId]);
-      }
-
-      const [row] = await manager.query(
-        `INSERT INTO wallet_bank_link (user_id, bank_code, account_number, account_holder, is_default)
-         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-        [userId, bankCode, accountNumber, accountHolder, !!input.is_default]
-      );
-
-      return {
-        id: row.id,
-        bank_code: row.bank_code,
-        account_number: row.account_number,
-        account_holder: row.account_holder,
-        is_default: row.is_default,
-        linked_at: row.linked_at,
-      };
-    });
+      throw error;
+    }
   }
 
   async deleteBankLink(userId: string, id: string) {
@@ -168,58 +173,7 @@ export class WalletService {
 
   async withdraw(userId: string, input: WithdrawDto) {
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
-    const amount = Number(input.amount_vnd);
-    if (!Number.isSafeInteger(amount) || amount < 10000) {
-      throw new ApiError(422, 'INVALID_AMOUNT', 'Số tiền rút tối thiểu là 10.000 ₫.');
-    }
-
-    return this.source.transaction(async (manager) => {
-      let [wallet] = await manager.query(
-        'SELECT * FROM customer_wallet WHERE user_id = $1 FOR UPDATE',
-        [userId]
-      );
-      if (!wallet || BigInt(wallet.balance_vnd) < BigInt(amount)) {
-        throw new ApiError(409, 'INSUFFICIENT_BALANCE', 'Số dư ví không đủ để rút tiền.');
-      }
-
-      let bankInfo = '';
-      if (input.bank_link_id) {
-        const [link] = await manager.query(
-          'SELECT * FROM wallet_bank_link WHERE id = $1 AND user_id = $2',
-          [input.bank_link_id, userId]
-        );
-        if (link) {
-          bankInfo = `${link.bank_code} (${link.account_number}) - ${link.account_holder}`;
-        }
-      }
-
-      if (!bankInfo) {
-        bankInfo = `${input.bank_code || 'Ngân hàng'} (${input.account_number || ''}) - ${input.account_holder || ''}`;
-      }
-
-      const newBalance = BigInt(wallet.balance_vnd) - BigInt(amount);
-      await manager.query(
-        'UPDATE customer_wallet SET balance_vnd = $1, updated_at = NOW() WHERE user_id = $2',
-        [newBalance.toString(), userId]
-      );
-
-      const refCode = 'WD' + Date.now().toString().slice(-8) + Math.floor(1000 + Math.random() * 9000);
-      const desc = `Rút tiền về ${bankInfo}`;
-
-      const [tx] = await manager.query(
-        `INSERT INTO wallet_transaction (user_id, type, amount_vnd, balance_after_vnd, reference_code, description, status)
-         VALUES ($1, 'WITHDRAW', $2, $3, $4, $5, 'COMPLETED') RETURNING *`,
-        [userId, amount, newBalance.toString(), refCode, desc]
-      );
-
-      return {
-        success: true,
-        reference_code: refCode,
-        amount_vnd: amount,
-        new_balance_vnd: Number(newBalance),
-        description: desc,
-      };
-    });
+    throw new ApiError(503, 'WITHDRAWAL_UNAVAILABLE', 'Rút tiền chưa khả dụng. Số dư ví chưa bị trừ.');
   }
 
   async payOrder(userId: string, orderId: string, correlationId: string) {
@@ -239,9 +193,28 @@ export class WalletService {
         [orderId]
       );
       if (!payment) throw new ApiError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy bản ghi thanh toán của đơn hàng.');
-      if (payment.status === 'SUCCEEDED' || ['PREPARING', 'SHIPPING', 'DELIVERED'].includes(order.status)) {
+      const [paid] = await manager.query(
+        "SELECT * FROM wallet_transaction WHERE order_id=$1 AND user_id=$2 AND type='PAYMENT' AND status='COMPLETED'",
+        [orderId, userId]
+      );
+      if (paid) {
+        if (['CANCELLED', 'EXPIRED'].includes(order.status) || payment.status === 'REFUNDED') {
+          throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Đơn hàng đã đóng hoặc đã hoàn tiền.');
+        }
+        return { success: true, order_id: orderId, amount_paid_vnd: Number(paid.amount_vnd), new_wallet_balance_vnd: Number(paid.balance_after_vnd), message: 'Đã ghi nhận thanh toán bằng ví.' };
+      }
+      if (payment.status === 'SUCCEEDED') {
         throw new ApiError(409, 'ALREADY_PAID', 'Đơn hàng này đã được ghi nhận thanh toán thành công.');
       }
+
+      if (order.payment_method !== 'SANDBOX' || order.status !== 'AWAITING_PAYMENT')
+        throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Đơn hàng không còn chờ thanh toán online.');
+      if (!order.payment_expires_at || new Date(order.payment_expires_at).getTime() <= Date.now())
+        throw new ApiError(409, 'PAYMENT_EXPIRED', 'Đơn hàng đã hết hạn thanh toán.');
+      if (payment.method !== 'SANDBOX' || !['PENDING', 'FAILED'].includes(payment.status) || BigInt(payment.collected_vnd) !== 0n || BigInt(payment.refunded_vnd) !== 0n || BigInt(payment.payable_vnd) !== BigInt(order.payable_vnd))
+        throw new ApiError(409, 'PAYMENT_STATE_CONFLICT', 'Khoản thanh toán cần được đối soát.');
+      const uncertain = await manager.query("SELECT id FROM payment_attempt WHERE payment_id=$1 AND status IN ('UNKNOWN','SUCCEEDED') FOR UPDATE", [payment.id]);
+      if (uncertain.length) throw new ApiError(409, 'PAYMENT_RECONCILIATION_REQUIRED', 'Giao dịch trước cần đối soát trước khi trả bằng ví.');
 
       const payableVnd = BigInt(order.payable_vnd);
       if (payableVnd <= 0n) {
@@ -253,6 +226,9 @@ export class WalletService {
         'SELECT * FROM customer_wallet WHERE user_id = $1 FOR UPDATE',
         [userId]
       );
+      if (!order.payment_expires_at || new Date(order.payment_expires_at).getTime() <= Date.now())
+        throw new ApiError(409, 'PAYMENT_EXPIRED', 'Đơn hàng đã hết hạn thanh toán.');
+      if (wallet && wallet.status !== 'ACTIVE') throw new ApiError(409, 'WALLET_UNAVAILABLE', 'Ví hiện không thể thanh toán.');
       if (!wallet || BigInt(wallet.balance_vnd) < payableVnd) {
         const currentBal = wallet ? Number(wallet.balance_vnd) : 0;
         throw new ApiError(
@@ -270,7 +246,7 @@ export class WalletService {
       );
 
       // 4. Record wallet transaction
-      const refCode = 'WALLETPAY' + orderId.slice(0, 8).toUpperCase() + Date.now().toString().slice(-4);
+      const refCode = 'WALLETPAY' + orderId.replace(/-/g, '').toUpperCase();
       const desc = `Thanh toán đơn hàng #${orderId.slice(0, 8).toUpperCase()} bằng Ví số dư`;
 
       await manager.query(
@@ -279,37 +255,18 @@ export class WalletService {
         [userId, payableVnd.toString(), newBalance.toString(), refCode, orderId, desc]
       );
 
-      // 5. Update Payment and Order records
-      let [attempt] = await manager.query(
-        "SELECT id FROM payment_attempt WHERE payment_id = $1 ORDER BY created_at DESC LIMIT 1",
-        [payment.id]
+      // Preserve bank attempts and their references for late-transfer reconciliation.
+      const attempt = { id: randomUUID() };
+      await manager.query(
+        "INSERT INTO payment_attempt (id, payment_id, provider, provider_reference, amount_vnd, status) VALUES ($1, $2, 'WALLET', $3, $4, 'SUCCEEDED')",
+        [attempt.id, payment.id, refCode, payableVnd.toString()]
       );
-      if (attempt) {
-        await manager.query("UPDATE payment_attempt SET status = 'SUCCEEDED' WHERE id = $1", [attempt.id]);
-      } else {
-        const attemptId = randomUUID();
-        await manager.query(
-          "INSERT INTO payment_attempt (id, payment_id, provider, provider_reference, amount_vnd, status) VALUES ($1, $2, 'INTEGRATION', $3, $4, 'SUCCEEDED')",
-          [attemptId, payment.id, refCode, payableVnd.toString()]
-        );
-        attempt = { id: attemptId };
-      }
-
       await manager.query(
         "UPDATE payment SET status = 'SUCCEEDED', collected_vnd = payable_vnd, version = version + 1 WHERE id = $1",
         [payment.id]
       );
-
-      await manager.query(
-        "UPDATE \"order\" SET status = 'PREPARING', version = version + 1 WHERE id = $1",
-        [orderId]
-      );
-
-      await manager.query(
-        `INSERT INTO order_status_history (id, order_id, from_status, to_status, actor_user_id, reason, operation_id, created_at)
-         VALUES (gen_random_uuid(), $1, $2, 'PREPARING', $3, 'WALLET_PAYMENT_SUCCEEDED', gen_random_uuid(), NOW())`,
-        [orderId, order.status, userId]
-      );
+      // The inventory runner owns the transition to PENDING after consuming stock.
+      await manager.query("UPDATE order_inventory_state SET next_attempt_at=now() WHERE order_id=$1", [orderId]);
 
       await manager.query(
         `INSERT INTO payment_followup (attempt_id, payment_id, order_id, kind, correlation_id)
@@ -347,7 +304,7 @@ export class WalletService {
         order_id: orderId,
         amount_paid_vnd: Number(payableVnd),
         new_wallet_balance_vnd: Number(newBalance),
-        message: 'Thanh toán bằng Ví số dư thành công!',
+        message: 'Đã ghi nhận thanh toán bằng ví.',
       };
     });
   }

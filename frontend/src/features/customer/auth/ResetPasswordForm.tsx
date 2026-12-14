@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { callOperation } from '../../../api/operations';
 import { ApiError } from '../../../api/client';
 import { ErrorView } from '../../../bootstrap/components';
+import { PasswordField } from '../../../components/PasswordField';
 import { useAuthCommand, useEmailToken } from './useAuthCommand';
 
 export function ResetPasswordForm() {
@@ -36,8 +37,8 @@ export function ResetPasswordForm() {
       <fieldset disabled={command.busy}>
         <label>
           Mã đặt lại
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Mã đặt lại"
             autoComplete="off"
             required
             maxLength={4096}
@@ -47,8 +48,8 @@ export function ResetPasswordForm() {
         </label>
         <label>
           Mật khẩu mới
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Mật khẩu mới"
             autoComplete="new-password"
             minLength={8}
             maxLength={72}
@@ -59,8 +60,8 @@ export function ResetPasswordForm() {
         </label>
         <label>
           Xác nhận mật khẩu
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Xác nhận mật khẩu"
             autoComplete="new-password"
             minLength={8}
             maxLength={72}

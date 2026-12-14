@@ -36,11 +36,44 @@ export function AdminDashboardSummary() {
   </dl>}</section>;
 }
 
+const AI_METRIC_LABELS: Record<string, string> = {
+  requests: 'Tổng lượt yêu cầu',
+  latency_ms: 'Độ trễ trung bình (ms)',
+  latency_p95_ms: 'Độ trễ P95 (ms)',
+  fallback_rate: 'Tỷ lệ dùng dự phòng',
+  actual_tokens: 'Số token thực tế',
+  cost_usd: 'Chi phí ước tính (USD)',
+  token_samples: 'Số mẫu thống kê token',
+  cost_samples: 'Số mẫu thống kê chi phí',
+  sample_window: 'Phạm vi mẫu thống kê',
+  sample_limitations: 'Ghi chú phạm vi',
+  versions: 'Phiên bản mô hình',
+};
+
+const AI_VALUE_LABELS: Record<string, string> = {
+  ALL_RETAINED_TRACES: 'Toàn bộ lịch sử được lưu giữ',
+  NOT_RUN: 'Chưa chạy',
+  LIVE_LEXICAL_BASELINE: 'Tìm kiếm từ khóa cơ bản',
+};
+
+function formatAiMetricValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Có' : 'Không';
+  if (Array.isArray(value)) return value.length ? value.map(v => formatAiMetricValue(v)).join(', ') : 'Chưa có';
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (!entries.length) return 'Chưa có';
+    return entries.map(([k, v]) => `${AI_METRIC_LABELS[k] ?? k}: ${formatAiMetricValue(v)}`).join(' · ');
+  }
+  const text = String(value);
+  return AI_VALUE_LABELS[text] ?? text;
+}
+
 export function AdminAiMetrics() {
   const [data, setData] = useState<Record<string, unknown>>(); const [error, setError] = useState<unknown>();
   useEffect(() => { callOperation('getAiMetrics', {}).then(res => setData(res as Record<string, unknown>)).catch(setError); }, []);
-  return <section className="boot-card"><h3>AI và trạng thái vận hành</h3>{error !== undefined && <ErrorView error={error} />}{!data && error === undefined ? <Loading /> : data && <dl>
-    {Object.entries(data).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem' }}><dt>{key}</dt><dd>{typeof value === 'object' ? JSON.stringify(value) : String(value ?? '—')}</dd></div>)}
+  return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <ErrorView error={error} />}{!data && error === undefined ? <Loading /> : data && <dl>
+    {Object.entries(data).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{AI_METRIC_LABELS[key] ?? key}</dt><dd style={{ margin: 0, fontWeight: 500 }}>{formatAiMetricValue(value)}</dd></div>)}
   </dl>}</section>;
 }
 
@@ -161,9 +194,9 @@ export function AdminVouchers() {
       <label>Kết thúc<input type="datetime-local" required value={endsAt} onChange={event => setEndsAt(event.target.value)} /></label>
       <button disabled={busy}>Tạo voucher</button>
     </form>
-    {usage && <p role="status">Voucher usage: reserved {usage.reserved_count}, redeemed {usage.redeemed_count}, remaining {usage.remaining_count}</p>}
+    {usage && <p role="status">Lượt dùng voucher: đang giữ {usage.reserved_count}, đã dùng {usage.redeemed_count}, còn lại {usage.remaining_count}</p>}
     {loading ? <Loading /> : <><div style={{ overflowX: 'auto' }}><table><thead><tr><th>Mã</th><th>Ưu đãi</th><th>Hiệu lực</th><th>Trạng thái</th><th></th></tr></thead><tbody>
-      {items.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.discount_type === 'PERCENT' ? `${item.discount_value}%` : money(item.discount_value)}</td><td>{new Date(item.starts_at).toLocaleDateString()} – {new Date(item.ends_at).toLocaleDateString()}</td><td>{item.status}</td><td><button disabled={busy} onClick={() => void showUsage(item)}>Usage</button>{' '}{item.status === 'ACTIVE' && <button disabled={busy} onClick={() => stop(item)}>Dừng</button>}</td></tr>)}
+      {items.map(item => <tr key={item.id}><td>{item.code}</td><td>{item.discount_type === 'PERCENT' ? `${item.discount_value}%` : money(item.discount_value)}</td><td>{new Date(item.starts_at).toLocaleDateString('vi-VN')} – {new Date(item.ends_at).toLocaleDateString('vi-VN')}</td><td>{item.status === 'ACTIVE' ? 'Đang hoạt động' : item.status === 'STOPPED' ? 'Đã dừng' : item.status}</td><td><button disabled={busy} onClick={() => void showUsage(item)}>Lượt dùng</button>{' '}{item.status === 'ACTIVE' && <button disabled={busy} onClick={() => stop(item)}>Dừng</button>}</td></tr>)}
     </tbody></table></div><Pagination page={page} size={20} total={total} onPage={setPage} /></>}
   </section>;
 }

@@ -1,11 +1,12 @@
 import {integrationAdaptersEnabled} from './integration-provider';
 import {recordMoneyMovement} from './money-journal';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
 import { audit } from '../../../shared/src/audit';
 import { fingerprint } from '../../../shared/src/idempotency';
 import type { OperationInputs } from '../../../shared/src/operations.generated';
+import {sepayConfiguration} from './sepay.config';
 
 type Provider = 'SEPAY_TEST' | 'LEGACY_SANDBOX' | 'INTEGRATION';
 interface Callback {
@@ -15,17 +16,23 @@ interface Callback {
 // A provider ACK confirms durable receipt, not inventory consumption or Order success.
 export class PaymentCallbackService {
   constructor(private readonly source:DataSource=database) {}
-  async sepay(input:OperationInputs['sepayCallback']['body'],correlation:string) {
-    if(process.env.PAYMENT_PROVIDER_MODE!=='sepay_test' || !process.env.SEPAY_TEST_ACCOUNT)
-      throw new ApiError(503,'PROVIDER_NOT_CONFIGURED','Cần bật SePay Test và cấu hình tài khoản nhận.');
-    if(input.accountNumber!==process.env.SEPAY_TEST_ACCOUNT)
-      throw new ApiError(422,'CALLBACK_ACCOUNT_MISMATCH','Tài khoản nhận không khớp.');
-    const references=[...new Set(input.content.match(/\bPBL6[A-F0-9]{32}\b/g) ?? [])];
-    if(input.code && references.some(reference=>reference!==input.code) || references.length>1)
+  private sepayEvent(input:OperationInputs['sepayCallback']['body']):Callback {
+    const code=input.code?.trim().toUpperCase();
+    const references=[...new Set((input.content.match(/(?<![A-Za-z0-9])PBL6[A-Fa-f0-9]{32}(?![A-Za-z0-9])/gi) ?? []).map(x=>x.toUpperCase()))];
+    if(code && references.some(reference=>reference!==code) || references.length>1)
       throw new ApiError(422,'CALLBACK_REFERENCE_AMBIGUOUS','Callback chứa mã thanh toán mâu thuẫn.');
-    const reference=input.code || references[0];
-    return this.apply({provider:'SEPAY_TEST',eventId:String(input.id),reference,
-      result:input.transferType==='out' || !reference?'IGNORED':'SUCCESS',amount:input.transferAmount,payloadHash:fingerprint(input)},correlation);
+    const reference=code || references[0];
+    return {provider:'SEPAY_TEST',eventId:String(input.id),reference,
+      result:input.transferType==='out' || !reference?'IGNORED':'SUCCESS',amount:input.transferAmount,payloadHash:fingerprint(input)};
+  }
+  async sepay(input:OperationInputs['sepayCallback']['body'],correlation:string) {
+    const {account}=sepayConfiguration();
+    if(input.accountNumber!==account)
+      throw new ApiError(422,'CALLBACK_ACCOUNT_MISMATCH','Tài khoản nhận không khớp.');
+    return this.apply(this.sepayEvent(input),correlation);
+  }
+  reconcileRecordedTopup(input:OperationInputs['sepayCallback']['body']) {
+    return this.apply(this.sepayEvent(input),'wallet-topup-reconciliation',true);
   }
   integration(input:OperationInputs['integrationPaymentCallback']['body'],correlation:string) {
     if(!integrationAdaptersEnabled()||process.env.PAYMENT_PROVIDER_MODE!=='integration')throw new ApiError(503,'TEST_PROVIDER_DISABLED','Adapter mô phỏng chưa được bật.');
@@ -37,31 +44,46 @@ export class PaymentCallbackService {
     return this.apply({provider:'LEGACY_SANDBOX',eventId:input.provider_event_id,reference:input.provider_reference,
       result:input.result,payloadHash:fingerprint(payload)},correlation);
   }
-  private apply(input:Callback,correlation:string) {
+  private async creditTopup(manager:EntityManager,input:Callback,intent:{id:string;user_id:string;amount_vnd:string;reference_code:string}) {
+    if(input.provider!=='SEPAY_TEST'||!Number.isSafeInteger(input.amount)||BigInt(input.amount!)!==BigInt(intent.amount_vnd))
+      throw new ApiError(422,'CALLBACK_AMOUNT_MISMATCH','Số tiền chuyển không khớp với yêu cầu nạp ví.');
+    await manager.query("UPDATE wallet_topup_intent SET status='SUCCEEDED' WHERE id=$1",[intent.id]);
+    const [wallet]=await manager.query(`INSERT INTO customer_wallet(user_id,balance_vnd) VALUES($1,$2)
+      ON CONFLICT(user_id) DO UPDATE SET balance_vnd=customer_wallet.balance_vnd+excluded.balance_vnd,updated_at=now()
+      RETURNING balance_vnd`,[intent.user_id,intent.amount_vnd]);
+    const [credit]=await manager.query(`INSERT INTO wallet_transaction(user_id,type,amount_vnd,balance_after_vnd,reference_code,description,status)
+      VALUES($1,'TOPUP',$2,$3,$4,'Nạp tiền vào ví qua VietQR SePay','COMPLETED') RETURNING id`,
+      [intent.user_id,intent.amount_vnd,wallet.balance_vnd,intent.reference_code]);
+    await manager.query(`INSERT INTO wallet_topup_receipt(provider,event_id,intent_id,user_id,amount_vnd,transaction_id)
+      VALUES($1,$2,$3,$4,$5,$6)`,[input.provider,input.eventId,intent.id,intent.user_id,intent.amount_vnd,credit.id]);
+  }
+  private apply(input:Callback,correlation:string,recordedTopupOnly=false) {
     return this.source.transaction(async manager=>{
       await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['payment-callback:'+input.provider+':'+input.eventId]);
       const [seen]=await manager.query('SELECT * FROM payment_callback_receipt WHERE provider=$1 AND event_id=$2',[input.provider,input.eventId]);
       if(seen){
         if(seen.payload_hash!==input.payloadHash)throw new ApiError(409,'CALLBACK_EVENT_CONFLICT','Event ID đã dùng với dữ liệu khác.');
+        if(input.provider==='SEPAY_TEST' && seen.disposition==='ALREADY_SUCCEEDED' && seen.attempt_id===null){
+          const [intent]=await manager.query('SELECT * FROM wallet_topup_intent WHERE reference_code=$1 FOR UPDATE',[input.reference]);
+          if(input.result!=='SUCCESS'||!intent||intent.status!=='SUCCEEDED'||intent.amount_vnd!==seen.amount_vnd)
+            throw new ApiError(409,'WALLET_TOPUP_RECONCILIATION_REQUIRED','Chưa đối chiếu được giao dịch với yêu cầu nạp ví.');
+          await this.creditTopup(manager,input,intent);
+          await manager.query("UPDATE payment_callback_receipt SET disposition='WALLET_TOPUP_RECOVERED' WHERE provider=$1 AND event_id=$2",[input.provider,input.eventId]);
+          return {disposition:'WALLET_TOPUP_RECOVERED',duplicate:false};
+        }
+        if(recordedTopupOnly && !['WALLET_TOPUP_SUCCEEDED','WALLET_TOPUP_RECOVERED'].includes(seen.disposition))
+          throw new ApiError(409,'NOT_A_WALLET_TOPUP','Biên nhận này không thuộc giao dịch nạp ví cần đối soát.');
         return {disposition:seen.disposition as string,duplicate:true};
       }
+      if(recordedTopupOnly)throw new ApiError(404,'CALLBACK_RECEIPT_NOT_FOUND','Không tìm thấy biên nhận ngân hàng đã xác thực.');
       let disposition='IGNORED',attemptId:string|null=null;
       if(input.result!=='IGNORED'){
         // Check if callback reference is a wallet topup
         const [walletTopup]=await manager.query('SELECT * FROM wallet_topup_intent WHERE reference_code=$1 FOR UPDATE',[input.reference]);
         if(walletTopup){
           if(input.result==='SUCCESS'){
-            if(input.amount!==undefined && BigInt(input.amount)!==BigInt(walletTopup.amount_vnd))
-              throw new ApiError(422,'CALLBACK_AMOUNT_MISMATCH','Số tiền chuyển không khớp với yêu cầu nạp ví.');
-            if(walletTopup.status==='SUCCEEDED'){
-              disposition='ALREADY_SUCCEEDED';
-            } else {
-              await manager.query("UPDATE wallet_topup_intent SET status='SUCCEEDED' WHERE id=$1",[walletTopup.id]);
-              await manager.query("INSERT INTO customer_wallet(user_id, balance_vnd) VALUES($1, $2) ON CONFLICT(user_id) DO UPDATE SET balance_vnd = customer_wallet.balance_vnd + $2, updated_at=NOW()",[walletTopup.user_id, walletTopup.amount_vnd]);
-              const [w]=await manager.query("SELECT balance_vnd FROM customer_wallet WHERE user_id=$1",[walletTopup.user_id]);
-              await manager.query("INSERT INTO wallet_transaction(user_id, type, amount_vnd, balance_after_vnd, reference_code, description, status) VALUES($1, 'TOPUP', $2, $3, $4, $5, 'COMPLETED')",[walletTopup.user_id, walletTopup.amount_vnd, w.balance_vnd, input.reference, 'Nạp tiền vào ví qua VietQR SePay']);
-              disposition='WALLET_TOPUP_SUCCEEDED';
-            }
+            await this.creditTopup(manager,input,walletTopup);
+            disposition='WALLET_TOPUP_SUCCEEDED';
           }
           await manager.query('INSERT INTO payment_callback_receipt(provider,event_id,payload_hash,disposition,attempt_id,amount_vnd) VALUES($1,$2,$3,$4,$5,$6)',[input.provider,input.eventId,input.payloadHash,disposition,null,input.amount ?? walletTopup.amount_vnd]);
           return {disposition,duplicate:false};
@@ -84,6 +106,10 @@ export class PaymentCallbackService {
             // A different SePay transaction ID may represent a second bank transfer.
             // Keep its amount for PAY-03 reconciliation; never silently call it a replay.
             disposition=input.provider!=='LEGACY_SANDBOX'?'EXTRA_TRANSFER_RECONCILE_REQUIRED':'ALREADY_SUCCEEDED';
+          }else if(['SUCCEEDED','REFUNDED'].includes(payment.status) && input.provider!=='LEGACY_SANDBOX'){
+            // A bank transfer arriving after a wallet debit is a separate receipt to reconcile.
+            // It must never replace the wallet funding source or trigger another stock consume.
+            disposition='EXTRA_TRANSFER_RECONCILE_REQUIRED';
           }else{
             if(!['CREATED','PENDING','UNKNOWN','FAILED','CANCELLED','EXPIRED'].includes(attempt.status) || !['PENDING','FAILED','CANCELLED'].includes(payment.status) || BigInt(payment.collected_vnd)!==0n)
               throw new ApiError(409,'PAYMENT_RECONCILIATION_REQUIRED','Không ghi đè tiền đã thu hoặc trạng thái cần đối soát.');
@@ -94,6 +120,7 @@ export class PaymentCallbackService {
             const kind=['EXPIRED','CANCELLED'].includes(order.status)?'REFUND_REQUIRED':
               order.status==='AWAITING_PAYMENT' && order.payment_expires_at && new Date(order.payment_expires_at).getTime()>Date.now()?'CONSUME_REQUIRED':'RECONCILE_REQUIRED';
             await manager.query('INSERT INTO payment_followup(attempt_id,payment_id,order_id,kind,correlation_id) VALUES($1,$2,$3,$4,$5)',[attempt.id,payment.id,order.id,kind,correlation]);
+            if(kind==='CONSUME_REQUIRED')await manager.query('UPDATE order_inventory_state SET next_attempt_at=now() WHERE order_id=$1',[order.id]);
             disposition=kind;
           }
         }else if(attempt.status==='SUCCEEDED' || payment.status==='SUCCEEDED')disposition='STALE';

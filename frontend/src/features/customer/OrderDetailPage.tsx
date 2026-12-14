@@ -99,6 +99,15 @@ function Detail({ id }: { id?: string }) {
             }).catch(() => {});
           }
           callOperation("getOrderRefund", { path: { id } }).catch(() => {});
+          if (v.status === "COMPLETED") {
+            callOperation("listOwnReviews", { query: { size: 100 } })
+              .then((res) => {
+                if (!active) return;
+                const ids = new Set((res.items ?? []).map((r) => String(r.order_item_id)));
+                if (ids.size) setReviewedItemIds((prev) => new Set([...prev, ...ids]));
+              })
+              .catch(() => {});
+          }
         }
       })
       .catch((e) => {
@@ -400,6 +409,11 @@ function Detail({ id }: { id?: string }) {
               </div>
 
               <div className="order-footer-actions">
+                {data.payment_status === "UNKNOWN" && !stale && (
+                  <button type="button" className="ui-button ui-button-secondary" onClick={() => setReload(n => n + 1)}>
+                    Làm mới
+                  </button>
+                )}
                 {canCancel && (
                   <button
                     type="button"
@@ -522,7 +536,9 @@ function Detail({ id }: { id?: string }) {
                 </header>
                 <form onSubmit={submitItemReview} className="space-y-4 my-2">
                   <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                    <strong className="block text-xs text-slate-800">{String(reviewingItem.title_snapshot ?? "")}</strong>
+                    <strong className="block text-xs text-slate-800">
+                      {String((reviewingItem.product_snapshot as Record<string, unknown> | undefined)?.title ?? (reviewingItem as { title_snapshot?: string }).title_snapshot ?? "Sản phẩm")}
+                    </strong>
                   </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-2">Chất lượng sản phẩm:</label>

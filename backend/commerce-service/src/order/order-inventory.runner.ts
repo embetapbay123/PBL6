@@ -156,8 +156,16 @@ export class OrderInventoryRunner {
   }
   async tick() {
     const reconcile=await this.source.query(`SELECT o.id FROM "order" o JOIN order_inventory_state s ON s.order_id=o.id
-      WHERE s.next_attempt_at<=now() AND (o.status IN ('CANCELLED','EXPIRED') AND s.state<>'RETURN_INSPECTED' OR
-        o.payment_method='SANDBOX' AND o.status IN ('AWAITING_PAYMENT','RECOVERING')) ORDER BY s.next_attempt_at,o.id LIMIT 20`);
+      WHERE s.next_attempt_at<=now() AND (
+        (o.status IN ('CANCELLED','EXPIRED') AND (
+          s.command_kind IS NOT NULL OR s.state IN ('RESERVED','CONSUMED') OR EXISTS(
+            SELECT 1 FROM payment p LEFT JOIN refund r ON r.payment_id=p.id
+            WHERE p.order_id=o.id AND (
+              p.status='PENDING' OR (p.method='SANDBOX' AND p.status='SUCCEEDED' AND p.collected_vnd=p.payable_vnd AND p.payable_vnd>0 AND p.refunded_vnd=0 AND r.id IS NULL)
+            )
+          )
+        )) OR o.payment_method='SANDBOX' AND o.status IN ('AWAITING_PAYMENT','RECOVERING')
+      ) ORDER BY s.next_attempt_at,o.id LIMIT 20`);
     for(const row of reconcile)try {await this.reconcile(row.id);} catch {await this.defer(row.id);}
     const rows=await this.source.query("SELECT order_id FROM order_inventory_state WHERE command_kind IS NOT NULL AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<=now()) ORDER BY updated_at LIMIT 20");
     for(const row of rows)try {await this.process(row.order_id);} catch {await this.defer(row.order_id);}

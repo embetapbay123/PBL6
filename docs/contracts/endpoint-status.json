@@ -2487,5 +2487,386 @@
     "roles": [
       "CUSTOMER"
     ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/conversations/{id}/read",
+    "operation_id": "markStoreConversationRead",
+    "service": "M3",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ],
+    "module": "Messaging"
+  },
+  {
+    "method": "POST",
+    "path": "/store/conversations/{id}/archive",
+    "operation_id": "archiveStoreConversation",
+    "service": "M3",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ],
+    "module": "Messaging"
+  },
+  {
+    "method": "GET",
+    "path": "/me/notifications/group",
+    "operation_id": "listNotificationGroupHistory",
+    "service": "M2",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "Notifications"
+  },
+  {
+    "method": "POST",
+    "path": "/me/notifications/read-group",
+    "operation_id": "markNotificationGroupRead",
+    "service": "M2",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "Notifications"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/connection",
+    "operation_id": "getShippingConnection",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/locations",
+    "operation_id": "listShippingLocations",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/locations",
+    "operation_id": "saveShippingLocation",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/store/shipping/shipments",
+    "operation_id": "storeShippingShipments",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/commands",
+    "operation_id": "storeShippingCommand",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/label",
+    "operation_id": "storeShippingLabel",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/shipments",
+    "operation_id": "adminShippingShipments",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/commands",
+    "operation_id": "adminShippingCommand",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/label",
+    "operation_id": "adminShippingLabel",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/store/orders/{id}/shipping",
+    "operation_id": "getStoreShipping",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/store/orders/{id}/shipping",
+    "operation_id": "bookStoreShipment",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/me/orders/{id}/shipping",
+    "operation_id": "getOwnShipping",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/cod",
+    "operation_id": "confirmShippingCod",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/return-requests/{id}/shipping",
+    "operation_id": "registerReturnShipping",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/shipping/webhooks/ghn",
+    "operation_id": "ghnCallback",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "GUEST"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/exchange-receipt",
+    "operation_id": "storeInspectExchangeReturn",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/exchange-receipt",
+    "operation_id": "adminInspectExchangeReturn",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/platform/locations",
+    "operation_id": "savePlatformPickup",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/returns/{id}/pickup",
+    "operation_id": "requestPlatformReturnPickup",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/shipping/webhooks/delivery",
+    "operation_id": "deliveryCallback",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "GUEST"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/store/shipping/pickup-status",
+    "operation_id": "getStorePickupStatus",
+    "service": "M2",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "GET",
+    "path": "/me/wallet",
+    "operation_id": "getWallet",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/wallet/topup-qr",
+    "operation_id": "createWalletTopupQr",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/wallet/bank-links",
+    "operation_id": "addWalletBankLink",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "DELETE",
+    "path": "/me/wallet/bank-links/{id}",
+    "operation_id": "deleteWalletBankLink",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/wallet/withdraw",
+    "operation_id": "withdrawWallet",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/wallet/pay-order",
+    "operation_id": "payOrderWithWallet",
+    "service": "M2",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ],
+    "module": "wallet"
   }
 ]

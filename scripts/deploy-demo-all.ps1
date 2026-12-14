@@ -28,30 +28,23 @@ try {
     Write-Host '2. Packaging backend and contracts...'
     Push-Location $repo
     try {
-        & tar.exe --exclude="node_modules" --exclude="dist" --exclude=".git" -czf $tarFile backend docs
+        & tar.exe --exclude="node_modules" --exclude="dist" --exclude=".git" --exclude=".env" --exclude=".env.*" --exclude=".venv" --exclude="__pycache__" -czf $tarFile backend docs .dockerignore scripts/deploy-demo-backend.sh
         if ($LASTEXITCODE -ne 0) { throw 'Packaging backend failed.' }
     }
     finally {
-    Remove-Item Env:PBL6_SSH_PASSWORD -ErrorAction SilentlyContinue
         Pop-Location
     }
 
+    $revision = (Get-FileHash -LiteralPath $tarFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    $remoteArchive = "backend-update-$revision.tar.gz"
     Write-Host '3. Uploading backend update to demo server...'
-    & scp.exe -P 2122 @sshOptions $tarFile "${server}:/home/realkhoa/pbl6-demo/backend-update.tar.gz"
+    & scp.exe -P 2122 @sshOptions $tarFile "${server}:/home/realkhoa/pbl6-demo/$remoteArchive"
     if ($LASTEXITCODE -ne 0) { throw 'Backend tarball upload failed.' }
 
-    Write-Host '4. Extracting backend files on demo server...'
-    & ssh.exe -p 2122 @sshOptions $server "cd ~/pbl6-demo && tar -xzf backend-update.tar.gz && rm backend-update.tar.gz"
-    if ($LASTEXITCODE -ne 0) { throw 'Extracting tarball on server failed.' }
-
-    Write-Host '5. Rebuilding and restarting m1 (catalog-service) and m2 (commerce-service) on demo server...'
-    $rebuildCmd = "cd ~/pbl6-demo && docker compose -p pbl6-demo --env-file infrastructure/.env -f infrastructure/compose.yaml build m1 m2 && docker compose -p pbl6-demo --env-file infrastructure/.env -f infrastructure/compose.yaml up -d --no-deps m1 m2"
-    & ssh.exe -p 2122 @sshOptions $server $rebuildCmd
-    if ($LASTEXITCODE -ne 0) { throw 'Rebuilding m1/m2 failed.' }
-
-    Write-Host '5b. Running database migrations on demo server...'
-    $migrateCmd = "cd ~/pbl6-demo && docker compose -p pbl6-demo --env-file infrastructure/.env -f infrastructure/compose.yaml exec -e MIGRATE_SERVICES=M1 -T m1 node dist/shared/src/migrate.js && docker compose -p pbl6-demo --env-file infrastructure/.env -f infrastructure/compose.yaml exec -e MIGRATE_SERVICES=M2 -T m2 node dist/shared/src/migrate.js"
-    & ssh.exe -p 2122 @sshOptions $server $migrateCmd
+    Write-Host '4. Deploying the Node APIs and their complete worker cohort...'
+    $deployCmd = "cd ~/pbl6-demo && tar -xOf $remoteArchive scripts/deploy-demo-backend.sh > .backend-launch-$revision.sh && bash .backend-launch-$revision.sh $revision"
+    & ssh.exe -p 2122 @sshOptions $server $deployCmd
+    if ($LASTEXITCODE -ne 0) { throw 'Backend deployment failed; inspect migrations, process revisions and readiness before reopening ingress.' }
 
     Write-Host '6. Verifying search API on demo server...'
     Start-Sleep -Seconds 5
@@ -74,9 +67,9 @@ try {
     }
 }
 finally {
+    Remove-Item Env:PBL6_SSH_PASSWORD -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $askpass -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $tarFile -ErrorAction SilentlyContinue
-    Remove-Item -LiteralPath (Join-Path $repo 'backend-update.tar.gz') -ErrorAction SilentlyContinue
     if ([IO.Path]::GetFullPath($temp) -ne $expectedTemp) { throw 'Unexpected deployment temporary directory.' }
     Remove-Item -LiteralPath $expectedTemp -Recurse -Force -ErrorAction SilentlyContinue
 }

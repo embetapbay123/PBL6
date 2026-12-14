@@ -5,7 +5,8 @@ import { MarketplaceHome } from './MarketplaceHome';
 import { StorePage } from './StorePage';
 import { FavoritesPage } from './FavoritesPage';
 import { storeApplicationCustomerRoutes } from './StoreApplicationPage';
-import { OwnerLanding, ProtectedRoute } from '../../bootstrap/components';
+import { Link } from 'react-router-dom';
+import { ProtectedRoute } from '../../bootstrap/components';
 import { CustomerOrderHistoryLayout } from './CustomerOrderHistoryLayout';
 const ProductDetail=lazy(()=>import('./ProductDetail').then(module=>({default:module.ProductDetail})));
 const CartPage=lazy(()=>import('./CartPage').then(module=>({default:module.CartPage})));
@@ -31,7 +32,7 @@ export const customerRoutes: RouteObject[] = [
   { path: '/customer/cart', element: <Navigate to="/cart" replace /> },
   { path: '/checkout', element: <ProtectedRoute roles={['CUSTOMER']}><CheckoutPage /></ProtectedRoute> },
   { path: '/orders/:id/pay', element: <ProtectedRoute roles={['CUSTOMER']}><PaymentPage /></ProtectedRoute> },
-  { path: '/customer/profile', element: <ProtectedRoute roles={['CUSTOMER']}><ProfilePage /></ProtectedRoute> },
+  { path: '/customer/profile', element: <ProtectedRoute><ProfilePage /></ProtectedRoute> },
   { path: '/customer/favorites', element: <ProtectedRoute roles={['CUSTOMER']}><FavoritesPage /></ProtectedRoute> },
   { path: '/customer/reviews', element: <ProtectedRoute roles={['CUSTOMER']}><OwnReviewsPage /></ProtectedRoute> },
   { path: '/customer/messages/:id?', element: <ProtectedRoute roles={['CUSTOMER']}><MessagesPage scope="CUSTOMER"/></ProtectedRoute> },
@@ -46,5 +47,10 @@ export const customerRoutes: RouteObject[] = [
   { path: '/customer/invitations', element: <ProtectedRoute roles={['CUSTOMER']}><InvitationsPage /></ProtectedRoute> },
   { path: '/customer/settings', element: <ProtectedRoute roles={['CUSTOMER']}><CustomerHubPage /></ProtectedRoute> },
   {path:'/customer/orders/:id',element:<ProtectedRoute roles={['CUSTOMER']}><OrderDetailPage/></ProtectedRoute>},
-  { path: '/customer/*', element: <OwnerLanding owner="Hatsaphone" feature="User Web" /> },
+  { path: '/customer/*', element: (
+    <section className="boot-card">
+      <h1>Không tìm thấy trang</h1>
+      <Link to="/">Tiếp tục khám phá sản phẩm</Link>
+    </section>
+  ) },
 ];

@@ -3758,6 +3758,75 @@ export class DeleteOwnConversationQueryDto {
 }
 export class DeleteOwnConversationHeadersDto {
 }
+export class GetWalletPathDto {
+}
+export class GetWalletQueryDto {
+}
+export class GetWalletHeadersDto {
+}
+export class CreateWalletTopupQrBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 10000, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
+  "amount_vnd"!: number;
+}
+export class CreateWalletTopupQrPathDto {
+}
+export class CreateWalletTopupQrQueryDto {
+}
+export class CreateWalletTopupQrHeadersDto {
+}
+export class AddWalletBankLinkBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 50},true),defaultMessage:()=> 'Invalid contract field'}})
+  "bank_code"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 50},true),defaultMessage:()=> 'Invalid contract field'}})
+  "account_number"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 150},true),defaultMessage:()=> 'Invalid contract field'}})
+  "account_holder"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "is_default"?: boolean;
+}
+export class AddWalletBankLinkPathDto {
+}
+export class AddWalletBankLinkQueryDto {
+}
+export class AddWalletBankLinkHeadersDto {
+}
+export class DeleteWalletBankLinkPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class DeleteWalletBankLinkQueryDto {
+}
+export class DeleteWalletBankLinkHeadersDto {
+}
+export class WithdrawWalletBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 10000},true),defaultMessage:()=> 'Invalid contract field'}})
+  "amount_vnd"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "bank_link_id"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "bank_code"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "account_number"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "account_holder"?: string;
+}
+export class WithdrawWalletPathDto {
+}
+export class WithdrawWalletQueryDto {
+}
+export class WithdrawWalletHeadersDto {
+}
+export class PayOrderWithWalletBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "order_id"!: string;
+}
+export class PayOrderWithWalletPathDto {
+}
+export class PayOrderWithWalletQueryDto {
+}
+export class PayOrderWithWalletHeadersDto {
+}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -4302,6 +4371,12 @@ export const runtimeDtos = {
   createAiChatMediaTurn: {body: CreateAiChatMediaTurnBodyDto, path: CreateAiChatMediaTurnPathDto, query: CreateAiChatMediaTurnQueryDto, headers: CreateAiChatMediaTurnHeadersDto},
   getAiChatMediaTurn: {body: undefined, path: GetAiChatMediaTurnPathDto, query: GetAiChatMediaTurnQueryDto, headers: GetAiChatMediaTurnHeadersDto},
   deleteOwnConversation: {body: undefined, path: DeleteOwnConversationPathDto, query: DeleteOwnConversationQueryDto, headers: DeleteOwnConversationHeadersDto},
+  getWallet: {body: undefined, path: GetWalletPathDto, query: GetWalletQueryDto, headers: GetWalletHeadersDto},
+  createWalletTopupQr: {body: CreateWalletTopupQrBodyDto, path: CreateWalletTopupQrPathDto, query: CreateWalletTopupQrQueryDto, headers: CreateWalletTopupQrHeadersDto},
+  addWalletBankLink: {body: AddWalletBankLinkBodyDto, path: AddWalletBankLinkPathDto, query: AddWalletBankLinkQueryDto, headers: AddWalletBankLinkHeadersDto},
+  deleteWalletBankLink: {body: undefined, path: DeleteWalletBankLinkPathDto, query: DeleteWalletBankLinkQueryDto, headers: DeleteWalletBankLinkHeadersDto},
+  withdrawWallet: {body: WithdrawWalletBodyDto, path: WithdrawWalletPathDto, query: WithdrawWalletQueryDto, headers: WithdrawWalletHeadersDto},
+  payOrderWithWallet: {body: PayOrderWithWalletBodyDto, path: PayOrderWithWalletPathDto, query: PayOrderWithWalletQueryDto, headers: PayOrderWithWalletHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},

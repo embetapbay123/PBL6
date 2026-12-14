@@ -57,8 +57,8 @@ export function CashChart({ rows }: { rows: CashBucket[] }) {
             </g>
           ))}
           {rows.map((row, index) => {
-            const x = 55 + (index * (width - 80)) / rows.length,
-              bar = Math.min(16, (width - 80) / rows.length / 3);
+            const x = 105 + (index * (width - 130)) / rows.length,
+              bar = Math.min(16, (width - 130) / rows.length / 3);
             return (
               <g key={row.bucket_start}>
                 <title>

@@ -18,7 +18,7 @@ export function PaymentPage() {
       <p className="mb-4">
         Quét QR bằng ứng dụng ngân hàng. Kiểm tra người nhận, số tiền và nội dung trước khi chuyển.
       </p>
-      <PaymentPanel orderId={id} />
+      <PaymentPanel key={id} orderId={id} />
     </main>
   );
 }

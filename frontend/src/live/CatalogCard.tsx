@@ -85,15 +85,15 @@ export function CatalogCard({
                 " ₫"
               : "Chưa có giá bán"}
           </p>
-          <div className="catalog-rating flex items-center gap-1.5 flex-wrap">
+          <div className="catalog-rating flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
             {!!product.review_summary?.count && (
               <StarRating
                 rating={product.review_summary.average}
                 count={product.review_summary.count}
               />
             )}
-            <span className="text-xs text-slate-500">
-              {product.review_summary?.count ? '• ' : ''}Đã bán {product.sold_count ?? 0}
+            <span className="text-xs text-slate-500 whitespace-nowrap">
+              Đã bán {product.sold_count ?? 0}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 mt-3">

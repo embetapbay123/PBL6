@@ -114,8 +114,9 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
         context.store_membership?.role === "OWNER" &&
         context.store_membership.status === "ACTIVE";
   const today = day(new Date()),
-    tomorrow = day(new Date(Date.now() + 86400000));
-  const from = params.get("from") ?? today.slice(0, 7) + "-01",
+    tomorrow = day(new Date(Date.now() + 86400000)),
+    thirtyDaysAgo = day(new Date(Date.now() - 29 * 86400000));
+  const from = params.get("from") ?? thirtyDaysAgo,
     to = params.get("to") ?? tomorrow,
     store = scope === "ADMIN" ? (params.get("store_id") ?? "") : "";
   const granularity = params.get("granularity") === "MONTH" ? "MONTH" : "DAY";
@@ -363,7 +364,6 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
             </div>
             <div hidden={reportView!=='summary'}>
-              {/* Shopee Uni Settlement Advice */}
               <div style={{
                 background: '#eff6ff',
                 border: '1px solid #bfdbfe',
@@ -376,73 +376,68 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               }}>
                 <Sparkles size={20} style={{ color: '#2563eb', flexShrink: 0 }} />
                 <div style={{ fontSize: '13px', color: '#1e3a8a', lineHeight: 1.5 }}>
-                  <strong>Quy tắc Quyết toán Doanh thu Shopee:</strong> Tiền hàng chỉ chuyển thành <strong>Đã quyết toán (Khả dụng)</strong> sau khi đơn hàng được giao thành công và Người mua không phát sinh khiếu nại/trả hàng. Các đơn đang vận chuyển hoặc mới giao sẽ nằm ở mục <strong>Chờ quyết toán</strong>.
+                  <strong>Lưu ý số liệu kỳ báo cáo:</strong> Tiền hàng đơn hoàn tất chỉ tính đơn đã hoàn tất (không gồm phí giao hàng và đơn đã hoàn trả). Đối soát chi trả ngân hàng được thực hiện ngoài bảng tổng hợp này.
                 </div>
               </div>
 
-              {/* Shopee Settlement 4 Cards */}
               <div className="shopee-settlement-grid">
                 <div className="shopee-settlement-card is-settled">
                   <div className="shopee-settlement-card-header">
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckCircle2 size={16} /> Đã quyết toán (Khả dụng)
+                      <CheckCircle2 size={16} /> Tiền hàng đơn hoàn tất
                     </span>
-                    <span className="shopee-settlement-badge is-settled">✓ Sẵn sàng rút</span>
+                    <span className="shopee-settlement-badge is-settled">Đã hoàn tất</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#166534' }}>
                     {money(query.data.completed_goods_revenue_vnd)}
                   </div>
                   <div className="shopee-settlement-note">
-                    Tiền hàng hoàn tất không khiếu nại, có thể rút về tài khoản ngân hàng.
+                    Tổng tiền hàng của các đơn đã hoàn tất và chưa phát sinh hoàn tiền.
                   </div>
                 </div>
 
                 <div className="shopee-settlement-card is-pending">
                   <div className="shopee-settlement-card-header">
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#9a3412', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Clock size={16} /> Chờ quyết toán
+                    <span style={{ fontSize: '13px', fontWeight: 600, color: '#15803d', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={16} /> Đã xác nhận thu
                     </span>
-                    <span className="shopee-settlement-badge is-pending">⏳ Đang xử lý</span>
+                    <span className="shopee-settlement-badge is-pending">Dòng tiền vào</span>
                   </div>
-                  <div className="shopee-settlement-amount" style={{ color: '#ea580c' }}>
-                    {money(
-                      (query.data.order_value_vnd || 0) - (query.data.completed_goods_revenue_vnd || 0) - (query.data.refunded_vnd || 0) > 0
-                        ? query.data.order_value_vnd - query.data.completed_goods_revenue_vnd - query.data.refunded_vnd
-                        : (query.data.unresolved_collected_vnd || 0)
-                    )}
+                  <div className="shopee-settlement-amount" style={{ color: '#15803d' }}>
+                    {money(query.data.collected_vnd)}
                   </div>
                   <div className="shopee-settlement-note">
-                    Đơn hàng đang giao hoặc đang trong hạn xử lý trả hàng / khiếu nại.
+                    Tiền đã xác nhận thu trong kỳ từ thanh toán trước và COD.
                   </div>
                 </div>
 
                 <div className="shopee-settlement-card is-refund">
                   <div className="shopee-settlement-card-header">
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#991b1b', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <ArrowDownRight size={16} /> Tiền đã hoàn trả / Hủy
+                      <ArrowDownRight size={16} /> Tiền đã hoàn trả
                     </span>
-                    <span className="shopee-settlement-badge is-refund">↩ Đã khấu trừ</span>
+                    <span className="shopee-settlement-badge is-refund">Đã hoàn</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#dc2626' }}>
                     {money(query.data.refunded_vnd)}
                   </div>
                   <div className="shopee-settlement-note">
-                    Các khoản hoàn trả người mua do hủy đơn hoặc khiếu nại thành công.
+                    Các khoản đã hoàn trả cho người mua do hủy đơn hoặc trả hàng.
                   </div>
                 </div>
 
                 <div className="shopee-settlement-card is-gmv">
                   <div className="shopee-settlement-card-header">
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Wallet size={16} /> Tổng phát sinh (GMV)
+                      <Wallet size={16} /> Tổng phát sinh đơn
                     </span>
-                    <span className="shopee-settlement-badge is-gmv">★ {query.data.order_count.toLocaleString('vi-VN')} đơn</span>
+                    <span className="shopee-settlement-badge is-gmv">{query.data.order_count.toLocaleString('vi-VN')} đơn</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#0f172a' }}>
                     {money(query.data.order_value_vnd)}
                   </div>
                   <div className="shopee-settlement-note">
-                    Tổng giá trị các đơn hàng người mua đặt trong khoảng thời gian này.
+                    Tổng giá trị đơn hàng phát sinh trong kỳ (gồm đơn đang xử lý hoặc hủy).
                   </div>
                 </div>
               </div>

@@ -105,7 +105,7 @@ export class StoreRepository {
       // Lock order is user -> application -> membership/store for submissions and reviews.
       const [candidate] = await manager.query('SELECT applicant_user_id FROM store_application WHERE id=$1', [id]);
       if (!candidate) throw new ApiError(404, 'NOT_FOUND', 'Đơn đăng ký Store không tồn tại.');
-      await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [candidate.applicant_user_id]);
+      const [applicant] = await manager.query('SELECT id,status FROM "user" WHERE id=$1 FOR UPDATE', [candidate.applicant_user_id]);
       const [application] = await manager.query('SELECT * FROM store_application WHERE id=$1 FOR UPDATE', [id]);
       if (!application) throw new ApiError(404, 'NOT_FOUND', 'Đơn đăng ký Store không tồn tại.');
       if (application.version !== input.expected_version) {
@@ -116,6 +116,9 @@ export class StoreRepository {
       }
 
       if (input.status === 'APPROVED') {
+        if (applicant?.status && applicant.status !== 'ACTIVE') {
+          throw new ApiError(409, 'APPLICANT_INACTIVE', 'Tài khoản đăng ký không ở trạng thái hoạt động.');
+        }
         const activeMembership = await manager.query(
           `SELECT id FROM store_membership
            WHERE user_id=$1 AND status='ACTIVE'
@@ -186,7 +189,7 @@ export class StoreRepository {
        FROM store s
        JOIN store_membership m ON m.store_id=s.id AND m.user_id=$1 AND m.status='ACTIVE'
        JOIN store_membership owner ON owner.store_id=s.id AND owner.role='OWNER' AND owner.status='ACTIVE'
-       WHERE s.status='ACTIVE' AND m.role IN ('OWNER','SELLER')
+       WHERE m.role IN ('OWNER','SELLER')
        ORDER BY m.joined_at DESC, m.id
        LIMIT 1`,
       [userId]

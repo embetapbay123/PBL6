@@ -73,40 +73,62 @@ export class StaffRepository {
     if (permissions?.some(permission => !SELLER_PERMISSIONS.has(permission)))
       throw new ApiError(422, 'VALIDATION_FAILED', 'Chỉ có thể cấp quyền Seller của Store.');
 
-    return this.source.transaction(async manager => {
-      await this.assertOwner(manager, userId, storeId);
-      const [member] = await manager.query(
-        `SELECT m.*,u.email FROM store_membership m JOIN "user" u ON u.id=m.user_id
-         WHERE m.id=$1 AND m.store_id=$2 AND m.role='SELLER' FOR UPDATE OF m`, [membershipId, storeId]);
-      if (!member) throw new ApiError(404, 'NOT_FOUND', 'Nhân viên không tồn tại trong Store.');
-      if (member.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản không khớp.');
-      const beforePermissions = (await manager.query(`SELECT p.code FROM membership_permission mp JOIN permission p ON p.id=mp.permission_id WHERE mp.membership_id=$1 ORDER BY p.code`, [membershipId])).map((row:any)=>row.code);
+    try {
+      return await this.source.transaction(async manager => {
+        await this.assertOwner(manager, userId, storeId);
+        const [member] = await manager.query(
+          `SELECT m.*,u.email,u.status AS user_status FROM store_membership m JOIN "user" u ON u.id=m.user_id
+           WHERE m.id=$1 AND m.store_id=$2 AND m.role='SELLER' FOR UPDATE OF m`, [membershipId, storeId]);
+        if (!member) throw new ApiError(404, 'NOT_FOUND', 'Nhân viên không tồn tại trong Store.');
+        if (member.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản không khớp.');
+        const beforePermissions = (await manager.query(`SELECT p.code FROM membership_permission mp JOIN permission p ON p.id=mp.permission_id WHERE mp.membership_id=$1 ORDER BY p.code`, [membershipId])).map((row:any)=>row.code);
 
-      if (permissions !== undefined) {
-        const allowed = permissions.length ? await manager.query('SELECT id,code FROM permission WHERE code=ANY($1::varchar[])', [permissions]) : [];
-        if (allowed.length !== permissions.length) throw new ApiError(503, 'PERMISSION_CONFIGURATION_UNAVAILABLE', 'Cấu hình quyền Seller chưa sẵn sàng.');
-        await manager.query('DELETE FROM membership_permission WHERE membership_id=$1', [membershipId]);
-        for (const permission of permissions) {
-          const permissionId = allowed.find((row: any) => row.code === permission).id;
-          await manager.query(`INSERT INTO membership_permission(membership_id,permission_id,granted_at,version)
-            VALUES($1,$2,now(),0)`, [membershipId, permissionId]);
+        const status = input.status ?? member.status;
+        if (status === 'ACTIVE' && member.status !== 'ACTIVE') {
+          if (member.user_status && member.user_status !== 'ACTIVE') {
+            throw new ApiError(409, 'USER_INACTIVE', 'Tài khoản người dùng hiện không hoạt động nên không thể kích hoạt lại.');
+          }
+          await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [member.user_id]);
+          const [otherActive] = await manager.query(
+            `SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE' AND id<>$2 LIMIT 1 FOR UPDATE`,
+            [member.user_id, membershipId],
+          );
+          if (otherActive) {
+            throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người dùng đã có Store đang hoạt động.');
+          }
         }
+
+        if (permissions !== undefined) {
+          const allowed = permissions.length ? await manager.query('SELECT id,code FROM permission WHERE code=ANY($1::varchar[])', [permissions]) : [];
+          if (allowed.length !== permissions.length) throw new ApiError(503, 'PERMISSION_CONFIGURATION_UNAVAILABLE', 'Cấu hình quyền Seller chưa sẵn sàng.');
+          await manager.query('DELETE FROM membership_permission WHERE membership_id=$1', [membershipId]);
+          for (const permission of permissions) {
+            const permissionId = allowed.find((row: any) => row.code === permission).id;
+            await manager.query(`INSERT INTO membership_permission(membership_id,permission_id,granted_at,version)
+              VALUES($1,$2,now(),0)`, [membershipId, permissionId]);
+          }
+        }
+        const version = member.version + 1;
+        const updated = returnedRow<{id:string;user_id:string;status:string;version:number}>(await manager.query(
+          `UPDATE store_membership SET status=$1,version=$2 WHERE id=$3
+           RETURNING id,user_id,status,version`, [status, version, membershipId]));
+        if(!updated)throw new ApiError(503,'MEMBERSHIP_WRITE_UNCONFIRMED','Chưa đọc được kết quả cập nhật nhân viên.');
+        const updatedPermissions = permissions ?? (await manager.query(
+          `SELECT p.code FROM membership_permission mp JOIN permission p ON p.id=mp.permission_id
+           WHERE mp.membership_id=$1 ORDER BY p.code`, [membershipId])).map((row: any) => row.code);
+        await audit(manager, 'M3', userId, 'StoreMembership', membershipId, 'STAFF_MEMBERSHIP_UPDATED', correlationId,
+          { status: member.status, permissions: beforePermissions, version: member.version }, { status, permissions: updatedPermissions, version });
+        await emitEvent(manager, 'MembershipChanged', { user_id: updated.user_id, store_id: storeId, version }, correlationId);
+        return { id: updated.id, store_id: storeId, user_id: updated.user_id, email: member.email, role: 'SELLER',
+          status: updated.status, permissions: updatedPermissions, version: updated.version };
+      });
+    } catch (error) {
+      const dbError = (error as { driverError?: { code?: string; constraint?: string } })?.driverError ?? (error as { code?: string; constraint?: string });
+      if (dbError?.code === '23505' && dbError.constraint === 'store_membership_one_active_per_user') {
+        throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người dùng đã có Store đang hoạt động.');
       }
-      const status = input.status ?? member.status;
-      const version = member.version + 1;
-      const updated = returnedRow<{id:string;user_id:string;status:string;version:number}>(await manager.query(
-        `UPDATE store_membership SET status=$1,version=$2 WHERE id=$3
-         RETURNING id,user_id,status,version`, [status, version, membershipId]));
-      if(!updated)throw new ApiError(503,'MEMBERSHIP_WRITE_UNCONFIRMED','Chưa đọc được kết quả cập nhật nhân viên.');
-      const updatedPermissions = permissions ?? (await manager.query(
-        `SELECT p.code FROM membership_permission mp JOIN permission p ON p.id=mp.permission_id
-         WHERE mp.membership_id=$1 ORDER BY p.code`, [membershipId])).map((row: any) => row.code);
-      await audit(manager, 'M3', userId, 'StoreMembership', membershipId, 'STAFF_MEMBERSHIP_UPDATED', correlationId,
-        { status: member.status, permissions: beforePermissions, version: member.version }, { status, permissions: updatedPermissions, version });
-      await emitEvent(manager, 'MembershipChanged', { user_id: updated.user_id, store_id: storeId, version }, correlationId);
-      return { id: updated.id, store_id: storeId, user_id: updated.user_id, email: member.email, role: 'SELLER',
-        status: updated.status, permissions: updatedPermissions, version: updated.version };
-    });
+      throw error;
+    }
   }
 
   async listStoreInvitations(userId: string, storeId: string, page = 1, size = 20) {
@@ -132,41 +154,52 @@ export class StaffRepository {
     if (!Array.isArray(input.permissions) || permissions.some(p => typeof p !== 'string' || !SELLER_PERMISSIONS.has(p))) {
       throw new ApiError(422, 'VALIDATION_FAILED', 'Chỉ có thể cấp các quyền Seller của Store.');
     }
-    return this.source.transaction(async manager => {
-      await manager.query('SELECT id FROM store WHERE id=$1 FOR UPDATE', [storeId]);
-      await this.assertOwner(manager, userId, storeId);
-      const [recipient] = await manager.query(`SELECT id FROM "user" WHERE lower(email)=lower($1)`, [email]);
-      if (recipient?.id === userId) throw new ApiError(409, 'INVITATION_SELF', 'Không thể tự mời chính mình.');
-      if (recipient) {
-        await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [recipient.id]);
-        const [membership] = await manager.query(`SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE'`, [recipient.id]);
-        if (membership) throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người nhận đã có Store đang hoạt động.');
-      }
-      const [existing] = await manager.query(
-        `SELECT id,status,expires_at FROM staff_invitation WHERE store_id=$1 AND lower(invited_email)=lower($2)
-         AND status='PENDING' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [storeId, email]);
-      if (existing && new Date(existing.expires_at).getTime() > Date.now()) {
+    try {
+      return await this.source.transaction(async manager => {
+        await manager.query('SELECT id FROM store WHERE id=$1 FOR UPDATE', [storeId]);
+        await this.assertOwner(manager, userId, storeId);
+        const [recipient] = await manager.query(`SELECT id,status FROM "user" WHERE lower(email)=lower($1)`, [email]);
+        if (recipient?.id === userId) throw new ApiError(409, 'INVITATION_SELF', 'Không thể tự mời chính mình.');
+        if (recipient) {
+          if (recipient.status && recipient.status !== 'ACTIVE') {
+            throw new ApiError(409, 'RECIPIENT_INACTIVE', 'Tài khoản được mời hiện đang bị khóa hoặc chưa kích hoạt.');
+          }
+          await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [recipient.id]);
+          const [membership] = await manager.query(`SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE'`, [recipient.id]);
+          if (membership) throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người nhận đã có Store đang hoạt động.');
+        }
+        const [existing] = await manager.query(
+          `SELECT id,status,expires_at FROM staff_invitation WHERE store_id=$1 AND lower(invited_email)=lower($2)
+           AND status='PENDING' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [storeId, email]);
+        if (existing && new Date(existing.expires_at).getTime() > Date.now()) {
+          throw new ApiError(409, 'DUPLICATE_INVITATION', 'Email này đã có lời mời đang chờ.');
+        }
+        if (existing) {
+          await manager.query(`UPDATE staff_invitation SET status='EXPIRED',version=version+1 WHERE id=$1`, [existing.id]);
+          await audit(manager, 'M3', userId, 'StaffInvitation', existing.id, 'STAFF_INVITATION_EXPIRED', correlationId,
+            { status: 'PENDING', store_id: storeId }, { status: 'EXPIRED' });
+        }
+        const id = randomUUID();
+        // Hash at rest. The invitation is redeemed only by an authenticated, verified matching identity.
+        const tokenHash = digest(randomBytes(32).toString('base64url'));
+        const created = returnedRow<InvitationRow>(await manager.query(
+          `INSERT INTO staff_invitation(id,store_id,invited_email,invited_user_id,invited_by_user_id,status,token_hash,expires_at,version,permissions,created_at)
+           VALUES($1,$2,$3,$4,$5,'PENDING',$6,now()+($7 * interval '1 day'),0,$8::jsonb,now())
+           RETURNING id,store_id,invited_email,status,expires_at,created_at,permissions`,
+          [id, storeId, email, recipient?.id ?? null, userId, tokenHash, INVITATION_TTL_DAYS, JSON.stringify(permissions)],
+        ));
+        if (!created) throw new Error('Staff invitation insert returned no row');
+        await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_CREATED', correlationId, null,
+          { store_id: storeId, permissions, status: 'PENDING' });
+        return publicInvitation(created);
+      });
+    } catch (error) {
+      const dbError = (error as { driverError?: { code?: string; constraint?: string } })?.driverError ?? (error as { code?: string; constraint?: string });
+      if (dbError?.code === '23505') {
         throw new ApiError(409, 'DUPLICATE_INVITATION', 'Email này đã có lời mời đang chờ.');
       }
-      if (existing) {
-        await manager.query(`UPDATE staff_invitation SET status='EXPIRED',version=version+1 WHERE id=$1`, [existing.id]);
-        await audit(manager, 'M3', userId, 'StaffInvitation', existing.id, 'STAFF_INVITATION_EXPIRED', correlationId,
-          { status: 'PENDING', store_id: storeId }, { status: 'EXPIRED' });
-      }
-      const id = randomUUID();
-      // Hash at rest. The invitation is redeemed only by an authenticated, verified matching identity.
-      const tokenHash = digest(randomBytes(32).toString('base64url'));
-      const created = returnedRow<InvitationRow>(await manager.query(
-        `INSERT INTO staff_invitation(id,store_id,invited_email,invited_user_id,invited_by_user_id,status,token_hash,expires_at,version,permissions,created_at)
-         VALUES($1,$2,$3,$4,$5,'PENDING',$6,now()+($7 * interval '1 day'),0,$8::jsonb,now())
-         RETURNING id,store_id,invited_email,status,expires_at,created_at,permissions`,
-        [id, storeId, email, recipient?.id ?? null, userId, tokenHash, INVITATION_TTL_DAYS, JSON.stringify(permissions)],
-      ));
-      if (!created) throw new Error('Staff invitation insert returned no row');
-      await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_CREATED', correlationId, null,
-        { store_id: storeId, permissions, status: 'PENDING' });
-      return publicInvitation(created);
-    });
+      throw error;
+    }
   }
 
   async revokeInvitation(userId: string, storeId: string, id: string, correlationId: string) {
@@ -229,43 +262,52 @@ export class StaffRepository {
 
   async acceptInvitation(userId: string, id: string, correlationId: string) {
     if (!UUID_RE.test(id ?? '')) throw new ApiError(404, 'NOT_FOUND', 'Lời mời không tồn tại.');
-    const result = await this.source.transaction(async manager => {
-      const [identity] = await manager.query(`SELECT id,lower(email) AS email,email_verified_at,status FROM "user" WHERE id=$1 FOR UPDATE`, [userId]);
-      if (!identity || identity.status !== 'ACTIVE' || !identity.email_verified_at) throw new ApiError(401, 'EMAIL_NOT_VERIFIED', 'Cần xác minh email để nhận lời mời.');
-      const [row] = await manager.query(`SELECT i.*,s.name AS store_name FROM staff_invitation i JOIN store s ON s.id=i.store_id WHERE i.id=$1 FOR UPDATE OF i`, [id]);
-      if (!row || row.invited_email.toLowerCase() !== identity.email) throw new ApiError(404, 'NOT_FOUND', 'Lời mời không tồn tại.');
-      if (row.status !== 'PENDING') throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Lời mời không còn ở trạng thái PENDING.');
-      if (new Date(row.expires_at).getTime() <= Date.now()) {
-        await manager.query(`UPDATE staff_invitation SET status='EXPIRED',version=version+1 WHERE id=$1`, [id]);
-        await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_EXPIRED', correlationId,
-          { status: 'PENDING', store_id: row.store_id }, { status: 'EXPIRED' });
-        return { expired: true as const };
+    let result: { expired: true } | { expired: false; invitation: ReturnType<typeof publicInvitation> };
+    try {
+      result = await this.source.transaction(async manager => {
+        const [identity] = await manager.query(`SELECT id,lower(email) AS email,email_verified_at,status FROM "user" WHERE id=$1 FOR UPDATE`, [userId]);
+        if (!identity || identity.status !== 'ACTIVE' || !identity.email_verified_at) throw new ApiError(401, 'EMAIL_NOT_VERIFIED', 'Cần xác minh email để nhận lời mời.');
+        const [row] = await manager.query(`SELECT i.*,s.name AS store_name FROM staff_invitation i JOIN store s ON s.id=i.store_id WHERE i.id=$1 FOR UPDATE OF i`, [id]);
+        if (!row || row.invited_email.toLowerCase() !== identity.email) throw new ApiError(404, 'NOT_FOUND', 'Lời mời không tồn tại.');
+        if (row.status !== 'PENDING') throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Lời mời không còn ở trạng thái PENDING.');
+        if (new Date(row.expires_at).getTime() <= Date.now()) {
+          await manager.query(`UPDATE staff_invitation SET status='EXPIRED',version=version+1 WHERE id=$1`, [id]);
+          await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_EXPIRED', correlationId,
+            { status: 'PENDING', store_id: row.store_id }, { status: 'EXPIRED' });
+          return { expired: true as const };
+        }
+        const [store] = await manager.query(`SELECT id FROM store WHERE id=$1 AND status='ACTIVE'`, [row.store_id]);
+        if (!store) throw new ApiError(409, 'STORE_INACTIVE', 'Store không còn hoạt động.');
+        const [membership] = await manager.query(`SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE'`, [userId]);
+        if (membership) throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người dùng đã có Store đang hoạt động.');
+        const membershipId = randomUUID();
+        await manager.query(`INSERT INTO store_membership(id,store_id,user_id,role,status,joined_at,version)
+          VALUES($1,$2,$3,'SELLER','ACTIVE',now(),0)`, [membershipId, row.store_id, userId]);
+        const permissions = (row.permissions ?? []) as string[];
+        for (const permission of permissions) {
+          if (!SELLER_PERMISSIONS.has(permission)) throw new ApiError(409, 'INVALID_INVITATION_PERMISSIONS', 'Lời mời chứa quyền không hợp lệ.');
+          const [permissionRow] = await manager.query(`SELECT id FROM permission WHERE code=$1`, [permission]);
+          if (!permissionRow) throw new ApiError(503, 'PERMISSION_CONFIGURATION_UNAVAILABLE', 'Cấu hình quyền Seller chưa sẵn sàng.');
+          await manager.query(`INSERT INTO membership_permission(membership_id,permission_id,granted_at,version)
+            VALUES($1,$2,now(),0) ON CONFLICT(membership_id,permission_id) DO NOTHING`, [membershipId, permissionRow.id]);
+        }
+        const updated = returnedRow<InvitationRow>(await manager.query(`UPDATE staff_invitation SET status='ACCEPTED',invited_user_id=$2,accepted_at=now(),version=version+1
+          WHERE id=$1 AND status='PENDING' RETURNING id,store_id,invited_email,status,expires_at,created_at,permissions`, [id, userId]));
+        if (!updated) throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Lời mời không còn ở trạng thái PENDING.');
+        await manager.query(`INSERT INTO outbox(id,event_type,payload,correlation_id,created_at)
+          VALUES($1,'MembershipChanged',$2::jsonb,$3,now())`,
+          [randomUUID(), JSON.stringify({ user_id: userId, store_id: row.store_id, version: 0 }), correlationId]);
+        await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_ACCEPTED', correlationId,
+          { status: 'PENDING' }, { status: 'ACCEPTED', membership_id: membershipId, store_id: row.store_id, permissions });
+        return { expired: false as const, invitation: publicInvitation(updated) };
+      });
+    } catch (error) {
+      const dbError = (error as { driverError?: { code?: string; constraint?: string } })?.driverError ?? (error as { code?: string; constraint?: string });
+      if (dbError?.code === '23505' && dbError.constraint === 'store_membership_one_active_per_user') {
+        throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người dùng đã có Store đang hoạt động.');
       }
-      const [store] = await manager.query(`SELECT id FROM store WHERE id=$1 AND status='ACTIVE'`, [row.store_id]);
-      if (!store) throw new ApiError(409, 'STORE_INACTIVE', 'Store không còn hoạt động.');
-      const [membership] = await manager.query(`SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE'`, [userId]);
-      if (membership) throw new ApiError(409, 'ACTIVE_MEMBERSHIP_EXISTS', 'Người dùng đã có Store đang hoạt động.');
-      const membershipId = randomUUID();
-      await manager.query(`INSERT INTO store_membership(id,store_id,user_id,role,status,joined_at,version)
-        VALUES($1,$2,$3,'SELLER','ACTIVE',now(),0)`, [membershipId, row.store_id, userId]);
-      const permissions = (row.permissions ?? []) as string[];
-      for (const permission of permissions) {
-        if (!SELLER_PERMISSIONS.has(permission)) throw new ApiError(409, 'INVALID_INVITATION_PERMISSIONS', 'Lời mời chứa quyền không hợp lệ.');
-        const [permissionRow] = await manager.query(`SELECT id FROM permission WHERE code=$1`, [permission]);
-        if (!permissionRow) throw new ApiError(503, 'PERMISSION_CONFIGURATION_UNAVAILABLE', 'Cấu hình quyền Seller chưa sẵn sàng.');
-        await manager.query(`INSERT INTO membership_permission(membership_id,permission_id,granted_at,version)
-          VALUES($1,$2,now(),0) ON CONFLICT(membership_id,permission_id) DO NOTHING`, [membershipId, permissionRow.id]);
-      }
-      const updated = returnedRow<InvitationRow>(await manager.query(`UPDATE staff_invitation SET status='ACCEPTED',invited_user_id=$2,accepted_at=now(),version=version+1
-        WHERE id=$1 AND status='PENDING' RETURNING id,store_id,invited_email,status,expires_at,created_at,permissions`, [id, userId]));
-      if (!updated) throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Lời mời không còn ở trạng thái PENDING.');
-      await manager.query(`INSERT INTO outbox(id,event_type,payload,correlation_id,created_at)
-        VALUES($1,'MembershipChanged',$2::jsonb,$3,now())`,
-        [randomUUID(), JSON.stringify({ user_id: userId, store_id: row.store_id, version: 0 }), correlationId]);
-      await audit(manager, 'M3', userId, 'StaffInvitation', id, 'STAFF_INVITATION_ACCEPTED', correlationId,
-        { status: 'PENDING' }, { status: 'ACCEPTED', membership_id: membershipId, store_id: row.store_id, permissions });
-      return { expired: false as const, invitation: publicInvitation(updated) };
-    });
+      throw error;
+    }
     if (result.expired) throw new ApiError(409, 'INVITATION_EXPIRED', 'Lời mời đã hết hạn.');
     return result.invitation;
   }

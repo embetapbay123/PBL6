@@ -192,7 +192,7 @@ export function MessagesWorkspace({
     );
   const selected =
       (!messages.error ? messages.data?.conversation : undefined) ??
-      threads.data?.items.find((thread) => thread.id === id),
+      threads.data?.items?.find((thread) => thread.id === id),
     rememberedName =
       scope === "CUSTOMER" && chat.ui.conversationId === id
         ? chat.ui.conversationName
@@ -205,7 +205,7 @@ export function MessagesWorkspace({
       ? selected.store_name
       : selected.customer_name
     : (rememberedName ?? "Hội thoại");
-  const selectedThread=threads.data?.items.find(thread=>thread.id===id);
+  const selectedThread=threads.data?.items?.find(thread=>thread.id===id);
   const standalone = scope === "CUSTOMER" && !id && !search && !searchDraft.trim() && (!threads.data || threads.data.total === 0);
   async function archiveThread(){
     if(!id||!selectedThread||archiveBusy||archiveBlocked)return;setArchiveBusy(true);setArchiveError(undefined);
@@ -301,14 +301,14 @@ export function MessagesWorkspace({
               />
             )}
             {threads.data &&
-              (!threads.data.items.length ? (
+              (!(threads.data.items?.length) ? (
                 <div className="chat-sidebar-empty">
                   <MessageSquare size={24} />
                   <p>{search?'Không tìm thấy hội thoại phù hợp.':'Chưa có hội thoại.'}</p>
                 </div>
               ) : (
                 <nav aria-label="Hội thoại">
-                  {threads.data.items.map((thread) => {
+                  {(threads.data.items ?? []).map((thread) => {
                     const title =
                       scope === "CUSTOMER"
                         ? thread.store_name
@@ -453,14 +453,14 @@ export function MessagesWorkspace({
                       if (following.current) setNewMessages(false);
                     }}
                   >
-                    {!messages.data.items.length && (
+                    {!(messages.data.items?.length) && (
                       <div className="chat-conversation-empty">
                         <MessageSquare size={28} />
                         <h3>Bắt đầu lời chào</h3>
                         <p>Chưa có tin nhắn. Hãy bắt đầu cuộc trò chuyện.</p>
                       </div>
                     )}
-                    {[...messages.data.items].reverse().map((message) => (
+                    {[...(messages.data.items ?? [])].reverse().map((message) => (
                       <article
                         key={message.id}
                         className={

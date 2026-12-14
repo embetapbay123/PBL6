@@ -233,6 +233,19 @@ export class InventoryRepository extends OwnedRepository {
       [inventoryIds]);
   }
 
+  /** Align Product -> Inventory lock order with reserve() so sold_count updates never deadlock. */
+  async lockProductsForInventory(inventoryIds: string[]): Promise<void> {
+    if (!inventoryIds.length) return;
+    await this.manager.query(
+      `SELECT p.id FROM product p
+       JOIN product_variant pv ON pv.product_id = p.id
+       JOIN inventory i ON i.variant_id = pv.id
+       WHERE i.id = ANY($1::uuid[])
+       ORDER BY p.id FOR UPDATE`,
+      [inventoryIds],
+    );
+  }
+
   async reservationByOrder(orderId: string): Promise<ReservationRow | undefined> {
     const [row] = await this.manager.query(
       'SELECT id, order_id, status, expires_at FROM inventory_reservation WHERE order_id=$1', [orderId]);

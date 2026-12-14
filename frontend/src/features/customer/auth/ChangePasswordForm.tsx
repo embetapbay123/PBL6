@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { callOperation } from '../../../api/operations';
 import { useAuth } from '../../../api/auth-context';
 import { ErrorView } from '../../../bootstrap/components';
+import { PasswordField } from '../../../components/PasswordField';
 import { useAuthCommand } from './useAuthCommand';
 
 export function ChangePasswordForm() {
   const auth = useAuth();
+  const navigate = useNavigate();
   const cache = useQueryClient();
   const command = useAuthCommand();
   const [current, setCurrent] = useState('');
@@ -23,6 +26,7 @@ export function ChangePasswordForm() {
           });
           setCurrent('');
           setPassword('');
+          navigate('/change-password', { replace: true, state: { passwordChanged: true } });
           try {
             await auth.logout();
           } catch {
@@ -37,8 +41,8 @@ export function ChangePasswordForm() {
       <fieldset disabled={command.busy}>
         <label>
           Mật khẩu hiện tại
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Mật khẩu hiện tại"
             autoComplete="current-password"
             required
             maxLength={72}
@@ -48,8 +52,8 @@ export function ChangePasswordForm() {
         </label>
         <label>
           Mật khẩu mới
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Mật khẩu mới"
             autoComplete="new-password"
             required
             minLength={8}

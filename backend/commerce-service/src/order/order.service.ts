@@ -619,11 +619,12 @@ export class OrderService {
         if(Object.keys(input.payment_methods).length!==storeIds.size || Object.keys(input.payment_methods).some(x=>!storeIds.has(x)))
           throw new ApiError(422,'PAYMENT_SCOPE_MISMATCH','Phương thức thanh toán phải khớp đúng các Store đã chọn.');
         const purchaseGroupId=randomUUID();
+        const paymentExpiresAt=new Date(Date.now()+15*60*1000).toISOString();
         const storeOrders=calculated.storeList.map(store=>({ ...store,orderId:randomUUID(),paymentMethod:input.payment_methods[store.store_id],
           status:input.payment_methods[store.store_id]==='COD'||store.payable_vnd===0?'PREPARING':'AWAITING_PAYMENT',
-          paymentExpiresAt:input.payment_methods[store.store_id]==='COD'||store.payable_vnd===0?null:quote.expires_at }));
+          paymentExpiresAt:input.payment_methods[store.store_id]==='COD'||store.payable_vnd===0?null:paymentExpiresAt }));
         return {userId:auth.user_id,purchaseGroupId,correlation,input:normalized,storeOrders,context:calculated.context,payable:calculated.payable,platformVoucherId:calculated.platformVoucherId,
-          reserve:{operation_id:commandId('reserve:'+purchaseGroupId),purchase_group_id:purchaseGroupId,expires_at:quote.expires_at,
+          reserve:{operation_id:commandId('reserve:'+purchaseGroupId),purchase_group_id:purchaseGroupId,expires_at:paymentExpiresAt,
             items:storeOrders.flatMap(store=>store.items.map(item=>({variant_id:item.variant_id,store_id:store.store_id,order_id:store.orderId,quantity:item.quantity})))}};
       });
     } catch(e) {if(e instanceof ApiError)throw e;throw recoveryPending();}
@@ -928,6 +929,7 @@ export class OrderService {
       const repo=new OrderRepository(manager);
       const order=storeId?await repo.lockStoreOrderById(id,storeId):await repo.lockCustomerOrderById(id,auth.user_id);
       if(!order) throw new ApiError(404,'NOT_FOUND','Không tìm thấy Order.');
+      if(storeId && !input.reason?.trim()) throw new ApiError(422,'VALIDATION_FAILED','Store cần nhập lý do hủy đơn.');
       this.checkCancellation(order,input.expected_version);
       const payment=await repo.lockPaymentByOrderId(id);
       if(!payment)throw new ApiError(409,'PAYMENT_CONTEXT_MISSING','Order thiếu Payment; cần đối soát.');

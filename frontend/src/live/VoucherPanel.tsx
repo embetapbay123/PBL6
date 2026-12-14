@@ -345,7 +345,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                               <td>
                                 <div className="flex items-center gap-1.5">
                                   <Ticket size={15} className="text-orange-600 flex-shrink-0" />
-                                  <strong className="font-mono text-sm">{v.code}</strong>
+                                  <strong className="font-mono text-sm whitespace-nowrap">{v.code}</strong>
                                 </div>
                               </td>
                               <td>
@@ -450,15 +450,17 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
               </>
             );
           })()}
-          <fieldset disabled={controlsLocked || list.isFetching}>
-            <legend>Trang voucher</legend>
-            <Pagination
-              page={page}
-              size={list.data.size}
-              total={list.data.total}
-              onPage={setPage}
-            />
-          </fieldset>
+          {list.data.total > list.data.size && (
+            <fieldset disabled={controlsLocked || list.isFetching}>
+              <legend className="sr-only">Trang voucher</legend>
+              <Pagination
+                page={page}
+                size={list.data.size}
+                total={list.data.total}
+                onPage={setPage}
+              />
+            </fieldset>
+          )}
         </>
       )}
     </section>
@@ -647,13 +649,13 @@ function CreateVoucher({
           />
         </label>
         {type === "PERCENT" && (
-          <label className="voucher-field-wide">
+          <label className="voucher-field-wide flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={capped}
               onChange={(e) => setCapped(e.target.checked)}
             />
-            Giới hạn số tiền giảm tối đa
+            <span>Giới hạn số tiền giảm tối đa</span>
           </label>
         )}
         {type === "PERCENT" && capped && (

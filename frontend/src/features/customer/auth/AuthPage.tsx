@@ -19,9 +19,14 @@ export function AuthPage() {
     "/forgot-password": <ForgotPasswordForm />,
     "/reset-password": <ResetPasswordForm />,
     "/change-password": (
-      <ProtectedRoute>
-        <ChangePasswordForm />
-      </ProtectedRoute>
+      <>
+        {!auth.session && state?.passwordChanged && (
+          <p role="status">Đã đổi mật khẩu. Hãy đăng nhập lại.</p>
+        )}
+        <ProtectedRoute>
+          <ChangePasswordForm />
+        </ProtectedRoute>
+      </>
     ),
   };
   const navigate = useNavigate(),

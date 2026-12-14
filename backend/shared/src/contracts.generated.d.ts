@@ -3964,6 +3964,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** getWallet */
+        get: operations["getWallet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet/topup-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** createWalletTopupQr */
+        post: operations["createWalletTopupQr"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet/bank-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** addWalletBankLink */
+        post: operations["addWalletBankLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet/bank-links/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** deleteWalletBankLink */
+        delete: operations["deleteWalletBankLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** withdrawWallet */
+        post: operations["withdrawWallet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/wallet/pay-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** payOrderWithWallet */
+        post: operations["payOrderWithWallet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6138,6 +6240,94 @@ export interface components {
                 name: string;
                 product_count: number;
             }[];
+        };
+        WalletBankLink: {
+            /** Format: uuid */
+            id: string;
+            bank_code: string;
+            account_number: string;
+            account_holder: string;
+            is_default: boolean;
+            /** Format: date-time */
+            linked_at: string;
+        };
+        WalletTransaction: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "TOPUP" | "PAYMENT" | "REFUND" | "WITHDRAW";
+            amount_vnd: number;
+            balance_after_vnd: number;
+            reference_code: string;
+            /** Format: uuid */
+            order_id: string | null;
+            description: string;
+            /** @enum {string} */
+            status: "COMPLETED" | "PENDING" | "FAILED";
+            /** Format: date-time */
+            created_at: string;
+        };
+        Wallet: {
+            /** Format: uuid */
+            user_id: string;
+            balance_vnd: number;
+            status: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            bank_links: components["schemas"]["WalletBankLink"][];
+            transactions: components["schemas"]["WalletTransaction"][];
+        };
+        WalletTopupInput: {
+            amount_vnd: number;
+        };
+        WalletTopupQr: {
+            reference_code: string;
+            amount_vnd: number;
+            /** Format: uri */
+            qr_url: string;
+            bank_account: string;
+            bank_name: string;
+            /** Format: date-time */
+            expires_at: string;
+            instructions: string;
+        };
+        WalletBankLinkInput: {
+            bank_code: string;
+            account_number: string;
+            account_holder: string;
+            is_default?: boolean;
+        };
+        WalletSuccess: {
+            success: boolean;
+        };
+        WalletWithdrawalInput: {
+            amount_vnd: number;
+            /** Format: uuid */
+            bank_link_id?: string;
+            bank_code?: string;
+            account_number?: string;
+            account_holder?: string;
+        };
+        WalletWithdrawal: {
+            success: boolean;
+            reference_code: string;
+            amount_vnd: number;
+            new_balance_vnd: number;
+            description: string;
+        };
+        WalletPayOrderInput: {
+            /** Format: uuid */
+            order_id: string;
+        };
+        WalletPayment: {
+            success: boolean;
+            /** Format: uuid */
+            order_id: string;
+            amount_paid_vnd: number;
+            new_wallet_balance_vnd: number;
+            message: string;
         };
     };
     responses: never;
@@ -27667,6 +27857,186 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    getWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Wallet"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    createWalletTopupQr: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletTopupInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletTopupQr"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    addWalletBankLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletBankLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletBankLink"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    deleteWalletBankLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletSuccess"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    withdrawWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletWithdrawalInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletWithdrawal"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    payOrderWithWallet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletPayOrderInput"];
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletPayment"];
+                };
+            };
+            /** @description Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

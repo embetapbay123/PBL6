@@ -18,7 +18,8 @@ describe('AdministrationRepository event contracts', () => {
   ])('%s emits exactly its declared payload', async (kind, payload) => {
     const manager = { query: jest.fn()
       .mockResolvedValueOnce([{ id: 'target', version: 2, status: 'ACTIVE' }])
-      .mockResolvedValueOnce([{ id: 'target', version: 3, status: 'LOCKED' }])
+      .mockResolvedValueOnce(kind === 'UserLocked' ? [] : [{ id: 'target', version: 3, status: 'LOCKED' }])
+      .mockResolvedValueOnce(kind === 'UserLocked' ? [{ id: 'target', version: 3, status: 'LOCKED' }] : [])
       .mockResolvedValue([]) };
     transaction.mockImplementation(async (callback: any) => callback(manager));
     const repo = new AdministrationRepository();
@@ -30,6 +31,7 @@ describe('AdministrationRepository event contracts', () => {
   test('UserLocked emits the updated version from the persisted user row', async () => {
     const manager = { query: jest.fn()
       .mockResolvedValueOnce([{ id: 'user-1', version: 2, status: 'ACTIVE' }])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: 'user-1', version: 3, status: 'LOCKED' }])
       .mockResolvedValue([]) };
     transaction.mockImplementation(async (callback: any) => callback(manager));
@@ -37,6 +39,37 @@ describe('AdministrationRepository event contracts', () => {
     await new AdministrationRepository().updateUserState('user-1', 'LOCKED', 'reason', 2, 'actor', 'corr');
 
     expect(emit).toHaveBeenCalledWith(manager, 'UserLocked', { user_id: 'user-1', version: 3 }, 'corr');
+  });
+
+  test('refuses self-lock, locking last active ADMIN, PENDING->ACTIVE, and removing platform.admin from ADMIN', async () => {
+    await expect(new AdministrationRepository().updateUserState('admin-1', 'LOCKED', 'test', 0, 'admin-1', 'self'))
+      .rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'CANNOT_LOCK_SELF' }) });
+
+    const pendingMgr = { query: jest.fn().mockResolvedValueOnce([{ id: 'user-p', version: 0, status: 'PENDING' }]) };
+    transaction.mockImplementation(async (cb: any) => cb(pendingMgr));
+    await expect(new AdministrationRepository().updateUserState('user-p', 'ACTIVE', 'activate', 0, 'admin-1', 'pending'))
+      .rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'INVALID_STATE_TRANSITION' }) });
+
+    const lastAdminMgr = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 'admin-2', version: 0, status: 'ACTIVE' }])
+        .mockResolvedValueOnce([{ found: 1 }])
+        .mockResolvedValueOnce([{ id: 'role-admin' }])
+        .mockResolvedValueOnce([{ total: 1 }]),
+    };
+    transaction.mockImplementation(async (cb: any) => cb(lastAdminMgr));
+    await expect(new AdministrationRepository().updateUserState('admin-2', 'LOCKED', 'last', 0, 'admin-1', 'last'))
+      .rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'CANNOT_LOCK_LAST_ADMIN' }) });
+
+    const roleMgr = {
+      query: jest.fn()
+        .mockResolvedValueOnce([{ id: 'role-admin', code: 'ADMIN', version: 1 }])
+        .mockResolvedValueOnce([{ permission_id: 'p-admin' }])
+        .mockResolvedValueOnce([]),
+    };
+    transaction.mockImplementation(async (cb: any) => cb(roleMgr));
+    await expect(new AdministrationRepository().updateRole('role-admin', [], 1, 'admin-1', 'strip-admin'))
+      .rejects.toMatchObject({ status: 422, response: expect.objectContaining({ code: 'ADMIN_PERMISSION_PROTECTED' }) });
   });
 
   test('global role updates do not claim membership permissions were changed', async () => {

@@ -57,12 +57,51 @@ type MetricsResponse = {
   evaluation_status?: 'NOT_RUN' | 'RUNNING' | 'COMPLETED' | 'FAILED' | string; mode?: 'mock' | 'real' | string;
   metrics?: Record<string, unknown> | null;
 };
-const metricValue = (value: unknown) => {
-  if (value === null || value === undefined) return 'Chưa có dữ liệu';
+const AI_FIELD_LABELS: Record<string, string> = {
+  requests: 'Tổng lượt yêu cầu',
+  latency_ms: 'Độ trễ trung bình (ms)',
+  latency_p95_ms: 'Độ trễ P95 (ms)',
+  fallback_rate: 'Tỷ lệ dùng dự phòng',
+  actual_tokens: 'Số token thực tế',
+  cost_usd: 'Chi phí ước tính (USD)',
+  token_samples: 'Số mẫu thống kê token',
+  cost_samples: 'Số mẫu thống kê chi phí',
+  sample_window: 'Phạm vi mẫu thống kê',
+  sample_limitations: 'Ghi chú phạm vi',
+  versions: 'Phiên bản mô hình',
+};
+
+const AI_ENUM_LABELS: Record<string, string> = {
+  real: 'Chạy thực tế',
+  mock: 'Dữ liệu giả lập',
+  LIVE_LEXICAL_BASELINE: 'Tìm kiếm từ khóa cơ bản',
+  NOT_RUN: 'Chưa chạy',
+  RUNNING: 'Đang chạy',
+  COMPLETED: 'Hoàn tất',
+  FAILED: 'Thất bại',
+  ALL_RETAINED_TRACES: 'Toàn bộ lịch sử được lưu giữ',
+  'Seed/test traffic may be present; unknown costs/tokens are not zero. Owner excludes mixed-Store traces.':
+    'Có thể bao gồm lưu lượng kiểm thử; chi phí/token chưa xác định không đồng nghĩa bằng 0.',
+};
+
+const formatAiDate = (text: string) => {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return null;
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString('vi-VN');
+};
+
+const metricValue = (value: unknown): string => {
+  if (value === null || value === undefined || value === '') return 'Chưa có dữ liệu';
   if (typeof value === 'number') return Number.isFinite(value) ? value.toLocaleString('vi-VN', { maximumFractionDigits: 4 }) : 'Không hợp lệ';
   if (typeof value === 'boolean') return value ? 'Có' : 'Không';
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
+  if (Array.isArray(value)) return value.length ? value.map(v => metricValue(v)).join(', ') : 'Chưa có';
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (!entries.length) return 'Chưa có';
+    return entries.map(([k, v]) => `${AI_FIELD_LABELS[k] ?? k}: ${metricValue(v)}`).join(' · ');
+  }
+  const text = String(value);
+  return formatAiDate(text) ?? AI_ENUM_LABELS[text] ?? text;
 };
 
 export function AdminAiMetrics() {
@@ -70,14 +109,14 @@ export function AdminAiMetrics() {
   const load = useCallback(async () => { setLoading(true); setError(undefined); try { setData(await callOperation('getAiMetrics', {}) as MetricsResponse); } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
   useEffect(() => { void load(); }, [load]);
   const metrics = data?.metrics ?? undefined;
-  return <section className="boot-card"><h3>AI và trạng thái vận hành</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
-    <dl>{[['Chế độ', data.mode], ['Trạng thái index', data.index_status], ['Model version', data.model_version], ['Dataset version', data.dataset_version], ['Evaluation', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]].map(([key, value]) =>
-      <div key={String(key)} style={{ display: 'flex', gap: '1rem' }}><dt>{key}</dt><dd>{metricValue(value)}</dd></div>)}</dl>
-    {data.mode === 'mock' && <p role="note">Chế độ mock: đây không phải số liệu vận hành thật.</p>}
+  return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
+    <dl>{[['Chế độ vận hành', data.mode], ['Trạng thái chỉ mục', data.index_status], ['Phiên bản mô hình', data.model_version], ['Phiên bản bộ dữ liệu', data.dataset_version], ['Đánh giá mô hình', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]].map(([key, value]) =>
+      <div key={String(key)} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{key}</dt><dd style={{ margin: 0 }}>{metricValue(value)}</dd></div>)}</dl>
+    {data.mode === 'mock' && <p role="note">Chế độ giả lập: đây không phải số liệu vận hành thật.</p>}
     {data.evaluation_status === 'NOT_RUN' && <p role="status">Chưa có lượt đánh giá. Không có kết quả để báo cáo.</p>}
     {data.evaluation_status === 'RUNNING' && <p role="status">Lượt đánh giá đang chạy.</p>}
     {data.evaluation_status === 'FAILED' && <p role="alert">Lượt đánh giá gần nhất thất bại.</p>}
-    {data && <><h4>{data.evaluation_status === 'COMPLETED' ? 'Metrics' : 'Telemetry'}</h4>{metrics && Object.keys(metrics).length ? <dl>{Object.entries(metrics).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem' }}><dt>{key}</dt><dd>{metricValue(value)}</dd></div>)}</dl> : <p>Chưa có metrics.</p>}</>}
+    {data && <><h4>{data.evaluation_status === 'COMPLETED' ? 'Chỉ số đánh giá' : 'Thống kê vận hành'}</h4>{metrics && Object.keys(metrics).length ? <dl>{Object.entries(metrics).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{AI_FIELD_LABELS[key] ?? key}</dt><dd style={{ margin: 0 }}>{metricValue(value)}</dd></div>)}</dl> : <p>Chưa có dữ liệu thống kê.</p>}</>}
     <button onClick={() => void load()}>Tải lại</button>
   </>}</section>;
 }

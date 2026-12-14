@@ -316,12 +316,15 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                             busy ||
                             query.isFetching ||
                             !Number.isSafeInteger(entry.version) ||
-                            !["ACTIVE", "LOCKED"].includes(entry.status)
+                            !["ACTIVE", "LOCKED"].includes(entry.status) ||
+                            (kind === "users" && entry.id === session?.context?.user_id)
                           }
+                          title={kind === "users" && entry.id === session?.context?.user_id ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined}
                           onClick={() => choose(entry)}
                         >
-                          {entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"}{" "}
-                          {subject}
+                          {kind === "users" && entry.id === session?.context?.user_id
+                            ? "Tài khoản của bạn"
+                            : `${entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${subject}`}
                         </button>
                       </td>
                     </tr>
@@ -352,11 +355,15 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                       busy ||
                       query.isFetching ||
                       !Number.isSafeInteger(entry.version) ||
-                      !["ACTIVE", "LOCKED"].includes(entry.status)
+                      !["ACTIVE", "LOCKED"].includes(entry.status) ||
+                      (kind === "users" && entry.id === session?.context?.user_id)
                     }
+                    title={kind === "users" && entry.id === session?.context?.user_id ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined}
                     onClick={() => choose(entry)}
                   >
-                    {entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"} {subject}
+                    {kind === "users" && entry.id === session?.context?.user_id
+                      ? "Tài khoản của bạn"
+                      : `${entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${subject}`}
                   </button>
                 </article>
               ))}

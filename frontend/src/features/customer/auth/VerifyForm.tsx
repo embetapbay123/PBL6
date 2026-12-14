@@ -1,6 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { callOperation } from "../../../api/operations";
 import { ErrorView } from "../../../bootstrap/components";
+import { PasswordField } from "../../../components/PasswordField";
 import { useAuthCommand, useEmailToken } from "./useAuthCommand";
 export function VerifyForm() {
   const navigate = useNavigate(),
@@ -32,8 +33,8 @@ export function VerifyForm() {
       <fieldset disabled={command.busy}>
         <label>
           Mã xác thực
-          <input
-            type="password"
+          <PasswordField
+            aria-label="Mã xác thực"
             autoComplete="off"
             maxLength={4096}
             required

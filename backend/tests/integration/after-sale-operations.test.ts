@@ -9,6 +9,7 @@ import {ReturnsRunner} from '../../commerce-service/src/returns/returns.runner';
 import {PaymentService} from '../../commerce-service/src/payment/payment.service';
 import {CodRefundService} from '../../commerce-service/src/payment/cod-refund.service';
 import {RefundRunner} from '../../commerce-service/src/payment/refund.runner';
+import {applyCarrierStatus} from '../../commerce-service/src/shipping/shipping.transitions';
 import {ApiError} from '../../shared/src/errors';
 const suite=process.env.M1_DATABASE_URL&&process.env.M2_DATABASE_URL?describe:describe.skip;
 suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
@@ -46,7 +47,21 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
  const quantity=async(variant:string)=>(await m1.query('SELECT quantity FROM inventory WHERE variant_id=$1',[variant]))[0].quantity;
  async function approved(f:any,type:'REFUND'|'EXCHANGE'='REFUND',fault:'STORE'|'CUSTOMER'|'DISPUTED'='STORE'){
   const request=await service.create(f.order,{type,reason:'Hàng cần xử lý sau mua',expected_order_version:0},buyer,'create');
-  return service.transition(request.id,{status:'APPROVED',operation_id:randomUUID(),expected_version:request.version,decision_note:'Đã kiểm tra thông tin, chấp thuận xử lý',fault_party:fault,return_instructions:'Gửi đến kho trả kiểm thử, 0900000000, địa chỉ nhận trả đã thống nhất'},employee,'STORE','approve');
+  const approved=await service.transition(request.id,{status:'APPROVED',operation_id:randomUUID(),expected_version:request.version,decision_note:'Đã kiểm tra thông tin, chấp thuận xử lý',fault_party:fault,return_instructions:'Gửi đến kho trả kiểm thử, 0900000000, địa chỉ nhận trả đã thống nhất'},employee,'STORE','approve');
+  await carrierDelivery(f.order,request.id,'CUSTOMER_RETURN');
+  return approved;
+ }
+ async function carrierDelivery(orderId:string,requestId:string,leg:'CUSTOMER_RETURN'|'EXCHANGE_OUTBOUND'){
+  await m2.transaction(async manager=>{
+   await manager.query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE',[orderId]);
+   const [shipment]=await manager.query("INSERT INTO shipping_shipment(id,order_id,return_request_id,store_id,leg,provider,environment,account_key,client_order_code,tracking_code,status,request_json) VALUES($1,$2,$3,$4,$5,'PLATFORM','test','test',$6,$6,'READY_FOR_PICKUP','{}') RETURNING *",[randomUUID(),orderId,requestId,store,leg,leg+'-'+requestId.replace(/-/g,'')]);
+   await applyCarrierStatus(manager,shipment,'delivered',new Date().toISOString(),'PLATFORM');
+  });
+ }
+ async function processWithCarrierHandoff(worker:ReturnsRunner,id:string){
+  await worker.process(id);
+  const [request]=await m2.query('SELECT * FROM order_return_request WHERE id=$1',[id]);
+  if(request?.exchange_status==='APPLIED'&&request.status==='RECEIVED')await carrierDelivery(request.order_id,id,'EXCHANGE_OUTBOUND');
  }
  async function received(f:any,request:any){return service.transition(request.id,{status:'RECEIVED',operation_id:randomUUID(),expected_version:request.version,inspection:[{order_item_id:f.item,received_quantity:3,resellable_quantity:2,damaged_quantity:1,pending_quantity:0}],inspection_note:'Đã nhận đủ ba, hai còn bán được và một hỏng'},employee,'STORE','inspect');}
  async function current(id:string){return (await service.list(owner,'STORE',{order_id:id})).items[0];}
@@ -57,34 +72,34 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
   try{
    process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='false';
    const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));
-   await runner().process(r.id);let now=await current(f.order);expect(now.inventory_status).toBe('APPLIED');expect(await quantity(f.variant)).toBe(9);
+   await processWithCarrierHandoff(runner(),r.id);let now=await current(f.order);expect(now.inventory_status).toBe('APPLIED');expect(await quantity(f.variant)).toBe(9);
    await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'ROLLBACK-PAUSE',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','pause');
    const command=(await m2.query('SELECT exchange_command_json FROM order_return_request WHERE id=$1',[r.id]))[0].exchange_command_json;
-   await runner().process(r.id);now=await current(f.order);
+   await processWithCarrierHandoff(runner(),r.id);now=await current(f.order);
    expect(now).toMatchObject({status:'RECEIVED',exchange_status:'PENDING',last_error:'EXCHANGE_DISPATCH_PAUSED'});
    expect(now.exchange_dispatch).toBeUndefined();expect(await quantity(variant)).toBe(10);
    expect(await m1.query('SELECT receipt_id FROM inventory_exchange_dispatch WHERE receipt_id=$1',[r.id])).toHaveLength(0);
    expect(await m1.query('SELECT id FROM stock_movement WHERE operation_id=$1',[command.operation_id])).toHaveLength(0);
    expect(await m1.query("SELECT operation_id FROM operation_result WHERE caller='M2.Inventory.exchange-dispatch' AND operation_id=$1",[command.operation_id])).toHaveLength(0);
-   process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='true';await runner().process(r.id);now=await current(f.order);
+   process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='true';await processWithCarrierHandoff(runner(),r.id);now=await current(f.order);
    expect(now).toMatchObject({status:'EXCHANGE_SENT',exchange_status:'APPLIED',exchange_dispatch:{items:[{variant_id:variant,quantity:3}]}});expect(await quantity(variant)).toBe(7);
    expect((await m2.query('SELECT exchange_command_json FROM order_return_request WHERE id=$1',[r.id]))[0].exchange_command_json).toEqual(command);
    process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='false';expect((await inventory.dispatchExchange(command)).exchange_dispatch).toEqual(now.exchange_dispatch);
    await expect(inventory.dispatchExchange({...command,items:command.items.map((item:any)=>({...item,quantity:2}))})).rejects.toMatchObject({status:409});
-   await runner().process(r.id);expect(await quantity(variant)).toBe(7);
+   await processWithCarrierHandoff(runner(),r.id);expect(await quantity(variant)).toBe(7);
   }finally{if(previous===undefined)delete process.env.EXCHANGE_DISPATCH_WRITES_ENABLED;else process.env.EXCHANGE_DISPATCH_WRITES_ENABLED=previous;}
  });
  test('writer rollback recovers a committed exchange after lost ACK while writes are disabled',async()=>{
   const previous=process.env.EXCHANGE_DISPATCH_WRITES_ENABLED;
   try{
    process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='true';
-   const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);const now=await current(f.order);
+   const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);const now=await current(f.order);
    await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'ROLLBACK-ACK',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','dispatch');
    let lost=true;const calls:any[]=[];const worker=new ReturnsRunner(m2,async(_op,command)=>{calls.push(structuredClone(command));const result=await inventory.dispatchExchange(command);if(lost){lost=false;throw new ApiError(503,'LOST_ACK','Simulated response loss after commit');}return result;});
-   await worker.process(r.id);expect(await current(f.order)).toMatchObject({status:'RECEIVED',exchange_status:'PENDING',last_error:'LOST_ACK'});expect(await quantity(variant)).toBe(7);
+   await processWithCarrierHandoff(worker,r.id);expect(await current(f.order)).toMatchObject({status:'RECEIVED',exchange_status:'PENDING',last_error:'LOST_ACK'});expect(await quantity(variant)).toBe(7);
    process.env.EXCHANGE_DISPATCH_WRITES_ENABLED='false';
    await m1.query("UPDATE product SET title='Changed after commit' WHERE id=$1",[f.product]);await m1.query("UPDATE product_variant SET sku='CHANGED',price_vnd=110000,variant_values_json='{\"size\":\"XL\"}' WHERE id=$1",[variant]);
-   await worker.process(r.id);const sent=await current(f.order);expect(calls[1]).toEqual(calls[0]);expect(sent).toMatchObject({status:'EXCHANGE_SENT',exchange_status:'APPLIED',exchange_dispatch:{items:[{quantity:3,unit_price_vnd:100000,product_snapshot:{variant_values:{size:'L'}}}]}});
+   await processWithCarrierHandoff(worker,r.id);const sent=await current(f.order);expect(calls[1]).toEqual(calls[0]);expect(sent).toMatchObject({status:'EXCHANGE_SENT',exchange_status:'APPLIED',exchange_dispatch:{items:[{quantity:3,unit_price_vnd:100000,product_snapshot:{variant_values:{size:'L'}}}]}});
    expect(sent.exchange_dispatch!.items[0].sku_snapshot).not.toBe('CHANGED');expect(await quantity(variant)).toBe(7);
    expect((await service.list(buyer,'CUSTOMER',{order_id:f.order})).items[0].exchange_dispatch).toEqual(sent.exchange_dispatch);expect((await service.list(admin,'ADMIN',{order_id:f.order})).items[0].exchange_dispatch).toEqual(sent.exchange_dispatch);
    expect((await m1.query('SELECT count(*)::int AS n FROM inventory_exchange_dispatch WHERE receipt_id=$1',[r.id]))[0].n).toBe(1);
@@ -94,22 +109,25 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
   const f=await fixture(),r=await received(f,await approved(f));expect(r).toMatchObject({status:'RECEIVED',inventory_status:'PENDING'});
   await expect(new CodRefundService(m2).confirm(f.order,proof(f,r),owner,'early')).rejects.toMatchObject({status:409});
   const calls:any[]=[];let lost=true;const worker=new ReturnsRunner(m2,async(_op,body)=>{calls.push(structuredClone(body));const response=await inventory.restockReceived(body);if(lost){lost=false;throw new ApiError(503,'LOST_ACK','Simulated');}return response;});
-  await worker.process(r.id);expect(await quantity(f.variant)).toBe(9);expect((await current(f.order)).inventory_status).toBe('PENDING');await worker.process(r.id);expect(calls[0]).toEqual(calls[1]);expect(await quantity(f.variant)).toBe(9);
+  await processWithCarrierHandoff(worker,r.id);expect(await quantity(f.variant)).toBe(9);expect((await current(f.order)).inventory_status).toBe('PENDING');await processWithCarrierHandoff(worker,r.id);expect(calls[0]).toEqual(calls[1]);expect(await quantity(f.variant)).toBe(9);
   const now=await current(f.order);expect(now.inventory_status).toBe('APPLIED');const command=proof(f,now);
   await expect(new CodRefundService(m2).confirm(f.order,command,employee,'employee')).rejects.toMatchObject({status:403});await new CodRefundService(m2).confirm(f.order,command,owner,'owner');await new CodRefundService(m2).confirm(f.order,command,owner,'retry');
   const done=await service.transition(r.id,{status:'COMPLETED',expected_version:now.version},owner,'STORE','complete');expect(done.status).toBe('COMPLETED');
   expect(await m2.query('SELECT kind,amount_vnd FROM money_movement WHERE order_id=$1 ORDER BY kind',[f.order])).toEqual([{kind:'COLLECTION',amount_vnd:'320000'},{kind:'REFUND',amount_vnd:'320000'}]);
+  await m1.query('UPDATE product SET sold_count=99 WHERE id=$1',[f.product]);
+  await m1.query(readFileSync(resolve(__dirname,'../../catalog-service/migrations/018_reconcile_sold_count.sql'),'utf8'));
+  expect((await m1.query('SELECT sold_count FROM product WHERE id=$1',[f.product]))[0].sold_count).toBe(1);
   expect((await m2.query('SELECT state FROM order_inventory_state WHERE order_id=$1',[f.order]))[0].state).toBe('RETURN_INSPECTED');
  });
  test('same-price different size is consumed once before EXCHANGE_SENT; only owner Customer confirms receipt',async()=>{
-  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);const before=await current(f.order);
+  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);const before=await current(f.order);
   const body={operation_id:randomUUID(),status:'EXCHANGE_SENT' as const,expected_version:before.version,replacement_reference:'TEST-HANDOFF-1',replacements:[{order_item_id:f.item,variant_id:variant}]};
   const queued=await service.transition(r.id,body,employee,'STORE','dispatch');expect(queued).toMatchObject({status:'RECEIVED',exchange_status:'PENDING'});expect(await quantity(variant)).toBe(10);
   const calls:any[]=[];let lost=true;const worker=new ReturnsRunner(m2,async(_op,command)=>{calls.push(structuredClone(command));const result=await inventory.dispatchExchange(command);if(lost){lost=false;throw new ApiError(503,'LOST_ACK','Simulated');}return result;});
-  await worker.process(r.id);expect((await current(f.order)).status).toBe('RECEIVED');expect(await quantity(variant)).toBe(7);
+  await processWithCarrierHandoff(worker,r.id);expect((await current(f.order)).status).toBe('RECEIVED');expect(await quantity(variant)).toBe(7);
   await expect(service.resolve(r.id,{operation_id:randomUUID(),expected_version:queued.version,action:'PROPOSE_REFUND',note:'Cannot change an uncertain handoff'},owner,'STORE','race')).rejects.toMatchObject({status:409});
   await m1.query("UPDATE product SET title='Tên sửa sau bàn giao' WHERE id=$1",[f.product]);await m1.query("UPDATE product_variant SET sku='NEW-SKU',price_vnd=110000,variant_values_json='{\"color\":\"Đỏ\",\"size\":\"XL\"}' WHERE id=$1",[variant]);
-  await worker.process(r.id);expect(calls[0]).toEqual(calls[1]);expect(await quantity(variant)).toBe(7);const sent=await current(f.order);expect(sent).toMatchObject({status:'EXCHANGE_SENT',exchange_status:'APPLIED',exchange_dispatch:{items:[{variant_id:variant,original_variant_id:f.variant,quantity:3,unit_price_vnd:100000,product_snapshot:{variant_values:{size:'L'}}}]}});
+  await processWithCarrierHandoff(worker,r.id);expect(calls[0]).toEqual(calls[1]);expect(await quantity(variant)).toBe(7);const sent=await current(f.order);expect(sent).toMatchObject({status:'EXCHANGE_SENT',exchange_status:'APPLIED',exchange_dispatch:{items:[{variant_id:variant,original_variant_id:f.variant,quantity:3,unit_price_vnd:100000,product_snapshot:{variant_values:{size:'L'}}}]}});
   expect(sent.exchange_dispatch!.items[0].sku_snapshot).not.toBe('NEW-SKU');expect(sent.exchange_dispatch!.items[0].product_snapshot.title).not.toBe('Tên sửa sau bàn giao');
   expect((await service.list(buyer,'CUSTOMER',{order_id:f.order})).items[0].exchange_dispatch).toEqual(sent.exchange_dispatch);expect((await service.list(admin,'ADMIN',{order_id:f.order})).items[0].exchange_dispatch).toEqual(sent.exchange_dispatch);
   await expect(m1.query("UPDATE inventory_exchange_dispatch SET dispatch_snapshot='{}' WHERE receipt_id=$1",[r.id])).rejects.toThrow('immutable');
@@ -119,8 +137,8 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
   expect((await m1.query('SELECT count(*)::int AS n FROM inventory_exchange_dispatch WHERE receipt_id=$1',[r.id]))[0].n).toBe(1);
  });
  test('out-of-stock exchange keeps original type until explicit Customer consent, with one preserved receipt',async()=>{
-  const f=await fixture(),variant=await replacement(f,0),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);let now=await current(f.order);
-  await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'NOT-HANDED-OFF',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','out-of-stock');await runner().process(r.id);now=await current(f.order);expect(now).toMatchObject({status:'RECEIVED',exchange_status:'BLOCKED',last_error:'EXCHANGE_OUT_OF_STOCK'});
+  const f=await fixture(),variant=await replacement(f,0),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);let now=await current(f.order);
+  await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'NOT-HANDED-OFF',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','out-of-stock');await processWithCarrierHandoff(runner(),r.id);now=await current(f.order);expect(now).toMatchObject({status:'RECEIVED',exchange_status:'BLOCKED',last_error:'EXCHANGE_OUT_OF_STOCK'});
   const proposed=await service.resolve(r.id,{operation_id:randomUUID(),expected_version:now.version,action:'PROPOSE_REFUND',note:'Hết size đổi, đề nghị hoàn đủ cả phí giao'},owner,'STORE','propose');expect(proposed.type).toBe('EXCHANGE');
   const consent={operation_id:randomUUID(),expected_version:proposed.version,action:'ACCEPT_REFUND' as const,note:'Tôi đồng ý hoàn đủ tiền'};
   await expect(service.resolve(r.id,consent,{user_id:randomUUID()},'CUSTOMER','wrong')).rejects.toMatchObject({status:404});const accepted=await service.resolve(r.id,consent,buyer,'CUSTOMER','accept');expect(accepted).toMatchObject({type:'REFUND',original_type:'EXCHANGE',conversion_status:'ACCEPTED'});expect(await service.resolve(r.id,consent,buyer,'CUSTOMER','retry')).toEqual(accepted);
@@ -129,7 +147,7 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
  test('fault dispute blocks money until Admin decides; insufficient or foreign receipt has no stock effect',async()=>{
   const f=await fixture(),approvedRow=await approved(f,'REFUND','DISPUTED');
   await expect(service.transition(approvedRow.id,{operation_id:randomUUID(),status:'RECEIVED',expected_version:approvedRow.version,inspection_note:'Không đủ',inspection:[{order_item_id:f.item,received_quantity:4,resellable_quantity:4,damaged_quantity:0,pending_quantity:0}]},owner,'STORE','short')).rejects.toMatchObject({status:422});expect(await quantity(f.variant)).toBe(7);
-  const r=await received(f,approvedRow);await runner().process(r.id);let now=await current(f.order);await expect(new CodRefundService(m2).confirm(f.order,proof(f,now),owner,'disputed')).rejects.toMatchObject({status:409});
+  const r=await received(f,approvedRow);await processWithCarrierHandoff(runner(),r.id);let now=await current(f.order);await expect(new CodRefundService(m2).confirm(f.order,proof(f,now),owner,'disputed')).rejects.toMatchObject({status:409});
   await expect(service.resolve(r.id,{operation_id:randomUUID(),expected_version:now.version,action:'RESOLVE',note:'Không đúng quyền',fault_party:'STORE'},owner,'STORE','wrong')).rejects.toMatchObject({status:403});
   now=await service.resolve(r.id,{operation_id:randomUUID(),expected_version:now.version,action:'RESOLVE',note:'Đã đối chiếu bằng chứng, Store gửi sai',fault_party:'STORE'},admin,'ADMIN','resolve');expect(now).toMatchObject({fault_party:'STORE',fee_payer:'STORE'});await new CodRefundService(m2).confirm(f.order,proof(f,now),owner,'confirmed');
  });
@@ -141,30 +159,30 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
  });
  test('online REFUND requires inspection and fee decision before one UNKNOWN/lookup refund can complete',async()=>{
   const f=await fixture(false,true),r=await received(f,await approved(f));let issued=0,looked=0;const money=new RefundRunner(m2,{enabled:true,name:'SEPAY_TEST',refund:async()=>{issued++;return {status:'UNKNOWN'};},lookup:async c=>{looked++;return {...c,status:'SUCCEEDED',receipt_id:'TEST-'+c.operation_id};}});
-  await money.enqueueReturnRefunds();expect(await m2.query('SELECT id FROM refund WHERE order_id=$1',[f.order])).toHaveLength(0);await runner().process(r.id);await money.enqueueReturnRefunds();await money.enqueueReturnRefunds();await money.tick();
+  await money.enqueueReturnRefunds();expect(await m2.query('SELECT id FROM refund WHERE order_id=$1',[f.order])).toHaveLength(0);await processWithCarrierHandoff(runner(),r.id);await money.enqueueReturnRefunds();await money.enqueueReturnRefunds();await money.tick();
   const now=await current(f.order);await expect(service.transition(r.id,{status:'COMPLETED',expected_version:now.version},owner,'STORE','early')).rejects.toMatchObject({status:409});await m2.query('UPDATE refund_job SET next_attempt_at=now() WHERE refund_id IN (SELECT id FROM refund WHERE order_id=$1)',[f.order]);await money.tick();expect(issued).toBe(1);expect(looked).toBe(1);expect((await service.transition(r.id,{status:'COMPLETED',expected_version:now.version},owner,'STORE','done')).status).toBe('COMPLETED');expect(await quantity(f.variant)).toBe(9);
  });
  test('partial receipt is saved as actual evidence and stays open without automatic stock or money effects',async()=>{
   const f=await fixture(),r=await approved(f);const partial=await service.transition(r.id,{operation_id:randomUUID(),status:'RECEIVED',expected_version:r.version,inspection_note:'Mới nhận một, còn hai đang gửi về',inspection:[{order_item_id:f.item,received_quantity:1,resellable_quantity:1,damaged_quantity:0,pending_quantity:0}]},employee,'STORE','partial');
-  expect(partial).toMatchObject({status:'APPROVED',inventory_status:'NOT_STARTED',inspection:[{received_quantity:1}]});await runner().process(r.id);expect(await quantity(f.variant)).toBe(7);expect(await m1.query('SELECT id FROM inventory_return_receipt WHERE id=$1',[r.id])).toHaveLength(0);await received(f,partial);await runner().process(r.id);expect(await quantity(f.variant)).toBe(9);
+  expect(partial).toMatchObject({status:'APPROVED',inventory_status:'NOT_STARTED',inspection:[{received_quantity:1}]});await processWithCarrierHandoff(runner(),r.id);expect(await quantity(f.variant)).toBe(7);expect(await m1.query('SELECT id FROM inventory_return_receipt WHERE id=$1',[r.id])).toHaveLength(0);await received(f,partial);await processWithCarrierHandoff(runner(),r.id);expect(await quantity(f.variant)).toBe(9);
  });
 
  test('same-variant receive and dispatch have distinct unique ledger effects; retry cannot repeat either',async()=>{
-  const f=await fixture(),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);const now=await current(f.order);
-  await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'SAME-VARIANT-HANDOFF',replacements:[{order_item_id:f.item,variant_id:f.variant}]},owner,'STORE','dispatch-same');await runner().process(r.id);await runner().process(r.id);expect((await current(f.order)).status).toBe('EXCHANGE_SENT');expect(await quantity(f.variant)).toBe(6);
+  const f=await fixture(),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);const now=await current(f.order);
+  await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:now.version,replacement_reference:'SAME-VARIANT-HANDOFF',replacements:[{order_item_id:f.item,variant_id:f.variant}]},owner,'STORE','dispatch-same');await processWithCarrierHandoff(runner(),r.id);await processWithCarrierHandoff(runner(),r.id);expect((await current(f.order)).status).toBe('EXCHANGE_SENT');expect(await quantity(f.variant)).toBe(6);
   expect(await m1.query('SELECT reason,delta_quantity FROM stock_movement WHERE receipt_id=$1 ORDER BY reason',[r.id])).toEqual([{reason:'EXCHANGE_DISPATCH',delta_quantity:-3},{reason:'RETURN_RECEIVED',delta_quantity:2}]);
  });
 
  test('a mismatching dispatch identity cannot announce sent; retry accepts the original immutable receipt once',async()=>{
-  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);const before=await current(f.order);
+  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);const before=await current(f.order);
   await service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:before.version,replacement_reference:'MISMATCH-TEST',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','dispatch');
   let corrupt=true;const worker=new ReturnsRunner(m2,async(_op,body)=>{const result=await inventory.dispatchExchange(body);return corrupt?{...result,exchange_dispatch:{...result.exchange_dispatch!,items:result.exchange_dispatch!.items.map(item=>({...item,variant_id:randomUUID()}))}}:result;});
-  await worker.process(r.id);expect(await current(f.order)).toMatchObject({status:'RECEIVED',exchange_status:'PENDING',last_error:'EXCHANGE_SNAPSHOT_MISMATCH'});expect((await current(f.order)).exchange_dispatch).toBeUndefined();expect(await quantity(variant)).toBe(7);corrupt=false;await worker.process(r.id);expect(await current(f.order)).toMatchObject({status:'EXCHANGE_SENT',exchange_dispatch:{items:[{variant_id:variant}]}});expect(await quantity(variant)).toBe(7);
+  await processWithCarrierHandoff(worker,r.id);expect(await current(f.order)).toMatchObject({status:'RECEIVED',exchange_status:'PENDING',last_error:'EXCHANGE_SNAPSHOT_MISMATCH'});expect((await current(f.order)).exchange_dispatch).toBeUndefined();expect(await quantity(variant)).toBe(7);corrupt=false;await processWithCarrierHandoff(worker,r.id);expect(await current(f.order)).toMatchObject({status:'EXCHANGE_SENT',exchange_dispatch:{items:[{variant_id:variant}]}});expect(await quantity(variant)).toBe(7);
  });
  test('competing dispatch and refund proposal cannot cross the frozen handoff boundary',async()=>{
-  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await runner().process(r.id);const currentRow=await current(f.order);
+  const f=await fixture(),variant=await replacement(f),r=await received(f,await approved(f,'EXCHANGE'));await processWithCarrierHandoff(runner(),r.id);const currentRow=await current(f.order);
   const outcomes=await Promise.allSettled([service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:currentRow.version,replacement_reference:'RACE-HANDOFF',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','dispatch-race'),service.resolve(r.id,{operation_id:randomUUID(),expected_version:currentRow.version,action:'PROPOSE_REFUND',note:'Cạnh tranh quyết định'},employee,'STORE','proposal-race')]);expect(outcomes.filter(r=>r.status==='fulfilled')).toHaveLength(1);expect(outcomes.filter(r=>r.status==='rejected')).toHaveLength(1);
-  const after=await current(f.order);if(after.exchange_status==='PENDING'){await runner().process(r.id);const sent=await current(f.order);await expect(service.resolve(r.id,{operation_id:randomUUID(),expected_version:sent.version,action:'PROPOSE_REFUND',note:'Too late'},owner,'STORE','late')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(7);}else{expect(after.conversion_status).toBe('PROPOSED');await expect(service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:after.version,replacement_reference:'AFTER-PROPOSAL',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','blocked')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(10);}
+  const after=await current(f.order);if(after.exchange_status==='PENDING'){await processWithCarrierHandoff(runner(),r.id);const sent=await current(f.order);await expect(service.resolve(r.id,{operation_id:randomUUID(),expected_version:sent.version,action:'PROPOSE_REFUND',note:'Too late'},owner,'STORE','late')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(7);}else{expect(after.conversion_status).toBe('PROPOSED');await expect(service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:after.version,replacement_reference:'AFTER-PROPOSAL',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','blocked')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(10);}
  });
 
 });

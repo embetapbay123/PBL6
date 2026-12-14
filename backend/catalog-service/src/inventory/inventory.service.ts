@@ -134,7 +134,10 @@ export class InventoryService {
         const next = row.quantity + input.delta_quantity;
         if (!Number.isSafeInteger(next) || next > 2147483647)
           throw new ApiError(422, 'STOCK_LIMIT_EXCEEDED', 'Số lượng tồn kho vượt giới hạn lưu trữ.');
-        if (!input.reason.trim()) throw new ApiError(422, 'ADJUSTMENT_REASON_REQUIRED', 'Cần lý do điều chỉnh tồn kho.');
+        const trimmedReason = input.reason.trim();
+        if (!trimmedReason) throw new ApiError(422, 'ADJUSTMENT_REASON_REQUIRED', 'Cần lý do điều chỉnh tồn kho.');
+        if (['RESERVE','CONSUME','RELEASE','RESTOCK','RETURN_RECEIVED','EXCHANGE_DISPATCH','EXCHANGE_RETURN'].includes(trimmedReason.toUpperCase()))
+          throw new ApiError(422, 'INVALID_ADJUSTMENT_REASON', 'Không dùng mã lý do hệ thống cho điều chỉnh tồn kho thủ công.');
         if (next < 0) throw new ApiError(409, 'INSUFFICIENT_STOCK', 'Số lượng sau điều chỉnh không được âm.');
         if (next < row.reserved_quantity) throw new ApiError(409, 'RESERVED_STOCK_CONFLICT', 'Không thể giảm xuống dưới lượng đang giữ cho đơn hàng.');
 
@@ -289,7 +292,9 @@ export class InventoryService {
 
         const active = (await repository.reservationItems(reservationIds)).filter(item => item.status === 'ACTIVE');
         if (!active.length) return { operation_id: input.operation_id, status: 'ALREADY_APPLIED' as const };
-        await repository.lockInventoryById([...new Set(active.map(item => item.inventory_id))]);
+        const activeInventoryIds = [...new Set(active.map(item => item.inventory_id))];
+        if (mode === 'CONSUME') await repository.lockProductsForInventory(activeInventoryIds);
+        await repository.lockInventoryById(activeInventoryIds);
         // Check after waiting for stock locks; release must still free an expired hold.
         if (mode === 'CONSUME' && reservations.some(row => millis(row.expires_at) <= Date.now()))
           throw new ApiError(409, 'RESERVATION_EXPIRED', 'Reservation đã hết hạn, không thể consume.');
@@ -339,7 +344,9 @@ export class InventoryService {
         if (await repository.hasRestockMovement(input.order_id))
           return { operation_id: input.operation_id, status: 'ALREADY_APPLIED' as const };
 
-        await repository.lockInventoryById([...new Set(consumed.map(item => item.inventory_id))]);
+        const restockInventoryIds = [...new Set(consumed.map(item => item.inventory_id))];
+        await repository.lockProductsForInventory(restockInventoryIds);
+        await repository.lockInventoryById(restockInventoryIds);
         for (const item of consumed) {
           await repository.restockStock(item.inventory_id, item.quantity); await repository.decrementSoldCountByInventory(item.inventory_id, item.quantity);
           await repository.insertMovement({ inventoryId: item.inventory_id, reservationItemId: item.id,
@@ -371,7 +378,9 @@ export class InventoryService {
           if(!original||item.quantity+(returned.get(item.variant_id)??0)>original.quantity)throw new ApiError(409,'RECEIVED_QUANTITY_EXCEEDED','Không cộng vượt lượng thương mại đã trừ của chính đơn.');
         }
         if(!consumed.length)throw new ApiError(409,'RETURN_NOT_CONSUMED','Đơn chưa được trừ tồn thương mại.');
-        const balances=await repository.lockInventoryById(consumed.filter(row=>seen.has(row.variant_id)).map(row=>row.inventory_id));
+        const receivedInventoryIds = consumed.filter(row=>seen.has(row.variant_id)).map(row=>row.inventory_id);
+        await repository.lockProductsForInventory(receivedInventoryIds);
+        const balances=await repository.lockInventoryById(receivedInventoryIds);
         for(const item of input.items){const balance=balances.find(row=>row.variant_id===item.variant_id);if(!balance||balance.quantity+item.quantity>2147483647)throw new ApiError(409,'STOCK_LIMIT_EXCEEDED','Lượng sau nhận hoàn vượt giới hạn tồn thương mại.');}
         await manager.query('INSERT INTO inventory_return_receipt(id,order_id,operation_id,payload_hash,actor_user_id,items_json) VALUES($1,$2,$3,$4,$5,$6)',[input.receipt_id,input.order_id,input.operation_id,hash,input.actor_user_id,JSON.stringify(canonical.items)]);
         for(const item of input.items){const original=consumed.find(row=>row.variant_id===item.variant_id)!;await repository.restockStock(original.inventory_id,item.quantity); await repository.decrementSoldCountByInventory(original.inventory_id,item.quantity);await repository.insertMovement({inventoryId:original.inventory_id,reservationItemId:original.id,orderId:input.order_id,operationId:input.operation_id,deltaQuantity:item.quantity,deltaReserved:0,reason:'RETURN_RECEIVED',actorUserId:input.actor_user_id,receiptId:input.receipt_id});}
@@ -395,11 +404,12 @@ export class InventoryService {
       const seen=new Set<string>();
       for(const item of input.items){const original=totals.get(item.variant_id);
         if(seen.has(item.variant_id)||!original||original.store!==item.store_id||!Number.isSafeInteger(item.quantity)||item.quantity<=0||item.quantity>original.quantity)throw new ApiError(409,'EXCHANGE_RETURN_QUANTITY_INVALID','Không cộng vượt lượng hàng đổi đã xuất.');seen.add(item.variant_id);}
-      const balances=await manager.query('SELECT * FROM inventory WHERE variant_id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[input.items.map(i=>i.variant_id)]);
+      await manager.query('SELECT p.id FROM product p JOIN product_variant pv ON pv.product_id=p.id WHERE pv.id=ANY($1::uuid[]) ORDER BY p.id FOR UPDATE',[input.items.map(i=>i.variant_id)]);
+      const balances=await manager.query('SELECT * FROM inventory WHERE variant_id=ANY($1::uuid[]) ORDER BY variant_id FOR UPDATE',[input.items.map(i=>i.variant_id)]);
       if(balances.length!==input.items.length)throw new ApiError(409,'EXCHANGE_INVENTORY_MISSING','Thiếu sổ tồn của hàng đổi.');
       await manager.query("INSERT INTO inventory_return_receipt(id,order_id,operation_id,payload_hash,actor_user_id,items_json,kind) VALUES($1,$2,$3,$4,$5,$6,'EXCHANGE')",[input.receipt_id,input.order_id,input.operation_id,hash,input.actor_user_id,JSON.stringify(input.items)]);
       await manager.query('INSERT INTO inventory_exchange_return(receipt_id,dispatch_receipt_id) VALUES($1,$2)',[input.receipt_id,input.dispatch_receipt_id]);
-      for(const item of input.items){const balance=balances.find((v:any)=>v.variant_id===item.variant_id);await repo.restockStock(balance.id,item.quantity);await repo.insertMovement({inventoryId:balance.id,orderId:input.order_id,operationId:input.operation_id,deltaQuantity:item.quantity,deltaReserved:0,reason:'EXCHANGE_RETURN',actorUserId:input.actor_user_id,receiptId:input.receipt_id});}
+      for(const item of input.items){const balance=balances.find((v:any)=>v.variant_id===item.variant_id);await repo.restockStock(balance.id,item.quantity);await repo.decrementSoldCountByInventory(balance.id,item.quantity);await repo.insertMovement({inventoryId:balance.id,orderId:input.order_id,operationId:input.operation_id,deltaQuantity:item.quantity,deltaReserved:0,reason:'EXCHANGE_RETURN',actorUserId:input.actor_user_id,receiptId:input.receipt_id});}
       return {operation_id:input.operation_id,status:'APPLIED' as const};
     }));
   }
@@ -438,7 +448,7 @@ export class InventoryService {
           quantity:item.quantity,unit_price_vnd:item.unit_price_vnd,product_snapshot:{title:variant.title,variant_values:variant.variant_values_json}};
       })};
       await manager.query('INSERT INTO inventory_exchange_dispatch(receipt_id,operation_id,payload_hash,items_json,actor_user_id,dispatch_snapshot) VALUES($1,$2,$3,$4,$5,$6)',[input.receipt_id,input.operation_id,hash,JSON.stringify(canonical.items),input.actor_user_id,JSON.stringify(exchange_dispatch)]);
-      for(const [variant,quantity] of totals){const balance=balances.find((row:any)=>row.variant_id===variant);await manager.query('UPDATE inventory SET quantity=quantity-$2,version=version+1 WHERE id=$1',[balance.id,quantity]);await repository.insertMovement({inventoryId:balance.id,orderId:input.order_id,operationId:input.operation_id,deltaQuantity:-quantity,deltaReserved:0,reason:'EXCHANGE_DISPATCH',actorUserId:input.actor_user_id,receiptId:input.receipt_id});}
+      for(const [variant,quantity] of totals){const balance=balances.find((row:any)=>row.variant_id===variant);await manager.query('UPDATE inventory SET quantity=quantity-$2,version=version+1 WHERE id=$1',[balance.id,quantity]);await repository.incrementSoldCountByInventory(balance.id,quantity);await repository.insertMovement({inventoryId:balance.id,orderId:input.order_id,operationId:input.operation_id,deltaQuantity:-quantity,deltaReserved:0,reason:'EXCHANGE_DISPATCH',actorUserId:input.actor_user_id,receiptId:input.receipt_id});}
       return {operation_id:input.operation_id,status:'APPLIED' as const,exchange_dispatch};
     }));
   }

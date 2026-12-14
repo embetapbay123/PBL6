@@ -787,7 +787,7 @@ function CreateProductModal({
                 onChange={(e) => setImageUrl(e.target.value)}
               />
               <span className="text-xs text-slate-500 mt-1 block font-normal">
-                ★ Chuẩn Shopee: Tỷ lệ vuông 1:1, phông sáng sạch. Bạn có thể bổ sung thêm tối đa 8 ảnh bộ sưu tập và video chi tiết sau khi tạo.
+                ★ Gợi ý ảnh bìa: Tỷ lệ vuông 1:1, phông sáng sạch. Bạn có thể bổ sung thêm tối đa 8 ảnh bộ sưu tập sau khi tạo.
               </span>
               {/^https?:\/\//.test(imageUrl) && (
                 <img

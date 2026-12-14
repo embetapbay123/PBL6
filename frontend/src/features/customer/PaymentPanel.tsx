@@ -54,11 +54,22 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   const [round, setRound] = useState(0);
   const [readOnly, setReadOnly] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const { balance_vnd, payOrder } = useWallet();
+  const { balance_vnd, payOrder, error: walletError, hasLoaded: walletLoaded, loading: walletLoading, reload: reloadWallet } = useWallet();
   const [walletPaying, setWalletPaying] = useState(false);
   const [walletPayError, setWalletPayError] = useState("");
   const [walletPaid, setWalletPaid] = useState(false);
-  const [paymentTab, setPaymentTab] = useState<"WALLET" | "SEPAY">("WALLET");
+  const [selectedTab, setPaymentTab] = useState<"WALLET" | "SEPAY" | null>(null);
+  const [bankUnavailable, setBankUnavailable] = useState(false);
+  const paymentTab = selectedTab ?? (order && walletLoaded && balance_vnd >= order.amounts.payable_vnd ? "WALLET" : "SEPAY");
+
+  const reloadOrder = () => {
+    setLoading(true);
+    setOrder(null);
+    setAttempt(null);
+    setSetupError(null);
+    setBankUnavailable(false);
+    setRound(r => r + 1);
+  };
 
   const handlePayWithWallet = async () => {
     setWalletPayError("");
@@ -67,6 +78,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
       await payOrder(orderId);
       setWalletPaid(true);
       refresh();
+      reloadOrder();
     } catch (err: any) {
       setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
     } finally {
@@ -74,33 +86,14 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     }
   };
 
-  // Đọc Order mới nhất rồi tạo attempt (server dùng lại attempt/QR cũ nếu gọi lặp lại)
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setSetupError(null);
-    setAttempt(null);
     (async () => {
       try {
         const o = await callOperation("getOwnOrder", { path: { id: orderId } });
         if (cancelled) return;
         setOrder(o);
-        // Tự động chọn tab Ví nếu ví đủ tiền, nếu không chọn SePay
-        if (balance_vnd < o.amounts.payable_vnd) {
-          setPaymentTab("SEPAY");
-        } else {
-          setPaymentTab("WALLET");
-        }
-        const isOrderExpired = !!o.payment_expires_at && new Date(o.payment_expires_at).getTime() <= Date.now();
-        if (!canStartOrderPayment(o) || readOnly || isOrderExpired) return;
-        const a = await callOperation("createPaymentAttempt", {
-          path: { id: orderId },
-          body: { expected_order_version: o.version },
-        });
-        if (!cancelled) {
-          setNow(Date.now());
-          setAttempt(a);
-        }
+        setNow(Date.now());
       } catch (e) {
         if (!cancelled) setSetupError(e);
       } finally {
@@ -110,9 +103,25 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [orderId, round, readOnly]);
+  }, [orderId, round]);
 
-  const { phase, rawStatus, lastError, refresh } = usePaymentStatus({
+  useEffect(() => {
+    if (loading || !order || !canStartOrderPayment(order) || readOnly || walletPaid ||
+        (!walletLoaded && !walletError && walletLoading) ||
+        paymentTab !== "SEPAY" || attempt || bankUnavailable ||
+        (order.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now())) return;
+    let active = true;
+    callOperation("createPaymentAttempt", {path: {id: order.id}, body: {expected_order_version: order.version}})
+      .then(result => { if (active) setAttempt(result); })
+      .catch(error => {
+        if (!active) return;
+        if (error instanceof ApiError && (error.status >= 500 || error.code === "NETWORK_ERROR")) setBankUnavailable(true);
+        else setSetupError(error);
+      });
+    return () => { active = false; };
+  }, [order, loading, readOnly, walletPaid, walletLoaded, walletError, walletLoading, paymentTab, attempt, bankUnavailable]);
+
+  const { phase, lastError, refresh } = usePaymentStatus({
     enabled: !!attempt,
     expiresAt: attempt?.expires_at,
     fetchStatus: (signal) =>
@@ -124,10 +133,10 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   });
 
   useEffect(() => {
-    if (!attempt?.expires_at) return;
+    if (!attempt?.expires_at && !order?.payment_expires_at) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
-  }, [attempt?.expires_at]);
+  }, [attempt?.expires_at, order?.payment_expires_at]);
 
   if (loading) return <LoadingState label="Đang tải cổng thanh toán..." />;
 
@@ -169,24 +178,8 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
             Trạng thái đơn vừa thay đổi. Hãy làm mới để lấy thông tin thanh toán
             mới nhất.
           </p>
-          <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
+          <Button variant="secondary" onClick={reloadOrder}>
             Làm mới
-          </Button>
-        </Alert>
-      );
-    if (setupError instanceof ApiError && setupError.status === 503)
-      return (
-        <Alert
-          level="warning"
-          title="Cổng thanh toán chưa khả dụng"
-          data-testid="payment-disabled"
-        >
-          <p>
-            Tính năng thanh toán chuyển khoản hiện đang được bảo trì hoặc chưa
-            bật.
-          </p>
-          <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
-            Thử lại
           </Button>
         </Alert>
       );
@@ -210,9 +203,9 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
         data-testid="payment-setup-error"
       >
         <p>{describePaymentError(setupError)}</p>
-        <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
+        {!(setupError instanceof ApiError && setupError.status === 409) && <Button variant="secondary" onClick={reloadOrder}>
           Thử lại
-        </Button>
+        </Button>}
       </Alert>
     );
   }
@@ -225,12 +218,27 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
       </p>
     );
 
-  // Success view if wallet was paid or order is already preparing/succeeded
+  if (
+    order?.payment_status === "REFUNDED" ||
+    order?.refund_status === "SUCCEEDED"
+  )
+    return (
+      <Alert level="success" data-testid="payment-refunded">
+        Đã hoàn tiền.
+      </Alert>
+    );
+
+  if (order && ["CANCELLED", "EXPIRED"].includes(order.status) && order.refund_status)
+    return (
+      <p data-testid="payment-not-awaiting">
+        Đơn hàng không ở trạng thái chờ thanh toán ({order.status}). Yêu cầu hoàn tiền đang được đối soát; chưa xác nhận hoàn tiền.
+      </p>
+    );
+
+  // Payment receipt and fulfillment status are independent.
   if (
     walletPaid ||
-    order?.payment_status === "SUCCEEDED" ||
-    order?.status === "PREPARING" ||
-    order?.status === "CONFIRMED"
+    order?.payment_status === "SUCCEEDED"
   ) {
     return (
       <div
@@ -241,7 +249,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
         <div>
           <h2 className="text-xl font-bold text-emerald-950">Thanh toán thành công!</h2>
           <p className="text-sm text-emerald-800 mt-1">
-            Đơn hàng #{orderId.slice(-8).toUpperCase()} đã nhận thanh toán thành công và đang được chuẩn bị hàng.
+            Đã nhận thanh toán cho đơn #{orderId.slice(-8).toUpperCase()}. Theo dõi trạng thái xử lý trong chi tiết đơn hàng.
           </p>
         </div>
         <div className="flex justify-center gap-3 pt-2">
@@ -281,7 +289,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
             variant="secondary"
             onClick={() => {
               setReadOnly(true);
-              setRound((r) => r + 1);
+              reloadOrder();
             }}
           >
             Kiểm tra
@@ -309,7 +317,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
               variant="secondary"
               onClick={() => {
                 setReadOnly(true);
-                setRound((r) => r + 1);
+                reloadOrder();
               }}
             >
               Kiểm tra trạng thái đơn
@@ -330,15 +338,16 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
           </p>
           <Button
             onClick={() => {
+              setPaymentTab("SEPAY");
               setReadOnly(false);
-              setRound((r) => r + 1);
+              reloadOrder();
             }}
           >
             Tạo mã QR
           </Button>
         </div>
       );
-    return (
+    if (!order || !canStartOrderPayment(order)) return (
       <p data-testid="payment-not-awaiting">
         Đơn hàng không ở trạng thái chờ thanh toán
         {order ? ` (${order.status})` : ""}.
@@ -348,7 +357,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     );
   }
 
-  const remaining = attempt.expires_at
+  const remaining = attempt?.expires_at
     ? Date.parse(attempt.expires_at) - now
     : null;
 
@@ -356,7 +365,15 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     case "succeeded":
       return (
         <Alert level="success" data-testid="payment-succeeded">
-          Đã nhận thanh toán thành công!
+          <p className="m-0">Đã nhận thanh toán thành công!</p>
+          <div className="flex flex-wrap gap-2 mt-3">
+            <Link to={`/customer/orders/${orderId}`} className="ui-button ui-button-primary">
+              Xem chi tiết đơn hàng
+            </Link>
+            <Link to="/customer/orders" className="ui-button ui-button-secondary">
+              Danh sách đơn hàng
+            </Link>
+          </div>
         </Alert>
       );
     case "refunded":
@@ -373,7 +390,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
           data-testid="payment-failed"
         >
           <p>Thanh toán không thành công.</p>
-          <Button variant="secondary" onClick={() => setRound((r) => r + 1)}>
+          <Button variant="secondary" onClick={reloadOrder}>
             Tạo mã mới
           </Button>
         </Alert>
@@ -438,7 +455,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
               <Wallet size={16} />
               <span>Ví Số Dư PBL6</span>
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
-                {formatVnd(balance_vnd)}
+                {walletLoaded ? formatVnd(balance_vnd) : "Chưa tải được"}
               </span>
             </button>
             <button
@@ -465,12 +482,12 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-purple-950 m-0">Ví Điện Tử PBL6</h3>
-                    <p className="text-xs text-purple-700 m-0">Thanh toán an toàn, xác nhận đơn lập tức</p>
+                    <p className="text-xs text-purple-700 m-0">Thanh toán từ số dư ví.</p>
                   </div>
                 </div>
                 <div className="text-right">
                   <span className="text-xs text-slate-500 block">Số dư khả dụng</span>
-                  <strong className="text-sm font-bold text-slate-900">{formatVnd(balance_vnd)}</strong>
+                  <strong className="text-sm font-bold text-slate-900">{walletLoaded ? formatVnd(balance_vnd) : "Chưa tải được"}</strong>
                 </div>
               </div>
 
@@ -488,7 +505,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                   >
                     {balance_vnd >= order.amounts.payable_vnd
                       ? formatVnd(balance_vnd - order.amounts.payable_vnd)
-                      : "Không đủ"}
+                      : walletLoaded ? "Không đủ" : "Chưa tải được"}
                   </span>
                 </div>
               </div>
@@ -499,7 +516,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                 </div>
               )}
 
-              {balance_vnd >= order.amounts.payable_vnd ? (
+              {(!walletLoaded || walletError) ? (<div role="alert">{walletError || "Đang tải ví."} <Button onClick={() => void reloadWallet()}>Làm mới</Button></div>) : balance_vnd >= order.amounts.payable_vnd ? (
                 <div className="pt-2">
                   <Button
                     type="button"
@@ -517,13 +534,13 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                     )}
                   </Button>
                   <p className="text-[11px] text-slate-500 text-center mt-2 m-0">
-                    Hệ thống sẽ trừ trực tiếp vào số dư ví của bạn và xác nhận đơn ngay lập tức.
+                    Số dư ví sẽ giảm theo số tiền đơn hàng.
                   </p>
                 </div>
               ) : (
                 <div className="pt-2 space-y-3">
                   <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                    ⚠️ Số dư ví của bạn không đủ ({formatVnd(balance_vnd)} / {formatVnd(order.amounts.payable_vnd)}).
+                    ⚠️ Số dư ví của bạn không đủ ({walletLoaded ? formatVnd(balance_vnd) : "Chưa tải được"} / {formatVnd(order.amounts.payable_vnd)}).
                     Còn thiếu <strong>{formatVnd(order.amounts.payable_vnd - balance_vnd)}</strong>.
                   </div>
                   <div className="flex gap-2">
@@ -547,17 +564,19 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
           )}
 
           {/* TAB 2: SEPAY VIETQR PAYMENT */}
-          {paymentTab === "SEPAY" && (
+          {paymentTab === "SEPAY" && !attempt && (bankUnavailable ? (
+            <Alert level="warning" title="Chuyển khoản chưa khả dụng" data-testid="payment-disabled">
+              <Button variant="secondary" onClick={reloadOrder}>Thử lại</Button>
+            </Alert>
+          ) : <LoadingState label="Đang tải mã chuyển khoản..." />)}
+          {paymentTab === "SEPAY" && attempt && (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 text-xs text-blue-900">
-                <strong>Hướng dẫn:</strong> Mở app ngân hàng bất kỳ (VCB, MB, Techcombank, VPBank, Momo...) quét mã
-                VietQR bên dưới. Webhook SePay sẽ tự động đối soát và xác nhận đơn trong vài giây!
-              </div>
-
-              {attempt.provider === "INTEGRATION" && (
+              {attempt.provider === "INTEGRATION" ? (
                 <p role="status" className="text-xs text-amber-700 font-semibold m-0">
-                  Môi trường mô phỏng kiểm thử. Không chuyển tiền thật; kết quả được cấp bởi adapter kiểm thử riêng.
+                  Môi trường mô phỏng. Không chuyển tiền thật.
                 </p>
+              ) : (
+                <p className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 text-xs text-blue-900">Quét mã bằng ứng dụng ngân hàng.</p>
               )}
 
               {attempt.qr_url && (
@@ -575,7 +594,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
               {attempt.payment_code && (
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between">
                   <div>
-                    <span className="text-xs text-slate-500 block">Nội dung chuyển khoản (bắt buộc):</span>
+                    <span className="text-xs text-slate-500 block">{attempt.provider === "INTEGRATION" ? "Mã mô phỏng:" : "Nội dung chuyển khoản (bắt buộc)"}</span>
                     <strong className="text-sm text-slate-900">{attempt.payment_code}</strong>
                   </div>
                   <CopyButton value={attempt.payment_code} />

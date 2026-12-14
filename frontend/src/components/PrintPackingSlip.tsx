@@ -11,6 +11,13 @@ const record = (value: unknown): Record<string, unknown> =>
     ? (value as Record<string, unknown>)
     : {};
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+const escapeHtml = (value: string) =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 function maskPhone(val: string) {
   const p = val.trim();
@@ -19,7 +26,7 @@ function maskPhone(val: string) {
 }
 
 function generateBarcodeSvg(seed: string): string {
-  const code = (seed.replace(/[^a-zA-Z0-9]/g, "") + "SPX").toUpperCase().slice(0, 16);
+  const code = (seed.replace(/[^a-zA-Z0-9]/g, "") + "PBL6").toUpperCase().slice(0, 16);
   let x = 8;
   const bars: string[] = [];
   bars.push(`<rect x="${x}" y="0" width="2" height="42" fill="#000"/>`); x += 4;
@@ -57,7 +64,7 @@ export function PrintPackingSlip({
     setError("");
     frame.current?.remove();
     const element = document.createElement("iframe");
-    element.title = "Phiếu gửi hàng Shopee AWB";
+    element.title = "Phiếu gửi hàng AWB";
     element.setAttribute("aria-hidden", "true");
     element.style.cssText =
       "position:fixed;left:-10000px;top:0;width:800px;height:1000px;border:0";
@@ -94,19 +101,70 @@ export function PrintPackingSlip({
       const qty = item.quantity ?? 1;
       return `<tr>
         <td style="text-align:center;width:28px">${idx + 1}</td>
-        <td><strong>${title}</strong></td>
-        <td style="font-family:monospace;font-size:10px">${sku}</td>
+        <td><strong>${escapeHtml(title)}</strong></td>
+        <td style="font-family:monospace;font-size:10px">${escapeHtml(sku)}</td>
         <td style="text-align:center;font-weight:700;width:40px">${qty}</td>
       </tr>`;
     }).join("");
 
     const barcodeSvg = generateBarcodeSvg(order.id);
 
+    const isClosedOrder = order.status === "CANCELLED" || order.status === "EXPIRED";
+    const isPrepaidConfirmed =
+      !isClosedOrder &&
+      order.payment_status !== "REFUNDED" &&
+      (order.payment_status === "SUCCEEDED" || order.amounts.payable_vnd <= 0);
+    const amountBox =
+      cod > 0
+        ? {
+            bg: "#fef2f2",
+            border: "#dc2626",
+            titleColor: "#991b1b",
+            amountColor: "#dc2626",
+            title: "Tiền thu người nhận (COD)",
+            amount: `${cod.toLocaleString("vi-VN")} ₫`,
+          }
+        : isClosedOrder
+          ? {
+              bg: "#f8fafc",
+              border: "#64748b",
+              titleColor: "#334155",
+              amountColor: "#334155",
+              title: "Đơn đã hủy / hết hạn",
+              amount: "Không giao hàng",
+            }
+          : order.payment_status === "REFUNDED"
+            ? {
+                bg: "#fef2f2",
+                border: "#b91c1c",
+                titleColor: "#991b1b",
+                amountColor: "#b91c1c",
+                title: "Đơn đã hoàn tiền",
+                amount: "0 ₫ (Dừng thu tiền)",
+              }
+            : isPrepaidConfirmed
+              ? {
+                  bg: "#f0fdf4",
+                  border: "#16a34a",
+                  titleColor: "#166534",
+                  amountColor: "#166534",
+                  title: "Đã thanh toán trước",
+                  amount: "0 ₫ (KHÔNG THU TIỀN)",
+                }
+              : {
+                  bg: "#fffbeb",
+                  border: "#d97706",
+                  titleColor: "#92400e",
+                  amountColor: "#b45309",
+                  title: "Chưa hoàn tất thanh toán trước",
+                  amount: "Kiểm tra thanh toán trước khi giao",
+                };
+
     const htmlContent = `<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
-  <title>Phiếu gửi hàng AWB · ${trackingCode}</title>
+  <title>Phiếu gửi hàng AWB · ${escapeHtml(trackingCode)}</title>
   <style>
     @page { size: A5 portrait; margin: 6mm; }
     * { box-sizing: border-box; }
@@ -138,45 +196,45 @@ export function PrintPackingSlip({
   <div class="awb-container">
     <div class="awb-header">
       <div>
-        <div class="awb-brand">VinaBIM · Shopee Standard</div>
+        <div class="awb-brand">PBL6 Market · Tiêu chuẩn</div>
         <div style="font-size: 10px; color: #475569;">PHIẾU GỬI HÀNG (AIR WAYBILL)</div>
       </div>
       <div style="text-align: right;">
-        <span class="awb-carrier">SPX EXPRESS</span>
-        <div style="font-size: 9px; margin-top: 2px; font-weight: 600;">Mã trạm: SGN-HUB</div>
+        <span class="awb-carrier">GIAO HÀNG TIÊU CHUẨN</span>
+        <div style="font-size: 9px; margin-top: 2px; font-weight: 600;">Mã vận đơn nội bộ</div>
       </div>
     </div>
 
     <div class="awb-barcode-zone">
       ${barcodeSvg}
-      <div class="awb-tracking-code">${trackingCode}</div>
-      <div style="font-size: 9px; color: #64748b; margin-top: 2px;">Mã đơn: ${order.id}</div>
+      <div class="awb-tracking-code">${escapeHtml(trackingCode)}</div>
+      <div style="font-size: 9px; color: #64748b; margin-top: 2px;">Mã đơn: ${escapeHtml(order.id)}</div>
     </div>
 
     <div class="awb-routing-grid">
       <div class="awb-route-box">
         <div class="awb-section-title">Từ (Người gửi)</div>
-        <div class="awb-name">Gian hàng Shopee Partner</div>
-        <div class="awb-meta">Hotline: 1900-**** (Bảo mật sàn)</div>
-        <div class="awb-meta">Kho lấy hàng: Trung tâm Vận hành VinaBIM</div>
+        <div class="awb-name">Gian hàng đối tác PBL6</div>
+        <div class="awb-meta">Liên hệ: Theo thông tin gian hàng</div>
+        <div class="awb-meta">Kho lấy hàng: Theo địa chỉ gian hàng</div>
       </div>
       <div class="awb-route-box">
         <div class="awb-section-title">Đến (Người nhận)</div>
-        <div class="awb-name">${recipientName}</div>
-        <div class="awb-meta">SĐT: ${recipientPhone || "Bảo mật sàn"}</div>
-        <div class="awb-meta" style="margin-top: 2px;">${recipientAddress}</div>
+        <div class="awb-name">${escapeHtml(recipientName)}</div>
+        <div class="awb-meta">SĐT: ${escapeHtml(recipientPhone || "Bảo mật sàn")}</div>
+        <div class="awb-meta" style="margin-top: 2px;">${escapeHtml(recipientAddress)}</div>
       </div>
     </div>
 
-    <div class="awb-cod-box" style="${cod > 0 ? 'background: #fef2f2; border-color: #dc2626;' : 'background: #f0fdf4; border-color: #16a34a;'}">
-      <div class="awb-cod-title" style="${cod > 0 ? 'color: #991b1b;' : 'color: #166534;'}">
-        ${cod > 0 ? 'Tiền thu người nhận (COD)' : 'Đã thanh toán trước qua sàn'}
+    <div class="awb-cod-box" style="background: ${amountBox.bg}; border-color: ${amountBox.border};">
+      <div class="awb-cod-title" style="color: ${amountBox.titleColor};">
+        ${escapeHtml(amountBox.title)}
       </div>
-      <div class="awb-cod-amount" style="${cod > 0 ? 'color: #dc2626;' : 'color: #166534;'}">
-        ${cod > 0 ? cod.toLocaleString('vi-VN') + ' ₫' : '0 ₫ (KHÔNG THU TIỀN)'}
+      <div class="awb-cod-amount" style="color: ${amountBox.amountColor};">
+        ${escapeHtml(amountBox.amount)}
       </div>
       <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
-        ${paymentMethodLabel(order.payment_method)} · ${paymentStatusLabel(order.payment_status, order.amounts.payable_vnd)}
+        ${escapeHtml(paymentMethodLabel(order.payment_method))} · ${escapeHtml(paymentStatusLabel(order.payment_status, order.amounts.payable_vnd))}
       </div>
     </div>
 
@@ -200,7 +258,7 @@ export function PrintPackingSlip({
     <div class="awb-footer">
       <div>
         <strong>Chỉ dẫn giao hàng:</strong> Cho xem hàng, không cho thử.<br />
-        <em>Hạn phát tối đa: 03 lần phát. Miễn phí đổi trả 15 ngày qua VinaBIM.</em>
+        <em>Hạn phát tối đa: 03 lần phát. Chính sách đổi trả áp dụng theo thông tin đơn hàng trên PBL6 Market.</em>
       </div>
       <div class="awb-sign">
         <strong>Chữ ký người nhận</strong>

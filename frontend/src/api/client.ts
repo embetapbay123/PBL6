@@ -51,7 +51,7 @@ function publish(value?:AuthTokens) {
   if(previous?.user_id&&previous.user_id===value?.context?.user_id&&previous.store_membership?.store_id&&previous.store_membership.store_id!==value?.context?.store_membership?.store_id)markStoreContextChanged(previous.user_id);
   for(const listener of listeners)listener();
 }
-function invalidate(){epoch++;clearDrafts();publish(undefined);}
+function invalidate(){if(!session)return;epoch++;clearDrafts();publish(undefined);}
 export const setAccessToken=(token?:string)=>{if(!token)invalidate();else publish({...session,access_token:token,expires_at:session?.expires_at??''});};
 const csrf=()=>document.cookie.split('; ').find(x=>x.startsWith('pbl6_csrf='))?.split('=')[1]??'';
 function notify(kind:'AUTH_CHANGED'|'SIGNED_OUT') {

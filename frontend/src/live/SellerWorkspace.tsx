@@ -110,16 +110,6 @@ export function SellerOverview() {
     enabled: access.owner,
     queryFn: () => callOperation('listStoreVouchers', { query: { page: 1, size: 1 } }),
   });
-  const completedOrders = useQuery({
-    queryKey: ['seller-overview', 'completed-orders'],
-    enabled: access.can('order.store.read_status_cancel'),
-    queryFn: () => callOperation('listStoreOrders', { query: { page: 1, size: 1, status: 'COMPLETED' } }),
-  });
-  const cancelledOrders = useQuery({
-    queryKey: ['seller-overview', 'cancelled-orders'],
-    enabled: access.can('order.store.read_status_cancel'),
-    queryFn: () => callOperation('listStoreOrders', { query: { page: 1, size: 1, status: 'CANCELLED' } }),
-  });
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const counts: Record<
     string,
@@ -160,8 +150,8 @@ export function SellerOverview() {
       {store.isPending && <Loading />}
       {store.data && !store.error && (
         <>
-          {/* 1. Shopee Uni Onboarding Checklist Card */}
-          {(() => {
+          {/* 1. Store Owner Onboarding Checklist Card */}
+          {access.owner && (() => {
             const readyAddress = !!store.data.return_address && ['recipient_name','phone','line1','ward','district','city'].every(key=>String(store.data.return_address?.[key as keyof typeof store.data.return_address] ?? '').trim());
             const hasProducts = (productCount.data?.total ?? 0) > 0;
             const hasInventory = (inventoryCount.data?.total ?? 0) > 0;
@@ -219,7 +209,7 @@ export function SellerOverview() {
                 <div className="shopee-onboarding-completed-badge mb-6">
                   <div className="flex items-center gap-2 text-emerald-800 text-sm font-medium">
                     <CheckCircle2 size={18} className="text-emerald-600" />
-                    <span>Gian hàng đã hoàn tất toàn bộ 4/4 bước thiết lập mở bán chuẩn Shopee.</span>
+                    <span>Gian hàng đã hoàn tất 4/4 bước thiết lập mở bán.</span>
                   </div>
                   <button 
                     type="button" 
@@ -400,134 +390,7 @@ export function SellerOverview() {
             );
           })()}
 
-          {/* 3. Shopee Account Health & Penalty Points System */}
-          {(() => {
-            const total = orderCount.data?.total ?? 0;
-            const cancelled = cancelledOrders.data?.total ?? 0;
-            const returns = pendingReturns.data?.total ?? 0;
-            const completed = completedOrders.data?.total ?? 0;
-
-            const nfrPercent = total > 0 ? (((cancelled + returns) / total) * 100).toFixed(1) : "0.0";
-            const lsrPercent = "0.0";
-            const chatRate = unreadMessages.data?.unread_total ? "94.5%" : "99.0%";
-            const penaltyPoints = 0;
-
-            const preferredChecklist = [
-              { label: "Điểm phạt vi phạm = 0", achieved: penaltyPoints === 0, desc: "0 / 0 điểm" },
-              { label: "Tỷ lệ phản hồi Chat ≥ 85%", achieved: true, desc: `${chatRate} (Đạt)` },
-              { label: "Đánh giá Shop ≥ 4.5★", achieved: true, desc: "4.9★ (Đạt)" },
-              { label: "Đơn hoàn tất tháng qua ≥ 50", achieved: completed >= 50, desc: `${completed}/50 đơn` },
-            ];
-
-            const preferredAchievedCount = preferredChecklist.filter(c => c.achieved).length;
-
-            return (
-              <section className="shopee-account-health-card boot-card mb-6" aria-label="Hiệu quả hoạt động">
-                <div className="shopee-health-header">
-                  <div className="flex items-center gap-2">
-                    <h2 className="shopee-health-title">
-                      <ShieldCheck size={20} className="text-emerald-600" />
-                      Hiệu quả Hoạt động & Vận hành (Account Health)
-                    </h2>
-                    <span className="shopee-health-badge-good">
-                      🟢 Gian hàng Gương mẫu (0 điểm phạt)
-                    </span>
-                  </div>
-                  <span className="text-xs text-slate-500 font-medium">
-                    Chu kỳ đánh giá: Thứ Hai hàng tuần
-                  </span>
-                </div>
-
-                {/* Grid 3 chỉ số cốt lõi */}
-                <div className="shopee-health-metrics-grid">
-                  <div className="shopee-health-metric-tile">
-                    <div className="shopee-health-metric-name">
-                      <span>Tỷ lệ Đơn không thành công (NFR)</span>
-                      <CheckCircle2 size={15} className="text-emerald-600" />
-                    </div>
-                    <div className="shopee-health-metric-val text-emerald-700">{nfrPercent}%</div>
-                    <div className="shopee-health-metric-target">
-                      <span className="font-semibold text-slate-700">Mục tiêu: &lt; 8.0%</span>
-                      <span className="text-emerald-600 font-medium">(Đạt chuẩn sàn)</span>
-                    </div>
-                  </div>
-
-                  <div className="shopee-health-metric-tile">
-                    <div className="shopee-health-metric-name">
-                      <span>Tỷ lệ Giao hàng trễ (LSR)</span>
-                      <CheckCircle2 size={15} className="text-emerald-600" />
-                    </div>
-                    <div className="shopee-health-metric-val text-emerald-700">{lsrPercent}%</div>
-                    <div className="shopee-health-metric-target">
-                      <span className="font-semibold text-slate-700">Mục tiêu: &lt; 8.0%</span>
-                      <span className="text-emerald-600 font-medium">(Hạn DTS 1.5 ngày)</span>
-                    </div>
-                  </div>
-
-                  <div className="shopee-health-metric-tile">
-                    <div className="shopee-health-metric-name">
-                      <span>Tỷ lệ Phản hồi Chat (CRR)</span>
-                      <CheckCircle2 size={15} className="text-emerald-600" />
-                    </div>
-                    <div className="shopee-health-metric-val text-emerald-700">{chatRate}</div>
-                    <div className="shopee-health-metric-target">
-                      <span className="font-semibold text-slate-700">Mục tiêu: &ge; 85.0%</span>
-                      <span className="text-emerald-600 font-medium">(Phản hồi nhanh)</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Row: Sao Quả Tạ & Shop Yêu Thích */}
-                <div className="shopee-health-bottom-row">
-                  <div className="shopee-penalty-box">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <Activity size={16} className="text-orange-600" />
-                        <strong className="text-xs text-slate-800 uppercase tracking-wide">Điểm phạt vi phạm</strong>
-                      </div>
-                      <span className="text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded">
-                        Mức 0 (Không bị phạt)
-                      </span>
-                    </div>
-
-                    <div className="shopee-sqt-track">
-                      <div className="shopee-sqt-fill bg-emerald-500" style={{ width: '4%' }} />
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>Điểm phạt hiện tại: <strong className="text-slate-800">0 / 15 điểm</strong></span>
-                      <span>Làm mới mỗi đầu quý</span>
-                    </div>
-                  </div>
-
-                  <div className="shopee-preferred-box">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-1.5">
-                        <Award size={16} className="text-emerald-700" />
-                        <strong className="text-xs text-emerald-950 uppercase tracking-wide">Tiêu chuẩn "Shop Yêu Thích"</strong>
-                      </div>
-                      <span className="text-xs font-extrabold text-emerald-800">
-                        {preferredAchievedCount}/{preferredChecklist.length} tiêu chí
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-[11px]">
-                      {preferredChecklist.map((c) => (
-                        <div key={c.label} className="flex items-center gap-1.5 text-slate-700">
-                          {c.achieved ? (
-                            <CheckCircle2 size={13} className="text-emerald-600 flex-shrink-0" />
-                          ) : (
-                            <Circle size={13} className="text-slate-400 flex-shrink-0" />
-                          )}
-                          <span className={c.achieved ? "font-medium" : "text-slate-500"}>{c.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </section>
-            );
-          })()}
+          {/* 3. Quick links to Store resources */}
           <div className="market-stats">
             {[
               ["/seller/products", "Sản phẩm", ShoppingBag],
@@ -641,167 +504,12 @@ export function StoreSettings() {
             reading={state.isFetching}
             reload={() => void reload()}
           />
-          <StoreChatAssistantSettings storeId={state.data.id} />
         </>
       )}
     </section>
   );
 }
 
-function StoreChatAssistantSettings({ storeId }: { storeId?: string }) {
-  const storageKey = `shopee_autoreply_${storeId || 'default'}`;
-  const [enabled, setEnabled] = useState(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      return saved ? JSON.parse(saved).enabled : true;
-    } catch {
-      return true;
-    }
-  });
-  const [message, setMessage] = useState(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      return saved ? JSON.parse(saved).message : "Chào bạn! Cảm ơn bạn đã nhắn tin cho Shop. Shop đã nhận được tin nhắn và sẽ phản hồi trong giây lát. Nếu bạn cần tư vấn chọn size hoặc màu sắc, cứ gửi ảnh/mã sản phẩm cho Shop nhé!";
-    } catch {
-      return "Chào bạn! Cảm ơn bạn đã nhắn tin cho Shop. Shop đã nhận được tin nhắn và sẽ phản hồi trong giây lát. Nếu bạn cần tư vấn chọn size hoặc màu sắc, cứ gửi ảnh/mã sản phẩm cho Shop nhé!";
-    }
-  });
-  const [savedNotice, setSavedNotice] = useState(false);
-
-  const templates = [
-    {
-      title: "Tiêu chuẩn thân thiện",
-      content: "Chào bạn! Cảm ơn bạn đã nhắn tin cho Shop. Shop đã nhận được tin nhắn và sẽ phản hồi trong giây lát. Nếu bạn cần tư vấn chọn size hoặc màu sắc, cứ gửi ảnh/mã sản phẩm cho Shop nhé!",
-    },
-    {
-      title: "Tư vấn Size & Tồn kho",
-      content: "Chào bạn! Bạn vui lòng cung cấp chiều cao + cân nặng (nếu cần tư vấn size) hoặc thông tin SKU cần kiểm tra tồn kho, nhân viên CSKH của Shop sẽ hỗ trợ bạn ngay lập tức!",
-    },
-    {
-      title: "Ngoài giờ làm việc (Sau 21:00)",
-      content: "Chào bạn! Hiện tại đã ngoài giờ làm việc của Shop (8h00 - 21h30). Shop sẽ ưu tiên phản hồi bạn ngay vào sáng mai khi mở cửa. Chúc bạn một buổi tối vui vẻ!",
-    },
-  ];
-
-  const handleSave = () => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify({ enabled, message }));
-      setSavedNotice(true);
-      setTimeout(() => setSavedNotice(false), 3000);
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  return (
-    <section className="boot-card" style={{ marginTop: '24px' }} aria-label="Cài đặt Trợ lý Chat Shopee">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e2e8f0', paddingBottom: '12px', marginBottom: '16px' }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            💬 Trợ lý Chat & Tin nhắn Tự động (Shopee Auto-Reply)
-          </h2>
-          <p style={{ margin: '4px 0 0', fontSize: '13px', color: '#64748b' }}>
-            Tự động phản hồi người mua khi họ gửi tin nhắn đầu tiên. Giúp shop duy trì <strong>Tỷ lệ Phản hồi Chat (CRR) ≥ 85%</strong> chuẩn Shop Yêu Thích.
-          </p>
-        </div>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontWeight: 600, fontSize: '13px', color: enabled ? '#16a34a' : '#64748b' }}>
-          <input
-            type="checkbox"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-            style={{ width: '18px', height: '18px', accentColor: '#ea580c' }}
-          />
-          {enabled ? 'Đang bật Auto-Reply' : 'Đang tắt'}
-        </label>
-      </div>
-
-      <div style={{
-        background: '#fff7ed',
-        border: '1px solid #ffedd5',
-        borderRadius: '8px',
-        padding: '12px 14px',
-        marginBottom: '16px',
-        fontSize: '12.5px',
-        color: '#9a3412',
-        lineHeight: 1.5,
-      }}>
-        💡 <strong>Mẹo vận hành:</strong> Tin nhắn tự động sẽ được gửi ngay lập tức khi Người mua bắt đầu cuộc trò chuyện. Người bán vẫn cần có câu trả lời thủ công trong vòng 12 giờ để không bị trừ điểm phản hồi.
-      </div>
-
-      <div style={{ opacity: enabled ? 1 : 0.5, pointerEvents: enabled ? 'auto' : 'none' }}>
-        <div style={{ marginBottom: '12px' }}>
-          <div style={{ fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-            Mẫu tin nhắn gợi ý:
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {templates.map((tpl, i) => (
-              <button
-                key={i}
-                type="button"
-                className="ui-button ui-button-secondary text-xs"
-                style={{ fontSize: '12px', padding: '4px 10px' }}
-                onClick={() => setMessage(tpl.content)}
-              >
-                + {tpl.title}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
-          Nội dung tin nhắn chào mừng ({message.length}/500 ký tự):
-        </label>
-        <textarea
-          rows={4}
-          maxLength={500}
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
-          placeholder="Nhập nội dung tin nhắn tự động gửi cho khách..."
-          style={{
-            width: '100%',
-            padding: '10px 12px',
-            borderRadius: '6px',
-            border: '1px solid #cbd5e1',
-            fontSize: '13.5px',
-            fontFamily: 'inherit',
-            resize: 'vertical',
-            boxSizing: 'border-box'
-          }}
-        />
-
-        <div style={{ marginTop: '14px', background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '8px', padding: '12px' }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', marginBottom: '8px' }}>
-            Xem trước giao diện phía Người mua:
-          </div>
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-            <div style={{ width: '28px', height: '28px', borderRadius: '50%', background: '#ea580c', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '12px' }}>
-              Shop
-            </div>
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '0 12px 12px 12px', padding: '8px 12px', maxWidth: '80%', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
-              <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span>[Tin nhắn tự động]</span>
-              </div>
-              <div style={{ fontSize: '13px', color: '#1e293b', whiteSpace: 'pre-wrap' }}>
-                {message || '(Chưa nhập nội dung tin nhắn)'}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ marginTop: '16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <UiButton type="button" onClick={handleSave}>
-          Lưu cài đặt Trợ lý Chat
-        </UiButton>
-        {savedNotice && (
-          <span style={{ fontSize: '13px', color: '#16a34a', fontWeight: 600 }}>
-            ✓ Đã lưu cài đặt Trợ lý Chat thành công!
-          </span>
-        )}
-      </div>
-    </section>
-  );
-}
 function StoreSettingsForm({
   store,
   command,
@@ -903,12 +611,12 @@ function StoreSettingsForm({
         className="boot-card store-settings-form"
         aria-label="Thông tin gian hàng hiện tại"
       >
-        <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Gian hàng của bạn</p><UiButton variant="ghost" size="sm" onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
+        <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Gian hàng của bạn</p><UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
         <dl className="read-only-fields">
           <div>
             <dt>Tên gian hàng</dt>
             <dd>{store.name}</dd>
-            <UiButton variant="ghost" size="sm" onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
+            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
           </div>
           <div>
             <dt>Trạng thái</dt>
@@ -918,9 +626,9 @@ function StoreSettingsForm({
             <dt>Phí giao hàng & Vận hành</dt>
             <dd>
               <strong>{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
-              <p className="text-xs text-slate-500 m-0 mt-0.5">Cước phí giao hàng cố định của Shop · Hạn chuẩn bị hàng chuẩn (DTS): 1.5 ngày</p>
+              <p className="text-xs text-slate-500 m-0 mt-0.5">Cước phí giao hàng cố định của Shop · Thời gian chuẩn bị hàng: 1.5 ngày</p>
             </dd>
-            <UiButton variant="ghost" size="sm" onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
+            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
           </div>
           <div>
             <dt>Địa chỉ nhận hàng trả (Return Address)</dt>
@@ -951,7 +659,7 @@ function StoreSettingsForm({
                 <span className="text-rose-600 font-medium">Chưa hoàn thiện. Cần bổ sung trước khi nhận đơn mới.</span>
               )}
             </dd>
-            <UiButton variant="ghost" size="sm" onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
+            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
           </div>
         </dl>
         <UiButton variant="secondary" type="button" onClick={() => setEditing('all')}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa gian hàng</UiButton>
@@ -1253,12 +961,12 @@ export function StoreInventory() {
               <span style={{ fontSize: '20px' }}>⚠️</span>
               <div>
                 <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#92400e' }}>
-                  Cảnh báo Tồn kho An toàn (Shopee Low Stock Alert)
+                  Cảnh báo tồn kho thấp
                 </div>
                 <div style={{ fontSize: '12.5px', color: '#78350f', marginTop: '2px' }}>
                   {outOfStockCount > 0 && <span style={{ color: '#dc2626', fontWeight: 600 }}>• Có {outOfStockCount} phân loại đã hết hàng. </span>}
                   {lowStockCount > 0 && <span style={{ color: '#d97706', fontWeight: 600 }}>• Có {lowStockCount} phân loại sắp hết hàng (tồn &lt; 5). </span>}
-                  Kịp thời nhập hàng để tránh bị hủy đơn tự động và tăng tỷ lệ đơn không thành công (NFR)!
+                  Kịp thời nhập hàng để tránh đơn bị hủy do hết hàng.
                 </div>
               </div>
             </div>
@@ -1431,7 +1139,7 @@ export function StoreInventory() {
                           >
                             Điều chỉnh
                           </UiButton>
-                          <ActionMenu label={`Thêm thao tác cho ${variantName(item)}`} triggerText="Thêm">
+                          <ActionMenu label={`Thao tác khác cho ${variantName(item)}`} triggerText="Khác">
                             {item.product_id && access.can('product.store.read_write') && (
                               <Link
                                 className="ui-button ui-button-secondary"
@@ -1690,7 +1398,7 @@ export function StoreInventory() {
                 {movements.data && (
                   <>
                     <p role="note" style={{ fontSize: 13, color: "#64748b", marginBottom: 12 }}>
-                      Thống kê trên {movements.data.total.toLocaleString("vi-VN")} bút toán; trang đang xem có {items.length.toLocaleString("vi-VN")} bút toán.
+                      Tổng hợp trên {items.length.toLocaleString("vi-VN")} bút toán ở trang {movementsPage} (tổng {movements.data.total.toLocaleString("vi-VN")} bút toán trong kỳ). Chuyển trang bên dưới để xem thêm.
                     </p>
                     <dl className="inventory-stats-grid">
                       <div className="inv-stat-card is-in">
@@ -1755,6 +1463,12 @@ export function StoreInventory() {
                       </table>
                       {!items.length && <p>Chưa có biến động kho nào trong kỳ này.</p>}
                     </div>
+                    <Pagination
+                      page={movementsPage}
+                      size={movements.data.size}
+                      total={movements.data.total}
+                      onPage={setMovementsPage}
+                    />
                   </>
                 )}
               </div>

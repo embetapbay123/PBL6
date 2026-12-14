@@ -4,7 +4,7 @@ import {Fragment,useId} from 'react';
 export type AttributeDefinition = OperationOutputs['listProductTypes']['items'][number]['attribute_definitions'][number];
 export type AttributeValues = Record<string, unknown>;
 
-export function unknownAttributeKeys(definitions:AttributeDefinition[],values:AttributeValues){return Object.keys(values).filter(code=>!definitions.some(d=>d.code===code));}
+export function unknownAttributeKeys(definitions:AttributeDefinition[],values:AttributeValues){return Object.keys(values).filter(code=>code!=='_display_name'&&!definitions.some(d=>d.code===code));}
 
 export function attributeProblemCodes(definitions:AttributeDefinition[],values:AttributeValues):string[]{
   return [...unknownAttributeKeys(definitions,values),...definitions.filter(d=>{

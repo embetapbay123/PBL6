@@ -5,6 +5,7 @@ import { validateHttpRequest } from '../../../shared/src/request-contract';
 import { verifySePay } from './sepay.adapter';
 import { verifySandbox } from './sandbox.adapter';
 import { PaymentCallbackService } from './payment.callback.service';
+import {sepayConfiguration} from './sepay.config';
 @Controller()
 export class SePayController {
   private readonly service=new PaymentCallbackService();
@@ -23,8 +24,7 @@ export class SePayController {
       .then(result=>({status:result.disposition,correlation_id:request.correlationId}));
   }
   @Post('payment-callbacks/sepay') @HttpCode(200) callback(@Req() request:any) {
-    const secret=process.env.SEPAY_WEBHOOK_SECRET;
-    if (!secret) throw new ApiError(503,'PROVIDER_NOT_CONFIGURED','SePay Test Mode chưa được cấu hình.');
+    const {secret}=sepayConfiguration();
     verifySePay(request.rawBody ?? Buffer.alloc(0),request.headers['x-sepay-signature'] ?? '',request.headers['x-sepay-timestamp'] ?? '',secret);
     validateHttpRequest('sepayCallback',request);
     return this.service.sepay(request.contract.body,request.correlationId).then(()=>({success:true}));

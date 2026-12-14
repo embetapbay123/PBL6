@@ -8,6 +8,7 @@ import { ErrorView, Loading } from "../../bootstrap/components";
 import { AttributeFields, unknownAttributeKeys } from "./AttributeFields";
 import { useProductTypes } from "./useProductTypes";
 import { Button } from "../../components/ui/Button";
+import { variantLabel } from "../../components/variant-identity";
 import { parseVariantPrice } from "./variant-price";
 
 type Product = OperationOutputs["getOwnStoreProduct"];
@@ -217,8 +218,7 @@ export function VariantEditor({
             <details className="variant-accordion" key={variant.id ?? index}>
               <summary>
                 <strong>
-                  {Object.values(variant.variant_values ?? {}).join(" / ") ||
-                    "Phân loại tiêu chuẩn"}
+                  {variantLabel(variant.variant_values)}
                 </strong>
                 <span>
                   {variant.sku} · {Number.isNaN(variant.price_vnd) ? "Chưa nhập giá" : `${variant.price_vnd.toLocaleString("vi-VN")} ₫`}

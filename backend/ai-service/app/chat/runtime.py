@@ -132,7 +132,12 @@ class ChatRuntime:
                 finally:CHAT_SESSION.reset(session_token)
                 await run_in_threadpool(self.settle_budget,scope,estimated,selection.actual_tokens,reservation_day)
                 # Resolve selected cards again after generation; no stale cached price or hidden card.
-                current=await asyncio.gather(*(self.catalog.product(p,correlation) for p in selection.ids))
+                fetched=await asyncio.gather(*(self.catalog.product(p,correlation) for p in selection.ids),return_exceptions=True)
+                current=[]
+                for item in fetched:
+                    if isinstance(item,InternalError) and item.status==404:continue
+                    if isinstance(item,BaseException):raise item
+                    current.append(item)
                 maximum=budget(search)
                 if maximum is not None:current=[p for p in current if price(p)<=maximum]
                 # A model explanation belongs to the exact source snapshot, not merely its IDs.

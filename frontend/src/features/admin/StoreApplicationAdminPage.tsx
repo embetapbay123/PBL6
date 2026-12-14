@@ -383,16 +383,16 @@ function AdminStoreApplicationPage() {
         <Link
           to="/admin"
           style={{
-            color: "#2563eb",
-            textDecoration: "underline",
-            fontWeight: 500,
+            color: "#334155",
+            fontWeight: 600,
+            textDecoration: "none",
           }}
         >
-          &larr; Quay lại Admin Dashboard
+          &larr; Quay lại trang quản trị
         </Link>
         <span style={{ color: "#cbd5e1" }}>|</span>
-        <Link to="/" style={{ color: "#64748b", textDecoration: "underline" }}>
-          Trang chủ Sàn
+        <Link to="/" style={{ color: "#64748b", textDecoration: "none" }}>
+          Trang chủ sàn
         </Link>
       </div>
       <header className="store-app-page-heading">
@@ -400,14 +400,14 @@ function AdminStoreApplicationPage() {
         <h1>Hồ sơ đăng ký cửa hàng</h1>
         <p>Xem thông tin và xử lý hồ sơ đang chờ xét duyệt.</p>
       </header>
-      <div className="store-app-demo-banner">
-        <strong>{dataMode === "fixture" ? "FIXTURE" : "API"}</strong>
-        <span>
-          {dataMode === "fixture"
-            ? "Browser fixture data only; mock approvals do not create persisted Stores or memberships."
-            : "Data and decisions use the server API. API errors are shown without fixture fallback."}
-        </span>
-      </div>
+      {dataMode === "fixture" && (
+        <div className="store-app-demo-banner">
+          <strong>DỮ LIỆU MẪU</strong>
+          <span>
+            Đang hiển thị dữ liệu mẫu trên trình duyệt; thao tác duyệt không tạo gian hàng thật.
+          </span>
+        </div>
+      )}
       {notice && (
         <p className="store-app-notice" role="status">
           {notice}
@@ -440,6 +440,7 @@ function AdminStoreApplicationPage() {
               key={value}
               type="button"
               className={filter === value ? "is-active" : ""}
+              aria-pressed={filter === value}
               onClick={() => setFilter(value)}
             >
               {value === "ALL" ? "Tất cả" : labels[value]}

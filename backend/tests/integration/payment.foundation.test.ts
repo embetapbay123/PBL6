@@ -10,10 +10,10 @@ const schema='payment_foundation_'+randomUUID().replace(/-/g,'');
 const root=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL});
 const source=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL,extra:{options:'-csearch_path='+schema+',public'}});
 const user=randomUUID(),store=randomUUID(),ids:string[]=[];
-const env={mode:process.env.PAYMENT_PROVIDER_MODE,account:process.env.SEPAY_TEST_ACCOUNT,bank:process.env.SEPAY_TEST_BANK};
-beforeAll(async()=>{await root.initialize();await root.query('CREATE SCHEMA '+schema);await source.initialize();const folder=resolve(__dirname,'../../commerce-service/migrations');for(const f of readdirSync(folder).filter(f=>f.endsWith('.sql')).sort())await source.query(readFileSync(resolve(folder,f),'utf8'));process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_TEST_ACCOUNT='0000000000';process.env.SEPAY_TEST_BANK='VCB';});
+const env={mode:process.env.PAYMENT_PROVIDER_MODE,account:process.env.SEPAY_TEST_ACCOUNT,bank:process.env.SEPAY_TEST_BANK,secret:process.env.SEPAY_WEBHOOK_SECRET};
+beforeAll(async()=>{await root.initialize();await root.query('CREATE SCHEMA '+schema);await source.initialize();const folder=resolve(__dirname,'../../commerce-service/migrations');for(const f of readdirSync(folder).filter(f=>f.endsWith('.sql')).sort())await source.query(readFileSync(resolve(folder,f),'utf8'));process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_WEBHOOK_SECRET='isolated-test-secret';process.env.SEPAY_TEST_ACCOUNT='0000000000';process.env.SEPAY_TEST_BANK='VCB';});
 afterAll(async()=>{
-  for(const [key,value] of Object.entries({PAYMENT_PROVIDER_MODE:env.mode,SEPAY_TEST_ACCOUNT:env.account,SEPAY_TEST_BANK:env.bank}))if(value===undefined)delete process.env[key];else process.env[key]=value;
+  for(const [key,value] of Object.entries({PAYMENT_PROVIDER_MODE:env.mode,SEPAY_TEST_ACCOUNT:env.account,SEPAY_TEST_BANK:env.bank,SEPAY_WEBHOOK_SECRET:env.secret}))if(value===undefined)delete process.env[key];else process.env[key]=value;
   await source.destroy();if(/^payment_foundation_[a-f0-9]{32}$/.test(schema))await root.query('DROP SCHEMA '+schema+' CASCADE');await root.destroy();
 });
 async function order(method='COD',state='PREPARING',amount=100){
@@ -66,11 +66,13 @@ test('COD amount/state guard and caller rollback leave every money table unchang
   expect(await source.query('SELECT * FROM payment_event WHERE payment_id=$1',[p.id])).toHaveLength(0);
   expect((await source.query('SELECT version FROM "order" WHERE id=$1',[id]))[0].version).toBe(0);
 });
-test('zero-payable COD can be collected without fabricating a provider attempt',async()=>{
-  const id=await order('COD','PREPARING',0),p=await create(id,'COD',0n);await source.query('UPDATE "order" SET status=\'SHIPPED\' WHERE id=$1',[id]);
-  const result=await source.transaction(m=>new PaymentService(m).recordCodCollection({order_id:id,amount_vnd:0n,operation_id:randomUUID(),actor_user_id:user}));
-  expect(result).toMatchObject({status:'SUCCEEDED',collected_vnd:0});expect(await source.query('SELECT * FROM payment_attempt WHERE payment_id=$1',[p.id])).toHaveLength(0);
+test('zero-payable COD rejects a fabricated collection and creates no receipt or attempt',async()=>{
+  const id=await order('COD','PREPARING',0),p=await create(id,'COD',0n);await source.query("UPDATE \"order\" SET status='SHIPPED' WHERE id=$1",[id]);
+  await expect(source.transaction(m=>new PaymentService(m).recordCodCollection({order_id:id,amount_vnd:0n,operation_id:randomUUID(),actor_user_id:user}))).rejects.toMatchObject({status:409});
+  expect(await source.query('SELECT * FROM payment_attempt WHERE payment_id=$1',[p.id])).toHaveLength(0);
+  expect(await source.query('SELECT * FROM money_movement WHERE payment_id=$1',[p.id])).toHaveLength(0);
 });
+
 test('attempt concurrency/retry reuse server amount/reference; QR is never a payment success',async()=>{
   const id=await order('SANDBOX','AWAITING_PAYMENT'),p=await create(id,'SANDBOX'),service=new PaymentApiService(source);
   const args=[id,{expected_order_version:0},{user_id:user},'payment-attempt-test'] as const;
@@ -89,7 +91,7 @@ test('ownership/version/expiry/config guard and audit failure do not create an a
   await expect(s.createPaymentAttempt(id,{expected_order_version:0},{user_id:randomUUID()},'guard')).rejects.toMatchObject({status:404});
   await expect(s.createPaymentAttempt(id,{expected_order_version:1},{user_id:user},'guard')).rejects.toMatchObject({status:409});
   process.env.PAYMENT_PROVIDER_MODE='disabled';
-  await expect(s.createPaymentAttempt(id,{expected_order_version:0},{user_id:user},'guard')).rejects.toMatchObject({status:503});process.env.PAYMENT_PROVIDER_MODE='sepay_test';
+  await expect(s.createPaymentAttempt(id,{expected_order_version:0},{user_id:user},'guard')).rejects.toMatchObject({status:503});process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_WEBHOOK_SECRET='isolated-test-secret';
   // Required audit correlation fails after attempt insert, proving atomic rollback.
   await expect(s.createPaymentAttempt(id,{expected_order_version:0},{user_id:user},null as any)).rejects.toBeDefined();
   expect(await source.query('SELECT * FROM payment_attempt WHERE payment_id=$1',[p.id])).toHaveLength(0);

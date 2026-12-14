@@ -40,7 +40,7 @@ export class AuthService {
     const [member] = await database.query(
       `SELECT m.id AS membership_id,m.store_id,m.role,m.status
        FROM store_membership m
-       JOIN store s ON s.id=m.store_id AND s.status='ACTIVE'
+       JOIN store s ON s.id=m.store_id
        WHERE m.user_id=$1 AND m.status='ACTIVE'
        ORDER BY m.joined_at DESC,m.id
        LIMIT 1`,
@@ -73,12 +73,21 @@ export class AuthService {
     if (existing) {
       if (existing.status === 'PENDING') {
         const rawToken = randomBytes(32).toString('base64url');
-        await database.query(`UPDATE one_time_token SET consumed_at=now() WHERE user_id=$1 AND purpose='EMAIL_VERIFICATION' AND consumed_at IS NULL`, [existing.id]);
-        await database.query(
-          `INSERT INTO one_time_token(id, user_id, purpose, token_hash, expires_at, created_at)
-           VALUES($1, $2, 'EMAIL_VERIFICATION', $3, now() + interval '15 minutes', now())`,
-          [randomUUID(), existing.id, digest(rawToken)]
-        );
+        const hash = await bcrypt.hash(password, 10);
+        const issued = await database.transaction(async manager => {
+          const [current] = await manager.query('SELECT status FROM "user" WHERE id=$1 FOR UPDATE', [existing.id]);
+          if (current?.status !== 'PENDING') return false;
+          await manager.query('UPDATE "user" SET password_hash=$1,version=version+1 WHERE id=$2', [hash, existing.id]);
+          await manager.query('UPDATE customer_profile SET display_name=$1,updated_at=now() WHERE user_id=$2', [displayName || email.split('@')[0], existing.id]);
+          await manager.query(`UPDATE one_time_token SET consumed_at=now() WHERE user_id=$1 AND purpose='EMAIL_VERIFICATION' AND consumed_at IS NULL`, [existing.id]);
+          await manager.query(
+            `INSERT INTO one_time_token(id, user_id, purpose, token_hash, expires_at, created_at)
+             VALUES($1, $2, 'EMAIL_VERIFICATION', $3, now() + interval '15 minutes', now())`,
+            [randomUUID(), existing.id, digest(rawToken)]
+          );
+          return true;
+        });
+        if (!issued) return { email_verified: false, message: 'Nếu email chưa được đăng ký, một liên kết xác thực đã được gửi.' };
         try { await adapter.sendVerificationEmail(email, rawToken); }
         catch (error) {
           await database.query(`UPDATE one_time_token SET consumed_at=now() WHERE token_hash=$1 AND purpose='EMAIL_VERIFICATION' AND consumed_at IS NULL`, [digest(rawToken)]);
@@ -140,6 +149,10 @@ export class AuthService {
   async verify(token: string) {
     const tokenHash = digest(token);
     await database.transaction(async manager => {
+      // Serialize verification and re-registration on the account before locking tokens.
+      const [target] = await manager.query("SELECT user_id FROM one_time_token WHERE token_hash=$1 AND purpose='EMAIL_VERIFICATION'", [tokenHash]);
+      if (!target) throw new ApiError(400, 'INVALID_OR_CONSUMED_TOKEN', 'Mã xác thực không hợp lệ hoặc đã được sử dụng.');
+      await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [target.user_id]);
       const [tokenRow] = await manager.query(
         `SELECT id, user_id, expires_at, consumed_at FROM one_time_token
          WHERE token_hash=$1 AND purpose='EMAIL_VERIFICATION' FOR UPDATE`,

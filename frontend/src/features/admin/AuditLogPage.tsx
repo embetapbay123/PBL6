@@ -156,7 +156,7 @@ export function AuditLogPage() {
     );
   return (
     <section>
-      <h2>Nhật ký quản trị</h2>
+      <h1>Nhật ký quản trị</h1>
       <p className="text-xs text-slate-500 mb-2">
         Nhật ký hệ thống ghi nhận các tác vụ quản trị, thay đổi trạng thái và biến động số liệu theo thời gian thực.
       </p>

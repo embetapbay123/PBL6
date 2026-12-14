@@ -193,6 +193,7 @@ services:
     restart: unless-stopped
   tools:
     <<: *node
+    build: {context: .., dockerfile: backend/Dockerfile, args: {INSTALL_CHAT_MEDIA: '1'}}
     profiles: [tools]
     environment:
       <<: *app-env

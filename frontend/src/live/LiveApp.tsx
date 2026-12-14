@@ -347,6 +347,22 @@ const adminSectionGroups = [
   },
 ] as const;
 
+const sellerRouteTitle = (pathname: string): string => {
+  if (pathname === "/seller" || pathname === "/seller/") return "Tổng quan";
+  if (pathname.startsWith("/seller/orders")) return "Đơn hàng Store";
+  if (pathname.startsWith("/seller/products/new")) return "Thêm sản phẩm mới";
+  if (pathname.startsWith("/seller/products")) return "Sản phẩm";
+  if (pathname.startsWith("/seller/inventory")) return "Tồn kho & Đối chiếu";
+  if (pathname.startsWith("/seller/returns")) return "Đổi trả & Khiếu nại";
+  if (pathname.startsWith("/seller/vouchers")) return "Voucher Store";
+  if (pathname.startsWith("/seller/staff")) return "Nhân viên";
+  if (pathname.startsWith("/seller/storefront")) return "Trang trí gian hàng";
+  if (pathname.startsWith("/seller/messages")) return "Tin nhắn";
+  if (pathname.startsWith("/seller/reports")) return "Báo cáo tài chính";
+  if (pathname.startsWith("/seller/settings")) return "Thông tin gian hàng";
+  return "Tổng quan";
+};
+
 const adminTabTitles: Record<string, string> = {
   dashboard: "Tổng quan",
   users: "Tài khoản",
@@ -409,11 +425,21 @@ function Market() {
             <Link to="/">PBL6 Market</Link>
             <span>/</span>
             <span>{portal === "seller" ? "Kênh người bán" : "Quản trị"}</span>
+            {portal === "seller" && (
+              <>
+                <span>/</span>
+                <span className="font-semibold text-slate-800">
+                  {sellerRouteTitle(location.pathname)}
+                </span>
+              </>
+            )}
             {portal === "admin" && (
               <>
                 <span>/</span>
                 <span className="font-semibold text-slate-800">
-                  {adminTabTitles[new URLSearchParams(location.search).get("tab") ?? "dashboard"] ?? "Tổng quan"}
+                  {location.pathname.startsWith("/admin/store-applications")
+                    ? "Hồ sơ mở gian hàng"
+                    : (adminTabTitles[new URLSearchParams(location.search).get("tab") ?? "dashboard"] ?? "Tổng quan")}
                 </span>
               </>
             )}
@@ -540,7 +566,7 @@ function Market() {
                 ([path]) =>
                   !session ||
                   roles.includes("CUSTOMER") ||
-                  path === "/profile" ||
+                  path === "/customer/profile" ||
                   path === "/change-password",
               )
               .map(([path, label]) => (

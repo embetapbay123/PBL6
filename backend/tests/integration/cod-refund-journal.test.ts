@@ -33,6 +33,8 @@ suite('Owner-attested COD refund and immutable cash journal',()=>{
  }
  test('two concurrent confirmations and a lost-ACK replay persist one full refund including shipping',async()=>{
   const f=await fixture(),[a,b]=await Promise.all([service.confirm(f.order,f.input,auth,'test'),service.confirm(f.order,f.input,auth,'retry')]);expect(a).toEqual(b);expect(a.amount_vnd).toBe(120000);
+  expect(await db.query("SELECT id FROM wallet_transaction WHERE order_id=$1",[f.order])).toHaveLength(0);
+  expect(await db.query('SELECT user_id FROM customer_wallet WHERE user_id=$1',[user])).toHaveLength(0);
   expect(schemaErrors(a,contracts.operations.confirmCodRefund.responses['201'])).toEqual([]);
   expect(await service.confirm(f.order,f.input,auth,'reload')).toEqual(a);
   expect((await db.query('SELECT count(*)::int AS n FROM cod_refund_receipt WHERE refund_id=$1',[a.id]))[0].n).toBe(1);

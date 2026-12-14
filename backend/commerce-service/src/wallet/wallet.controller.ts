@@ -4,6 +4,7 @@ import { WalletService, AddBankLinkDto, WithdrawDto } from './wallet.service';
 
 @Controller('me/wallet')
 @UseGuards(AuthGuard)
+@Roles('CUSTOMER')
 export class WalletController {
   private readonly service = new WalletService();
 

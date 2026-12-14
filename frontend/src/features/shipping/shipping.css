@@ -7,7 +7,7 @@
 .shipping-controls{padding:.6rem 0}.shipping-controls button,.shipping-booking button,.shipping-admin button{min-height:40px}
 .shipping-booking{display:grid;gap:.8rem;margin-top:1rem}.shipping-booking label,.shipping-admin label{display:grid;gap:.3rem;font-size:.9rem}
 .shipping-dimensions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem}
-.shipping-panel input,.shipping-panel select,.shipping-admin input,.shipping-admin select{min-width:0;width:100%;border:1px solid #bac7d3;border-radius:7px;padding:.55rem;background:white;color:#172a3a}
+.shipping-panel input,.shipping-panel select,.shipping-admin input,.shipping-admin select{min-width:0;width:100%;border:1px solid #bac7d3;border-radius:7px;padding:.55rem;background-color:white;color:#172a3a}
 .shipping-parcel-options{min-width:0;margin:0;padding:0;border:0}
 .shipping-parcel-options legend{padding:0;margin-bottom:.4rem;font-size:.9rem}
 .shipping-parcel-sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}

@@ -190,7 +190,7 @@ def main():
                 'tools', 'node', '/seed/seed_curated_catalog.cjs', '--preflight'])
         maintenance = True
         execute('stop-ingress', command + ['stop', 'gateway'])
-        execute('stop-writers', command + ['stop', *APPS])
+        execute('stop-writers', command + ['stop', *APPS, 'delivery'])
         if args.reset_demo:
             # Do not silently replay pre-reset events into the new dataset, or purge shared caches.
             queues = capture(command + ['exec', '-T', 'rabbitmq', 'rabbitmqctl',
@@ -206,7 +206,7 @@ def main():
                 execute(stage, argv)
         execute('migrate', command + ['run', '--rm', '--no-deps', 'tools',
                                      'node', 'dist/shared/src/migrate.js'])
-        execute('start-apps', command + ['up', '-d', '--no-deps', *APPS])
+        execute('start-apps', command + ['up', '-d', '--no-deps', *APPS, 'delivery'])
         deadline = time.monotonic() + 120
         while True:
             try:

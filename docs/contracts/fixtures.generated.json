@@ -6427,6 +6427,126 @@
     "response": {},
     "status": 204
   },
+  "getWallet": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "user_id": "11111111-1111-4111-8111-111111111111",
+      "balance_vnd": 0,
+      "status": "fixture-value",
+      "created_at": "2026-10-02T00:00:00Z",
+      "updated_at": "2026-10-02T00:00:00Z",
+      "bank_links": [],
+      "transactions": []
+    },
+    "status": 200
+  },
+  "createWalletTopupQr": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "amount_vnd": 10000
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "reference_code": "fixture-value",
+      "amount_vnd": 0,
+      "qr_url": "https://example.invalid/fixture",
+      "bank_account": "fixture-value",
+      "bank_name": "fixture-value",
+      "expires_at": "2026-10-02T00:00:00Z",
+      "instructions": "fixture-value"
+    },
+    "status": 200
+  },
+  "addWalletBankLink": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "bank_code": "fixture-value",
+        "account_number": "fixture-value",
+        "account_holder": "fixture-value",
+        "is_default": false
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "bank_code": "fixture-value",
+      "account_number": "fixture-value",
+      "account_holder": "fixture-value",
+      "is_default": false,
+      "linked_at": "2026-10-02T00:00:00Z"
+    },
+    "status": 201
+  },
+  "deleteWalletBankLink": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "success": false
+    },
+    "status": 200
+  },
+  "withdrawWallet": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "amount_vnd": 10000,
+        "bank_link_id": "11111111-1111-4111-8111-111111111111",
+        "bank_code": "fixture-value",
+        "account_number": "fixture-value",
+        "account_holder": "fixture-value"
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "success": false,
+      "reference_code": "fixture-value",
+      "amount_vnd": 0,
+      "new_balance_vnd": 0,
+      "description": "fixture-value"
+    },
+    "status": 200
+  },
+  "payOrderWithWallet": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "order_id": "11111111-1111-4111-8111-111111111111"
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "success": false,
+      "order_id": "11111111-1111-4111-8111-111111111111",
+      "amount_paid_vnd": 0,
+      "new_wallet_balance_vnd": 0,
+      "message": "fixture-value"
+    },
+    "status": 200
+  },
   "ResolveContext": {
     "mode": "fixture",
     "request": {

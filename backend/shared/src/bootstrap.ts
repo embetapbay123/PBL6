@@ -22,11 +22,14 @@ const latency = new Histogram({ name: 'pbl6_http_duration_seconds', help: 'HTTP 
 export function createRuntimeAuthService(id: ServiceId, env: NodeJS.ProcessEnv = process.env) {
   return id === 'M3' ? new AuthService(createEmailAdapter(env)) : new AuthService();
 }
+export const requiredSchema:Record<ServiceId,string>={M1:'018_reconcile_sold_count.sql',M2:'032_wallet_topup_reconciliation.sql',M3:'017_customer_chat_history.sql'};
 @Controller()
-class HealthController {
+export class HealthController {
   @Get('health/live') live() { return { status: 'alive', service: process.env.SERVICE_ID }; }
   @Get('health/ready') async ready() {
-    const [row]=await database.query("SELECT version FROM schema_migration WHERE version='001_initial.sql'");
+    const expected=requiredSchema[process.env.SERVICE_ID as ServiceId];
+    if(!expected)throw new ApiError(503,'SCHEMA_NOT_READY','Dịch vụ chưa được cấu hình.');
+    const [row]=await database.query('SELECT version FROM schema_migration WHERE version=$1',[expected]);
     if(!row)throw new ApiError(503,'SCHEMA_NOT_READY','Chưa chạy migration.');
     return { status: 'ready', service: process.env.SERVICE_ID };
   }

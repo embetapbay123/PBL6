@@ -104,8 +104,8 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .live-market .ai-history-toggle, .live-market .ai-history-close { display: none; }
-.live-market .chat-contact-search > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
-.live-market .chat-contact-search input { grid-column: 1 / -1; width: 100%; min-width: 0; }
+.live-market .chat-contact-search > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.live-market .chat-contact-search input { grid-column: 1; width: 100%; min-width: 0; margin-top: 0; }
 .live-market .chat-contact-search button { justify-self: start; }
 .live-market .history-action-error { padding: 8px 10px; overflow-wrap: anywhere; }
 .live-market .ai-chat-panel .chat-thread .history-action-error { display: none; }

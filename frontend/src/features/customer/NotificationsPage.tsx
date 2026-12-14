@@ -47,13 +47,15 @@ const paymentStatuses: Record<string, string> = {
   PENDING: "Đang chờ thanh toán",
 };
 
-function getShopeeTitle(kind: string, event_status: string) {
+function getNotificationTitle(kind: string, event_status: string) {
   if (kind === "ORDER_STATUS") {
     if (event_status === "COMPLETED") return "Giao kiện hàng thành công";
     if (event_status === "SHIPPED") return "Đang vận chuyển";
     if (event_status === "CONFIRMED") return "Đơn hàng đã được xác nhận";
     if (event_status === "PROCESSING") return "Người bán đang chuẩn bị hàng";
     if (event_status === "CANCELLED") return "Đơn hàng đã hủy";
+    if (event_status === "EXPIRED") return "Đơn hàng đã hết hạn";
+    if (event_status === "AWAITING_PAYMENT") return "Chờ thanh toán";
     return statuses[event_status] ?? event_status;
   }
   if (kind === "RETURN_STATUS") {
@@ -67,12 +69,14 @@ function getShopeeTitle(kind: string, event_status: string) {
   return `Thanh toán: ${paymentStatuses[event_status] ?? event_status}`;
 }
 
-function getShopeeDescription(kind: string, event_status: string, code: string) {
+function getNotificationDescription(kind: string, event_status: string, code: string) {
   if (kind === "ORDER_STATUS") {
     if (event_status === "COMPLETED") return `Kiện hàng của đơn hàng ${code} đã giao thành công đến bạn.`;
     if (event_status === "SHIPPED") return `Kiện hàng của đơn hàng ${code} đang được vận chuyển đến bạn.`;
     if (event_status === "CONFIRMED") return `Đơn hàng ${code} đã được người bán xác nhận và đang được đóng gói.`;
     if (event_status === "CANCELLED") return `Đơn hàng ${code} đã hủy thành công.`;
+    if (event_status === "EXPIRED") return `Đơn hàng ${code} đã hết hạn thanh toán.`;
+    if (event_status === "AWAITING_PAYMENT") return `Đơn hàng ${code} đang chờ bạn hoàn tất thanh toán.`;
     return `Đơn hàng ${code} đã chuyển sang trạng thái: ${statuses[event_status] ?? event_status}.`;
   }
   if (kind === "RETURN_STATUS") {
@@ -81,7 +85,7 @@ function getShopeeDescription(kind: string, event_status: string, code: string) 
   return `Giao dịch thanh toán của đơn hàng ${code} đã được cập nhật: ${paymentStatuses[event_status] ?? event_status}.`;
 }
 
-function formatShopeeTime(value: string) {
+function formatNotificationTime(value: string) {
   const d = new Date(value);
   if (isNaN(d.getTime())) return "Chưa rõ thời gian";
   const hours = String(d.getHours()).padStart(2, "0");
@@ -425,18 +429,18 @@ export function NotificationsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-semibold text-slate-900 m-0">
-                          {getShopeeTitle(item.kind, item.event_status)}
+                          {getNotificationTitle(item.kind, item.event_status)}
                         </h3>
 
                       </div>
 
                       <p className="text-xs text-slate-600 mt-1 mb-1 leading-relaxed">
-                        {getShopeeDescription(item.kind, item.event_status, code)}
+                        {getNotificationDescription(item.kind, item.event_status, code)}
                       </p>
 
                       <div className="flex items-center gap-2 text-xs text-slate-400">
                         <time dateTime={item.created_at}>
-                          {formatShopeeTime(item.created_at)}
+                          {formatNotificationTime(item.created_at)}
                         </time>
                       </div>
 

@@ -171,13 +171,15 @@ export function ProtectedRoute({
   roles?: string[];
   children: ReactNode;
 }) {
-  const { session } = useAuth(),
+  const { session, restoring } = useAuth(),
     location = useLocation();
+  if (!session && restoring)
+    return <Loading label="Đang khôi phục phiên…" />;
   if (!session)
     return (
       <section className="boot-card">
         <p>Đăng nhập để tiếp tục.</p>
-        <Link to="/login" onClick={() => rememberAuthReturn(location.pathname)}>
+        <Link to="/login" onClick={() => rememberAuthReturn(location.pathname + location.search)}>
           Đăng nhập
         </Link>
       </section>

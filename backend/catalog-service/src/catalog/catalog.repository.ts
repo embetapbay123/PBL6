@@ -39,7 +39,7 @@ export class CatalogRepository extends OwnedRepository {
    * correlated scalar subquery, which keeps ordering and pagination in a single statement.
    */
   async page(storeIds:string[],query:ProductQuery) {
-    const rawPattern=searchRegexPattern(query.q);
+    const rawPattern=query.q && /[\p{L}\p{N}]/u.test(query.q) ? searchRegexPattern(query.q) : undefined;
     const likePattern=searchPattern(query.q)??'%';
     const filters:unknown[]=[storeIds,rawPattern ?? likePattern];
     const conditions=[`p.status='ACTIVE'`,`p.moderation_status='VISIBLE'`,`p.store_id=ANY($1::uuid[])`];

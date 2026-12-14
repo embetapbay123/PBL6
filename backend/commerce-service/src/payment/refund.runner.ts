@@ -8,6 +8,7 @@ import { PaymentService } from './payment.service';
 import {refundOrderEligible} from './refund-eligibility';
 import { PaymentFollowupPort } from './payment.followup.port';
 import {executionId,registerRefundExecution} from './refund-execution';
+import {usesWallet,reconcileWalletJob} from './wallet-refund';
 
 export interface RefundCommand {operation_id:string;provider:string;payment_reference:string;amount_vnd:string;correlation_id:string}
 export type RefundOutcome = {status:'UNKNOWN'} | (RefundCommand & {status:'NOT_FOUND'|'FAILED'}) | (RefundCommand & {status:'SUCCEEDED';receipt_id:string});
@@ -22,32 +23,46 @@ export class DisabledRefundProvider implements RefundProvider {
 
 export class RefundRunner {
   constructor(private readonly source:DataSource,private readonly provider:RefundProvider) {}
+  private async deferJob(refundId:string){
+    await this.source.query("UPDATE refund_job SET last_error='REFUND_RECONCILIATION_REQUIRED',next_attempt_at=now()+interval '30 seconds',updated_at=now() WHERE refund_id=$1",[refundId]);
+  }
+  async reconcileWalletRefunds(){
+    const rows=await this.source.query(`SELECT j.refund_id FROM refund_job j JOIN refund r ON r.id=j.refund_id
+      WHERE (j.wallet_funding_state IS NULL OR j.wallet_funding_state='PENDING') AND j.next_attempt_at<=now() AND payment_uses_wallet(r.payment_id)
+      ORDER BY j.created_at,j.refund_id LIMIT 20`);
+    for(const row of rows)try{await this.source.transaction(async manager=>{
+      const {order,payment,refund,job}=await this.lock(manager,row.refund_id);
+      await reconcileWalletJob(manager,order,payment,refund,job);
+    });}catch{await this.deferJob(row.refund_id).catch(()=>{});}
+  }
   async enqueueDeliveryRefunds(){
     const rows=await this.source.query(`SELECT c.id,c.order_id,p.id AS payment_id,p.payable_vnd FROM delivery_return_case c JOIN "order" o ON o.id=c.order_id JOIN payment p ON p.order_id=o.id LEFT JOIN refund f ON f.payment_id=p.id
       WHERE c.status='SETTLING' AND o.status='SHIPPED' AND p.method='SANDBOX' AND p.status='SUCCEEDED' AND p.refunded_vnd=0 AND p.collected_vnd=p.payable_vnd AND p.payable_vnd=o.payable_vnd AND p.payable_vnd>0 AND f.id IS NULL ORDER BY c.created_at,c.id LIMIT 20`);
-    for(const row of rows)await this.source.transaction(async manager=>{
+    for(const row of rows)try{await this.source.transaction(async manager=>{
       await manager.query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE',[row.order_id]);
       const [current]=await manager.query('SELECT status FROM delivery_return_case WHERE id=$1 FOR UPDATE',[row.id]);if(current?.status!=='SETTLING')return;
       await new PaymentService(manager).requestRefund({order_id:row.order_id,payment_id:row.payment_id,amount_vnd:BigInt(row.payable_vnd),operation_id:row.id,correlation_id:'delivery-refund-'+row.id});
-    });
+    });}catch{}
   }
   async enqueueReturnRefunds(){
     const rows=await this.source.query(`SELECT r.id,r.order_id,p.id AS payment_id,p.payable_vnd FROM order_return_request r JOIN "order" o ON o.id=r.order_id JOIN payment p ON p.order_id=o.id LEFT JOIN refund f ON f.payment_id=p.id
       WHERE r.type='REFUND' AND r.status='RECEIVED' AND r.inventory_status IN ('APPLIED','LEGACY_RECONCILED') AND r.fault_party IN ('STORE','CUSTOMER') AND r.fee_payer=r.fault_party AND o.status='COMPLETED' AND p.method='SANDBOX' AND p.status='SUCCEEDED' AND p.refunded_vnd=0 AND p.collected_vnd=p.payable_vnd AND p.payable_vnd=o.payable_vnd AND p.payable_vnd>0 AND f.id IS NULL
       AND EXISTS(SELECT 1 FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' AND a.amount_vnd=p.payable_vnd) ORDER BY r.created_at,r.id LIMIT 20`);
-    for(const row of rows)await this.source.transaction(async manager=>{
+    for(const row of rows)try{await this.source.transaction(async manager=>{
       await manager.query('SELECT id FROM "order" WHERE id=$1 FOR UPDATE',[row.order_id]);
       const [request]=await manager.query('SELECT type,status,inventory_status,fault_party,fee_payer FROM order_return_request WHERE id=$1 FOR UPDATE',[row.id]);
       if(request?.type!=='REFUND'||request.status!=='RECEIVED'||!['APPLIED','LEGACY_RECONCILED'].includes(request.inventory_status)||!['STORE','CUSTOMER'].includes(request.fault_party)||request.fee_payer!==request.fault_party)return;
       await new PaymentService(manager).requestRefund({order_id:row.order_id,payment_id:row.payment_id,amount_vnd:BigInt(row.payable_vnd),operation_id:row.id,correlation_id:'return-refund-'+row.id});
-    });
+    });}catch{}
   }
   async enqueueLatePayments() {
-    const rows=await this.source.query("SELECT f.* FROM payment_followup f JOIN \"order\" o ON o.id=f.order_id JOIN payment p ON p.id=f.payment_id LEFT JOIN refund r ON r.payment_id=p.id WHERE f.kind='REFUND_REQUIRED' AND f.status='PENDING' AND o.status IN ('CANCELLED','EXPIRED') AND p.status='SUCCEEDED' AND r.id IS NULL ORDER BY f.created_at LIMIT 20");
-    for(const row of rows)await this.source.transaction(async manager=>{
-      const [payment]=await manager.query('SELECT payable_vnd FROM payment WHERE id=$1',[row.payment_id]);
+    const rows=await this.source.query("SELECT f.* FROM payment_followup f JOIN \"order\" o ON o.id=f.order_id JOIN payment p ON p.id=f.payment_id LEFT JOIN refund r ON r.payment_id=p.id WHERE f.kind='REFUND_REQUIRED' AND f.status='PENDING' AND o.status IN ('CANCELLED','EXPIRED') AND p.method='SANDBOX' AND p.status='SUCCEEDED' AND p.refunded_vnd=0 AND p.collected_vnd=p.payable_vnd AND p.payable_vnd=o.payable_vnd AND p.payable_vnd>0 AND r.id IS NULL ORDER BY f.created_at LIMIT 20");
+    for(const row of rows)try{await this.source.transaction(async manager=>{
+      const [order]=await manager.query('SELECT id,status,payable_vnd FROM "order" WHERE id=$1 FOR UPDATE',[row.order_id]);
+      const [payment]=await manager.query('SELECT id,method,status,payable_vnd,collected_vnd,refunded_vnd FROM payment WHERE id=$1 FOR UPDATE',[row.payment_id]);
+      if(!order||!payment||!['CANCELLED','EXPIRED'].includes(order.status)||payment.method!=='SANDBOX'||payment.status!=='SUCCEEDED'||payment.refunded_vnd!=='0'||payment.collected_vnd!==payment.payable_vnd||payment.payable_vnd!==order.payable_vnd||BigInt(payment.payable_vnd)<=0n)return;
       await new PaymentService(manager).requestRefund({order_id:row.order_id,payment_id:row.payment_id,amount_vnd:BigInt(payment.payable_vnd),operation_id:row.operation_id,correlation_id:row.correlation_id});
-    });
+    });}catch{}
   }
   private async lock(manager:EntityManager,id:string) {
     const [target]=await manager.query('SELECT order_id,payment_id FROM refund WHERE id=$1',[id]);
@@ -60,13 +75,13 @@ export class RefundRunner {
   }
   async recoverExpired() {
     const targets=await this.source.query("SELECT refund_id FROM refund_job WHERE status='LEASED' AND lease_until<=now() ORDER BY created_at LIMIT 20");
-    for(const row of targets)await this.source.transaction(async manager=>{
+    for(const row of targets)try{await this.source.transaction(async manager=>{
       const {order,refund,job}=await this.lock(manager,row.refund_id);
       if(job.status!=='LEASED' || new Date(job.lease_until).getTime()>Date.now())return;
       await manager.query("UPDATE refund_job SET status='RECONCILE',lease_token=NULL,lease_until=NULL,last_error='LEASE_EXPIRED',next_attempt_at=now(),updated_at=now() WHERE refund_id=$1",[refund.id]);
       await manager.query("UPDATE refund SET status='UNKNOWN' WHERE id=$1",[refund.id]);
       await audit(manager,'M2',order.customer_user_id,'Refund',refund.id,'LEASE_EXPIRED',job.correlation_id,{status:refund.status},{status:'UNKNOWN'});
-    });
+    });}catch{await this.deferJob(row.refund_id).catch(()=>{});}
   }
   private async claim() {
     const candidates=await this.source.query("SELECT refund_id FROM refund_job WHERE status IN ('PENDING','RECONCILE') AND next_attempt_at<=now() AND provider=$1 ORDER BY created_at LIMIT 20",[this.provider.name]);
@@ -74,6 +89,9 @@ export class RefundRunner {
       for(const candidate of candidates) {
         const {order,payment,refund,job}=await this.lock(manager,candidate.refund_id);
         if(!['PENDING','RECONCILE'].includes(job.status))continue;
+        if(await usesWallet(manager,payment.id)){
+          await reconcileWalletJob(manager,order,payment,refund,job);continue;
+        }
         if(!(await refundOrderEligible(manager,order)) || payment.status!=='SUCCEEDED' || payment.method!=='SANDBOX' || payment.refunded_vnd!=='0' || payment.collected_vnd!==job.amount_vnd || payment.payable_vnd!==job.amount_vnd || refund.amount_vnd!==job.amount_vnd || refund.operation_id!==job.operation_id) {
           await manager.query("UPDATE refund_job SET status='FAILED',last_error='STATE_CHANGED',updated_at=now() WHERE refund_id=$1",[refund.id]);
           await manager.query("UPDATE refund SET status='FAILED' WHERE id=$1",[refund.id]);
@@ -96,7 +114,7 @@ export class RefundRunner {
     });
   }
   async tick():Promise<'DISABLED'|'IDLE'|'PROCESSED'> {
-    await this.recoverExpired();await this.enqueueLatePayments();if(!this.provider.enabled)return 'DISABLED';
+    await this.reconcileWalletRefunds();await this.recoverExpired();await this.enqueueLatePayments();if(!this.provider.enabled)return 'DISABLED';
     const job=await this.claim();if(!job)return 'IDLE';
     const command:RefundCommand={operation_id:executionId(job),provider:job.provider,payment_reference:job.payment_reference,amount_vnd:job.amount_vnd,correlation_id:job.correlation_id};
     let result:RefundOutcome;

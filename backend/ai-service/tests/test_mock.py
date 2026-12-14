@@ -19,6 +19,22 @@ def test_health_and_unimplemented_auth():
     assert response.status_code==401
     assert response.json()['correlation_id']
 
+def test_readiness_requires_the_chat_sequence_migration(monkeypatch):
+    requested=[]
+    class Connection:
+        def __enter__(self): return self
+        def __exit__(self,*args): pass
+        def execute(self,statement,parameters):
+            requested.append(parameters['version'])
+            return self
+        def first(self): return None
+    class Engine:
+        def connect(self): return Connection()
+    monkeypatch.setattr(module,'engine',Engine())
+    response=TestClient(app).get('/health/ready')
+    assert response.status_code==503
+    assert requested==['012_chat_message_sequence.sql']
+
 def test_mock_is_deterministic():
     items=[{'id':'b'},{'id':'a'}]
     result=asyncio.run(MockRecommendation().recommend(None,items))

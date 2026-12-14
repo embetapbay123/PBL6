@@ -46,17 +46,6 @@ export class CodRefundService {
           VALUES($1,$2,$3,$4,$5,$6,$7,true) RETURNING id`,[refund.id,input.operation_id,auth.user_id,reference,recipient,input.refunded_at,payment.collected_vnd]);
         await manager.query("UPDATE payment SET status='REFUNDED',refunded_vnd=collected_vnd,version=version+1 WHERE id=$1",[payment.id]);
         await recordMoneyMovement(manager,{paymentId:payment.id,orderId,storeId:order.store_id,kind:'REFUND',amount:payment.collected_vnd,sourceType:'COD_REFUND_RECEIPT',sourceId:receipt.id,occurredAt:input.refunded_at,timeSource:'OWNER_ATTESTED'});
-        if (order.customer_user_id) {
-          await manager.query(
-            "INSERT INTO customer_wallet(user_id, balance_vnd) VALUES($1, $2) ON CONFLICT(user_id) DO UPDATE SET balance_vnd = customer_wallet.balance_vnd + $2, updated_at=NOW()",
-            [order.customer_user_id, payment.collected_vnd]
-          );
-          const [w] = await manager.query('SELECT balance_vnd FROM customer_wallet WHERE user_id=$1', [order.customer_user_id]);
-          await manager.query(
-            "INSERT INTO wallet_transaction(user_id, type, amount_vnd, balance_after_vnd, reference_code, order_id, description, status) VALUES($1, 'REFUND', $2, $3, $4, $5, $6, 'COMPLETED')",
-            [order.customer_user_id, payment.collected_vnd, w.balance_vnd, reference, orderId, 'Hoàn tiền đơn hàng COD #' + orderId.slice(0, 8).toUpperCase()]
-          );
-        }
         await manager.query('UPDATE "order" SET version=version+1 WHERE id=$1',[orderId]);
         await audit(manager,'M2',auth.user_id,'Refund',refund.id,'COD_REFUND_MANUALLY_CONFIRMED',trace,{}, {status:'SUCCEEDED',amount_vnd:payment.collected_vnd,receipt_id:receipt.id,confirmation:'OWNER_ATTESTED'});
         return mapRefund(refund);

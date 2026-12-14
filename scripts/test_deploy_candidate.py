@@ -87,7 +87,7 @@ class CandidateConfiguration(unittest.TestCase):
                 self.assertEqual(service['environment']['SERVICE_ID'], identity)
                 self.assertIn(identity + '_DATABASE_URL', service['environment'])
                 self.assertEqual(service['command'], ['node', 'dist/shared/src/worker.js'])
-            key_mounts = config['services']['m3']['volumes']
+            key_mounts = [v for v in config['services']['m3']['volumes'] if v['target'] in ('/run/secrets/jwt-public.pem', '/run/secrets/jwt-private.pem')]
             self.assertEqual(len(key_mounts), 2)
             for mount in key_mounts:
                 self.assertTrue(Path(mount['source']).is_relative_to(infra / 'secrets'))

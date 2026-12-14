@@ -102,9 +102,12 @@ export class ReportRepository extends OwnedRepository {
   async getPlatformDashboardData(): Promise<PlatformDashboardData> {
     const [orderAgg] = await this.manager.query(
       `SELECT 
-         COALESCE(SUM(payable_vnd), 0)::text AS order_value_vnd,
-         COALESCE(SUM(CASE WHEN status = 'COMPLETED' THEN goods_vnd - store_discount_vnd - platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd
-       FROM "order"`
+         COALESCE(SUM(o.payable_vnd), 0)::text AS order_value_vnd,
+         COALESCE(SUM(CASE WHEN o.status = 'COMPLETED'
+           AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.order_id = o.id AND (p.status = 'REFUNDED' OR p.refunded_vnd > 0))
+           AND NOT EXISTS (SELECT 1 FROM order_return_request rr WHERE rr.order_id = o.id AND rr.type = 'REFUND' AND rr.status = 'COMPLETED')
+           THEN o.goods_vnd - o.store_discount_vnd - o.platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd
+       FROM "order" o`
     );
 
     const [paymentAgg] = await this.manager.query(
@@ -133,7 +136,10 @@ export class ReportRepository extends OwnedRepository {
       `SELECT 
          COUNT(*)::int AS order_count,
          COALESCE(SUM(o.payable_vnd), 0)::text AS order_value_vnd,
-         COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' THEN o.goods_vnd - o.store_discount_vnd - o.platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd,
+         COALESCE(SUM(CASE WHEN o.status = 'COMPLETED'
+           AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.order_id = o.id AND (p.status = 'REFUNDED' OR p.refunded_vnd > 0))
+           AND NOT EXISTS (SELECT 1 FROM order_return_request rr WHERE rr.order_id = o.id AND rr.type = 'REFUND' AND rr.status = 'COMPLETED')
+           THEN o.goods_vnd - o.store_discount_vnd - o.platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd,
          COALESCE(SUM(o.shipping_vnd), 0)::text AS shipping_fee_vnd
        FROM "order" o
        WHERE ($1::uuid IS NULL OR o.store_id = $1) AND o.created_at >= $2 AND o.created_at < $3`,
@@ -164,6 +170,8 @@ export class ReportRepository extends OwnedRepository {
        FROM "order_item" oi
        JOIN "order" o ON o.id = oi.order_id
        WHERE ($1::uuid IS NULL OR o.store_id = $1) AND o.created_at >= $2 AND o.created_at < $3 AND o.status = 'COMPLETED'
+         AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.order_id = o.id AND (p.status = 'REFUNDED' OR p.refunded_vnd > 0))
+         AND NOT EXISTS (SELECT 1 FROM order_return_request rr WHERE rr.order_id = o.id AND rr.type = 'REFUND' AND rr.status = 'COMPLETED')
        GROUP BY oi.product_id
        ORDER BY total_qty DESC
        LIMIT 10`,
@@ -174,7 +182,10 @@ export class ReportRepository extends OwnedRepository {
     const seriesRows = await this.manager.query(
       `SELECT 
          (date_trunc('${truncUnit}', o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh') AS bucket_start,
-         COALESCE(SUM(CASE WHEN o.status = 'COMPLETED' THEN o.goods_vnd - o.store_discount_vnd - o.platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd
+         COALESCE(SUM(CASE WHEN o.status = 'COMPLETED'
+           AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.order_id = o.id AND (p.status = 'REFUNDED' OR p.refunded_vnd > 0))
+           AND NOT EXISTS (SELECT 1 FROM order_return_request rr WHERE rr.order_id = o.id AND rr.type = 'REFUND' AND rr.status = 'COMPLETED')
+           THEN o.goods_vnd - o.store_discount_vnd - o.platform_discount_vnd ELSE 0 END), 0)::text AS completed_goods_revenue_vnd
        FROM "order" o
        WHERE ($1::uuid IS NULL OR o.store_id = $1) AND o.created_at >= $2 AND o.created_at < $3
        GROUP BY (date_trunc('${truncUnit}', o.created_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AT TIME ZONE 'Asia/Ho_Chi_Minh')

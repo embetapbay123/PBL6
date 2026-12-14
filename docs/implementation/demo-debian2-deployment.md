@@ -125,6 +125,20 @@ Danh sách `pg_restore` và checksum kiểm tra khả năng đọc dump. Trướ
 
 Sau khi backend sẵn sàng, chạy mục 2 nếu release có frontend. Với luồng hủy đơn, mở chi tiết một đơn demo khách hủy và một đơn demo shop hủy. Kiểm tra bên hủy, lý do, thời điểm và nhật ký tương ứng. Thử thao tác hủy mới trên bộ dữ liệu kiểm thử dành riêng.
 
+### Đối soát khoản nạp ví SePay từ bản cũ
+
+Sau migration 032, chạy lệnh sau để xem các mã giao dịch ngân hàng từng bị ghi nhận nhầm là đã xử lý. Danh sách gồm số tiền và thời điểm nhận.
+
+```bash
+compose exec -T m2 node dist/commerce-service/src/payment/reconcile-topups.js list
+```
+
+Lấy nội dung JSON gốc của callback tương ứng từ nguồn đối soát của ngân hàng. Gửi lại qua webhook đã xác thực hoặc chạy lệnh bên dưới với tệp đó. Hệ thống so khớp toàn bộ nội dung với dấu vân tay của biên nhận cũ, tìm ví qua mã nạp và ghi có đúng một lần. Nếu thiếu nội dung gốc hoặc dữ liệu không khớp, giữ giao dịch trong danh sách chờ đối soát.
+
+```bash
+compose exec -T m2 node dist/commerce-service/src/payment/reconcile-topups.js replay < callback.json
+```
+
 ## 4. Dựng lại trên máy chủ khác
 
 1. Cài Docker Engine và Compose plugin trên Debian, nối Tailscale, cấp SSH key và xác minh như mục 1. Dùng alias riêng `pbl6-demo-next` trong lúc dựng máy đích. Cập nhật alias `pbl6-demo` sau khi kiểm tra public thành công trên máy mới. [Docker Engine trên Debian](https://docs.docker.com/engine/install/debian/).

@@ -33,12 +33,38 @@ export class AdministrationRepository {
 
   async updateUserState(id: string, status: string, reason: string, expectedVersion: number, actorUserId: string, correlationId: string) {
     if(!['ACTIVE','LOCKED'].includes(status)||!reason?.trim())throw new ApiError(422,'INVALID_STATE_DECISION','Cần trạng thái hợp lệ và lý do cụ thể.');
+    if (status === 'LOCKED' && actorUserId === id) {
+      throw new ApiError(409, 'CANNOT_LOCK_SELF', 'Không thể tự khóa tài khoản đang sử dụng.');
+    }
     reason=reason.trim();
     return this.source.transaction(async manager => {
       const [user] = await manager.query('SELECT * FROM "user" WHERE id=$1 FOR UPDATE', [id]);
       if (!user) throw new ApiError(404, 'NOT_FOUND', 'Người dùng không tồn tại.');
       if (user.version !== expectedVersion) {
         throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản không khớp.');
+      }
+      if (status === 'ACTIVE' && user.status === 'PENDING') {
+        throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Tài khoản chưa xác minh email, không thể kích hoạt trực tiếp.');
+      }
+      if (status === 'LOCKED' && user.status === 'ACTIVE') {
+        const [isAdmin] = await manager.query(
+          `SELECT 1 AS found FROM user_role ur
+           JOIN role r ON r.id=ur.role_id AND r.code='ADMIN' AND r.status='ACTIVE'
+           WHERE ur.user_id=$1 LIMIT 1`,
+          [id],
+        );
+        if (isAdmin) {
+          await manager.query(`SELECT id FROM role WHERE code='ADMIN' FOR UPDATE`);
+          const [activeAdmins] = await manager.query(
+            `SELECT count(*)::int AS total
+             FROM user_role ur
+             JOIN role r ON r.id=ur.role_id AND r.code='ADMIN' AND r.status='ACTIVE'
+             JOIN "user" u ON u.id=ur.user_id AND u.status='ACTIVE'`,
+          );
+          if ((activeAdmins?.total ?? 0) <= 1) {
+            throw new ApiError(409, 'CANNOT_LOCK_LAST_ADMIN', 'Không thể khóa tài khoản Quản trị viên hoạt động cuối cùng.');
+          }
+        }
       }
       const newVersion = user.version + 1;
       const updated = returnedRow<any>(await manager.query(
@@ -181,6 +207,9 @@ export class AdministrationRepository {
       const includesPlatformAdmin = allowed.some((permission: any) => permission.code === 'platform.admin');
       if (includesPlatformAdmin && role.code !== 'ADMIN') {
         throw new ApiError(422, 'VALIDATION_FAILED', 'platform.admin may be assigned only to the ADMIN role.');
+      }
+      if (role.code === 'ADMIN' && !includesPlatformAdmin) {
+        throw new ApiError(422, 'ADMIN_PERMISSION_PROTECTED', 'Không thể gỡ quyền platform.admin khỏi vai trò ADMIN.');
       }
       await manager.query('DELETE FROM role_permission WHERE role_id=$1', [id]);
       for (const pid of uniquePermissionIds) {

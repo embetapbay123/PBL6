@@ -75,6 +75,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
   });
   test('Seller mutation responses keep policy and timeline, including the confirmed completion time after COD',async()=>{
     const {s,input}=await checkout(),created=await s.confirmCheckout(input,'mutation-projection',auth,'projection');await s.recoverOrders();const id=created.order_ids[0],owner={user_id:randomUUID(),roles:['STORE_OWNER'],store_membership:{store_id:store,role:'OWNER',status:'ACTIVE',permissions:[]}};
+    await db.query("UPDATE \"order\" SET shipping_mode='LEGACY_MANUAL' WHERE id=$1",[id]);
     let current=await s.getOwnOrder(id,auth,'read-before');const policy=current.return_policy_snapshot;expect(policy).toBeDefined();
     for(const status of ['CONFIRMED','PROCESSING','SHIPPED'] as const){current=await s.transitionStoreOrder(id,{expected_version:current.version,to_status:status},owner,'projection-'+status);expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline?.at(-1)?.status).toBe(status);expect(current.completed_at).toBeUndefined();expect(current.address_snapshot).toEqual({id:address});}
     const historyLength=current.timeline!.length;current=await s.collectCod(id,{expected_version:current.version,amount_collected_vnd:1000},owner,'projection-cod');expect(current.payment_status).toBe('SUCCEEDED');expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline).toHaveLength(historyLength);expect(current.timeline?.at(-1)?.status).toBe('SHIPPED');

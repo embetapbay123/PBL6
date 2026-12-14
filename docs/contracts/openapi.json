@@ -24054,7 +24054,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/admin/shipping/locations": {
@@ -24184,7 +24188,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       },
       "post": {
         "operationId": "saveShippingLocation",
@@ -24401,7 +24409,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/store/shipping/shipments": {
@@ -24711,7 +24723,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/store/shipping/shipments/{id}/commands": {
@@ -24996,7 +25013,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/store/shipping/shipments/{id}/label": {
@@ -25037,7 +25059,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/admin/shipping/shipments": {
@@ -25347,7 +25374,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/admin/shipping/shipments/{id}/commands": {
@@ -25632,7 +25663,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/admin/shipping/shipments/{id}/label": {
@@ -25673,7 +25708,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/store/orders/{id}/shipping": {
@@ -26052,7 +26091,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       },
       "post": {
         "operationId": "bookStoreShipment",
@@ -26363,7 +26407,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/me/orders/{id}/shipping": {
@@ -26522,7 +26571,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN"
       }
     },
     "/admin/shipping/shipments/{id}/cod": {
@@ -26810,7 +26863,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/me/return-requests/{id}/shipping": {
@@ -26986,7 +27043,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN"
       }
     },
     "/shipping/webhooks/ghn": {
@@ -27062,7 +27123,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "GUEST"
+        ],
+        "x-data-scope": "PROVIDER_CALLBACK"
       }
     },
     "/store/shipping/shipments/{id}/exchange-receipt": {
@@ -27379,7 +27444,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/admin/shipping/shipments/{id}/exchange-receipt": {
@@ -27696,7 +27766,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/admin/shipping/platform/locations": {
@@ -27901,7 +27975,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "ADMIN"
+        ],
+        "x-data-scope": "ALL"
       }
     },
     "/me/returns/{id}/pickup": {
@@ -28065,7 +28143,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN"
       }
     },
     "/shipping/webhooks/delivery": {
@@ -28120,7 +28202,11 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "GUEST"
+        ],
+        "x-data-scope": "PROVIDER_CALLBACK"
       }
     },
     "/store/shipping/pickup-status": {
@@ -28150,7 +28236,12 @@
               }
             }
           }
-        }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
       }
     },
     "/ai/try-on/capabilities": {
@@ -33715,6 +33806,273 @@
         "x-module": "messaging",
         "x-member-owner": "Trí",
         "x-implementation-status": "IMPLEMENTED"
+      }
+    },
+    "/me/wallet": {
+      "get": {
+        "operationId": "getWallet",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "getWallet",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/me/wallet/topup-qr": {
+      "post": {
+        "operationId": "createWalletTopupQr",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "createWalletTopupQr",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletTopupQr"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletTopupInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/wallet/bank-links": {
+      "post": {
+        "operationId": "addWalletBankLink",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "addWalletBankLink",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletBankLink"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletBankLinkInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/wallet/bank-links/{id}": {
+      "delete": {
+        "operationId": "deleteWalletBankLink",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "deleteWalletBankLink",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletSuccess"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/me/wallet/withdraw": {
+      "post": {
+        "operationId": "withdrawWallet",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "withdrawWallet",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletWithdrawal"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletWithdrawalInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/wallet/pay-order": {
+      "post": {
+        "operationId": "payOrderWithWallet",
+        "tags": [
+          "wallet"
+        ],
+        "summary": "payOrderWithWallet",
+        "x-service-owner": "M2",
+        "x-member-owner": "Công",
+        "x-implementation-status": "IMPLEMENTED",
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletPayment"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletPayOrderInput"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -41946,6 +42304,341 @@
           "total",
           "page",
           "size"
+        ],
+        "additionalProperties": false
+      },
+      "WalletBankLink": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank_code": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "account_holder": {
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "linked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bank_code",
+          "account_number",
+          "account_holder",
+          "is_default",
+          "linked_at"
+        ],
+        "additionalProperties": false
+      },
+      "WalletTransaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "TOPUP",
+              "PAYMENT",
+              "REFUND",
+              "WITHDRAW"
+            ]
+          },
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "balance_after_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reference_code": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "COMPLETED",
+              "PENDING",
+              "FAILED"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "amount_vnd",
+          "balance_after_vnd",
+          "reference_code",
+          "order_id",
+          "description",
+          "status",
+          "created_at"
+        ],
+        "additionalProperties": false
+      },
+      "Wallet": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "balance_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bank_links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletBankLink"
+            }
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WalletTransaction"
+            }
+          }
+        },
+        "required": [
+          "user_id",
+          "balance_vnd",
+          "status",
+          "created_at",
+          "updated_at",
+          "bank_links",
+          "transactions"
+        ],
+        "additionalProperties": false
+      },
+      "WalletTopupInput": {
+        "type": "object",
+        "properties": {
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 10000,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "amount_vnd"
+        ],
+        "additionalProperties": false
+      },
+      "WalletTopupQr": {
+        "type": "object",
+        "properties": {
+          "reference_code": {
+            "type": "string"
+          },
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "qr_url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "bank_account": {
+            "type": "string"
+          },
+          "bank_name": {
+            "type": "string"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "instructions": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reference_code",
+          "amount_vnd",
+          "qr_url",
+          "bank_account",
+          "bank_name",
+          "expires_at",
+          "instructions"
+        ],
+        "additionalProperties": false
+      },
+      "WalletBankLinkInput": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "account_number": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "account_holder": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 150
+          },
+          "is_default": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bank_code",
+          "account_number",
+          "account_holder"
+        ],
+        "additionalProperties": false
+      },
+      "WalletSuccess": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "additionalProperties": false
+      },
+      "WalletWithdrawalInput": {
+        "type": "object",
+        "properties": {
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 10000
+          },
+          "bank_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "bank_code": {
+            "type": "string"
+          },
+          "account_number": {
+            "type": "string"
+          },
+          "account_holder": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_vnd"
+        ],
+        "additionalProperties": false
+      },
+      "WalletWithdrawal": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "reference_code": {
+            "type": "string"
+          },
+          "amount_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "new_balance_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "reference_code",
+          "amount_vnd",
+          "new_balance_vnd",
+          "description"
+        ],
+        "additionalProperties": false
+      },
+      "WalletPayOrderInput": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "additionalProperties": false
+      },
+      "WalletPayment": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount_paid_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "new_wallet_balance_vnd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "order_id",
+          "amount_paid_vnd",
+          "new_wallet_balance_vnd",
+          "message"
         ],
         "additionalProperties": false
       }

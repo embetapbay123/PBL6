@@ -28,6 +28,7 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
       const rows=await db.query('SELECT id,shipping_mode,version,status FROM "order"');
       for(const id of [pending,processing])expect(rows.find((r:any)=>r.id===id)).toMatchObject({shipping_mode:'PLATFORM',version:1});
       for(const id of [shipped,complete,cancelled,recorded])expect(rows.find((r:any)=>r.id===id)).toMatchObject({shipping_mode:'LEGACY_MANUAL',version:0});
+      for(const file of readdirSync(folder).filter(f=>f.endsWith('.sql')&&f>migration).sort())await db.query(readFileSync(resolve(folder,file),'utf8'));
       const created=await new OrderRepository(db.manager).createOrder({id:randomUUID(),purchase_group_id:randomUUID(),customer_user_id:customer,store_id:store,address_snapshot:{},status:'PROCESSING',payment_method:'COD',goods_vnd:100000,store_discount_vnd:0,platform_discount_vnd:0,shipping_vnd:20000,payable_vnd:120000});
       expect(created.shipping_mode).toBe('PLATFORM');
       const orders=new OrderService(undefined,{source:db});
