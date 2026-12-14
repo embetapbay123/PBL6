@@ -1,4 +1,5 @@
 import {once} from '../../../shared/src/idempotency';
+import {returnRefundAmount,walletRefundsEnabled} from '../payment/wallet-credit';
 import {commandId} from '../order/checkout.runner';
 import type {OperationInputs,OperationOutputs} from '../../../shared/src/operations.generated';
 import {readReturnPolicy} from './return-policy';
@@ -10,9 +11,9 @@ import { ApiError } from '../../../shared/src/errors';
 import { audit } from '../../../shared/src/audit';
 import { moneyNumber } from '../../../shared/src/money';
 type Scope='CUSTOMER'|'STORE'|'ADMIN';
-const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',i.quantity,'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id) AS items
+const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',i.quantity,'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id) AS items
   FROM order_return_request r JOIN "order" o ON o.id=r.order_id LEFT JOIN payment p ON p.order_id=o.id LEFT JOIN refund f ON f.order_id=o.id`;
-const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:moneyNumber(row.payable_vnd),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
+const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:moneyNumber(row.payable_vnd),...(row.shipping_vnd!=null?{shipping_vnd:moneyNumber(row.shipping_vnd)}:{}),...(row.refund_status==='SUCCEEDED'&&row.refunded_vnd!=null?{refunded_vnd:moneyNumber(row.refunded_vnd)}:{}),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
 export class ReturnsService {
   constructor(private readonly source?:DataSource) {}
   private get db():DataSource{return this.source ?? database;}
@@ -150,7 +151,7 @@ export class ReturnsService {
           const [result]=await manager.query(projection+' WHERE r.id=$1',[id]);return map(result);
         }
         const noMoney=zeroDueSettled(before,{status:before.payment_status,payable_vnd:before.payment_payable_vnd,collected_vnd:before.collected_vnd,refunded_vnd:before.refunded_vnd});
-        if(before.type==='REFUND'&&input.status==='COMPLETED'&&(!returnSettlementReady(before)||!noMoney&&(before.refund_status!=='SUCCEEDED'||BigInt(before.refunded_vnd??0)!==BigInt(before.payable_vnd))))throw new ApiError(409,'REFUND_NOT_CONFIRMED','Chưa đối chiếu kiểm hàng và bằng chứng hoàn đủ tiền, gồm phí giao ban đầu. Đơn 0đ không tạo khoản hoàn giả.');
+        if(before.type==='REFUND'&&input.status==='COMPLETED'&&(!returnSettlementReady(before)||!noMoney&&(before.refund_status!=='SUCCEEDED'||BigInt(before.refunded_vnd??0)!==expectedReturnRefund(before))))throw new ApiError(409,'REFUND_NOT_CONFIRMED','Chưa đối chiếu kiểm hàng và bằng chứng hoàn đủ tiền, gồm phí giao ban đầu. Đơn 0đ không tạo khoản hoàn giả.');
         await manager.query('UPDATE order_return_request SET status=$2,decision_note=coalesce($3,decision_note),version=version+1,updated_at=now() WHERE id=$1',[id,nextStatus,note??null]);
         await this.history(manager,id,before.status,nextStatus,auth.user_id,note);
         const [after]=await manager.query(projection+' WHERE r.id=$1',[id]);await audit(manager,'M2',auth.user_id,'ReturnRequest',id,input.status,trace,map(before),map(after));return map(after);
@@ -191,4 +192,8 @@ export class ReturnsService {
 /** Shared gates for COD proof, online jobs and request completion; legacy status alone is insufficient. */
 export function returnSettlementReady(row:any):boolean {
   return ['APPLIED','LEGACY_RECONCILED'].includes(row.inventory_status)&&['STORE','CUSTOMER'].includes(row.fault_party)&&row.fee_payer===row.fault_party;
+}
+/** Wallet refunds keep the delivery fee of a change-of-mind return (BR-46); provider refunds stay full. */
+export function expectedReturnRefund(row:any):bigint {
+  return walletRefundsEnabled()?returnRefundAmount({payable_vnd:row.payable_vnd,shipping_vnd:row.shipping_vnd??0},row.fault_party):BigInt(row.payable_vnd);
 }

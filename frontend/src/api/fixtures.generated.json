@@ -3081,6 +3081,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -3221,6 +3223,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -3340,6 +3344,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -3424,6 +3430,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -3941,6 +3949,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -4029,6 +4039,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {
@@ -4117,6 +4129,8 @@
       "payment_method": "COD",
       "refund_status": "fixture-value",
       "amount_vnd": 0,
+      "shipping_vnd": 0,
+      "refunded_vnd": 0,
       "created_at": "2026-10-02T00:00:00Z",
       "updated_at": "2026-10-02T00:00:00Z",
       "return_policy_snapshot": {

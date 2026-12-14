@@ -18,7 +18,7 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-12 | Cold-start dùng baseline Content/Behavioral hoặc mới nhất/bán chạy. | TC-AI-03 |
 | BR-13 | Chatbot chỉ giới thiệu Product đã kiểm tra lại trạng thái và giá hiện hành. | TC-AI-01 |
 | BR-14 | Không đưa secret/dữ liệu cá nhân không cần thiết vào prompt hoặc log. | TC-SEC-03 |
-| BR-15 | Payment và shipping là sandbox/mock; không settlement thật. | TC-PAY-01 |
+| BR-15 | Payment và shipping là sandbox/mock; không settlement thật. Mọi khoản hoàn (SePay, COD, ví) được cộng vào ví PBL6 của khách, không chuyển ra ngân hàng; `REFUND_DESTINATION=provider` giữ hàng đợi provider cũ. | TC-PAY-01 |
 | BR-16 | Các Order từ một lần xác nhận giỏ có chung purchase_group_id, nhưng Payment và vòng đời độc lập. | TC-CHK-01 |
 | BR-17 | Chọn SANDBOX hoặc COD theo từng Store; mỗi Order có đúng một Payment riêng. Có thể trả tiền các Order sandbox ở các thời điểm khác nhau. | TC-COD-01 |
 | BR-18 | Giá/tồn/Store/voucher không hợp lệ ở xác nhận thì không tạo Order nào; giá thay đổi yêu cầu xác nhận quote mới. | TC-CHK-02 |
@@ -28,12 +28,12 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-22 | Payment sandbox thành công nhưng consume tồn lỗi: chỉ Order đó RECOVERING; retry cùng operation ID, không thu thêm tiền. | TC-CHK-05 |
 | BR-23 | Order AWAITING_PAYMENT hết hạn chỉ EXPIRED/release tồn sau khi đối soát Attempt chưa Success. Success đến muộn sau release tạo Refund cho Order đó, không mở lại Order. | TC-CHK-06 |
 | BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING; từ CONFIRMED chỉ Seller/Owner hủy (Customer nhắn Shop) và phải ghi lý do. PROCESSING trở đi từ chối. | TC-ORD-01 |
-| BR-25 | Order sandbox đã trả tiền bị hủy tạo Refund đúng payable snapshot gồm phí; Order chưa trả hoặc COD hủy không tạo Refund. | TC-ORD-02 |
+| BR-25 | Order đã trả tiền bị hủy tạo Refund đúng payable snapshot gồm phí, hoàn ngay vào ví; Order chưa trả hoặc COD chưa thu bị hủy không tạo Refund. | TC-ORD-02 |
 | BR-26 | Order, Payment và Refund có trạng thái riêng; Order hủy không đồng nghĩa tiền đã hoàn. | TC-ORD-02 |
 | BR-27 | Mỗi Order tối đa một voucher Store; mỗi purchase_group_id tối đa một voucher sàn. Owner quản lý voucher Store, Admin quản lý voucher sàn. Voucher `ACTIVE` chỉ áp dụng trong khoảng hiệu lực và khi còn lượt; `STOPPED` là ngừng thủ công, không đổi Redemption đã chốt. | TC-VCH-01 |
 | BR-28 | Voucher chỉ giảm tiền hàng; áp Store trước, sàn sau; phí giao không giảm. Minimum Store xét trước giảm Store, minimum sàn xét sau giảm Store. | TC-VCH-01 |
 | BR-29 | Giảm sàn phân bổ theo tiền hàng sau giảm Store, làm tròn VND theo phần dư lớn nhất; hòa thì store_id tăng dần. | TC-VCH-02 |
-| BR-30 | Giữ lượt voucher khi reserve/tạo Order, chốt khi toàn bộ Order được tạo; lỗi trước transaction Order thì release. Hủy/hết hạn một Order sau đó không khôi phục lượt hoặc tính lại Order khác; voucher sàn đếm một lượt theo purchase_group_id. | TC-VCH-03 |
+| BR-30 | Giữ lượt voucher khi reserve/tạo Order, chốt khi toàn bộ Order được tạo; lỗi trước transaction Order thì release. Khi mọi Order đã dùng voucher trong purchase_group_id đều CANCELLED/EXPIRED (trước khi giao), lượt được trả lại; Order còn mở giữ nguyên phần giảm đã chia và voucher sàn vẫn tính một lượt. Không tính lại Order khác; voucher sàn đếm một lượt theo purchase_group_id. | TC-VCH-03 |
 | BR-31 | payable của mỗi Order = hàng − giảm Store − giảm sàn phân bổ + phí Store; Payment của Order phải bằng payable đó. Tổng Order bằng tổng quote đã xác nhận. | TC-VCH-02 |
 | BR-32 | Doanh thu Store là tiền hàng sau giảm của Order COMPLETED; tiền đã thu/hoàn và phí giao là metric riêng. | TC-REP-01 |
 | BR-33 | Customer nộp đơn Store; Admin duyệt/từ chối có lý do; đơn từ chối có thể gửi lại bằng đơn mới. | TC-ACC-01 |
@@ -45,10 +45,11 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-39 | Mọi cập nhật Order theo version hiện hành; thao tác trễ/trùng không ghi đè hủy hoặc chuyển trạng thái. | TC-ORD-03 |
 | BR-40 | Một Payment sandbox/Order có nhiều Attempt nhưng tối đa một Success; Payment.payable_vnd = Order.payable_vnd; không có PaymentAllocation. | TC-PAY-02 |
 | BR-41 | M1 reserve đủ SKU mọi Store trước khi M2 tạo nguyên tập Order. Transaction M2 lỗi: release toàn bộ reservation/lượt voucher. COD consume sau tạo; lỗi command giữ Order PREPARING và worker retry, chưa cho Seller xử lý. | TC-COD-02 |
-| BR-42 | Order PENDING mà Store không xác nhận trong ORDER_CONFIRM_DEADLINE_HOURS (mặc định 48 giờ) bị hệ thống hủy với lý do CONFIRM_TIMEOUT; tiền đã trả được hoàn, tồn và lượt voucher giữ được trả lại như khi hủy tay. | TC-ORD-01 |
+| BR-42 | Order PENDING mà Store không xác nhận trong ORDER_CONFIRM_DEADLINE_HOURS (mặc định 48 giờ) bị hệ thống hủy với lý do CONFIRM_TIMEOUT; tiền đã trả được hoàn vào ví, tồn được trả và lượt voucher trả lại theo BR-30 như khi hủy tay. | TC-ORD-01 |
 | BR-43 | Mọi Order giao qua nền tảng (PBL6 Delivery hoặc GHN); Store không tự giao. Store chỉ xác nhận, chuẩn bị hàng và đặt lịch lấy hàng; SHIPPED, giao thành công, thu COD và COMPLETED do kết quả của đơn vị giao cập nhật. Thời hạn đổi trả tính từ lúc giao thành công. Đơn LEGACY_MANUAL cũ chỉ còn để đọc lịch sử. | TC-ORD-04 |
 | BR-44 | Customer không tự hủy Order đã CONFIRMED vì Shop có thể đã chuẩn bị hàng; API trả CANCEL_NEEDS_STORE và giao diện hướng Customer nhắn tin cho Shop. | TC-ORD-01 |
 | BR-45 | Danh sách "Tất cả" đơn của Store không gồm Order EXPIRED (hết hạn thanh toán, Store không cần xử lý); các Order này vẫn xem được qua bộ lọc riêng. | TC-ORD-01 |
+| BR-46 | Trả hàng loại REFUND: lỗi Store hoặc tranh chấp xử cho khách thì hoàn đủ payable; khách đổi ý (fault CUSTOMER) thì không hoàn phí giao ban đầu. Tiền hoàn vào ví khi kiểm hàng và đối chiếu kho xong, kể cả đơn COD; yêu cầu tự chuyển COMPLETED khi ví đã nhận tiền. | TC-ORD-02 |
 
 ## Bảng trạng thái
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import {reverseClosedVoucherUses} from '../voucher/voucher-reversal';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApiError } from '../../../shared/src/errors';
 import { audit } from '../../../shared/src/audit';
@@ -33,6 +34,7 @@ export async function changeOrderStatus(manager:EntityManager,order:any,status:s
   if(order.status===status)return order;
   const updated=await new OrderRepository(manager).updateOrderStatusWithHistory({order_id:order.id,from_status:order.status,to_status:status,expected_version:order.version,actor_user_id:actor,reason,cancellation_actor_kind:cancellationActorKind});
   if(!updated)throw new ApiError(409,'VERSION_CONFLICT','Order đã thay đổi.');
+  if(['CANCELLED','EXPIRED'].includes(status)&&order.purchase_group_id)await reverseClosedVoucherUses(manager,order.purchase_group_id,reason);
   await audit(manager,'M2',actor,'Order',order.id,cancellationActorKind?'CANCEL_ORDER':reason,correlation,
     {status:order.status,version:order.version},
     {status:updated.status,version:updated.version,...(cancellationActorKind?{reason,cancelled_by:cancellationActorKind}:{})});

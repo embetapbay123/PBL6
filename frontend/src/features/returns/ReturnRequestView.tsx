@@ -217,9 +217,13 @@ export function ReturnRequestView({
       {customer && request.type === "REFUND" && (
         <p role="status"><strong>Hoàn tiền</strong> · <span>{request.amount_vnd === 0
           ? "Đơn 0đ không phát sinh khoản hoàn (Áp dụng ưu đãi 100%)"
-          : request.refund_status
-            ? refundStatusLabel(request.refund_status)
-            : "Đang xử lý hoàn tiền."}</span></p>
+          : request.refund_status === "SUCCEEDED"
+            ? `Đã hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ vào ví PBL6.`
+            : request.refund_status
+              ? refundStatusLabel(request.refund_status)
+              : request.status === "REJECTED"
+                ? "Không hoàn tiền."
+                : "Tiền hoàn vào ví PBL6 sau khi Shop nhận và kiểm hàng."}</span></p>
       )}
       {customer ? (
         <details>
@@ -293,7 +297,7 @@ export function ReturnRequestView({
                   {request.amount_vnd === 0 ? (
                     <span className="market-badge">{customer ? "Đơn 0đ không phát sinh khoản hoàn." : "Đơn 0đ: Không phát sinh khoản tiền thu cần hoàn trả."}</span>
                   ) : request.refund_status === "SUCCEEDED" ? (
-                    <span className="market-badge is-success">Đã xác nhận hoàn tiền.</span>
+                    <span className="market-badge is-success">{`Đã hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ vào ví khách.`}</span>
                   ) : request.refund_status ? (
                     <span className="market-badge">{"Kết quả hoàn tiền: " + refundStatusLabel(request.refund_status)}</span>
                   ) : (

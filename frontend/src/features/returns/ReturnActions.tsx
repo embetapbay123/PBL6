@@ -11,7 +11,6 @@ import "./return-inspection.css";
 import { OrderItemIdentity } from "../../components/OrderPresentation";
 import { variantLabel } from "../../components/variant-identity";
 import { CaseFeedback, useCaseCommand } from "./DeliveryReturnsPage";
-import { CodRefundForm } from "./CodRefundForm";
 import { canInspectReturn, type ReturnRequest } from "./ReturnRequestView";
 
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
@@ -28,9 +27,8 @@ export function ReturnActions(props: ActionProps) {
   const { request, scope } = props;
   const inspecting = canInspectReturn(request, scope);
   const [receiptNotice, setReceiptNotice] = useState("");
-  const showCodRefund =
-    scope === "STORE" &&
-    request.payment_method === "COD" &&
+  const showPendingRefund =
+    scope !== "CUSTOMER" &&
     request.type === "REFUND" &&
     request.status === "RECEIVED" &&
     request.amount_vnd > 0 &&
@@ -42,8 +40,10 @@ export function ReturnActions(props: ActionProps) {
   return (
     <>
       {!inspecting && <ReturnShipping {...props}/>}
-      {showCodRefund && (
-        <CodRefundForm key={request.order_id} request={request} />
+      {showPendingRefund && (
+        <p className="return-refund-note" role="status">
+          Hệ thống tự hoàn {formatVnd(expectedRefund(request, request.fault_party))} vào ví khách sau khi đối chiếu kho.
+        </p>
       )}
       <ReturnDecisionActions
         key={request.id + ":" + request.version}
@@ -321,9 +321,16 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                   </select>
                   <p>
                     Kết luận cần có căn cứ, không tự suy từ lý do khách gửi.
-                    Tiền hoàn vẫn gồm toàn bộ phí giao ban đầu; không trừ phí
-                    gửi trả.
                   </p>
+                  {request.type === "REFUND" && fault !== "DISPUTED" && (
+                    <p className="return-refund-preview">
+                      Số tiền sẽ hoàn vào ví khách:{" "}
+                      <strong>{formatVnd(expectedRefund(request, fault))}</strong>
+                      {fault === "CUSTOMER" && request.shipping_vnd
+                        ? ` (không hoàn phí giao ${formatVnd(request.shipping_vnd)})`
+                        : ""}
+                    </p>
+                  )}
                   <label htmlFor={fieldId + "-instructions"}>
                     Hướng dẫn và địa chỉ gửi trả
                     {request.return_policy_snapshot
@@ -635,4 +642,16 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
         )}
     </div>
   );
+}
+
+const formatVnd = (value: number) => value.toLocaleString("vi-VN") + " ₫";
+/** BR-46: a change-of-mind return keeps the original delivery fee. */
+function expectedRefund(
+  request: { amount_vnd: number; shipping_vnd?: number },
+  fault: string | null | undefined,
+): number {
+  const shipping = request.shipping_vnd ?? 0;
+  return fault === "CUSTOMER" && request.amount_vnd > shipping
+    ? request.amount_vnd - shipping
+    : request.amount_vnd;
 }

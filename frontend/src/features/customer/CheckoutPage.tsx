@@ -480,10 +480,24 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     setConflictNotice(null);
     setStaleTotal(null);
     try {
-      const result = await callOperation("confirmCheckout", {
-        headers: { "idempotency-key": current.key },
-        body: current.payload,
-      });
+      // D-01: the same key and payload is safe to replay while M2 finishes creating the orders.
+      let result: OperationOutputs["confirmCheckout"] | undefined;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          result = await callOperation("confirmCheckout", {
+            headers: { "idempotency-key": current.key },
+            body: current.payload,
+          });
+          break;
+        } catch (err: any) {
+          if (err?.code !== "ORDER_RECOVERY_PENDING" || attempt >= 4) {
+            if (err?.code === "ORDER_RECOVERY_PENDING")
+              err.message = "Đơn đang được tạo. Đợi vài giây rồi bấm Đặt hàng lại; bạn không bị tạo đơn trùng.";
+            throw err;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
+      }
       const rawOrders = result.orders ?? [];
       if (isWalletMode) {
         for (const ord of rawOrders) {
@@ -592,11 +606,17 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         <header className="checkout-success">
           <CheckCircle2 size={48} aria-hidden="true" />
           <div>
-            <h1 className="text-2xl font-bold">Đã tạo nhóm đơn hàng</h1>
-            <p>
-              Mỗi cửa hàng xử lý một đơn riêng. Theo dõi giao hàng và thanh toán
-              theo từng đơn bên dưới.
-            </p>
+            <h1 className="text-2xl font-bold">
+              {createdOrders.length > 1 ? `Đã đặt ${createdOrders.length} đơn hàng` : "Đặt hàng thành công"}
+            </h1>
+            {createdOrders.length > 1 && (
+              <p>Mỗi cửa hàng xử lý một đơn riêng.</p>
+            )}
+            {createdOrders.filter((row) => row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length > 1 && (
+              <p>
+                Chuyển khoản SePay cần {createdOrders.filter((row) => row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length} lần, mỗi đơn một mã QR và đúng số tiền của đơn.
+              </p>
+            )}
           </div>
         </header>
         {loadError && <p role="alert">{loadError}</p>}
@@ -627,6 +647,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
               order.status === "AWAITING_PAYMENT" &&
               order.amounts.payable_vnd > 0 ? (
                 <div className="flex flex-wrap items-center gap-2 pt-2">
+                  {walletLoaded && wallet.balance_vnd >= order.amounts.payable_vnd && (
                   <button
                     type="button"
                     className="ui-button ui-button-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
@@ -649,8 +670,9 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                     }}
                   >
                     <Wallet size={14} />
-                    Thanh toán ngay bằng Ví ({walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"})
+                    Thanh toán ngay bằng Ví ({formatVnd(wallet.balance_vnd)})
                   </button>
+                  )}
                   <Link
                     to={`/orders/${order.id}/pay`}
                     className="ui-button ui-button-secondary text-xs py-1.5 px-3"
@@ -938,6 +960,8 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           return next;
                         });
                       };
+                      const quoteTotal = (quote?.stores ?? []).reduce((sum, s) => sum + s.amounts.payable_vnd, 0);
+                      const walletShort = walletLoaded && quoteTotal > 0 && wallet.balance_vnd < quoteTotal;
                       return (
                         <>
                           <button
@@ -980,7 +1004,8 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                                 : "ui-button-secondary bg-white"
                             }`}
                             aria-pressed={isWalletMode}
-                            disabled={submitting}
+                            disabled={submitting || walletShort}
+                            title={walletShort ? "Số dư ví không đủ cho đơn này" : undefined}
                             onClick={() => {
                               setIsWalletMode(true);
                               applyUnified("SANDBOX");
@@ -989,6 +1014,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             <Wallet size={14} />
                             Ví số dư ({walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"})
                           </button>
+                          {walletShort && (
+                            <Link to="/customer/wallet" className="text-xs underline self-center">
+                              Số dư không đủ · Nạp tiền
+                            </Link>
+                          )}
                         </>
                       );
                     })()}

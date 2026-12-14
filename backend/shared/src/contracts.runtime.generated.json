@@ -19355,6 +19355,16 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
+            },
             "created_at": {
               "type": "string",
               "format": "date-time"
@@ -19860,6 +19870,16 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "shipping_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+                  },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Số tiền đã hoàn vào ví."
                   },
                   "created_at": {
                     "type": "string",
@@ -20405,6 +20425,16 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "shipping_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+                  },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Số tiền đã hoàn vào ví."
                   },
                   "created_at": {
                     "type": "string",
@@ -21044,6 +21074,16 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
+            },
             "created_at": {
               "type": "string",
               "format": "date-time"
@@ -21549,6 +21589,16 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "shipping_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+                  },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Số tiền đã hoàn vào ví."
                   },
                   "created_at": {
                     "type": "string",
@@ -22183,6 +22233,16 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
+            },
             "created_at": {
               "type": "string",
               "format": "date-time"
@@ -22686,6 +22746,16 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
             },
             "created_at": {
               "type": "string",
@@ -26329,6 +26399,16 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
+            },
             "created_at": {
               "type": "string",
               "format": "date-time"
@@ -26862,6 +26942,16 @@
               "minimum": 0,
               "maximum": 9007199254740991
             },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
+            },
             "created_at": {
               "type": "string",
               "format": "date-time"
@@ -27394,6 +27484,16 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "shipping_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46)."
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Số tiền đã hoàn vào ví."
             },
             "created_at": {
               "type": "string",

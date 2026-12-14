@@ -47,7 +47,7 @@ tests=(DOCS/'test-plan.md').read_text(encoding='utf-8')
 tcids=set(re.findall(r'^\| (TC-[A-Z0-9-]+) \|',tests,re.M))
 trace=(DOCS/'traceability.md').read_text(encoding='utf-8')
 traced=set(re.findall(r'^\| (FR-[A-Z0-9-]+) \|',trace,re.M))
-if len(fr)!=98 or len(nfr)!=28 or len(us)!=92 or len(ucids)!=64 or len(brids)!=45:
+if len(fr)!=98 or len(nfr)!=28 or len(us)!=92 or len(ucids)!=64 or len(brids)!=46:
     errors.append(('counts',(len(fr),len(nfr),len(us),len(ucids),len(brids))))
 if traced!=fr: errors.append(('traceability FR',sorted(fr-traced),sorted(traced-fr)))
 nfrtraced=set(re.findall(r'^\| (NFR-[A-Z0-9-]+) \|',trace,re.M))
