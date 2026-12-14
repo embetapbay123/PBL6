@@ -109,6 +109,7 @@ function CartVariantPicker({ item, variants, label, disabled, onChange }: {
           type="button"
           ref={toggle}
           aria-expanded={open}
+          aria-label={"Đổi phân loại (" + label + ")"}
           className="text-xs text-blue-600 hover:underline cursor-pointer bg-transparent border-0 p-0 inline-flex items-center gap-1"
           disabled={disabled}
           onClick={() => setOpen(true)}

@@ -1,7 +1,7 @@
 import { Button as UiButton } from "../../components/ui/Button";
 import { SourceNavigation } from "../../components/SourceNavigation";
 import { AuditIdentityLookup } from "./AuditIdentityLookup";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
@@ -76,7 +76,12 @@ export function AuditLogPage() {
     .map((key) => params.get(key) ?? "")
     .join("\u0000");
   // Changing source/page must not overwrite a reasoned filter edit made just after navigation.
+  const keepDraft = useRef(false);
   useEffect(() => {
+    if (keepDraft.current) {
+      keepDraft.current = false;
+      return;
+    }
     setDraft(draftFrom(params));
     setValidation("");
   }, [appliedFilters]);
@@ -163,7 +168,9 @@ export function AuditLogPage() {
       <SourceNavigation
         value={source}
         onChange={(value) => {
-          setDraft(draftFrom(new URLSearchParams()));
+          // The submitted filters belong to the old source and are dropped; what the
+          // admin is still typing stays, to be applied to the new source.
+          if (appliedFilters.replace(/\u0000/g, "")) keepDraft.current = true;
           setValidation("");
           setParams((current) => {
             const next = new URLSearchParams(current);

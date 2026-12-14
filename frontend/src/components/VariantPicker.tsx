@@ -3,7 +3,11 @@ import {variantCanOrder} from './variant-availability';
 import {variantLabel} from './variant-identity';
 type Variant=NonNullable<OperationOutputs['getProduct']['variants']>[number];
 export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string)=>void}){
- if (variants.length <= 1) return <p className="product-selection-summary">Phân loại tiêu chuẩn</p>;
+ if (variants.length <= 1) {
+  // One variant needs no choice, but its size or color is still what the customer buys.
+  const only=variants[0]?.variant_values,label=only&&Object.keys(only).length?variantLabel(only,''):'';
+  return <p className="product-selection-summary">{label?'Phân loại: '+label:'Phân loại tiêu chuẩn'}</p>;
+ }
  const current=variants.find(v=>v.id===value),groups=(axes??[]).filter(axis=>variants.some(v=>v.variant_values[axis.code]!==undefined));
  if(!groups.length)return <div className="purchase-variants" aria-label="Chọn phân loại">{variants.map(v=><button type="button" key={v.id} disabled={disabled||!variantCanOrder(v)} aria-pressed={value===v.id} onClick={()=>onChange(v.id!)}>{variantLabel(v.variant_values)}{!variantCanOrder(v)?' · Hết hàng':''}</button>)}</div>;
  return <div className="variant-picker">{groups.map((axis,index)=>{

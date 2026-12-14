@@ -190,6 +190,8 @@ function ProductDecision({
     try {
       if (visible) await callOperation("hideProduct", input);
       else await callOperation("restoreProduct", input);
+      setReason("");
+      setDecisionOpen(false);
       await reload();
     } catch (e) {
       setError(e);
@@ -219,7 +221,7 @@ function ProductDecision({
             </span>
           </div>
           <p className="text-xs text-slate-500 my-0.5">
-            Mã sản phẩm: <code>{product.id ? product.id.slice(-8).toUpperCase() : "—"}</code> · Trạng thái bán: <span className="font-medium text-slate-700">{product.status === "ACTIVE" ? "Đang bán" : product.status}</span>
+            Mã sản phẩm: <code>{product.id ? product.id.slice(-8).toUpperCase() : "—"}</code> · Trạng thái bán: <span className="font-medium text-slate-700">{product.status === "ACTIVE" ? "Đang bán" : product.status === "DRAFT" ? "Bản nháp" : "Dừng bán"}</span>
           </p>
           <AdminStoreIdentity id={product.store_id} parties={parties} />
         </div>
@@ -269,8 +271,16 @@ function ProductDecision({
         )}
       </details>
       {dialog}
-      <details className="moderation-decision-details mt-2 border-t pt-2">
-        <summary className="ui-button ui-button-secondary text-xs cursor-pointer inline-block list-none">
+      <details className="moderation-decision-details mt-2 border-t pt-2" open={decisionOpen}>
+        <summary
+          className="ui-button ui-button-secondary text-xs cursor-pointer inline-block list-none"
+          onClick={(event) => {
+            // Closing goes through closeDecision so a typed reason is not lost silently.
+            event.preventDefault();
+            if (decisionOpen) void closeDecision();
+            else setDecisionOpen(true);
+          }}
+        >
           {visible ? "Ẩn sản phẩm…" : "Bỏ ẩn sản phẩm…"}
         </summary>
         <form onSubmit={submit} className="moderation-decision-form mt-2 p-2.5 bg-slate-50 border border-slate-200 rounded">

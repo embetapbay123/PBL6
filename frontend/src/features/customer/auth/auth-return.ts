@@ -1,7 +1,9 @@
 import {isBuyNow} from '../checkout-intent';
 const key='pbl6_auth_return';
 type AuthReturn={path:string;state?:{buyNow?:unknown;variant_id?:string};expired:boolean};
-const safePath=(path:unknown):path is string=>typeof path==='string'&&/^\/products\/[a-f0-9-]{36}(\?[^#]*)?$|^\/(cart|checkout)(\?[^#]*)?$/i.test(path);
+// Only our own product, cart and checkout pages, and only the variant choice as a query:
+// anything else (for example ?redirect=https://...) is dropped instead of carried along.
+const safePath=(path:unknown):path is string=>typeof path==='string'&&/^\/products\/[a-f0-9-]{36}(\?variant=[a-f0-9-]{36})?$|^\/(cart|checkout)$/i.test(path);
 export function rememberAuthReturn(path:string,state?:{buyNow?:unknown;variant_id?:string}) {
   if(!safePath(path))return;
   try{

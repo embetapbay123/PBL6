@@ -98,6 +98,7 @@ export function Pagination({
         disabled={disabled || page <= 1}
         onClick={() => onPage(page - 1)}
         title="Trang trước"
+        aria-label="Trang trước"
       >
         &lt;
       </Button>
@@ -113,6 +114,7 @@ export function Pagination({
             size="sm"
             disabled={disabled || p === page}
             aria-current={p === page ? "page" : undefined}
+            aria-label={"Trang " + p}
             onClick={() => onPage(p)}
           >
             {p}
@@ -125,12 +127,13 @@ export function Pagination({
         disabled={disabled || page >= totalPages}
         onClick={() => onPage(page + 1)}
         title="Trang sau"
+        aria-label="Trang sau"
       >
         &gt;
       </Button>
       {showTotal && (
         <span className="text-xs text-slate-500 ml-2">
-          {total} kết quả
+          Trang {page} · {total.toLocaleString("vi-VN")} kết quả
         </span>
       )}
     </nav>

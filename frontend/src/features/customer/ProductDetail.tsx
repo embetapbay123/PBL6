@@ -467,7 +467,7 @@ export function ProductDetail() {
             </button>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "8px 0 10px" }}>
-            <label htmlFor="purchase-quantity" style={{ margin: 0, fontWeight: 500, fontSize: "13px" }}>Số lượng:</label>
+            <label htmlFor="purchase-quantity" style={{ margin: 0, fontWeight: 500, fontSize: "13px" }}>Số lượng</label>
             <div className="cart-qty-control purchase-quantity-control">
               <button
                 type="button"
