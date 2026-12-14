@@ -10,7 +10,9 @@
     "migration": "tsx shared/src/migrate.ts",
     "seed:m3-test": "tsx shared/src/seed-m3-test.ts",
     "seed": "tsx shared/src/seed.ts",
-    "worker": "tsx shared/src/worker.ts",
+    "worker:m1": "tsx catalog-service/src/worker.ts",
+    "worker:m2": "tsx commerce-service/src/worker.ts",
+    "worker:m3": "tsx identity-store-service/src/worker.ts",
     "test": "jest --runInBand",
     "test:integration": "jest --runInBand --config jest.integration.cjs"
   },

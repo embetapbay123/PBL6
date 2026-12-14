@@ -5,7 +5,7 @@ import {DeliveryApi,authenticateDeliveryCallback,deliveryApiConfigured} from './
 import {applyCarrierStatus,applyCodEvidence,completeDeliveredOrder} from './shipping.transitions';
 import {SYSTEM_ACTOR} from './shipping-state';
 import {commandId} from '../order/checkout.runner';
-import type {DeliverySnapshot} from '../../../delivery-service/src/contracts';
+import type {DeliverySnapshot} from '../../../shared/src/delivery-contracts';
 
 const rawStatus:Record<string,string>={READY_FOR_PICKUP:'ready_to_pick',PICKED_UP:'picked',IN_TRANSIT:'transporting',OUT_FOR_DELIVERY:'delivering',DELIVERY_ATTEMPT_FAILED:'delivery_fail',DELIVERED:'delivered',RETURNING:'return',RETURNED:'returned',CANCELLED:'cancel'};
 function valid(snapshot:any):snapshot is DeliverySnapshot {

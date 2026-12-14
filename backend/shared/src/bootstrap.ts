@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Module, Controller, Get, Header, ValidationPipe } from '@nestjs/common';
+import { Module, Controller, Get, Header, ValidationPipe, Provider } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
@@ -11,37 +11,38 @@ import { database, initializeDatabase } from './database';
 import { ApiError, ErrorFilter } from './errors';
 import { RequestContractInterceptor } from './request-contract';
 import contractBundle from './contracts.runtime.generated.json';
-import { AuthService } from '../../identity-store-service/src/auth/auth.service';
-import { createEmailAdapter } from '../../identity-store-service/src/auth/smtp-email.adapter';
 import { rateBudget } from './rate-budget';
 
 const registry = new Registry();
 collectDefaultMetrics({ register: registry });
 const requests = new Counter({ name: 'pbl6_http_requests_total', help: 'HTTP responses', labelNames: ['service','route','status'], registers: [registry] });
 const latency = new Histogram({ name: 'pbl6_http_duration_seconds', help: 'HTTP latency', labelNames: ['service','route'], registers: [registry] });
-export function createRuntimeAuthService(id: ServiceId, env: NodeJS.ProcessEnv = process.env) {
-  return id === 'M3' ? new AuthService(createEmailAdapter(env)) : new AuthService();
-}
-export const requiredSchema:Record<ServiceId,string>={M1:'018_reconcile_sold_count.sql',M2:'032_wallet_topup_reconciliation.sql',M3:'017_customer_chat_history.sql'};
-@Controller()
-export class HealthController {
-  @Get('health/live') live() { return { status: 'alive', service: process.env.SERVICE_ID }; }
-  @Get('health/ready') async ready() {
-    const expected=requiredSchema[process.env.SERVICE_ID as ServiceId];
-    if(!expected)throw new ApiError(503,'SCHEMA_NOT_READY','Dịch vụ chưa được cấu hình.');
-    const [row]=await database.query('SELECT version FROM schema_migration WHERE version=$1',[expected]);
-    if(!row)throw new ApiError(503,'SCHEMA_NOT_READY','Chưa chạy migration.');
-    return { status: 'ready', service: process.env.SERVICE_ID };
+/** Readiness requires the newest migration bundled with this build; each service names its own. */
+export function healthController(requiredSchema: string) {
+  @Controller()
+  class HealthController {
+    @Get('health/live') live() { return { status: 'alive', service: process.env.SERVICE_ID }; }
+    @Get('health/ready') async ready() {
+      const [row]=await database.query('SELECT version FROM schema_migration WHERE version=$1',[requiredSchema]);
+      if(!row)throw new ApiError(503,'SCHEMA_NOT_READY','Chưa chạy migration.');
+      return { status: 'ready', service: process.env.SERVICE_ID };
+    }
+    @Get('metrics') @Header('Content-Type','text/plain; version=0.0.4; charset=utf-8')
+    async metrics() { return registry.metrics(); }
   }
-  @Get('metrics') @Header('Content-Type','text/plain; version=0.0.4; charset=utf-8')
-  async metrics() { return registry.metrics(); }
+  return HealthController;
 }
-export async function bootstrap(id: ServiceId, controllers: any[]) {
+export type BootstrapOptions = {
+  /** Latest migration file of this service, e.g. `018_reconcile_sold_count.sql`. */
+  requiredSchema: string;
+  entities?: Function[];
+  /** Service-owned providers (M3 supplies its AuthService with a real email adapter). */
+  providers?: Provider[];
+};
+export async function bootstrap(id: ServiceId, controllers: any[], options: BootstrapOptions) {
   const c = config(id);
-  // M3 must have a real, explicitly configured delivery service before accepting traffic.
-  const authService = createRuntimeAuthService(id);
-  await initializeDatabase();
-  @Module({ controllers: [HealthController, ...controllers], providers: [{ provide: AuthService, useValue: authService }] }) class ApplicationModule {}
+  await initializeDatabase(options.entities);
+  @Module({ controllers: [healthController(options.requiredSchema), ...controllers], providers: options.providers ?? [] }) class ApplicationModule {}
   const app = await NestFactory.create(ApplicationModule, { rawBody: true, logger: ['error','warn'] });
   app.enableShutdownHooks();
   const redis = new Redis(c.redisUrl, { maxRetriesPerRequest: 1, enableOfflineQueue: false });

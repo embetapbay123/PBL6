@@ -6,6 +6,10 @@ import { auditLogController } from '../../shared/src/audit-log';
 import { ContextInternalController } from './auth/context.internal.controller';
 process.env.SERVICE_ID = 'M3';
 import { bootstrap } from '../../shared/src/bootstrap';
+import { REQUIRED_SCHEMA } from './schema';
+import { entities } from './entities';
+import { AuthService } from './auth/auth.service';
+import { createEmailAdapter } from './auth/smtp-email.adapter';
 import { AuthSkeletonController } from './auth/auth.skeleton.controller';
 import { ProfileSkeletonController } from './profile/profile.skeleton.controller';
 import { StoreInternalController, StoreSkeletonController } from './store/store.skeleton.controller';
@@ -13,7 +17,8 @@ import { StaffSkeletonController } from './staff/staff.skeleton.controller';
 import { AdministrationSkeletonController } from './administration/administration.skeleton.controller';
 import { AuthController } from './auth/auth.controller';
 import { MessagingController } from './messaging/messaging.controller';
-bootstrap('M3',[StorefrontController,auditLogController('M3'),storeAuditController('M3'),AuditActorsController,MessagingController,OwnChatMediaController,StoreChatMediaController,ContextInternalController,AuthController,AuthSkeletonController,ProfileSkeletonController,StoreSkeletonController,StoreInternalController,StaffSkeletonController,AdministrationSkeletonController]).catch((error: unknown)=>{
+// Built inside the promise so a missing email configuration is reported as a startup failure.
+Promise.resolve().then(()=>bootstrap('M3',[StorefrontController,auditLogController('M3'),storeAuditController('M3'),AuditActorsController,MessagingController,OwnChatMediaController,StoreChatMediaController,ContextInternalController,AuthController,AuthSkeletonController,ProfileSkeletonController,StoreSkeletonController,StoreInternalController,StaffSkeletonController,AdministrationSkeletonController],{requiredSchema:REQUIRED_SCHEMA,entities,providers:[{provide:AuthService,useValue:new AuthService(createEmailAdapter(process.env))}]})).catch((error: unknown)=>{
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
   console.error(`Startup failed: ${detail}`);
   process.exit(1);

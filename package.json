@@ -14,7 +14,8 @@
     "infra:down": "docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml down",
     "contracts:check": "node scripts/check_openapi.mjs",
     "generate:contracts": "python scripts/generate_runtime_contracts.py",
-    "contracts:drift": "python scripts/generate_runtime_contracts.py --check"
+    "contracts:drift": "python scripts/generate_runtime_contracts.py --check",
+    "architecture:check": "python scripts/check_architecture.py"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.0.0",

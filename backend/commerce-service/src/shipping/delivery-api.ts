@@ -1,6 +1,6 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 import {ApiError} from '../../../shared/src/errors';
-import type {DeliverySnapshot,CreateParcel} from '../../../delivery-service/src/contracts';
+import type {DeliverySnapshot,CreateParcel} from '../../../shared/src/delivery-contracts';
 
 export function deliveryApiConfigured(){return !!process.env.DELIVERY_API_URL&&(process.env.DELIVERY_API_KEY?.length??0)>=24&&(process.env.DELIVERY_WEBHOOK_SECRET?.length??0)>=24;}
 export class DeliveryApi {

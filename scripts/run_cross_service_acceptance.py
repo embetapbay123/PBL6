@@ -84,9 +84,9 @@ def make_config(project: str, folder: Path) -> dict:
         "m1": service("M1", ["node", "dist/catalog-service/src/main.js"]),
         "m2": service("M2", ["node", "dist/commerce-service/src/main.js"]),
         "m3": service("M3", ["node", "dist/identity-store-service/src/main.js"]),
-        "worker-m2": service("M2", ["node", "dist/shared/src/worker.js"]),
-        "worker-m1": service("M1", ["node", "dist/shared/src/worker.js"]),
-        "worker-m3": service("M3", ["node", "dist/shared/src/worker.js"]),
+        "worker-m2": service("M2", ["node", "dist/commerce-service/src/worker.js"]),
+        "worker-m1": service("M1", ["node", "dist/catalog-service/src/worker.js"]),
+        "worker-m3": service("M3", ["node", "dist/identity-store-service/src/worker.js"]),
         "inventory-fault": service("M1", ["node", "tests/acceptance/inventory-fault.cjs"]),
         "tools": service("M3", ["node", "tests/acceptance/run.cjs"]),
     }

@@ -86,7 +86,8 @@ class CandidateConfiguration(unittest.TestCase):
                 identity = name[-2:].upper()
                 self.assertEqual(service['environment']['SERVICE_ID'], identity)
                 self.assertIn(identity + '_DATABASE_URL', service['environment'])
-                self.assertEqual(service['command'], ['node', 'dist/shared/src/worker.js'])
+                folder = {'M1': 'catalog-service', 'M2': 'commerce-service', 'M3': 'identity-store-service'}[identity]
+                self.assertEqual(service['command'], ['node', f'dist/{folder}/src/worker.js'])
             key_mounts = [v for v in config['services']['m3']['volumes'] if v['target'] in ('/run/secrets/jwt-public.pem', '/run/secrets/jwt-private.pem')]
             self.assertEqual(len(key_mounts), 2)
             for mount in key_mounts:

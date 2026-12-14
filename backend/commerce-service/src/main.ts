@@ -6,6 +6,8 @@ import {DeliveryReturnController} from './returns/delivery-return.controller';
 import { auditLogController } from '../../shared/src/audit-log';
 process.env.SERVICE_ID = 'M2';
 import { bootstrap } from '../../shared/src/bootstrap';
+import { REQUIRED_SCHEMA } from './schema';
+import { entities } from './entities';
 import { CartController } from './cart/cart.controller';
 import { VoucherController } from './voucher/voucher.controller';
 import { ReportController } from './report/report.controller';
@@ -43,7 +45,7 @@ bootstrap('M2', [
   PaymentSkeletonController,
   PaymentController,
   ReportSkeletonController,
-]).catch(() => {
+], { requiredSchema: REQUIRED_SCHEMA, entities }).catch(() => {
   console.error('Startup failed: check service configuration and dependencies.');
   process.exit(1);
 });

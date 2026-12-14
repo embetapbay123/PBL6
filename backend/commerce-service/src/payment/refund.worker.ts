@@ -1,13 +1,14 @@
 import {IntegrationRefundProvider} from './integration-provider';
 process.env.SERVICE_ID='M2';
 import { initializeDatabase,database } from '../../../shared/src/database';
+import { entities } from '../entities';
 import { RefundRunner,DisabledRefundProvider } from './refund.runner';
 
 async function main() {
   const mode=process.env.REFUND_PROVIDER??'disabled';
   if(!['disabled','integration'].includes(mode))throw new Error('REFUND_PROVIDER_NOT_IMPLEMENTED');
   const provider=mode==='integration'?new IntegrationRefundProvider():new DisabledRefundProvider();
-  await initializeDatabase();
+  await initializeDatabase(entities);
   const runner=new RefundRunner(database,provider);
   async function reconcile() {
     await runner.enqueueDeliveryRefunds();
