@@ -17,12 +17,6 @@ export function canCancelOrder(order: Order, store = false) {
     && order.payment_status !== 'UNKNOWN'
     && !(order.payment_method === 'COD' && order.payment_status === 'SUCCEEDED');
 }
-/** BR-43: the customer confirms receipt of an order the Store delivered itself and has been paid in full. */
-export function canConfirmReceived(order: Order) {
-  return order.status === 'SHIPPED'
-    && !['GHN', 'PLATFORM'].includes(order.shipping_mode ?? '')
-    && (order.amounts.payable_vnd === 0 || order.payment_status === 'SUCCEEDED');
-}
 export function canRequestOrderReturn(order: Order) {
   return order.status === "COMPLETED" ||
     (order.status === "SHIPPED" && !!order.shipping_delivered_at && ["GHN", "PLATFORM"].includes(order.shipping_mode ?? ""));

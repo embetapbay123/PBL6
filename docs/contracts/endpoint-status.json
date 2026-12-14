@@ -2868,17 +2868,5 @@
       "CUSTOMER"
     ],
     "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/me/orders/{id}/received",
-    "operation_id": "confirmOwnOrderReceived",
-    "service": "M2",
-    "module": "order",
-    "owner": "Hoa",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ]
   }
 ]

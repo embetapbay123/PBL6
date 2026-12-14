@@ -678,14 +678,6 @@ export class OrderRepository extends OwnedRepository {
             < now()-make_interval(hours=>$1)
       ORDER BY o.created_at,o.id LIMIT $2`,[hours,limit]);
   }
-  /** BR-43: Store-delivered orders shipped long enough ago and fully paid, oldest first. */
-  async findShippedPastAutoComplete(days:number,limit:number):Promise<Array<{id:string;store_id:string}>> {
-    return this.manager.query(`SELECT o.id,o.store_id FROM "order" o JOIN shipment s ON s.order_id=o.id
-      WHERE o.status='SHIPPED' AND o.shipping_mode NOT IN ('GHN','PLATFORM') AND s.status='SHIPPED'
-        AND s.shipped_at < now()-make_interval(days=>$1)
-        AND EXISTS(SELECT 1 FROM payment p WHERE p.order_id=o.id AND p.status='SUCCEEDED' AND p.collected_vnd>=o.payable_vnd)
-      ORDER BY s.shipped_at,o.id LIMIT $2`,[days,limit]);
-  }
   async lockPaymentByOrderId(id:string):Promise<PaymentRow|undefined> {
     const [row]=await this.manager.query('SELECT * FROM payment WHERE order_id=$1 FOR UPDATE',[id]);return row;
   }

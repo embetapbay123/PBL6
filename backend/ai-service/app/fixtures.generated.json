@@ -6555,59 +6555,6 @@
     },
     "status": 200
   },
-  "confirmOwnOrderReceived": {
-    "mode": "fixture",
-    "request": {
-      "body": {
-        "expected_version": 0
-      },
-      "path": {
-        "id": "11111111-1111-4111-8111-111111111111"
-      },
-      "query": {},
-      "headers": {}
-    },
-    "response": {
-      "id": "11111111-1111-4111-8111-111111111111",
-      "purchase_group_id": "11111111-1111-4111-8111-111111111111",
-      "store_id": "11111111-1111-4111-8111-111111111111",
-      "status": "PREPARING",
-      "version": 0,
-      "payment_method": "SANDBOX",
-      "payment_status": "fixture-value",
-      "refund_status": "fixture-value",
-      "payment_expires_at": "2026-10-02T00:00:00Z",
-      "amounts": {
-        "goods_vnd": 0,
-        "store_discount_vnd": 0,
-        "platform_discount_vnd": 0,
-        "shipping_vnd": 0,
-        "payable_vnd": 0
-      },
-      "items": [],
-      "address_snapshot": {},
-      "created_at": "2026-10-02T00:00:00Z",
-      "timeline": [],
-      "return_policy_snapshot": {
-        "version": "PLATFORM_2026_10_30",
-        "window_hours": 168,
-        "full_refund_includes_original_shipping": true,
-        "fault_fee_rule": "STORE_IF_STORE_FAULT_CUSTOMER_IF_CHANGE_OF_MIND_ADMIN_IF_DISPUTED",
-        "return_address": {
-          "recipient_name": "fixture-value",
-          "phone": "fixture-value",
-          "line1": "fixture-value",
-          "ward": "fixture-value",
-          "district": "fixture-value",
-          "city": "fixture-value"
-        }
-      },
-      "completed_at": "2026-10-02T00:00:00Z",
-      "shipping_mode": "LEGACY_MANUAL",
-      "shipping_delivered_at": "2026-10-02T00:00:00Z"
-    },
-    "status": 200
-  },
   "ResolveContext": {
     "mode": "fixture",
     "request": {

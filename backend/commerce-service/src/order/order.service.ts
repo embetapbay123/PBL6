@@ -347,73 +347,17 @@ export class OrderService {
     });
   }
 
-  /** BR-43: the Customer confirms receipt of an Order the Store delivered itself. */
-  async confirmOwnOrderReceived(
-    id: string,
-    input: OperationInputs['confirmOwnOrderReceived']['body'],
-    auth: any,
-    correlation: string,
-  ): Promise<OperationOutputs['confirmOwnOrderReceived']> {
-    if (!auth?.user_id) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
-    if (!UUID_REGEX.test(id) || !Number.isInteger(input?.expected_version) || input.expected_version < 0)
-      throw new ApiError(422, 'VALIDATION_FAILED', 'Yêu cầu xác nhận không hợp lệ.');
-    return this.source.transaction(async manager => {
-      const repo = new OrderRepository(manager);
-      const order = await repo.lockCustomerOrderById(id, auth.user_id);
-      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
-      if (order.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Order đã thay đổi.');
-      if (['GHN', 'PLATFORM'].includes(order.shipping_mode ?? ''))
-        throw new ApiError(409, 'CARRIER_MANAGED_ORDER', 'Đơn do hãng vận chuyển giao; trạng thái được cập nhật theo hãng.');
-      if (order.status !== 'SHIPPED')
-        throw new ApiError(409, 'INVALID_STATE_TRANSITION', 'Chỉ xác nhận đã nhận hàng khi đơn đang giao.');
-      await this.completeLocked(manager, order, auth.user_id, correlation);
-      const current = await repo.findCustomerOrderById(id, auth.user_id);
-      if (!current) throw new ApiError(409, 'ORDER_STATE_CONFLICT', 'Không đọc được Order sau khi xác nhận.');
-      return this.mapOrderRowToDto(current);
-    });
-  }
-
-  /** SHIPPED -> COMPLETED for a locked, fully paid Order; emits OrderCompleted in the same transaction. */
-  private async completeLocked(
-    manager: EntityManager,
-    order: OrderRow & { items: OrderItemRow[] },
-    actorUserId: string,
-    correlation: string,
-  ): Promise<void> {
-    const repo = new OrderRepository(manager);
-    await assertDeliveryNotReturning(manager, order.id);
-    const payment = await repo.lockPaymentByOrderId(order.id);
-    if (!payment || payment.status !== 'SUCCEEDED' || BigInt(payment.collected_vnd) < BigInt(order.payable_vnd))
-      throw new ApiError(409, 'PAYMENT_NOT_COLLECTED', 'Shop chưa ghi nhận đã thu đủ tiền. Hãy liên hệ Shop.');
-    const updated = await repo.updateOrderStatusWithHistory({
-      order_id: order.id,
-      from_status: order.status,
-      to_status: 'COMPLETED',
-      expected_version: order.version,
-      actor_user_id: actorUserId,
-    });
-    if (!updated) throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản đơn hàng đã thay đổi.');
-    await repo.deliver(order.id);
-    await audit(manager, 'M2', actorUserId, 'Order', order.id, 'TRANSITION_ORDER', correlation,
-      { status: order.status, version: order.version }, { status: updated.status, version: updated.version });
-    await emitOrderCompleted(manager, order, updated.version, correlation);
-  }
-
   /**
-   * BR-42 and BR-43, run by the M2 worker: cancel orders the Store left unconfirmed past the deadline
-   * (refunding what was paid) and complete Store-delivered orders the Customer never confirmed.
-   * Each order is its own transaction; one that cannot close yet is skipped and retried next tick.
+   * BR-42, run by the M2 worker: cancel orders the Store left unconfirmed past the deadline,
+   * refunding what was paid. Each order is its own transaction; one that cannot close yet is
+   * skipped and retried on the next tick.
    */
   async runOrderDeadlines(): Promise<void> {
     const repo = new OrderRepository(this.source.manager);
     const hours = positiveSetting('ORDER_CONFIRM_DEADLINE_HOURS', 48);
-    const days = positiveSetting('ORDER_AUTO_COMPLETE_DAYS', 7);
     for (const candidate of await repo.findUnconfirmedPastDeadline(hours, 20))
       await this.closeOnDeadline(candidate, 'PENDING', async (manager, order, correlation) =>
         this.closeCancelled(manager, order, 'CONFIRM_TIMEOUT', correlation, ORDER_SYSTEM_ACTOR));
-    for (const candidate of await repo.findShippedPastAutoComplete(days, 20))
-      await this.closeOnDeadline(candidate, 'SHIPPED', async (manager, order, correlation) =>
-        this.completeLocked(manager, order, ORDER_SYSTEM_ACTOR, correlation));
   }
   private async closeOnDeadline(
     candidate: { id: string; store_id: string },

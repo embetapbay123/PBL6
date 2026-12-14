@@ -7,9 +7,9 @@
 | Marketplace | Nhiều Store hoạt động; một Customer mua từ nhiều Store trong một checkout; một Order cho mỗi Store. |
 | Xác nhận giỏ và thanh toán | Một địa chỉ cho lần xác nhận; chọn SANDBOX/COD theo Store, tạo một Order/Store trước thanh toán; mỗi Order có Payment và hạn trả riêng. |
 | Voucher | Một voucher toàn sàn mỗi checkout và tối đa một voucher mỗi Store; cộng dồn, áp Store trước rồi toàn sàn. |
-| Sau mua | Theo dõi từng Order. Customer tự hủy ở AWAITING_PAYMENT/Pending; từ Confirmed chỉ Shop hủy. Shop không xác nhận trong 48 giờ thì hệ thống hủy và hoàn tiền. Customer bấm "Đã nhận hàng" với đơn Shop tự giao; sau 7 ngày hệ thống tự hoàn tất. Đổi trả/hoàn hàng sau khi giao theo chính sách của Store. |
+| Sau mua | Theo dõi từng Order. Customer tự hủy ở AWAITING_PAYMENT/Pending; từ Confirmed chỉ Shop hủy. Shop không xác nhận trong 48 giờ thì hệ thống hủy và hoàn tiền. Đơn hoàn tất khi đơn vị giao báo giao thành công. Đổi trả/hoàn hàng sau khi giao theo chính sách của Store. |
 | Thanh toán | COD, SePay (chuyển khoản QR, đối soát qua webhook) và ví trong ứng dụng (nạp, thanh toán, nhận tiền hoàn). Trả trước bị hủy tạo Refund về nguồn đã trả. |
-| Giao hàng | Store tự giao hoặc giao qua GHN; đơn GHN cập nhật trạng thái theo hãng. |
+| Giao hàng | Mọi đơn giao qua nền tảng (PBL6 Delivery hoặc GHN); Store không tự giao. Trạng thái đang giao, đã giao và tiền COD cập nhật theo đơn vị giao. |
 | Tài khoản | Một User có thể vừa là Customer vừa là Seller/Owner. Chỉ một Store membership đang hoạt động của User trong MVP. |
 | Store | Customer nộp đơn mở Store, Administrator duyệt/từ chối. Mỗi Store có đúng một Owner đang hoạt động. |
 | Sản phẩm | Catalog đa loại, thuộc tính động, Variant/SKU, tồn kho theo Variant, ảnh, đánh giá sau mua. |

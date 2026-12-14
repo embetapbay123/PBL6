@@ -160,22 +160,16 @@ function StoreOrderActions({
     command = useCommand(),
     [stale, setStale] = useState(false),
     [cancelPreset, setCancelPreset] = useState(""),
-    [reason, setReason] = useState(""),
-    [cash, setCash] = useState(false);
+    [reason, setReason] = useState("");
   const cancelReason = cancelPreset === "Khác" ? reason.trim() : cancelPreset;
-  const next: Record<
-    string,
-    "CONFIRMED" | "PROCESSING" | "SHIPPED" | "COMPLETED"
-  > = {
+  const next: Record<string, "CONFIRMED" | "PROCESSING"> = {
     PENDING: "CONFIRMED",
     CONFIRMED: "PROCESSING",
-    PROCESSING: "SHIPPED",
-    SHIPPED: "COMPLETED",
   };
-  const run = (kind: "next" | "cancel" | "cod") =>
+  const run = (kind: "next" | "cancel") =>
     void command.run(async () => {
       try {
-        let result: StoreOrder;
+        let result: StoreOrder | undefined;
         if (kind === "next")
           result = await callOperation("transitionStoreOrder", {
             path: { id: order.id },
@@ -191,15 +185,7 @@ function StoreOrderActions({
             body: { reason: cancelReason, expected_version: order.version },
           });
         }
-        else
-          result = await callOperation("collectCod", {
-            path: { id: order.id },
-            body: {
-              expected_version: order.version,
-              amount_collected_vnd: order.amounts.payable_vnd,
-            },
-          });
-        setCash(false);
+        if (!result) return;
         updated(result);
         if (kind !== "cancel") command.setNotice("Đã cập nhật đơn hàng.");
       } catch (e) {
@@ -211,7 +197,6 @@ function StoreOrderActions({
     void command.run(async () => {
       updated(await callOperation("getStoreOrder", { path: { id: order.id } }));
       setStale(false);
-      setCash(false);
     });
   const total = order.amounts.payable_vnd;
   const codDue = codToCollect(order);
@@ -231,12 +216,10 @@ function StoreOrderActions({
       <div className="seller-order-payment-summary">
         <span>Mã đơn <strong title={order.id}>#{order.id.slice(-8).toUpperCase()}</strong></span>
         {codDue > 0 ? (
-          <span><strong>COD cần thu {formatMoney(codDue)}</strong> · Chưa thu</span>
+          <span><strong>COD {formatMoney(codDue)}</strong> · Đơn vị giao thu hộ khi giao hàng</span>
         ) : (
           <span>
-            {codSettled && total > 0
-              ? <strong>COD còn phải thu {formatMoney(0)}</strong>
-              : isCod ? "COD" : paymentMethodLabel(order.payment_method)}
+            {isCod ? "COD" : paymentMethodLabel(order.payment_method)}
             {" · "}{total === 0 ? "Không cần thu tiền" : closed && isCod ? "Đơn đã đóng, không thu tiền" : paymentStatus}
           </span>
         )}
@@ -247,7 +230,7 @@ function StoreOrderActions({
         <strong>{formatMoney(total)}</strong>
       </p>}
       {order.payment_status === "UNKNOWN" && (
-        <p role="status">Chưa rõ kết quả thu tiền. Kiểm tra trước khi thu lại.</p>
+        <p role="status">Chưa rõ kết quả thanh toán. Chờ đối soát, không xử lý lại.</p>
       )}
       {order.refund_status && (
         <p>
@@ -266,34 +249,16 @@ function StoreOrderActions({
           <button type="button" className="ui-button ui-button-secondary" onClick={reload}>Làm mới</button>
         </div>
       )}
+      {/* BR-43: every order ships through the platform; the Store never marks shipped/completed or collects COD. */}
       {['GHN','PLATFORM'].includes(order.shipping_mode??'')?<StoreShippingPanel order={order} onChanged={async()=>{updated(await callOperation('getStoreOrder',{path:{id:order.id}}));}}/>:<OrderNextStep order={order} store />}
-      {!['GHN','PLATFORM'].includes(order.shipping_mode??'') && order.status === "SHIPPED" && order.payment_status !== "SUCCEEDED" && (
-        <p role="status">
-          Chưa thể hoàn tất vì chưa xác nhận đủ tiền.
-          {order.payment_method === "COD" && !access.can("cod.store.collect")
-            ? " Bạn thiếu quyền ghi nhận COD. Cần Owner hoặc nhân viên được cấp quyền thu tiền xác nhận."
-            : " Hãy ghi nhận khoản đã thu hoặc đối soát thanh toán trước."}
-        </p>
-      )}
-      {next[order.status] && !(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&['PROCESSING','SHIPPED'].includes(order.status)) && (
+      {next[order.status] && ['PENDING','CONFIRMED'].includes(order.status) && (
         <button
           className="ui-button ui-button-primary w-full"
           style={{ width: '100%', marginBottom: '12px', padding: '10px 16px', fontWeight: 600 }}
-          disabled={
-            command.busy ||
-            stale ||
-            (order.status === "SHIPPED" && order.payment_status !== "SUCCEEDED")
-          }
+          disabled={command.busy || stale}
           onClick={() => run("next")}
         >
-          {
-            {
-              CONFIRMED: "Xác nhận đơn",
-              PROCESSING: "Chuẩn bị hàng",
-              SHIPPED: "Bàn giao",
-              COMPLETED: "Hoàn tất đơn",
-            }[next[order.status]]
-          }
+          {{ CONFIRMED: "Xác nhận đơn", PROCESSING: "Chuẩn bị hàng" }[next[order.status]]}
         </button>
       )}
       {canCancelOrder(order, true) && (
@@ -332,33 +297,9 @@ function StoreOrderActions({
           </form>
         </div>
       )}
-      {!['GHN','PLATFORM'].includes(order.shipping_mode??'') && order.status === "SHIPPED" &&
-        order.payment_method === "COD" &&
-        order.payment_status === "PENDING" &&
-        access.can("cod.store.collect") && (
-          <section className="boot-card">
-            <h3>Ghi nhận thu COD</h3>
-            <label>
-              <input
-                type="checkbox"
-                checked={cash}
-                disabled={command.busy || stale}
-                onChange={(e) => setCash(e.target.checked)}
-              />
-              Tôi đã nhận đủ {formatMoney(order.amounts.payable_vnd)} bằng tiền
-              mặt.
-            </label>
-            <button
-              disabled={!cash || command.busy || stale}
-              onClick={() => run("cod")}
-            >
-              Xác nhận COD
-            </button>
-          </section>
-        )}
       {order.status === "SHIPPED" && (
         <Link to={"/seller/delivery-returns?order_id=" + order.id}>
-          {order.shipping_mode === "LEGACY_MANUAL" ? "Ghi nhận giao thất bại / theo dõi hoàn về" : "Theo dõi chuyển hoàn"}
+          Theo dõi chuyển hoàn
         </Link>
       )}
       </div></div>

@@ -3827,19 +3827,6 @@ export class PayOrderWithWalletQueryDto {
 }
 export class PayOrderWithWalletHeadersDto {
 }
-export class ConfirmOwnOrderReceivedBodyDto {
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
-  "expected_version"!: number;
-}
-export class ConfirmOwnOrderReceivedPathDto {
-  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
-  "id"!: string;
-}
-export class ConfirmOwnOrderReceivedQueryDto {
-}
-export class ConfirmOwnOrderReceivedHeadersDto {
-}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -4390,7 +4377,6 @@ export const runtimeDtos = {
   deleteWalletBankLink: {body: undefined, path: DeleteWalletBankLinkPathDto, query: DeleteWalletBankLinkQueryDto, headers: DeleteWalletBankLinkHeadersDto},
   withdrawWallet: {body: WithdrawWalletBodyDto, path: WithdrawWalletPathDto, query: WithdrawWalletQueryDto, headers: WithdrawWalletHeadersDto},
   payOrderWithWallet: {body: PayOrderWithWalletBodyDto, path: PayOrderWithWalletPathDto, query: PayOrderWithWalletQueryDto, headers: PayOrderWithWalletHeadersDto},
-  confirmOwnOrderReceived: {body: ConfirmOwnOrderReceivedBodyDto, path: ConfirmOwnOrderReceivedPathDto, query: ConfirmOwnOrderReceivedQueryDto, headers: ConfirmOwnOrderReceivedHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},

@@ -134,7 +134,7 @@ services:
     depends_on: {postgres: {condition: service_healthy}, rabbitmq: {condition: service_healthy}}
   worker-m2:
     <<: *node
-    environment: {<<: [*app-env, *shipping-env], SERVICE_ID: M2, M2_DATABASE_URL: 'postgresql://m2:${M2_DB_PASSWORD}@postgres:5432/m2', ORDER_CONFIRM_DEADLINE_HOURS: '${ORDER_CONFIRM_DEADLINE_HOURS:-48}', ORDER_AUTO_COMPLETE_DAYS: '${ORDER_AUTO_COMPLETE_DAYS:-7}'}
+    environment: {<<: [*app-env, *shipping-env], SERVICE_ID: M2, M2_DATABASE_URL: 'postgresql://m2:${M2_DB_PASSWORD}@postgres:5432/m2', ORDER_CONFIRM_DEADLINE_HOURS: '${ORDER_CONFIRM_DEADLINE_HOURS:-48}'}
     command: [node, dist/commerce-service/src/worker.js]
     depends_on: {postgres: {condition: service_healthy}, rabbitmq: {condition: service_healthy}}
   worker-m3:

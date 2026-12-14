@@ -337,41 +337,6 @@ test("Store order conflicts block further writes until a fresh version is read",
   ]);
 });
 
-test("COD requires explicit cash confirmation and a failed API never reports collected money", async ({
-  page,
-}) => {
-  const calls = await setup(page, "OWNER", (route, c) => {
-    if (c.path === "/store/orders")
-      return route.fulfill({
-        json: pageData([{ ...order, status: "SHIPPED" }]),
-      });
-    if (c.path === "/store/orders/" + orderId)
-      return route.fulfill({ json: { ...order, status: "SHIPPED" } });
-    if (c.path.endsWith("/cod-collection"))
-      return route.fulfill({
-        status: 503,
-        json: { code: "DOWN", message: "Collection unavailable", details: [] },
-      });
-  });
-  await page.goto("/seller/orders");
-  await page.getByRole("button", { name: "Xem đơn", exact: true }).click();
-  const collect = page.getByRole("button", { name: "Xác nhận COD" });
-  await expect(collect).toBeDisabled();
-  await page.getByRole("checkbox").check();
-  await collect.click();
-  await expect(page.getByRole("alert")).toContainText("Collection unavailable");
-  await expect(collect).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Hoàn tất đơn",exact:true }),
-  ).toBeDisabled();
-  expect(
-    calls.filter((c) => c.path.endsWith("/cod-collection")).map((c) => c.body),
-  ).toEqual([{ expected_version: 0, amount_collected_vnd: 120000 }]);
-  await expect(
-    page.getByText("Đã cập nhật đơn hàng.", { exact: true }),
-  ).toHaveCount(0);
-});
-
 test("Seller permissions hide Owner tools and deny direct inventory access before issuing requests", async ({
   page,
 }) => {

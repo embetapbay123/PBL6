@@ -1169,11 +1169,6 @@
     "path": "/me/wallet/pay-order",
     "internal": false
   },
-  "confirmOwnOrderReceived": {
-    "method": "POST",
-    "path": "/me/orders/{id}/received",
-    "internal": false
-  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",
