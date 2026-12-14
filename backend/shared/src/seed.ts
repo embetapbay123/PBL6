@@ -20,7 +20,11 @@ async function main() {
     for(const [i,email] of ['customer1@pbl6.test','customer2@pbl6.test','owner@pbl6.test','admin@pbl6.test'].entries()) {
       await m3.query('INSERT INTO "user"(id,email,email_verified_at,password_hash,status,created_at,version) VALUES($1,$2,now(),$3,\'ACTIVE\',now(),0) ON CONFLICT DO NOTHING',[uid(i+1),email,hash]);
       await m3.query('INSERT INTO customer_profile(id,user_id,display_name,phone,updated_at) VALUES($1,$2,$3,NULL,now()) ON CONFLICT DO NOTHING',[uid(40+i),uid(i+1),`Demo ${i+1}`]);
-      await m3.query('INSERT INTO user_role(user_id,role_id,granted_at) VALUES($1,$2,now()) ON CONFLICT DO NOTHING',[uid(i+1),uid(i===3?21:20)]);
+      // Resolve by email/code: a database seeded earlier may hold these rows under other IDs.
+      const [user]=(await m3.query('SELECT id FROM "user" WHERE lower(email)=lower($1)',[email])).rows;
+      if(user.id!==uid(i+1)) throw new Error(`Seed account ${email} already exists with another id; seed needs a fresh M3 database.`);
+      await m3.query(`INSERT INTO user_role(user_id,role_id,granted_at)
+        SELECT $1,id,now() FROM role WHERE code=$2 ON CONFLICT DO NOTHING`,[user.id,i===3?'ADMIN':'CUSTOMER']);
     }
     await m3.query('INSERT INTO store_application(id,applicant_user_id,proposed_name,contact,status,submitted_at,version) VALUES($1,$2,\'Demo Store\',\'demo\',\'APPROVED\',now(),0) ON CONFLICT DO NOTHING',[uid(60),uid(3)]);
     await m3.query('INSERT INTO store(id,application_id,name,slug,description,contact,shipping_fee_vnd,status,version) VALUES($1,$2,\'Demo Store\',\'demo-store\',\'Seed only\',\'demo\',0,\'ACTIVE\',0) ON CONFLICT DO NOTHING',[uid(61),uid(60)]);
