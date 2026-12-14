@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const f=JSON.parse(readFileSync(new URL('../src/api/fixtures.generated.json',import.meta.url),'utf8'));
 const id=(n:number)=>'83000000-0000-4000-8000-'+String(n).padStart(12,'0');
 async function model(page:Page,status='AWAITING_PAYMENT',payment='UNKNOWN',employee=false){
- const s={order:{...f.getOwnOrder.response,id:id(1),store_id:id(2),status,payment_status:payment,payment_method:'SANDBOX',version:4,created_at:'2026-11-01T17:10:00Z',timeline:[],amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000},items:[{...f.getOwnOrder.response.items[0],product_snapshot:{title:'Áo nhận diện',variant_values:{color:'Đỏ',size:'M'}},quantity:1}]},reads:0,posts:[] as unknown[]};
+ const s={order:{...f.getOwnOrder.response,id:id(1),store_id:id(2),status,payment_status:payment,payment_method:'SANDBOX',version:4,created_at:'2026-11-01T17:10:00Z',shipping_delivered_at:undefined,timeline:[],amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000},items:[{...f.getOwnOrder.response.items[0],product_snapshot:{title:'Áo nhận diện',variant_values:{color:'Đỏ',size:'M'}},quantity:1}]},reads:0,posts:[] as unknown[]};
  await page.route('**/api/v1/**',route=>{const req=route.request(),p=new URL(req.url()).pathname.replace('/api/v1','');
   if(p.startsWith('/auth/'))return route.fulfill({json:{...f.login.response,context:{user_id:id(9),roles:employee?['CUSTOMER','SELLER']:['CUSTOMER'],role_permissions:[],token_version:0,...(employee?{store_membership:{store_id:id(2),role:'SELLER',status:'ACTIVE',permissions:['order.store.read_status_cancel']}}:{})}},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});
   if(p==='/me/orders/'+id(1)||p==='/store/orders/'+id(1)){s.reads++;return route.fulfill({json:s.order});}
@@ -44,10 +44,10 @@ for(const [status,payment,expected]of [['PREPARING','PENDING','Đang xác nhận
 });
 for (const [status, label, milestone] of [
  ['PENDING', 'Chờ xác nhận', 'Đơn đã đặt'],
- ['CONFIRMED', 'Chờ lấy hàng', 'Đã xác nhận'],
- ['PROCESSING', 'Đang đóng gói', 'Đã xác nhận'],
+ ['CONFIRMED', 'Đã xác nhận', 'Đã xác nhận'],
+ ['PROCESSING', 'Đang chuẩn bị hàng', 'Đã xác nhận'],
  ['SHIPPED', 'Đang giao hàng', 'Đang giao hàng'],
- ['COMPLETED', 'Đã giao / Hoàn tất', 'Hoàn tất'],
+ ['COMPLETED', 'Hoàn tất', 'Hoàn tất'],
 ]) test('customer can identify order progress for '+status, async ({page}) => {
  await model(page, status, status === 'COMPLETED' ? 'SUCCEEDED' : 'PENDING');
  await page.goto('/customer/orders/'+id(1));
@@ -70,10 +70,10 @@ for (const [status,label] of [['CANCELLED','Đã hủy'],['EXPIRED','Hết hạn
 for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390]))test('order guidance and cash controls remain readable at '+width+'px',async({page},info)=>{
  await page.setViewportSize({width,height:900});const s=await model(page,'SHIPPED','PENDING',true);s.order.payment_method='COD';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store',exact:true});await expect(dialog.getByRole('region',{name:'Bước tiếp theo',exact:true})).toContainText('Chỉ hoàn tất sau khi giao thành công');await expect(dialog).toContainText('Đơn vị giao thu hộ');const reload=dialog.getByRole('button',{name:'Làm mới',exact:true});await reload.focus();await expect(reload).toBeFocused();await page.keyboard.press('Enter');await expect(dialog.getByRole('button',{name:/Hoàn tất đơn|Bàn giao|Xác nhận COD/})).toHaveCount(0);await reload.scrollIntoViewIfNeeded();expect(await reload.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===e||e.contains(top);})).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('order-guidance-'+width+'.png')});expect(s.posts).toEqual([]);
 });
-test('BR-44: a confirmed order points the customer to the Store instead of offering cancel',async({page})=>{
+test('BR-49: a confirmed order offers a cancel request to the Store instead of a direct cancel',async({page})=>{
  await model(page,'CONFIRMED','PENDING');
  await page.goto('/customer/orders/'+id(1));
- await expect(page.getByText('Muốn hủy, hãy nhắn tin cho Shop.',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Yêu cầu hủy đơn',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toHaveCount(0);
  await page.goto('/customer/orders');
  await expect(page.getByRole('link',{name:'Hủy đơn',exact:true})).toHaveCount(0);

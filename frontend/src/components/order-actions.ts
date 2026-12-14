@@ -17,6 +17,11 @@ export function canCancelOrder(order: Order, store = false) {
     && order.payment_status !== 'UNKNOWN'
     && !(order.payment_method === 'COD' && order.payment_status === 'SUCCEEDED');
 }
+/** BR-49: after the Store confirms and before handover, the customer asks the Store to cancel. */
+export function canRequestOrderCancel(order: Order) {
+  return ['CONFIRMED', 'PROCESSING'].includes(order.status) && order.cancel_request?.status !== 'REQUESTED'
+    && !(order.status === 'PROCESSING' && order.shipping_delivered_at);
+}
 export function canRequestOrderReturn(order: Order) {
   return order.status === "COMPLETED" ||
     (order.status === "SHIPPED" && !!order.shipping_delivered_at && ["GHN", "PLATFORM"].includes(order.shipping_mode ?? ""));
@@ -43,7 +48,7 @@ export function orderNextStep(order:Order,store=false){
  if(order.payment_status==='UNKNOWN')return 'Chưa rõ kết quả thanh toán. Liên hệ hỗ trợ, không trả thêm tiền.';
  if(order.status==='AWAITING_PAYMENT')return canStartOrderPayment(order)?(store?'Chờ khách thanh toán trước khi giao hàng.':'Thanh toán để tiếp tục. Nếu đã trả tiền, kiểm tra kết quả trước.'):'Đang kiểm tra thanh toán. Không trả thêm tiền.';
  if(order.status==='PENDING')return store?'Kiểm tra hàng và xác nhận đơn.':'Chờ cửa hàng xác nhận đơn.';
- if(order.status==='CONFIRMED')return store?'Chuẩn bị đúng phân loại và số lượng đã đặt.':'Cửa hàng đang chuẩn bị hàng. Muốn hủy, hãy nhắn tin cho Shop.';
+ if(order.status==='CONFIRMED')return store?'Chuẩn bị đúng phân loại và số lượng đã đặt.':'Cửa hàng đang chuẩn bị hàng. Muốn hủy, gửi yêu cầu hủy cho Shop.';
  if(order.status==='PROCESSING')return store?'Kiểm đủ hàng và địa chỉ trước khi bàn giao.':'Cửa hàng đang đóng gói đơn.';
  if(order.status==='SHIPPED')return store?'Chỉ hoàn tất sau khi giao thành công và thu đủ tiền.':order.amounts.payable_vnd===0?'Đơn 0đ, không cần trả tiền.':order.payment_status==='SUCCEEDED'?'Đã thanh toán đủ, không trả thêm.':order.payment_method==='COD'?'Trả đúng tổng tiền khi nhận hàng.':'Chờ xác nhận thanh toán, không trả thêm.';
  if(order.status==='COMPLETED')return store?undefined:'Đã hoàn tất. Bạn có thể đánh giá hoặc yêu cầu đổi trả.';

@@ -268,7 +268,6 @@ function StoreSettingsForm({
           recipient_name: "Người nhận hàng trả",
           phone: "Điện thoại nhận trả",
           line1: "Địa chỉ nhận trả",
-          district: "Quận / huyện nhận trả",
         }).map(([key, label]) => (
           <label key={key}>
             {label}

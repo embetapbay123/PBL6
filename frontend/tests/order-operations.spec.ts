@@ -25,6 +25,8 @@ async function model(page:Page,{employee=false,refund=false,lost=false}={}) {
 }
 test('shop cancellation requires a reason and shows the shop as the actor',async({page})=>{
  const s=await model(page,{employee:true});s.order.status='CONFIRMED';await page.goto('/seller/orders');
+ // D-89: the Store confirms the cancel in a browser dialog.
+ page.on('dialog',d=>void d.accept());
  await page.getByRole('button',{name:'Xem đơn',exact:true}).click();
  const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store'});
  const submit=dialog.getByRole('button',{name:'Xác nhận hủy đơn'});

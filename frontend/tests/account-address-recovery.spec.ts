@@ -24,7 +24,7 @@ async function model(page:Page){
 }
 async function fillAddress(page:Page){
  if(!await page.getByLabel('Tên người nhận',{exact:true}).isVisible())await page.getByRole('button',{name:'Thêm địa chỉ mới',exact:true}).click();
- for(const [name,value]of [['Tên người nhận','Người nhận mới'],['Số điện thoại','0901234568'],['Số nhà, tên đường','456 Ngõ nhận hàng mới, ĐIỂM CUỐI'],['Phường/xã','Phường A'],['Quận / huyện','Quận B'],['Tỉnh/thành phố','Huế']])await page.getByLabel(name,{exact:true}).fill(value);
+ for(const [name,value]of [['Tên người nhận','Người nhận mới'],['Số điện thoại','0901234568'],['Số nhà, tên đường','456 Ngõ nhận hàng mới, ĐIỂM CUỐI'],['Phường/xã','Phường A'],['Tỉnh/thành phố','Huế']])await page.getByLabel(name,{exact:true}).fill(value);
 }
 test('checkout opens the first address form and resumes with the exact selection',async({page})=>{
  await page.setViewportSize({width:390,height:844});

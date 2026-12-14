@@ -1,4 +1,5 @@
 import { RefundRecoveryPanel } from "./RefundRecoveryPanel";
+import { suggestedFault } from "./return-reasons";
 import {ReturnShipping} from '../shipping/ReturnShipping';
 import { useState, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -65,7 +66,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
     resolve = useCaseCommand<Resolution>("pbl6_return_resolution_" + key);
   const [note, setNote] = useState(state.saved?.decision_note ?? ""),
     [fault, setFault] = useState<"STORE" | "CUSTOMER" | "DISPUTED">(
-      state.saved?.fault_party ?? "DISPUTED",
+      state.saved?.fault_party ?? suggestedFault(request.reason_code) ?? "STORE",
     ),
     [instructions, setInstructions] = useState(
       state.saved?.return_instructions ?? "",
@@ -539,6 +540,28 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
           <CaseFeedback state={state} reload={reload} />
           </div>
         </form>
+      )}
+      {scope === "CUSTOMER" && (request.status === "REQUESTED" || (request.status === "REJECTED" && request.decision_note !== "Khách đã rút yêu cầu.")) && (
+        <details className="return-customer-actions">
+          <summary>{request.status === "REQUESTED" ? "Rút yêu cầu" : "Không đồng ý với quyết định của Shop?"}</summary>
+          <label htmlFor={fieldId + "-customer-note"}>
+            {request.status === "REQUESTED" ? "Lý do rút" : "Vì sao bạn cần Admin xem xét"}
+          </label>
+          <textarea
+            id={fieldId + "-customer-note"}
+            required
+            maxLength={2000}
+            disabled={locked}
+            value={resolutionNote}
+            onChange={(e) => setResolutionNote(e.target.value)}
+          />
+          <button
+            disabled={locked || !resolutionNote.trim()}
+            onClick={() => void decide(request.status === "REQUESTED" ? "WITHDRAW" : "DISPUTE")}
+          >
+            {request.status === "REQUESTED" ? "Rút yêu cầu" : "Yêu cầu Admin xem xét"}
+          </button>
+        </details>
       )}
       {["APPROVED", "RECEIVED"].includes(request.status) &&
         request.exchange_status !== "PENDING" &&

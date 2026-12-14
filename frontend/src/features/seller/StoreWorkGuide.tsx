@@ -17,7 +17,7 @@ function StorePickupStatus(){
 
 /** Configuration checks explain prerequisites; they do not promise a product is purchasable. */
 export function StoreSetupGuide({store}:{store:OperationOutputs['getOwnStore']}){
- const access=useStoreAccess(),ready=!!store.return_address&&(['recipient_name','phone','line1','ward','district','city'] as const).every(key=>!!store.return_address?.[key]?.trim());
+ const access=useStoreAccess(),ready=!!store.return_address&&(['recipient_name','phone','line1','ward','city'] as const).every(key=>!!store.return_address?.[key]?.trim());
  return <section className="boot-card store-setup-guide" aria-label="Chuẩn bị nhận đơn mới"><h2>Thiết lập shop</h2>
   <StorePickupStatus />
   {!ready?<><p>Thêm địa chỉ nhận trả để nhận đơn mới.</p>{access.owner?<Link to="/seller/settings">Hoàn thiện địa chỉ nhận trả</Link>:<p>Nhờ chủ cửa hàng bổ sung địa chỉ nhận trả.</p>}</>:<p>Đã có địa chỉ nhận trả.</p>}

@@ -177,13 +177,13 @@ export function MarketplaceHeader() {
             <div>
               {merchant ? (
                 <Link to="/seller">Kênh người bán</Link>
-              ) : (
+              ) : (!session || customer) && (
                 <Link to="/customer/store-applications">
                   Bán hàng cùng PBL6
                 </Link>
               )}
               {admin && <Link to="/admin">Quản trị hệ thống</Link>}
-              <Link to="/customer/orders">Theo dõi đơn hàng</Link>
+              {(!session || customer) && <Link to="/customer/orders">Theo dõi đơn hàng</Link>}
             </div>
           </div>
         </div>

@@ -24,7 +24,7 @@ export function AddressSuggestions({
         .replace(/[\u0300-\u036f]/g, "")
         .replace(/đ/g, "d")
         .toLowerCase()
-        .replace(/^(tinh|thanh pho)\s+/, "")
+        .replace(/^(tinh|thanh pho|phuong|xa|dac khu)\s+/, "")
         .trim();
   const province = reference.provinces.find(
     (p) => normal(p.name) === normal(city),
@@ -44,7 +44,7 @@ export function AddressSuggestions({
       </label>
       <datalist id={id + "-cities"}>
         {reference.provinces.map((p) => (
-          <option key={p.name} value={p.name} />
+          <option key={p.name} value={p.name} label={normal(p.name)} />
         ))}
       </datalist>
       <label>
@@ -60,11 +60,11 @@ export function AddressSuggestions({
       </label>
       <datalist id={id + "-wards"}>
         {province?.wards.map((name) => (
-          <option key={name} value={name} />
+          <option key={name} value={name} label={normal(name)} />
         ))}
       </datalist>
       <p className="form-hint">
-        Chọn tỉnh/thành để xem gợi ý phường/xã. Bạn cũng có thể tự nhập.
+        Gõ có dấu hoặc không dấu rồi chọn từ gợi ý. Địa chỉ không có trong danh sách sẽ không lưu được.
       </p>
     </div>
   );

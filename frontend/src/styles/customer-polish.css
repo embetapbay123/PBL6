@@ -2046,3 +2046,11 @@
 .live-market .order-detail-item-row .order-item-identity { display: flex; align-items: flex-start; gap: 14px; }
 .live-market .order-detail-item-row .order-item-current-image { width: 72px; height: 72px; flex: 0 0 72px; }
 .live-market .order-detail-item-row .order-item-current-image img { width: 100%; height: 100%; object-fit: cover; border-radius: 6px; }
+
+/* D-21: on phones the cart bar keeps only select-all, total and checkout; vouchers stay one tap away. */
+@media (max-width: 767px) {
+  .live-market .shopee-cart-sticky-main-row { gap: 6px; padding: 8px 12px; }
+  .live-market .shopee-cart-sticky-voucher-row { padding: 4px 12px; font-size: 12px; }
+  .live-market .shopee-cart-sticky-actions > :not(.shopee-cart-select-all-label) { display: none; }
+  .live-market .shopee-cart-total-price { font-size: 17px; }
+}

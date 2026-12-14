@@ -5646,3 +5646,23 @@ workspaces retain table density. */
 .admin-todo-list a:focus-visible { border-color: #ea580c; }
 .admin-todo-list strong { font-size: 1.125rem; }
 .admin-todo { margin-bottom: 16px; }
+
+/* D-20: on phones the buy bar stays on screen above the bottom navigation. */
+@media (max-width: 767px) {
+  .product-detail-page .purchase-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 76px;
+    z-index: 30;
+    display: flex;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    background: #fff;
+    box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.08);
+  }
+  .product-detail-page {
+    padding-bottom: 96px;
+  }
+}

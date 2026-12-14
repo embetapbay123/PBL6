@@ -99,9 +99,9 @@ test('Customer can request another collection after a failed reverse parcel has 
   await expect(page.getByText('Đã trả lại khách',{exact:true})).toBeVisible();
   await expect(page.getByText('Kiện đã trả lại bạn.',{exact:false})).toBeVisible();
   await page.screenshot({path:'test-results/shipping-return-retry-mobile.png',fullPage:true});
-  await page.getByRole('button',{name:'Đặt lịch',exact:true}).click();
+  await page.getByRole('button',{name:'Đặt lấy hàng lần nữa',exact:true}).click();
   await expect(page.getByText('DLV-NEW-PICKUP',{exact:true})).toBeVisible();
-  await expect(page.getByRole('button',{name:'Đặt lịch',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Đặt lấy hàng lần nữa',exact:true})).toHaveCount(0);
   expect(writes).toHaveLength(1);expect(writes[0].expected_version).toBe(1);
 });
 

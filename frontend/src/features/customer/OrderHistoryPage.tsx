@@ -66,6 +66,13 @@ export function OrderHistoryPage() {
     }
   };
 
+  // D-15: hide "Đánh giá" once every line of an order is reviewed.
+  const reviewed = useQuery({
+    queryKey: ["own-reviewed-items"],
+    queryFn: ({ signal }) => callOperation("listOwnReviews", { query: { size: 100 } }, { signal }),
+    staleTime: 60000,
+  });
+  const reviewedIds = new Set((reviewed.data?.items ?? []).map((row) => String(row.order_item_id)));
   const query = useQuery({
     queryKey: ["customer-orders", filters.query],
     staleTime: 0,
@@ -197,9 +204,13 @@ export function OrderHistoryPage() {
                       </Link>
                   </>}
                   note={<>
+                      <span className="text-xs text-slate-500">
+                        Đơn #{order.id.slice(-8).toUpperCase()}
+                        {order.created_at ? " · " + new Date(order.created_at).toLocaleDateString("vi-VN") : ""}
+                      </span>
                       {order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 && order.status === "AWAITING_PAYMENT" && (
                         <p className="order-microcopy-hint">
-                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd)}
+                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method)}
                         </p>
                       )}
                       {order.status === "SHIPPED" ? (
@@ -245,6 +256,7 @@ export function OrderHistoryPage() {
                           >
                             {repurchasingId === order.id ? "Đang thêm giỏ..." : "Mua lại"}
                           </button>
+                          {!(order.items ?? []).every((item) => reviewedIds.has(String(item.id))) && (
                           <Link
                             state={state}
                             to={`/customer/orders/${order.id}#order-items`}
@@ -252,6 +264,7 @@ export function OrderHistoryPage() {
                           >
                             Đánh giá
                           </Link>
+                          )}
                           {returnWindowOpen(order) && (
                             <Link
                               state={state}

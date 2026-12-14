@@ -9,10 +9,13 @@ import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { customerReturnUrl, ReturnRequestView } from "./ReturnRequestView";
 import { ReturnActions } from "./ReturnActions";
+import { returnReasonLabels, type ReasonCode } from "./return-reasons";
+import { ContactStoreButton } from "../customer/ContactStoreButton";
 type Body = {
   type: "REFUND" | "EXCHANGE";
   reason: string;
   expected_order_version: number;
+  reason_code: ReasonCode;
 };
 export function OrderReturnsPanel({
   order,
@@ -48,6 +51,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
     flight = useRef(false);
   const [type, setType] = useState<"REFUND" | "EXCHANGE">("REFUND"),
     [reason, setReason] = useState(""),
+    [reasonCode, setReasonCode] = useState<ReasonCode | "">(""),
     [pending, setPending] = useState<Body>(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
@@ -61,7 +65,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
   });
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (flight.current || (!pending && !reason.trim())) return;
+    if (flight.current || (!pending && (!reason.trim() || !reasonCode))) return;
     const currentExpired = hasPolicy && deadlineMs !== undefined && Date.now() > deadlineMs;
     if (currentExpired && !pending) {
       setNow(Date.now());
@@ -71,6 +75,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
       type,
       reason: reason.trim(),
       expected_order_version: order.version,
+      reason_code: reasonCode as ReasonCode,
     };
     flight.current = true;
     setBusy(true);
@@ -166,7 +171,22 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
               <option value="REFUND">Trả hàng và hoàn tiền</option>
               <option value="EXCHANGE">Đổi hàng</option>
             </select>
-            <label htmlFor={fieldId + "-reason"}>Lý do đổi trả</label>
+            <fieldset disabled={busy || !!pending} className="return-reason-codes">
+              <legend>Lý do</legend>
+              {(Object.keys(returnReasonLabels) as ReasonCode[]).map((code) => (
+                <label key={code} className="flex items-center gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name={fieldId + "-reason-code"}
+                    required
+                    checked={(pending?.reason_code ?? reasonCode) === code}
+                    onChange={() => setReasonCode(code)}
+                  />
+                  {returnReasonLabels[code]}
+                </label>
+              ))}
+            </fieldset>
+            <label htmlFor={fieldId + "-reason"}>Mô tả chi tiết</label>
             <textarea
               id={fieldId + "-reason"}
               required
@@ -176,8 +196,11 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
               value={pending ? pending.reason : reason}
               onChange={(event) => setReason(event.target.value)}
             />
+            <p className="text-xs text-slate-600">
+              Ảnh chụp hàng giúp Shop duyệt nhanh hơn: gửi qua <ContactStoreButton storeId={order.store_id} orderId={order.id} compact /> kèm mã đơn.
+            </p>
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
-              <button disabled={busy || (!pending && !reason.trim()) || (isExpired && !pending)}>
+              <button disabled={busy || (!pending && (!reason.trim() || !reasonCode)) || (isExpired && !pending)}>
                 {busy
                   ? "Đang gửi…"
                   : pending

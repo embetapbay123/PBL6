@@ -25,11 +25,11 @@ const statuses: NonNullable<Query["status"]>[] = [
   "RECOVERING",
 ];
 const payments: Record<NonNullable<Query["payment_status"]>, string> = {
-  PENDING: "Chưa xác nhận thu",
+  PENDING: "Chờ thanh toán",
   UNKNOWN: "Đang đối soát",
   SUCCEEDED: "Đã thu",
   FAILED: "Thanh toán thất bại",
-  CANCELLED: "Không cần thanh toán",
+  CANCELLED: "Đã đóng, không thu tiền",
   REFUNDED: "Đã hoàn tiền",
 };
 const refunds: Record<NonNullable<Query["refund_status"]>, string> = {
@@ -43,10 +43,12 @@ export const refundStatusLabel = (value: string) =>
   value === "REFUNDED"
     ? "Đã xác nhận hoàn"
     : (refunds[value as keyof typeof refunds] ?? value);
-export const paymentStatusLabel = (value?: string, payable?: number) =>
+export const paymentStatusLabel = (value?: string, payable?: number, method?: string) =>
   payable === 0 && value === "SUCCEEDED"
     ? "Không cần thu tiền (0 ₫)"
-    : (payments[value as keyof typeof payments] ??
+    : method === "COD" && value === "PENDING"
+      ? "Thu khi giao hàng"
+      : (payments[value as keyof typeof payments] ??
       "Chưa có trạng thái thu tiền");
 export const paymentMethodLabel = (value: string) =>
   value === "COD"

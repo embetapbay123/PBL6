@@ -18,7 +18,7 @@ interface ApiAddress {
   phone: string;
   line1: string;
   ward: string;
-  district: string;
+  district?: string;
   city: string;
   is_default?: boolean;
 }
@@ -208,7 +208,6 @@ export const AddressPage: React.FC = () => {
     if (
       !line1 ||
       !ward ||
-      !district ||
       !city ||
       !name ||
       !phone ||
@@ -219,7 +218,7 @@ export const AddressPage: React.FC = () => {
 
     flight.current = true;
     setAdding(true);
-    const body = { recipient_name: name, phone, line1, ward, district, city };
+    const body = { recipient_name: name, phone, line1, ward, city, ...(district ? { district } : {}) };
     let newAddressId: string | undefined;
     const resumeCheckout = addingForCheckout && !editing;
     const ok = await runMutation(async () => {
@@ -259,7 +258,7 @@ export const AddressPage: React.FC = () => {
     setNewPhone(addr.source.phone.replace(/^\+84(?=\d)/, "0").replace(/\D/g, "").slice(0, 10));
     setNewLine1(addr.source.line1);
     setNewWard(addr.source.ward);
-    setNewDistrict(addr.source.district);
+    setNewDistrict(addr.source.district ?? "");
     setNewCity(addr.source.city);
     setActionError(null);
     form.current?.scrollIntoView({ block: "start" });
@@ -500,23 +499,6 @@ export const AddressPage: React.FC = () => {
                 onCity={setNewCity}
                 onWard={setNewWard}
               />
-              <div>
-                <label
-                  htmlFor="addr-district"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  Quận / huyện
-                </label>
-                <input
-                  id="addr-district"
-                  required
-                  maxLength={200}
-                  value={newDistrict}
-                  onChange={(e) => setNewDistrict(e.target.value)}
-                  className="w-full border rounded-md p-2"
-                  placeholder="Quận / Huyện"
-                />
-              </div>
               <div className="ui-actions flex items-center gap-2 mt-4">
                 <UiButton
                   type="submit"

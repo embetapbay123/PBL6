@@ -1,4 +1,5 @@
 import type { OperationOutputs } from "../api/operations.generated";
+import { returnDeadlineMs } from "./order-actions";
 import { variantLabel } from "./variant-identity";
 import { orderNextStep } from "./order-actions";
 import { PrintPackingSlip } from "./PrintPackingSlip";
@@ -24,10 +25,10 @@ const labels: Record<string, string> = {
   PREPARING: "Đang tạo đơn",
   AWAITING_PAYMENT: "Chờ thanh toán",
   PENDING: "Chờ xác nhận",
-  CONFIRMED: "Chờ lấy hàng",
-  PROCESSING: "Đang đóng gói",
+  CONFIRMED: "Đã xác nhận",
+  PROCESSING: "Đang chuẩn bị hàng",
   SHIPPED: "Đang giao hàng",
-  COMPLETED: "Đã giao / Hoàn tất",
+  COMPLETED: "Hoàn tất",
   CANCELLED: "Đã hủy",
   EXPIRED: "Hết hạn thanh toán",
   RECOVERING: "Đang đối soát",
@@ -40,6 +41,7 @@ const closureReasons: Record<string, string> = {
   PAYMENT_EXPIRED: 'Đã quá thời hạn thanh toán.',
   RESERVATION_EXPIRED: 'Thời gian giữ hàng đã hết.',
   DELIVERY_RETURN_CLOSED: 'Đơn giao không thành công và đã xử lý hoàn hàng.',
+  HANDOVER_TIMEOUT: 'Shop không bàn giao cho đơn vị giao hàng đúng hạn.',
 };
 const formatOrderTime = (value: string) =>
   new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -50,7 +52,16 @@ function closureEvent(order: Order) {
 
 export function orderStatusWithCancellation(order: Order) {
   const event = order.status === 'CANCELLED' ? closureEvent(order) : undefined;
-  return event ? cancellationLabels[event.actor_kind] : orderStatusLabel(order.status);
+  if (event) return cancellationLabels[event.actor_kind];
+  if (order.cancel_request?.status === 'REQUESTED') return orderStatusLabel(order.status) + ' · Khách yêu cầu hủy';
+  // D-95/D-111: one wording for customer, Store and Admin.
+  if (order.refund_status === 'SUCCEEDED' && ['SHIPPED', 'COMPLETED'].includes(order.status)) return 'Đã hoàn tiền';
+  if (order.status === 'SHIPPED' && order.shipping_delivered_at) {
+    const deadline = returnDeadlineMs(order);
+    const days = deadline === undefined ? undefined : Math.ceil((deadline - Date.now()) / 86400000);
+    return days !== undefined && days > 0 ? `Đã giao · còn ${days} ngày đổi trả` : 'Đã giao';
+  }
+  return orderStatusLabel(order.status);
 }
 
 function closureReason(reason?: string) {
@@ -202,7 +213,7 @@ export function OrderPackingSheet({ order, showPayment = true }: { order: Order;
       <OrderDeliveryAddress order={order} scope="STORE" />
       <div className="packing-list-heading">
         <h3>Danh sách lấy hàng</h3>
-        <PrintPackingSlip order={order} />
+        {["PROCESSING", "SHIPPED"].includes(order.status) && <PrintPackingSlip order={order} />}
       </div>
       {order.items?.length ? (
         order.items.map((item, index) => (
@@ -253,7 +264,7 @@ export function ReturnPolicyNotice({
       <address>
         Địa chỉ nhận trả: {a.recipient_name} · {a.phone}
         <br />
-        {[a.line1, a.ward, a.district, a.city].join(", ")}
+        {[a.line1, a.ward, a.district, a.city].filter(Boolean).join(", ")}
       </address>
       <p>
         Chờ cửa hàng duyệt và hướng dẫn trước khi gửi trả.

@@ -25,7 +25,7 @@ export function ShippingTimeline({shipment}:{shipment:OperationOutputs['getOwnSh
     <div className="shipping-title"><strong>{legLabels[shipment.leg]}</strong><span className="shipping-status">{shipmentStatusLabel(shipment.leg,shipment.status)}</span></div>
     <p>{shipment.provider==='PLATFORM'?'PBL6 Delivery':shipment.provider==='GHN'?'GHN':'Hãng do khách tự gửi'}{shipment.tracking_code&&<> · <strong>{shipment.tracking_code}</strong></>}</p>
     {shipment.expected_delivery_at&&!['DELIVERED','RETURNED','CANCELLED'].includes(shipment.status)&&<p>Dự kiến giao {date(shipment.expected_delivery_at)}</p>}
-    {shipment.events.length>0&&<details><summary>Xem hành trình ({shipment.events.length})</summary><ol className="shipping-timeline">{shipment.events.map((e,i)=><li key={i}><span>{shipmentStatusLabel(shipment.leg,e.status)}</span><time dateTime={e.occurred_at}>{date(e.occurred_at)}</time></li>)}</ol></details>}
+    {shipment.events.length>0&&<details open={!['DELIVERED','RETURNED','CANCELLED'].includes(shipment.status)}><summary>Xem hành trình ({shipment.events.length})</summary><ol className="shipping-timeline">{shipment.events.map((e,i)=><li key={i}><span>{shipmentStatusLabel(shipment.leg,e.status)}</span><time dateTime={e.occurred_at}>{date(e.occurred_at)}</time></li>)}</ol></details>}
   </article>;
 }
 export function ShipmentControls({shipment,admin=false,refresh}:{shipment:Shipment;admin?:boolean;refresh:()=>Promise<unknown>}){
@@ -124,19 +124,18 @@ export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeRead
   return <section className="shipping-panel" aria-label="Giao hàng qua nền tảng">
     <h3>Giao hàng qua nền tảng</h3>
     {!returnRequestId&&order.shipping_mode==='PLATFORM'&&<>
-      <p><a href="/delivery/ops" target="_blank" rel="noopener noreferrer">Delivery ↗</a></p>
-      {['PENDING','CONFIRMED'].includes(order.status)&&<p className="shipping-muted">Chuẩn bị hàng, sau đó gọi Delivery lấy kiện.</p>}
+      {['PENDING','CONFIRMED'].includes(order.status)&&<p className="shipping-muted">Xác nhận đơn, đóng gói rồi gọi Delivery lấy kiện.</p>}
       {relevant.some(s=>s.status==='READY_FOR_PICKUP')&&<p role="status">Chờ Delivery lấy hàng.</p>}
     </>}
     {relevant.map(s=><div key={s.id}><ShippingTimeline shipment={s}/><ShipmentControls shipment={s} refresh={refresh}/></div>)}
     {!active&&(returnRequestId?exchangeReady:order.status==='PROCESSING')&&(query.data.booking_enabled&&query.data.locations.length>0?<BookingForm key={order.version} order={order} locations={query.data.locations} returnRequestId={returnRequestId} onBooked={refresh}/>:<p role="status">Chưa thể đặt lịch. Nhờ quản trị bật kho và kết nối vận chuyển.</p>)}
   </section>;
 }
-export function CustomerShippingPanel({orderId}:{orderId:string}){
+export function CustomerShippingPanel({orderId,closed=false}:{orderId:string;closed?:boolean}){
   const {session}=useAuth();
   const query=useQuery({queryKey:['own-shipping',session?.context?.user_id,orderId],queryFn:({signal})=>callOperation('getOwnShipping',{path:{id:orderId}},{signal}),refetchInterval:30000});
   if(query.error)return <ErrorView error={query.error} onRetry={()=>void query.refetch()}/>;
   if(!query.data)return <Loading/>;
-  if(!query.data.items.length)return query.data.mode!=='LEGACY_MANUAL'?<p>Chờ cửa hàng đặt lịch giao hàng.</p>:null;
+  if(!query.data.items.length)return query.data.mode!=='LEGACY_MANUAL'?<p>{closed?'Đơn đã đóng, không giao hàng.':'Chờ cửa hàng đặt lịch giao hàng.'}</p>:null;
   return <section className="shipping-panel" aria-label="Hành trình giao hàng"><h2>Hành trình giao hàng</h2>{query.data.items.map(s=><ShippingTimeline key={s.id} shipment={s}/>)}</section>;
 }

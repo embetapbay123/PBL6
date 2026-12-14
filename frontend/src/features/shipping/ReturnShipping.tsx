@@ -34,14 +34,14 @@ export function ReturnShipping({request,scope,refresh}:{request:ReturnRequest;sc
     {own.error&&<ErrorView error={own.error} onRetry={()=>void own.refetch()}/>}
     {items.map(s=><ShippingTimeline shipment={s} key={s.id}/>)}
     {own.data&&request.shipping_mode==='PLATFORM'&&request.status==='APPROVED'&&!items.some(s=>s.leg==='CUSTOMER_RETURN'&&!['CANCELLED','RETURNED'].includes(s.status))&&<div>
-      {items.some(s=>s.leg==='CUSTOMER_RETURN'&&s.status==='RETURNED')&&<p role="status">Kiện đã trả lại bạn. Có thể đặt lấy lần nữa.</p>}
-      <p>Đóng gói hàng. Delivery sẽ lấy tại địa chỉ nhận đơn.</p>
+      {!items.some(s=>s.leg==='CUSTOMER_RETURN'&&s.status==='RETURNED')?<p role="status">Đang đặt lịch lấy hàng trả. Đóng gói hàng; đơn vị giao hàng sẽ đến lấy tại địa chỉ nhận đơn.</p>:<>
+      <p role="status">Kiện đã trả lại bạn. Có thể đặt lấy lần nữa.</p>
       <button disabled={busy} onClick={async()=>{
         if(busy)return;setBusy(true);setError(undefined);
         if(pickupOperation.current?.expected_version!==request.version)pickupOperation.current={operation_id:crypto.randomUUID(),expected_version:request.version};
         try{await callOperation('requestPlatformReturnPickup',{path:{id:request.id},body:pickupOperation.current});await own.refetch();await refresh();}
         catch(cause){setError(cause);}finally{setBusy(false);}
-      }}>Đặt lịch</button>
+      }}>Đặt lấy hàng lần nữa</button></>}
     </div>}
     {own.data&&request.shipping_mode!=='PLATFORM'&&request.status==='APPROVED'&&!items.some(s=>s.leg==='CUSTOMER_RETURN')&&<form className="shipping-booking" onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError(undefined);operation.current??=crypto.randomUUID();try{await callOperation('registerReturnShipping',{path:{id:request.id},body:{operation_id:operation.current,expected_version:request.version,carrier_name:carrier,tracking_code:tracking}});await own.refetch();await refresh();}catch(cause){setError(cause);}finally{setBusy(false);}}}>
       <p>Sau khi gửi trả, nhập hãng và mã vận đơn.</p>

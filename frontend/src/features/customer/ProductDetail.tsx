@@ -56,6 +56,7 @@ export function ProductDetail() {
   const [product, setProduct] = useState<Product>();
   const [variantId, setVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [quantityCapped, setQuantityCapped] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
@@ -263,6 +264,22 @@ export function ProductDetail() {
     }
   }
 
+  // D-12: finish the add-to-cart the shopper started before signing in, once.
+  const resumedAdd = useRef(false);
+  useEffect(() => {
+    const state = location.state as { addToCart?: boolean; buyNow?: unknown } | null;
+    if (!state?.addToCart || resumedAdd.current || !session || !customer || !product) return;
+    if (!isBuyNow(state.buyNow) || state.buyNow.product_id !== id) return;
+    resumedAdd.current = true;
+    const line = state.buyNow;
+    navigate(location.pathname + location.search, { replace: true, state: null });
+    void callOperation("addCartItem", { body: line })
+      .then(async () => {
+        setSuccess(true);
+        await cache.invalidateQueries({ queryKey: ["cart-summary"] });
+      })
+      .catch(setError);
+  }, [location.state, location.pathname, location.search, session, customer, product, id, navigate, cache]);
   const add = async (buyNow = false) => {
     if (
       !canSubmit ||
@@ -484,14 +501,11 @@ export function ProductDetail() {
                 max={maximum}
                 value={quantity}
                 disabled={!available || busy}
-                onChange={(event) =>
-                  setQuantity(
-                    Math.min(
-                      maximum,
-                      Math.max(1, Number.parseInt(event.target.value, 10) || 1),
-                    ),
-                  )
-                }
+                onChange={(event) => {
+                  const typed = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
+                  setQuantityCapped(typed > maximum ? typed : null);
+                  setQuantity(Math.min(maximum, typed));
+                }}
               />
               <button
                 type="button"
@@ -505,6 +519,11 @@ export function ProductDetail() {
               </button>
             </div>
           </div>
+          {quantityCapped !== null && (
+            <p className="purchase-hint" role="status">
+              Chỉ còn {maximum} sản phẩm; đã đổi số lượng từ {quantityCapped} thành {maximum}.
+            </p>
+          )}
           {session && (!canSubmit || !customer) && (
             <p className="purchase-hint">
               {!customer
@@ -547,6 +566,7 @@ export function ProductDetail() {
                   to="/login"
                   onClick={() =>
                     rememberAuthReturn("/products/" + id, {
+                      addToCart: true,
                       buyNow: {
                         product_id: id,
                         variant_id: variantId,

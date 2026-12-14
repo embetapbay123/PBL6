@@ -1,4 +1,5 @@
 import { AfterSaleHistory } from "./AfterSaleHistory";
+import { reasonText } from "./return-reasons";
 import { refundStatusLabel } from "../../components/OrderListTools";
 import { ReturnPolicyNotice } from "../../components/OrderPresentation";
 import { OrderItemIdentity } from "../../components/OrderPresentation";
@@ -228,7 +229,7 @@ export function ReturnRequestView({
       {customer ? (
         <details>
           <summary>Chi tiết yêu cầu</summary>
-          <p><strong>Lý do yêu cầu</strong><br />{request.reason}</p>
+          <p><strong>Lý do yêu cầu</strong><br />{reasonText(request)}</p>
           {request.decision_note && request.status !== "REJECTED" && (
             <p><strong>Phản hồi của cửa hàng</strong><br />{request.decision_note}</p>
           )}
@@ -243,7 +244,7 @@ export function ReturnRequestView({
           <tbody>
             <tr>
               <th scope="row" style={{ width: '32%', background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Lý do yêu cầu</th>
-              <td><strong>{request.reason}</strong></td>
+              <td><strong>{reasonText(request)}</strong></td>
             </tr>
             <tr>
               <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Giá trị đơn</th>

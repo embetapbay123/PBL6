@@ -24,7 +24,7 @@ export interface Address {
   phone: string;
   line1: string;
   ward: string;
-  district: string;
+  district?: string;
   city: string;
   is_default?: boolean;
 }
@@ -130,7 +130,7 @@ export const describe = (error: unknown): string => {
 
 export const formatVnd = (value: number) => `${value.toLocaleString("vi-VN")} ₫`;
 export const formatAddress = (a: Address) =>
-  `${a.recipient_name} (${a.phone}) — ${a.line1}, ${a.ward}, ${a.district}, ${a.city}`;
+  `${a.recipient_name} (${a.phone}) — ${[a.line1, a.ward, a.district, a.city].filter(Boolean).join(", ")}`;
 
 export const newUuid = (): string =>
   typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"

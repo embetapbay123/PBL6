@@ -730,18 +730,7 @@ export const CartPage: React.FC = () => {
               <div className="col-span-1 text-center">Thao tác</div>
             </div>
 
-            <div className="sm:hidden flex items-center bg-white p-3 rounded-lg border shadow-sm">
-              <label htmlFor="cart-select-all-mobile" className="shopee-cart-select-all-label">
-                <input
-                  type="checkbox"
-                  id="cart-select-all-mobile"
-                  checked={allSelected}
-                  onChange={toggleAll}
-                  className="shopee-cart-checkbox"
-                />
-                <span>Chọn tất cả ({items.length} món)</span>
-              </label>
-            </div>
+
 
             {Array.from(new Set(visibleItems.map((item) => item.store_id))).map(
               (storeId) => {
@@ -940,7 +929,7 @@ export const CartPage: React.FC = () => {
                     onChange={toggleAll}
                     className="shopee-cart-checkbox"
                   />
-                  <span>Chọn Tất Cả ({items.length})</span>
+                  <span>Chọn tất cả ({items.length})</span>
                 </label>
 
                 {selected.size > 0 && (

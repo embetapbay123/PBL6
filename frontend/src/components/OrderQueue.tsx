@@ -6,7 +6,7 @@ import {orderStatusWithCancellation} from './OrderPresentation';
 import {useProductBatch} from '../features/customer/useProductBatch';
 type Order=OperationOutputs['getOwnOrder'];
 const money=(amount:number)=>amount.toLocaleString('vi-VN')+' ₫';
-function Payment({order}:{order:Order}){return <>{paymentMethodLabel(order.payment_method)} · {paymentStatusLabel(order.payment_status,order.amounts.payable_vnd)}{order.refund_status&&<span className="order-refund-label">Lệnh hoàn tiền: {refundStatusLabel(order.refund_status)}</span>}</>;}
+function Payment({order}:{order:Order}){return <>{paymentMethodLabel(order.payment_method)} · {paymentStatusLabel(order.payment_status,order.amounts.payable_vnd,order.payment_method)}{order.refund_status&&<span className="order-refund-label">Lệnh hoàn tiền: {refundStatusLabel(order.refund_status)}</span>}</>;}
 /** A phone keeps identification and action in one event-sized block; desktop retains comparison. */
 export function OrderQueue({orders,admin=false,onOpen,sort,onSort}:{orders:Order[];admin?:boolean;onOpen:(id:string)=>void;sort?:string;onSort?:(value:string)=>void}){
  const ids=orders.flatMap(order=>(order.items??[]).map(item=>item.product_id).filter((id):id is string=>typeof id==='string'));

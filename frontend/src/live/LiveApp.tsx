@@ -610,12 +610,14 @@ function Market() {
               Khám phá nhiều gian hàng. Theo dõi từng đơn hàng.
             </p>
           </div>
+          {(!session || roles.includes("CUSTOMER")) && (
           <div className="flex flex-wrap gap-5 text-sm text-slate-500">
             <Link to="/customer/orders">Theo dõi đơn hàng</Link>
             <Link to="/customer/addresses">Sổ địa chỉ</Link>
             <Link to="/customer/store-applications">Mở gian hàng</Link>
             <Link to="/customer/settings">Quyền riêng tư</Link>
           </div>
+          )}
         </div>
       </footer>
     </div>

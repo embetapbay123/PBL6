@@ -127,7 +127,7 @@ export function SellerOverview() {
                 href: "/seller/returns?status=REQUESTED",
                 icon: RotateCcw,
                 tone: "danger",
-                hint: "Phản hồi trong 48h",
+                hint: "Quá 48 giờ, hệ thống tự duyệt",
                 enabled: access.can("order.store.read_status_cancel"),
               },
               {
@@ -199,7 +199,7 @@ export function SellerOverview() {
 
           {/* 2. Setup checklist; collapsed once every step is done */}
           {access.owner && (() => {
-            const readyAddress = !!store.data.return_address && ['recipient_name','phone','line1','ward','district','city'].every(key=>String(store.data.return_address?.[key as keyof typeof store.data.return_address] ?? '').trim());
+            const readyAddress = !!store.data.return_address && ['recipient_name','phone','line1','ward','city'].every(key=>String(store.data.return_address?.[key as keyof typeof store.data.return_address] ?? '').trim());
             const hasProducts = (productCount.data?.total ?? 0) > 0;
             const hasInventory = (inventoryCount.data?.total ?? 0) > 0;
             const hasVouchers = (storeVouchers.data?.total ?? 0) > 0;

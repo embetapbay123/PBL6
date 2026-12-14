@@ -25,7 +25,7 @@ function PickupEditor({location,environment,configured,done}:{location?:Pickup;e
     <div className="shipping-fields"><label>Cửa hàng<select required disabled={busy||!!location} value={store} onChange={e=>setStore(e.target.value)}><option value="">Chọn cửa hàng</option>{stores.data?.items.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}{location&&!stores.data?.items.some(s=>s.id===store)&&<option value={store}>{store}</option>}</select></label>
     <label>Tên kho<input required maxLength={200} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></label>
     <label>ShopId trên GHN<input required type="number" min={1} max={2147483647} value={shop} disabled={busy||!!location} onChange={e=>setShop(e.target.value)}/></label>
-    <p>Môi trường {location?.environment??environment}</p>
+    <p>{(location?.environment??environment)==='staging'?'Môi trường thử nghiệm':'Môi trường thật'}</p>
     {fields.map(([key,label])=><label key={key}>{label}<input required={key!=='district'} maxLength={key==='line1'?500:key==='phone'?20:200} value={address[key]??''} disabled={busy} onChange={e=>setAddress({...address,[key]:e.target.value})}/></label>)}</div>
     <label><span><input type="checkbox" checked={address.new_address??false} disabled={busy} onChange={e=>setAddress({...address,new_address:e.target.checked})}/> Địa chỉ mới có tỉnh/thành và phường/xã</span></label>
     <label><span><input type="checkbox" checked={enabled} disabled={busy||!configured&&!enabled} onChange={e=>setEnabled(e.target.checked)}/> Áp dụng GHN cho đơn mới của cửa hàng</span></label>
@@ -148,7 +148,7 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
                     <small className="shipping-queue-mobile-leg">{shipmentLegLabel[shipment.leg]}</small>
                   </td>
                   <td className="shipping-queue-leg">{shipmentLegLabel[shipment.leg]}</td>
-                  <td>{shipmentStatusLabel(shipment.leg, shipment.status)}{admin && <><br /><small>{shipment.environment}</small></>}</td>
+                  <td>{shipmentStatusLabel(shipment.leg, shipment.status)}{admin && shipment.environment === 'staging' && <><br /><small>Thử nghiệm</small></>}</td>
                   <td><ShipmentControls shipment={shipment} admin={admin} refresh={() => query.refetch()} /></td>
                 </tr>
               ))}</tbody>

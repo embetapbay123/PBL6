@@ -1,5 +1,6 @@
 import { useCurrentOrderImages } from "../../components/useCurrentOrderImages";
 import { ContactStoreButton } from "./ContactStoreButton";
+import { ChangeOrderAddress } from "./ChangeOrderAddress";
 import { OwnDeliveryReturn } from "../returns/DeliveryReturnsPage";
 import { CustomerShippingPanel } from '../shipping/ShippingPanel';
 import {
@@ -10,6 +11,7 @@ import {
   OrderDeliveryAddress,
   ReturnPolicyNotice,
   orderStatusLabel,
+  orderStatusWithCancellation,
 } from "../../components/OrderPresentation";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Link, useParams, useLocation, useNavigate } from "react-router-dom";
@@ -22,7 +24,7 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { OrderReturnsPanel } from "../returns/OrderReturnsPanel";
-import { canCancelOrder, canStartOrderPayment } from "../../components/order-actions";
+import { canCancelOrder, canRequestOrderCancel, canStartOrderPayment } from "../../components/order-actions";
 import {
   OrderStoreLabel,
   paymentMethodLabel,
@@ -150,14 +152,27 @@ function Detail({ id }: { id?: string }) {
     setShowCancelModal(true);
   }, [location.key, loading, data]);
 
+  const auth = useAuth();
   const handleRepurchase = async () => {
     if (!data?.items?.length) return;
     setRepurchasing(true);
     let addedCount = 0;
+    const addedIds: string[] = [];
+    // D-07: open the cart with only this order's lines selected.
+    const selectOnlyAdded = () => {
+      const userId = auth.session?.context?.user_id;
+      if (!userId || !addedIds.length) return;
+      try {
+        sessionStorage.setItem("pbl6_checkout_selection_" + userId, JSON.stringify(addedIds));
+        sessionStorage.removeItem("pbl6_cart_seen_" + userId);
+      } catch {
+        /* Optional storage. */
+      }
+    };
     try {
       for (const item of data.items) {
         if (item.product_id && item.variant_id) {
-          await callOperation("addCartItem", {
+          const line = await callOperation("addCartItem", {
             body: {
               product_id: String(item.product_id),
               variant_id: String(item.variant_id),
@@ -165,12 +180,15 @@ function Detail({ id }: { id?: string }) {
             },
           });
           addedCount++;
+          if (line?.id) addedIds.push(line.id);
         }
       }
+      selectOnlyAdded();
       await cache.invalidateQueries({ queryKey: ["cart-summary"] });
       navigate("/cart");
     } catch {
       if (addedCount > 0) {
+        selectOnlyAdded();
         await cache.invalidateQueries({ queryKey: ["cart-summary"] });
         navigate("/cart");
       } else {
@@ -188,13 +206,10 @@ function Detail({ id }: { id?: string }) {
     setError(undefined);
     setNotice("");
     try {
-      const value = await callOperation("cancelOwnOrder", {
-        path: { id },
-        body: {
-          expected_version: data.version,
-          reason: reasonText,
-        },
-      });
+      const body = { expected_version: data.version, reason: reasonText };
+      const value = requestMode
+        ? await callOperation("requestOwnOrderCancellation", { path: { id }, body })
+        : await callOperation("cancelOwnOrder", { path: { id }, body });
       if (alive.current) {
         setData(value);
         setShowCancelModal(false);
@@ -244,7 +259,8 @@ function Detail({ id }: { id?: string }) {
     }
   };
   const money = (v: number) => v.toLocaleString("vi-VN") + " ₫";
-  const canCancel = !!data && canCancelOrder(data);
+  const requestMode = !!data && !canCancelOrder(data) && canRequestOrderCancel(data);
+  const canCancel = !!data && (canCancelOrder(data) || requestMode);
   const cancelModalOpen = showCancelModal && canCancel;
   return (
     <section className="boot-card order-detail-page">
@@ -263,7 +279,7 @@ function Detail({ id }: { id?: string }) {
             <>
               <span className="text-slate-300">|</span>
               <span className={`order-status-tag status-${data.status.toLowerCase()}`}>
-                {orderStatusLabel(data.status).toUpperCase()}
+                {orderStatusWithCancellation(data).toUpperCase()}
               </span>
             </>
           )}
@@ -295,6 +311,7 @@ function Detail({ id }: { id?: string }) {
                 </div>
                 <div className="order-detail-address-body">
                   <OrderDeliveryAddress order={data} />
+                  <ChangeOrderAddress order={data} onChanged={(value) => { setData(value); setNotice("Đã đổi địa chỉ giao hàng."); }} />
                 </div>
               </div>
 
@@ -305,7 +322,7 @@ function Detail({ id }: { id?: string }) {
                 </div>
                 <div className="order-detail-shipping-body">
                   {['GHN','PLATFORM'].includes(data.shipping_mode ?? '') ? (
-                    <CustomerShippingPanel orderId={data.id} />
+                    <CustomerShippingPanel orderId={data.id} closed={["CANCELLED", "EXPIRED"].includes(data.status)} />
                   ) : (
                     <p className="text-xs text-slate-500 mb-2">
                       Đơn hàng được vận chuyển theo hình thức tiêu chuẩn của người bán.
@@ -407,7 +424,7 @@ function Detail({ id }: { id?: string }) {
                 <div className="order-bill-row order-bill-payment-method">
                   <span className="order-bill-label">Phương thức thanh toán:</span>
                   <span className="order-bill-value text-slate-700">
-                    {paymentMethodLabel(data.payment_method)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd)})
+                    {paymentMethodLabel(data.payment_method)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method)})
                   </span>
                 </div>
               </div>
@@ -445,11 +462,17 @@ function Detail({ id }: { id?: string }) {
                     id="cancel"
                     onClick={() => { setError(undefined); setShowCancelModal(true); }}
                   >
-                    Hủy đơn hàng
+                    {requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"}
                   </button>
                 )}
-                {data.status === "CONFIRMED" && (
-                  <p className="order-microcopy-refund">Shop đã xác nhận đơn. Muốn hủy, hãy nhắn tin cho Shop.</p>
+                {data.cancel_request && (
+                  <p className="order-microcopy-refund" role="status">
+                    {data.cancel_request.status === "REQUESTED"
+                      ? `Đã gửi yêu cầu hủy. Shop trả lời trước ${new Date(data.cancel_request.respond_by).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}; quá hạn, đơn tự hủy.`
+                      : data.cancel_request.status === "REJECTED"
+                        ? `Shop từ chối hủy: ${data.cancel_request.decision_note ?? "không nêu lý do"}.`
+                        : "Yêu cầu hủy đã được chấp nhận."}
+                  </p>
                 )}
                 {canStartOrderPayment(data) && (
                   <Link
@@ -491,16 +514,25 @@ function Detail({ id }: { id?: string }) {
             {cancelModalOpen && (
               <Modal label="Hủy đơn hàng" busy={busy} onClose={() => setShowCancelModal(false)}>
                 <header className="modal-section-header">
-                  <h2>Hủy đơn hàng #{data.id.slice(-8).toUpperCase()}</h2>
+                  <h2>{requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"} #{data.id.slice(-8).toUpperCase()}</h2>
                 </header>
                 <form onSubmit={cancel} className="space-y-4 my-2">
-                  <p className="text-xs text-slate-600">Shop sẽ thấy lý do bạn chọn.</p>
+                  <p className="text-xs text-slate-600">
+                    {requestMode
+                      ? "Shop đã xác nhận đơn nên cần Shop đồng ý. Shop không trả lời trong 24 giờ thì đơn tự hủy."
+                      : "Shop sẽ thấy lý do bạn chọn."}
+                  </p>
+                  <p className="text-xs text-slate-600">
+                    {data.amounts.payable_vnd > 0 && data.payment_status === "SUCCEEDED"
+                      ? `Hoàn ${data.amounts.payable_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6. `
+                      : ""}
+                    Voucher đã dùng được trả lại khi mọi đơn dùng chung voucher đều hủy. Các đơn khác cùng lần đặt không bị ảnh hưởng.
+                  </p>
                   {error != null && <ErrorView error={error} />}
                   {stale && <button type="button" className="ui-button ui-button-secondary" onClick={() => setReload((n) => n + 1)}>Làm mới</button>}
                   <fieldset className="order-cancel-reasons" disabled={busy || stale}>
                     <legend className="text-sm font-medium mb-2">Lý do hủy</legend>
                     {[
-                      "Muốn thay đổi địa chỉ nhận hàng",
                       "Muốn thay đổi sản phẩm / phân loại",
                       "Tìm thấy giá tốt hơn ở nơi khác",
                       "Đổi ý, không muốn mua nữa",
@@ -547,7 +579,7 @@ function Detail({ id }: { id?: string }) {
                       className="ui-button ui-button-primary bg-rose-600 hover:bg-rose-700 text-xs text-white"
                       disabled={busy || stale || !cancelReason}
                     >
-                      {busy ? "Đang hủy..." : "Xác nhận hủy đơn"}
+                      {busy ? "Đang gửi..." : requestMode ? "Gửi yêu cầu hủy" : "Xác nhận hủy đơn"}
                     </button>
                   </div>
                 </form>
