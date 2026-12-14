@@ -2,7 +2,7 @@
 
 **Nền để bắt đầu code:** [contract, DTO runtime, adapter/fixture và mẫu chạy được](foundation-handoff.md).
 
-**Web demo nối API:** [Customer, Store và Admin trong giao diện mặc định](live-demo-ui.md). Demo local-data cũ giữ riêng ở `/?mode=mock`; không dùng nó làm bằng chứng hoàn thành nghiệp vụ.
+**Web demo nối API:** [Customer, Store và Admin trong giao diện mặc định](live-demo-ui.md).
 
 **Payment callback:** [durable receipt và điểm nối worker Order](payment-callback-handoff.md), scope PAY-02 của Công; nghiệm thu consume/recovery/refund còn phối hợp đúng owner.
 

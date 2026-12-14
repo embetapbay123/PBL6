@@ -301,7 +301,7 @@ Không thiết kế database, không viết BE/AI, không tự tính giá/tồn/
 - [WEB-03 #63](https://github.com/embetapbay123/PBL6/issues/63): tuần này dùng login/logout và xử lý expired session từ nền để truy cập WEB-04. Không viết token storage/client riêng. Register/verify/reset/change-password form có thể làm sau; issue còn mở nếu chưa đủ scope.
 - Nếu ba màn đã tích hợp và test đạt, lấy [WEB-05 #65](https://github.com/embetapbay123/PBL6/issues/65): Cart list/update/remove nối API Hoa; lỗi đổi giá/Variant unavailable theo response. Checkout/Payment/Chat/Recommendation chưa là mục tiêu chính của tuần này.
 
-**File bắt đầu:** [ProductsSample](../../frontend/src/features/customer/ProductsSample.tsx), [Customer routes](../../frontend/src/features/customer/routes.tsx), [components chung](../../frontend/src/bootstrap/components.tsx), [ProductEdit mẫu form](../../frontend/src/bootstrap/ProductEdit.tsx), [typed adapter](../../frontend/src/api/operations.ts), [Web README](../../frontend/README.md).
+**File bắt đầu:** ProductsSample (đã gỡ 12/2026), [Customer routes](../../frontend/src/features/customer/routes.tsx), [components chung](../../frontend/src/bootstrap/components.tsx), [ProductEdit mẫu form](../../frontend/src/bootstrap/ProductEdit.tsx), [typed adapter](../../frontend/src/api/operations.ts), [Web README](../../frontend/README.md).
 
 ## Dùng DTO, fixture và kiểm tra PR
 

@@ -20,7 +20,6 @@ The default web entry uses `frontend/src/live/LiveApp.tsx`. It brings the existi
 | `/seller/staff` | Existing Owner staff and invitation management |
 | `/admin?tab=dashboard` | Existing live dashboard, Users, Stores, roles, taxonomy/moderation, platform orders/vouchers and AI metrics; URL and browser history select the tab |
 | `/admin/store-applications` | Existing Store approval flow |
-| `/?mode=mock` | Original independent local-data demo, including its simulated account switching/mailbox/payment buttons |
 | `/?mode=api-tools` | Original API scaffold for development troubleshooting |
 
 `SANDBOX` is the current online-payment contract value. The live checkout labels it as a SePay transfer and links to the existing PaymentAttempt/QR page. Creating an Order does not confirm payment. No callback simulator, paid/refunded toggle, sample address or fabricated delivery date is added to the live UI.

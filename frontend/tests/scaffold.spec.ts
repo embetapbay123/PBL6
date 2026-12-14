@@ -20,7 +20,7 @@ test('web login/profile survives reload and logout clears the session',async({pa
  await expect(page.getByLabel('Mật khẩu',{exact:true})).toBeVisible();
  await page.goto('/profile');await expect(page.getByRole('link',{name:'Đăng nhập ngay',exact:true})).toBeVisible();await expect(page.getByText('customer1@pbl6.test',{exact:true})).toHaveCount(0);
 });
-test('legacy mock UI remains accessible',async({page})=>{
+test('the removed mock mode falls back to the live marketplace',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/?mode=mock');await expect(page.locator('body')).not.toContainText('Khung tích hợp API');
  await expect(page.locator('body')).not.toBeEmpty();expect(errors).toEqual([]);
