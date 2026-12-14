@@ -54,7 +54,8 @@ export class CatalogRepository extends OwnedRepository {
         : `(marketplace_search(p.title) ~ ('\\m' || $2) OR marketplace_search(p.description) ~ ('\\m' || $2))`,
       PARTIAL:`EXISTS(SELECT 1 FROM unnest($3::text[]) t WHERE ${termHit})`,
     };
-    const likeCondition=`(marketplace_search(p.title) LIKE $2 OR marketplace_search(p.description) LIKE $2)`;
+    // $3 is always bound, so this branch must reference it too or PostgreSQL rejects the extra parameter.
+    const likeCondition=`(marketplace_search(p.title) LIKE $2 OR marketplace_search(p.description) LIKE $2) AND $3::text[] IS NOT NULL`;
     if(query.ids){filters.push(query.ids.split(','));conditions.push(`p.id=ANY($${filters.length}::uuid[])`);}
     if(query.category_id){filters.push(query.category_id);conditions.push(`pt.category_id=$${filters.length}`);}
     if(query.product_type_id){filters.push(query.product_type_id);conditions.push(`p.product_type_id=$${filters.length}`);}
