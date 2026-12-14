@@ -1,3 +1,4 @@
+import {checkProvinceWard,normalizePhone} from '../../../shared/src/vietnam-address';
 import type {DataSource} from 'typeorm';
 import {searchPattern} from '../../../shared/src/search';
 import { database } from '../../../shared/src/database';
@@ -239,12 +240,13 @@ export class StoreRepository {
         if(value){try{const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw new Error('invalid');}catch{throw new ApiError(422,'STORE_LOGO_INVALID','Địa chỉ ảnh phải là URL HTTP hoặc HTTPS hợp lệ.');}}
         logoUrl=value || null;
       }
-      if(input.return_address && ['recipient_name','phone','line1','ward','district','city'].some(key=>!input.return_address![key]?.trim()))throw new ApiError(422,'RETURN_ADDRESS_REQUIRED','Cần đầy đủ thông tin địa chỉ nhận trả.');
+      if(input.return_address && ['recipient_name','phone','line1','ward','city'].some(key=>!(input.return_address as any)[key]?.trim()))throw new ApiError(422,'RETURN_ADDRESS_REQUIRED','Cần đầy đủ thông tin địa chỉ nhận trả.');
+      const checkedReturn=input.return_address?{...input.return_address,...checkProvinceWard(input.return_address.city,input.return_address.ward),phone:normalizePhone(input.return_address.phone),district:input.return_address.district?.trim()??''}:undefined;
       const newVersion = store.version + 1;
 
       const updated = returnedRow<StoreUpdateRow>(await manager.query(
         `UPDATE store SET name=$1, description=$2, shipping_fee_vnd=$3, version=$4,return_address=$6,logo_url=$7 WHERE id=$5 RETURNING *`,
-        [name, description, shippingFee, newVersion, store.id, returnAddress ?? null, logoUrl]
+        [name, description, shippingFee, newVersion, store.id, checkedReturn ?? returnAddress ?? null, logoUrl]
       ));
       if (!updated) throw new Error('Store update returned no row');
 

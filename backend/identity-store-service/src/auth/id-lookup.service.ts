@@ -32,7 +32,7 @@ export class IdLookupService {
       address_snapshot: address,
       stores: input.store_ids.map(id => {
         const store = byId.get(id)!;
-        if(!store.return_address || ['recipient_name','phone','line1','ward','district','city'].some(key=>typeof store.return_address[key]!=='string'||!store.return_address[key].trim()))throw new ApiError(409,'STORE_RETURN_ADDRESS_REQUIRED','Cửa hàng chưa hoàn thiện địa chỉ nhận trả để nhận đơn mới.');
+        if(!store.return_address || ['recipient_name','phone','line1','ward','city'].some(key=>typeof store.return_address[key]!=='string'||!store.return_address[key].trim()))throw new ApiError(409,'STORE_RETURN_ADDRESS_REQUIRED','Cửa hàng chưa hoàn thiện địa chỉ nhận trả để nhận đơn mới.');
         return { return_address:store.return_address, id: store.id, name: store.name, shipping_fee_vnd: moneyNumber(store.shipping_fee_vnd), version: store.version };
       }),
     };

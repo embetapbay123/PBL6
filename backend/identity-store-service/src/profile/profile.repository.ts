@@ -1,3 +1,4 @@
+import { checkProvinceWard, normalizePhone } from '../../../shared/src/vietnam-address';
 import { randomUUID } from 'node:crypto';
 import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
@@ -103,6 +104,8 @@ export class ProfileRepository {
   async createAddress(userId: string, input: CreateAddressRequest, requestId: string) {
     return database.transaction(async manager => {
       await this.lockCustomer(manager, userId);
+      const place = checkProvinceWard(input.city, input.ward);
+      const phone = normalizePhone(input.phone);
       if (input.is_default === true) {
         await manager.query(
           `UPDATE address SET is_default=false
@@ -118,11 +121,11 @@ export class ProfileRepository {
         [
           userId,
           input.recipient_name,
-          input.phone,
+          phone,
           input.line1,
-          input.ward,
-          input.district,
-          input.city,
+          place.ward,
+          input.district?.trim() ?? '',
+          place.city,
           input.is_default ?? false,
         ],
       );
@@ -151,6 +154,11 @@ export class ProfileRepository {
         );
       }
 
+      if (input.city !== undefined || input.ward !== undefined) {
+        const place = checkProvinceWard(input.city ?? current.city, input.ward ?? current.ward);
+        input = { ...input, city: place.city, ward: place.ward };
+      }
+      if (input.phone !== undefined) input = { ...input, phone: normalizePhone(input.phone) };
       const updates = addressFields
         .filter(field => input[field] !== undefined)
         .map(field => ({ field, value: input[field] }));

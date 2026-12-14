@@ -34074,6 +34074,438 @@
           }
         }
       }
+    },
+    "/me/orders/{id}/cancel-request": {
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "operationId": "requestOwnOrderCancellation",
+        "summary": "Customer gửi yêu cầu hủy Order đã được xác nhận",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công: đã ghi yêu cầu hủy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelOrder"
+              },
+              "example": {
+                "expected_version": 4,
+                "reason": "Đặt nhầm size"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN_USER",
+        "description": "Customer gửi yêu cầu hủy khi Store đã xác nhận nhưng chưa bàn giao cho đơn vị giao hàng. Store trả lời trong CANCEL_REQUEST_RESPONSE_HOURS; quá hạn hệ thống chấp nhận (BR-49). Phạm vi dữ liệu: OWN_USER; quyền: CUSTOMER.",
+        "x-service-owner": "M2",
+        "x-module": "order",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED"
+      }
+    },
+    "/store/orders/{id}/cancel-request/decision": {
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "operationId": "decideStoreOrderCancellation",
+        "summary": "Store chấp nhận hoặc từ chối yêu cầu hủy",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Store-Context",
+            "in": "header",
+            "required": false,
+            "description": "Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công: đã trả lời yêu cầu hủy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideOrderCancellation"
+              },
+              "example": {
+                "expected_version": 5,
+                "accept": false,
+                "note": "Đơn đã đóng gói xong"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "ACTIVE_STORE_MEMBERSHIP",
+        "description": "Store chấp nhận (hủy đơn, hoàn tiền, trả tồn và voucher) hoặc từ chối kèm lý do yêu cầu hủy của Customer (BR-49). Phạm vi dữ liệu: ACTIVE_STORE_MEMBERSHIP; quyền: SELLER, STORE_OWNER.",
+        "x-service-owner": "M2",
+        "x-module": "order",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED"
+      }
+    },
+    "/me/orders/{id}/address": {
+      "post": {
+        "tags": [
+          "Order"
+        ],
+        "operationId": "changeOwnOrderAddress",
+        "summary": "Customer đổi địa chỉ giao của Order chưa xác nhận",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công: đã đổi địa chỉ giao",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOrderAddress"
+              },
+              "example": {
+                "expected_version": 2,
+                "address_id": "33333333-3333-4333-8333-333333333333"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN_USER",
+        "description": "Customer đổi sang một địa chỉ đã lưu khi Order còn AWAITING_PAYMENT/PENDING. Chỉ cho phép khi phí giao không đổi (BR-50); nếu khác trả 409 SHIPPING_FEE_CHANGED. Phạm vi dữ liệu: OWN_USER; quyền: CUSTOMER.",
+        "x-service-owner": "M2",
+        "x-module": "order",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED"
+      }
     }
   },
   "components": {
@@ -34404,6 +34836,16 @@
           "shipping_delivered_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "cancel_request": {
+            "nullable": true,
+            "default": null,
+            "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OrderCancelRequest"
+              }
+            ]
           }
         },
         "required": [
@@ -35027,7 +35469,8 @@
           },
           "district": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
           },
           "city": {
             "type": "string",
@@ -35042,7 +35485,6 @@
           "phone",
           "line1",
           "ward",
-          "district",
           "city"
         ],
         "additionalProperties": false
@@ -37270,7 +37712,8 @@
           },
           "district": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
           },
           "city": {
             "type": "string",
@@ -37285,7 +37728,6 @@
           "phone",
           "line1",
           "ward",
-          "district",
           "city"
         ],
         "additionalProperties": false
@@ -38730,6 +39172,17 @@
               "GHN",
               "PLATFORM"
             ]
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "MISSING_ITEMS",
+              "WRONG_ITEM",
+              "DAMAGED",
+              "NOT_AS_DESCRIBED",
+              "CHANGE_OF_MIND"
+            ],
+            "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
           }
         },
         "required": [
@@ -38796,6 +39249,17 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "MISSING_ITEMS",
+              "WRONG_ITEM",
+              "DAMAGED",
+              "NOT_AS_DESCRIBED",
+              "CHANGE_OF_MIND"
+            ],
+            "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
           }
         },
         "required": [
@@ -39555,7 +40019,6 @@
           "phone",
           "line1",
           "ward",
-          "district",
           "city"
         ],
         "properties": {
@@ -39581,8 +40044,8 @@
           },
           "district": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
           },
           "city": {
             "type": "string",
@@ -39998,7 +40461,8 @@
               "ACCEPT_REFUND",
               "DECLINE_REFUND",
               "DISPUTE",
-              "RESOLVE"
+              "RESOLVE",
+              "WITHDRAW"
             ]
           },
           "note": {
@@ -42667,6 +43131,89 @@
           "message"
         ],
         "additionalProperties": false
+      },
+      "OrderCancelRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "reason",
+          "requested_at",
+          "respond_by"
+        ],
+        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "REQUESTED",
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "respond_by": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+          },
+          "decision_note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "DecideOrderCancellation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_version",
+          "accept"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "accept": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "ChangeOrderAddress": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_version",
+          "address_id"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "address_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       }
     }
   }

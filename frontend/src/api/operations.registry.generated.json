@@ -1169,6 +1169,21 @@
     "path": "/me/wallet/pay-order",
     "internal": false
   },
+  "requestOwnOrderCancellation": {
+    "method": "POST",
+    "path": "/me/orders/{id}/cancel-request",
+    "internal": false
+  },
+  "decideStoreOrderCancellation": {
+    "method": "POST",
+    "path": "/store/orders/{id}/cancel-request/decision",
+    "internal": false
+  },
+  "changeOwnOrderAddress": {
+    "method": "POST",
+    "path": "/me/orders/{id}/address",
+    "internal": false
+  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",

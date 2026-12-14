@@ -1022,7 +1022,8 @@
                   },
                   "district": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                   },
                   "city": {
                     "type": "string",
@@ -1037,7 +1038,6 @@
                   "phone",
                   "line1",
                   "ward",
-                  "district",
                   "city"
                 ],
                 "additionalProperties": false
@@ -1095,7 +1095,8 @@
           },
           "district": {
             "type": "string",
-            "maxLength": 200
+            "maxLength": 200,
+            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
           },
           "city": {
             "type": "string",
@@ -1110,7 +1111,6 @@
           "phone",
           "line1",
           "ward",
-          "district",
           "city"
         ],
         "additionalProperties": false
@@ -1160,7 +1160,8 @@
             },
             "district": {
               "type": "string",
-              "maxLength": 200
+              "maxLength": 200,
+              "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
             },
             "city": {
               "type": "string",
@@ -1175,7 +1176,6 @@
             "phone",
             "line1",
             "ward",
-            "district",
             "city"
           ],
           "additionalProperties": false
@@ -1275,7 +1275,8 @@
             },
             "district": {
               "type": "string",
-              "maxLength": 200
+              "maxLength": 200,
+              "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
             },
             "city": {
               "type": "string",
@@ -1290,7 +1291,6 @@
             "phone",
             "line1",
             "ward",
-            "district",
             "city"
           ],
           "additionalProperties": false
@@ -1977,7 +1977,6 @@
                 "phone",
                 "line1",
                 "ward",
-                "district",
                 "city"
               ],
               "properties": {
@@ -2003,8 +2002,8 @@
                 },
                 "district": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                 },
                 "city": {
                   "type": "string",
@@ -2071,7 +2070,6 @@
               "phone",
               "line1",
               "ward",
-              "district",
               "city"
             ],
             "properties": {
@@ -2097,8 +2095,8 @@
               },
               "district": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 200
+                "maxLength": 200,
+                "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
               },
               "city": {
                 "type": "string",
@@ -2179,7 +2177,6 @@
                 "phone",
                 "line1",
                 "ward",
-                "district",
                 "city"
               ],
               "properties": {
@@ -2205,8 +2202,8 @@
                 },
                 "district": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                 },
                 "city": {
                   "type": "string",
@@ -6689,7 +6686,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -6715,8 +6711,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -7149,7 +7145,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -7175,8 +7170,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -7202,6 +7197,55 @@
                   "shipping_delivered_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "cancel_request": {
+                    "nullable": true,
+                    "default": null,
+                    "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "reason",
+                          "requested_at",
+                          "respond_by"
+                        ],
+                        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "ACCEPTED",
+                              "REJECTED"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requested_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "respond_by": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                          },
+                          "decision_note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -7476,7 +7520,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -7502,8 +7545,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -7529,6 +7572,55 @@
                   "shipping_delivered_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "cancel_request": {
+                    "nullable": true,
+                    "default": null,
+                    "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "reason",
+                          "requested_at",
+                          "respond_by"
+                        ],
+                        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "ACCEPTED",
+                              "REJECTED"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requested_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "respond_by": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                          },
+                          "decision_note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -8193,7 +8285,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -8219,8 +8310,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -8246,6 +8337,55 @@
                   "shipping_delivered_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "cancel_request": {
+                    "nullable": true,
+                    "default": null,
+                    "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "reason",
+                          "requested_at",
+                          "respond_by"
+                        ],
+                        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "ACCEPTED",
+                              "REJECTED"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requested_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "respond_by": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                          },
+                          "decision_note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -8509,7 +8649,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -8535,8 +8674,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -8562,6 +8701,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -8818,7 +9006,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -8844,8 +9031,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -8871,6 +9058,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -9176,7 +9412,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -9202,8 +9437,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -9229,6 +9464,55 @@
                   "shipping_delivered_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "cancel_request": {
+                    "nullable": true,
+                    "default": null,
+                    "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "reason",
+                          "requested_at",
+                          "respond_by"
+                        ],
+                        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "ACCEPTED",
+                              "REJECTED"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requested_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "respond_by": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                          },
+                          "decision_note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -9497,7 +9781,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -9523,8 +9806,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -9550,6 +9833,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -9820,7 +10152,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -9846,8 +10177,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -9873,6 +10204,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -10134,7 +10514,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -10160,8 +10539,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -10187,6 +10566,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -10450,7 +10878,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -10476,8 +10903,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -10503,6 +10930,55 @@
             "shipping_delivered_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -10827,7 +11303,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -10853,8 +11328,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -13095,7 +13570,6 @@
                       "phone",
                       "line1",
                       "ward",
-                      "district",
                       "city"
                     ],
                     "properties": {
@@ -13121,8 +13595,8 @@
                       },
                       "district": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "maxLength": 200,
+                        "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                       },
                       "city": {
                         "type": "string",
@@ -13270,7 +13744,6 @@
                 "phone",
                 "line1",
                 "ward",
-                "district",
                 "city"
               ],
               "properties": {
@@ -13296,8 +13769,8 @@
                 },
                 "district": {
                   "type": "string",
-                  "minLength": 1,
-                  "maxLength": 200
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                 },
                 "city": {
                   "type": "string",
@@ -13609,7 +14082,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -13635,8 +14107,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -13662,6 +14134,55 @@
                   "shipping_delivered_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "cancel_request": {
+                    "nullable": true,
+                    "default": null,
+                    "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "reason",
+                          "requested_at",
+                          "respond_by"
+                        ],
+                        "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "REQUESTED",
+                              "ACCEPTED",
+                              "REJECTED"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "requested_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "respond_by": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                          },
+                          "decision_note": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "decided_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -19257,6 +19778,17 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "reason_code": {
+            "type": "string",
+            "enum": [
+              "MISSING_ITEMS",
+              "WRONG_ITEM",
+              "DAMAGED",
+              "NOT_AS_DESCRIBED",
+              "CHANGE_OF_MIND"
+            ],
+            "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
           }
         },
         "required": [
@@ -19416,7 +19948,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -19442,8 +19973,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -19741,6 +20272,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -19932,7 +20474,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -19958,8 +20499,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -20257,6 +20798,17 @@
                       "GHN",
                       "PLATFORM"
                     ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "MISSING_ITEMS",
+                      "WRONG_ITEM",
+                      "DAMAGED",
+                      "NOT_AS_DESCRIBED",
+                      "CHANGE_OF_MIND"
+                    ],
+                    "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
                   }
                 },
                 "required": [
@@ -20487,7 +21039,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -20513,8 +21064,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -20812,6 +21363,17 @@
                       "GHN",
                       "PLATFORM"
                     ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "MISSING_ITEMS",
+                      "WRONG_ITEM",
+                      "DAMAGED",
+                      "NOT_AS_DESCRIBED",
+                      "CHANGE_OF_MIND"
+                    ],
+                    "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
                   }
                 },
                 "required": [
@@ -21135,7 +21697,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -21161,8 +21722,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -21460,6 +22021,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -21651,7 +22223,6 @@
                           "phone",
                           "line1",
                           "ward",
-                          "district",
                           "city"
                         ],
                         "properties": {
@@ -21677,8 +22248,8 @@
                           },
                           "district": {
                             "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
+                            "maxLength": 200,
+                            "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                           },
                           "city": {
                             "type": "string",
@@ -21976,6 +22547,17 @@
                       "GHN",
                       "PLATFORM"
                     ]
+                  },
+                  "reason_code": {
+                    "type": "string",
+                    "enum": [
+                      "MISSING_ITEMS",
+                      "WRONG_ITEM",
+                      "DAMAGED",
+                      "NOT_AS_DESCRIBED",
+                      "CHANGE_OF_MIND"
+                    ],
+                    "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
                   }
                 },
                 "required": [
@@ -22294,7 +22876,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -22320,8 +22901,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -22619,6 +23200,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -22808,7 +23400,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -22834,8 +23425,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -23133,6 +23724,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -26281,7 +26883,8 @@
               "ACCEPT_REFUND",
               "DECLINE_REFUND",
               "DISPUTE",
-              "RESOLVE"
+              "RESOLVE",
+              "WITHDRAW"
             ]
           },
           "note": {
@@ -26460,7 +27063,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -26486,8 +27088,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -26785,6 +27387,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -26829,7 +27442,8 @@
               "ACCEPT_REFUND",
               "DECLINE_REFUND",
               "DISPUTE",
-              "RESOLVE"
+              "RESOLVE",
+              "WITHDRAW"
             ]
           },
           "note": {
@@ -27003,7 +27617,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -27029,8 +27642,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -27328,6 +27941,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -27372,7 +27996,8 @@
               "ACCEPT_REFUND",
               "DECLINE_REFUND",
               "DISPUTE",
-              "RESOLVE"
+              "RESOLVE",
+              "WITHDRAW"
             ]
           },
           "note": {
@@ -27546,7 +28171,6 @@
                     "phone",
                     "line1",
                     "ward",
-                    "district",
                     "city"
                   ],
                   "properties": {
@@ -27572,8 +28196,8 @@
                     },
                     "district": {
                       "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                     },
                     "city": {
                       "type": "string",
@@ -27871,6 +28495,17 @@
                 "GHN",
                 "PLATFORM"
               ]
+            },
+            "reason_code": {
+              "type": "string",
+              "enum": [
+                "MISSING_ITEMS",
+                "WRONG_ITEM",
+                "DAMAGED",
+                "NOT_AS_DESCRIBED",
+                "CHANGE_OF_MIND"
+              ],
+              "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."
             }
           },
           "required": [
@@ -39592,7 +40227,6 @@
                               "phone",
                               "line1",
                               "ward",
-                              "district",
                               "city"
                             ],
                             "properties": {
@@ -39618,8 +40252,8 @@
                               },
                               "district": {
                                 "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
+                                "maxLength": 200,
+                                "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                               },
                               "city": {
                                 "type": "string",
@@ -42794,6 +43428,1089 @@
         }
       }
     },
+    "requestOwnOrderCancellation": {
+      "method": "POST",
+      "route": "/me/orders/{id}/cancel-request",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "maximum": 9007199254740991
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "purchase_group_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "PREPARING",
+                "AWAITING_PAYMENT",
+                "PENDING",
+                "CONFIRMED",
+                "PROCESSING",
+                "SHIPPED",
+                "COMPLETED",
+                "CANCELLED",
+                "EXPIRED",
+                "RECOVERING"
+              ]
+            },
+            "version": {
+              "type": "integer",
+              "maximum": 9007199254740991
+            },
+            "payment_method": {
+              "type": "string",
+              "enum": [
+                "SANDBOX",
+                "COD"
+              ]
+            },
+            "payment_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "refund_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "payment_expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "amounts": {
+              "type": "object",
+              "properties": {
+                "goods_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "store_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "platform_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "shipping_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "payable_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "goods_vnd",
+                "store_discount_vnd",
+                "platform_discount_vnd",
+                "shipping_vnd",
+                "payable_vnd"
+              ],
+              "additionalProperties": false
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "maxItems": 100
+            },
+            "address_snapshot": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Immutable delivery address for authorized order participants; absent on legacy projections."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "occurred_at",
+                  "actor_kind"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from_status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Recorded cancellation or expiration reason, when available."
+                  },
+                  "actor_kind": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE",
+                      "SYSTEM"
+                    ]
+                  }
+                }
+              }
+            },
+            "return_policy_snapshot": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "window_hours",
+                "full_refund_includes_original_shipping",
+                "fault_fee_rule",
+                "return_address"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "enum": [
+                    "PLATFORM_2026_10_30"
+                  ]
+                },
+                "window_hours": {
+                  "type": "integer",
+                  "enum": [
+                    168
+                  ]
+                },
+                "full_refund_includes_original_shipping": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "fault_fee_rule": {
+                  "type": "string",
+                  "enum": [
+                    "STORE_IF_STORE_FAULT_CUSTOMER_IF_CHANGE_OF_MIND_ADMIN_IF_DISPUTED"
+                  ]
+                },
+                "return_address": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "recipient_name",
+                    "phone",
+                    "line1",
+                    "ward",
+                    "city"
+                  ],
+                  "properties": {
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "phone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30
+                    },
+                    "line1": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "ward": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "district": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                    },
+                    "city": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            },
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "shipping_mode": {
+              "type": "string",
+              "enum": [
+                "LEGACY_MANUAL",
+                "GHN",
+                "PLATFORM"
+              ]
+            },
+            "shipping_delivered_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "purchase_group_id",
+            "store_id",
+            "status",
+            "version",
+            "payment_method",
+            "amounts"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "decideStoreOrderCancellation": {
+      "method": "POST",
+      "route": "/store/orders/{id}/cancel-request/decision",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_version",
+          "accept"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "accept": {
+            "type": "boolean"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "x-store-context": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "purchase_group_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "PREPARING",
+                "AWAITING_PAYMENT",
+                "PENDING",
+                "CONFIRMED",
+                "PROCESSING",
+                "SHIPPED",
+                "COMPLETED",
+                "CANCELLED",
+                "EXPIRED",
+                "RECOVERING"
+              ]
+            },
+            "version": {
+              "type": "integer",
+              "maximum": 9007199254740991
+            },
+            "payment_method": {
+              "type": "string",
+              "enum": [
+                "SANDBOX",
+                "COD"
+              ]
+            },
+            "payment_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "refund_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "payment_expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "amounts": {
+              "type": "object",
+              "properties": {
+                "goods_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "store_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "platform_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "shipping_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "payable_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "goods_vnd",
+                "store_discount_vnd",
+                "platform_discount_vnd",
+                "shipping_vnd",
+                "payable_vnd"
+              ],
+              "additionalProperties": false
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "maxItems": 100
+            },
+            "address_snapshot": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Immutable delivery address for authorized order participants; absent on legacy projections."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "occurred_at",
+                  "actor_kind"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from_status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Recorded cancellation or expiration reason, when available."
+                  },
+                  "actor_kind": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE",
+                      "SYSTEM"
+                    ]
+                  }
+                }
+              }
+            },
+            "return_policy_snapshot": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "window_hours",
+                "full_refund_includes_original_shipping",
+                "fault_fee_rule",
+                "return_address"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "enum": [
+                    "PLATFORM_2026_10_30"
+                  ]
+                },
+                "window_hours": {
+                  "type": "integer",
+                  "enum": [
+                    168
+                  ]
+                },
+                "full_refund_includes_original_shipping": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "fault_fee_rule": {
+                  "type": "string",
+                  "enum": [
+                    "STORE_IF_STORE_FAULT_CUSTOMER_IF_CHANGE_OF_MIND_ADMIN_IF_DISPUTED"
+                  ]
+                },
+                "return_address": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "recipient_name",
+                    "phone",
+                    "line1",
+                    "ward",
+                    "city"
+                  ],
+                  "properties": {
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "phone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30
+                    },
+                    "line1": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "ward": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "district": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                    },
+                    "city": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            },
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "shipping_mode": {
+              "type": "string",
+              "enum": [
+                "LEGACY_MANUAL",
+                "GHN",
+                "PLATFORM"
+              ]
+            },
+            "shipping_delivered_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "purchase_group_id",
+            "store_id",
+            "status",
+            "version",
+            "payment_method",
+            "amounts"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "changeOwnOrderAddress": {
+      "method": "POST",
+      "route": "/me/orders/{id}/address",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "expected_version",
+          "address_id"
+        ],
+        "properties": {
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "address_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "purchase_group_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "PREPARING",
+                "AWAITING_PAYMENT",
+                "PENDING",
+                "CONFIRMED",
+                "PROCESSING",
+                "SHIPPED",
+                "COMPLETED",
+                "CANCELLED",
+                "EXPIRED",
+                "RECOVERING"
+              ]
+            },
+            "version": {
+              "type": "integer",
+              "maximum": 9007199254740991
+            },
+            "payment_method": {
+              "type": "string",
+              "enum": [
+                "SANDBOX",
+                "COD"
+              ]
+            },
+            "payment_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "refund_status": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "payment_expires_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "amounts": {
+              "type": "object",
+              "properties": {
+                "goods_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "store_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "platform_discount_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "shipping_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                },
+                "payable_vnd": {
+                  "type": "integer",
+                  "format": "int64",
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "goods_vnd",
+                "store_discount_vnd",
+                "platform_discount_vnd",
+                "shipping_vnd",
+                "payable_vnd"
+              ],
+              "additionalProperties": false
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "maxItems": 100
+            },
+            "address_snapshot": {
+              "type": "object",
+              "additionalProperties": true,
+              "description": "Immutable delivery address for authorized order participants; absent on legacy projections."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "timeline": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status",
+                  "occurred_at",
+                  "actor_kind"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from_status": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "occurred_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Recorded cancellation or expiration reason, when available."
+                  },
+                  "actor_kind": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE",
+                      "SYSTEM"
+                    ]
+                  }
+                }
+              }
+            },
+            "return_policy_snapshot": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "window_hours",
+                "full_refund_includes_original_shipping",
+                "fault_fee_rule",
+                "return_address"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "enum": [
+                    "PLATFORM_2026_10_30"
+                  ]
+                },
+                "window_hours": {
+                  "type": "integer",
+                  "enum": [
+                    168
+                  ]
+                },
+                "full_refund_includes_original_shipping": {
+                  "type": "boolean",
+                  "enum": [
+                    true
+                  ]
+                },
+                "fault_fee_rule": {
+                  "type": "string",
+                  "enum": [
+                    "STORE_IF_STORE_FAULT_CUSTOMER_IF_CHANGE_OF_MIND_ADMIN_IF_DISPUTED"
+                  ]
+                },
+                "return_address": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "recipient_name",
+                    "phone",
+                    "line1",
+                    "ward",
+                    "city"
+                  ],
+                  "properties": {
+                    "recipient_name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "phone": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30
+                    },
+                    "line1": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "ward": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "district": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                    },
+                    "city": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  }
+                }
+              }
+            },
+            "completed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "shipping_mode": {
+              "type": "string",
+              "enum": [
+                "LEGACY_MANUAL",
+                "GHN",
+                "PLATFORM"
+              ]
+            },
+            "shipping_delivered_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cancel_request": {
+              "nullable": true,
+              "default": null,
+              "description": "Yêu cầu hủy gần nhất; null khi chưa có.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "reason",
+                    "requested_at",
+                    "respond_by"
+                  ],
+                  "description": "Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49).",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "REQUESTED",
+                        "ACCEPTED",
+                        "REJECTED"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "requested_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "respond_by": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận."
+                    },
+                    "decision_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "decided_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "purchase_group_id",
+            "store_id",
+            "status",
+            "version",
+            "payment_method",
+            "amounts"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
     "ResolveContext": {
       "method": "POST",
       "route": "/internal/context",
@@ -43726,7 +45443,8 @@
                 },
                 "district": {
                   "type": "string",
-                  "maxLength": 200
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                 },
                 "city": {
                   "type": "string",
@@ -43741,7 +45459,6 @@
                 "phone",
                 "line1",
                 "ward",
-                "district",
                 "city"
               ],
               "additionalProperties": false
@@ -43777,7 +45494,6 @@
                       "phone",
                       "line1",
                       "ward",
-                      "district",
                       "city"
                     ],
                     "properties": {
@@ -43803,8 +45519,8 @@
                       },
                       "district": {
                         "type": "string",
-                        "minLength": 1,
-                        "maxLength": 200
+                        "maxLength": 200,
+                        "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
                       },
                       "city": {
                         "type": "string",

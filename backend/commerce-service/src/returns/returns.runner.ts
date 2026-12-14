@@ -3,6 +3,8 @@ import type {DataSource,EntityManager} from 'typeorm';
 import {ApiError} from '../../../shared/src/errors';
 import {audit} from '../../../shared/src/audit';
 import {schemaErrors} from '../../../shared/src/contract-validation';
+import {readReturnPolicy} from './return-policy';
+import {scheduleReturnPickup} from './returns.service';
 import contracts from '../../../shared/src/contracts.runtime.generated.json';
 
 type StockCall=(operation:'RestockReceivedItems'|'DispatchExchangeItems',body:any,trace:string)=>Promise<any>;
@@ -59,7 +61,28 @@ export class ReturnsRunner {
       await audit(manager,'M2',SYSTEM,'ReturnRequest',id,action,'return-operation-'+id,{}, {order_id:row.order_id,operation_id:claim.body.operation_id});
     });
   }
+  /**
+   * BR-48: a return the Store leaves unanswered for RETURN_STORE_RESPONSE_HOURS is approved for the customer,
+   * with the Store at fault, and its pickup is booked like a Store approval.
+   */
+  async autoApprove(){
+    const hours=Number(process.env.RETURN_STORE_RESPONSE_HOURS??48)>0?Number(process.env.RETURN_STORE_RESPONSE_HOURS??48):48;
+    const rows=await this.source.query("SELECT id FROM order_return_request WHERE status='REQUESTED' AND fault_party IS DISTINCT FROM 'DISPUTED' AND created_at<now()-make_interval(hours=>$1) ORDER BY created_at,id LIMIT 20",[hours]);
+    for(const {id} of rows)try{
+      await this.source.transaction(async manager=>{
+        const row=await this.lock(manager,id);if(row?.status!=='REQUESTED'||row.fault_party==='DISPUTED')return;
+        const address=readReturnPolicy(row.return_policy_snapshot)?.return_address;
+        const instructions=address?'Gửi trả tới: '+[address.recipient_name,address.phone,address.line1,address.ward,address.district,address.city].filter(Boolean).join(', '):'Shop sẽ liên hệ để nhận hàng trả.';
+        const note='Tự duyệt do Shop không phản hồi trong '+hours+' giờ.';
+        await manager.query("UPDATE order_return_request SET status='APPROVED',fault_party='STORE',fee_payer='STORE',return_instructions=$2,decision_note=$3,version=version+1,updated_at=now() WHERE id=$1",[id,instructions,note]);
+        await manager.query('INSERT INTO return_status_history(request_id,from_status,to_status,actor_user_id,reason) VALUES($1,$2,$3,$4,$5)',[id,'REQUESTED','APPROVED',SYSTEM,note]);
+        await audit(manager,'M2',SYSTEM,'ReturnRequest',id,'RETURN_AUTO_APPROVED',randomUUID(),{status:'REQUESTED'},{status:'APPROVED',fault_party:'STORE'});
+        await scheduleReturnPickup(manager,id);
+      });
+    }catch(error){console.warn(JSON.stringify({level:'warn',service:'M2',event:'RETURN_AUTO_APPROVE_SKIPPED',return_id:id,code:error instanceof ApiError?(error.getResponse() as {code?:string}).code:'UNEXPECTED'}));}
+  }
   async tick(){
+    await this.autoApprove();
     const rows=await this.source.query("SELECT id FROM order_return_request WHERE status='RECEIVED' AND (inventory_status='PENDING' OR exchange_status='PENDING') AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<=now()) ORDER BY next_attempt_at,id LIMIT 20");
     for(const row of rows)try{await this.process(row.id);}catch{await this.source.query("UPDATE order_return_request SET last_error='RETURN_RECONCILIATION_REQUIRED',next_attempt_at=now()+interval '30 seconds' WHERE id=$1",[row.id]);}
   }

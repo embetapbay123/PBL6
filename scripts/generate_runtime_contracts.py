@@ -78,10 +78,10 @@ def main():
     for event in events['events'].values(): check_schema(event['schema'])
 
     def fixture(schema, key=''):
-        if 'oneOf' in schema:
-            return fixture(schema['oneOf'][0], key)
         if 'default' in schema:
             return schema['default']
+        if 'oneOf' in schema:
+            return fixture(schema['oneOf'][0], key)
         if 'enum' in schema:
             return schema['enum'][0]
         if 'pattern' in schema and 'example' in schema:

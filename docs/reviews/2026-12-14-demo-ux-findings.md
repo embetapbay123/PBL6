@@ -147,3 +147,27 @@ Nguồn tham khảo:
 - Khách hàng B: đơn SePay #A4B888F0 (13 ấm trà, đã hủy), #8F46A980 (balo, chờ thanh toán, sẽ hết hạn); đơn #5714226A bị An Nhiên hủy.
 - An Nhiên: yêu cầu trả #161E4E16 đã được duyệt (khách chịu phí, ghi chú "[TEST]").
 - Vòng trả hàng đầy đủ: đơn #E7ED6504 (Khách hàng A, An Nhiên), yêu cầu trả #27AAC511 đã hoàn tất với biên nhận "TEST-RCPT-001"; vận đơn giao #325BEF1C (chưa "Nộp COD"), vận đơn trả #CFA703E5.
+
+## Trạng thái sửa (15/12/2026)
+
+Đã sửa trên nhánh `codex/live-ui-search-api` theo kế hoạch P0 + P1:
+
+- **Tiền:** D-01, D-05, D-06, D-80, D-81, D-84, D-94, D-102, D-103, D-108. Hoàn SePay/COD vào ví PBL6; voucher được trả lượt khi đơn huỷ trước khi giao; số tiền hoàn tính theo bên có lỗi.
+- **Thời hạn:** D-82, D-83, D-86, D-90, D-96, D-100, D-101, D-106, D-107.
+  - Hạn bàn giao 72 giờ.
+  - Shop không phản hồi yêu cầu trả hàng trong 48 giờ thì tự duyệt, và hệ thống tự đặt lấy hàng trả.
+  - Yêu cầu huỷ sau khi Shop xác nhận; Shop không trả lời trong 24 giờ thì tự chấp nhận.
+- **Địa chỉ và phí:** D-02, D-03, D-04, D-08.
+  - Địa chỉ theo 34 tỉnh, không còn quận/huyện.
+  - Backend kiểm tra tỉnh/phường và số điện thoại.
+  - Phụ phí khác tỉnh 15.000 ₫.
+  - Khách đổi được địa chỉ khi đơn chưa xác nhận.
+- **Đổi trả và trạng thái:** D-09, D-10, D-13, D-16, D-85 (lý do theo danh mục), D-87, D-88 (bỏ mặc định "Chưa thống nhất"), D-89, D-91, D-95, D-111.
+- **Người mua, Shop, Admin:** D-07, D-11, D-12, D-14, D-15, D-17 (đã hết từ trước), D-20, D-21, D-40, D-41, D-42, D-43, D-97.
+- **Lỗi phát sinh khi deploy:** tìm sản phẩm trả 500 (d9446af); đường dẫn worker trong compose của server.
+
+Còn lại:
+- D-85: trả theo từng dòng sản phẩm, và ảnh bằng chứng (tạm gửi qua chat với Shop).
+- D-88: hàng đợi tranh chấp riêng cho Admin.
+- Đợt 6 (chat/AI: D-18, D-19, D-60…D-70).
+- Toàn bộ P2.

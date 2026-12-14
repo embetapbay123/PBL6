@@ -27,7 +27,7 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-21 | Một địa chỉ được snapshot trên từng Order; M2 tạo toàn bộ Order/Payment của nhóm trong một transaction. Sandbox bắt đầu AWAITING_PAYMENT; COD bắt đầu PREPARING rồi PENDING sau consume tồn. | TC-COD-01 |
 | BR-22 | Payment sandbox thành công nhưng consume tồn lỗi: chỉ Order đó RECOVERING; retry cùng operation ID, không thu thêm tiền. | TC-CHK-05 |
 | BR-23 | Order AWAITING_PAYMENT hết hạn chỉ EXPIRED/release tồn sau khi đối soát Attempt chưa Success. Success đến muộn sau release tạo Refund cho Order đó, không mở lại Order. | TC-CHK-06 |
-| BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING; từ CONFIRMED chỉ Seller/Owner hủy (Customer nhắn Shop) và phải ghi lý do. PROCESSING trở đi từ chối. | TC-ORD-01 |
+| BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING. Từ CONFIRMED, Seller/Owner hủy kèm lý do, còn Customer gửi yêu cầu hủy theo BR-49. Sau khi đơn vị giao đã lấy hàng thì không hủy. | TC-ORD-01 |
 | BR-25 | Order đã trả tiền bị hủy tạo Refund đúng payable snapshot gồm phí, hoàn ngay vào ví; Order chưa trả hoặc COD chưa thu bị hủy không tạo Refund. | TC-ORD-02 |
 | BR-26 | Order, Payment và Refund có trạng thái riêng; Order hủy không đồng nghĩa tiền đã hoàn. | TC-ORD-02 |
 | BR-27 | Mỗi Order tối đa một voucher Store; mỗi purchase_group_id tối đa một voucher sàn. Owner quản lý voucher Store, Admin quản lý voucher sàn. Voucher `ACTIVE` chỉ áp dụng trong khoảng hiệu lực và khi còn lượt; `STOPPED` là ngừng thủ công, không đổi Redemption đã chốt. | TC-VCH-01 |
@@ -47,9 +47,14 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-41 | M1 reserve đủ SKU mọi Store trước khi M2 tạo nguyên tập Order. Transaction M2 lỗi: release toàn bộ reservation/lượt voucher. COD consume sau tạo; lỗi command giữ Order PREPARING và worker retry, chưa cho Seller xử lý. | TC-COD-02 |
 | BR-42 | Order PENDING mà Store không xác nhận trong ORDER_CONFIRM_DEADLINE_HOURS (mặc định 48 giờ) bị hệ thống hủy với lý do CONFIRM_TIMEOUT; tiền đã trả được hoàn vào ví, tồn được trả và lượt voucher trả lại theo BR-30 như khi hủy tay. | TC-ORD-01 |
 | BR-43 | Mọi Order giao qua nền tảng (PBL6 Delivery hoặc GHN); Store không tự giao. Store chỉ xác nhận, chuẩn bị hàng và đặt lịch lấy hàng; SHIPPED, giao thành công, thu COD và COMPLETED do kết quả của đơn vị giao cập nhật. Thời hạn đổi trả tính từ lúc giao thành công. Đơn LEGACY_MANUAL cũ chỉ còn để đọc lịch sử. | TC-ORD-04 |
-| BR-44 | Customer không tự hủy Order đã CONFIRMED vì Shop có thể đã chuẩn bị hàng; API trả CANCEL_NEEDS_STORE và giao diện hướng Customer nhắn tin cho Shop. | TC-ORD-01 |
+| BR-44 | Customer không tự hủy Order đã CONFIRMED vì Shop có thể đã chuẩn bị hàng; API trả CANCEL_NEEDS_STORE và giao diện mở yêu cầu hủy (BR-49). | TC-ORD-01 |
 | BR-45 | Danh sách "Tất cả" đơn của Store không gồm Order EXPIRED (hết hạn thanh toán, Store không cần xử lý); các Order này vẫn xem được qua bộ lọc riêng. | TC-ORD-01 |
 | BR-46 | Trả hàng loại REFUND: lỗi Store hoặc tranh chấp xử cho khách thì hoàn đủ payable; khách đổi ý (fault CUSTOMER) thì không hoàn phí giao ban đầu. Tiền hoàn vào ví khi kiểm hàng và đối chiếu kho xong, kể cả đơn COD; yêu cầu tự chuyển COMPLETED khi ví đã nhận tiền. | TC-ORD-02 |
+| BR-47 | Order CONFIRMED/PROCESSING mà đơn vị giao chưa lấy hàng sau ORDER_HANDOVER_DEADLINE_HOURS (mặc định 72 giờ) kể từ lúc xác nhận bị hệ thống hủy với lý do HANDOVER_TIMEOUT; vận đơn chờ lấy được hủy, tiền hoàn vào ví, tồn và voucher trả lại như khi hủy tay. | TC-ORD-01 |
+| BR-48 | Yêu cầu đổi trả REQUESTED mà Store chưa trả lời sau RETURN_STORE_RESPONSE_HOURS (mặc định 48 giờ) được hệ thống duyệt, Store chịu lỗi và phí. Khi yêu cầu được duyệt (không tranh chấp) và đơn giao qua nền tảng, hệ thống tự đặt lấy hàng trả. | TC-ORD-02 |
+| BR-49 | Từ CONFIRMED tới trước khi bàn giao, Customer gửi yêu cầu hủy kèm lý do; mỗi Order có tối đa một yêu cầu đang chờ. Store đồng ý (hủy như BR-25/BR-30) hoặc từ chối kèm lý do trong CANCEL_REQUEST_RESPONSE_HOURS (mặc định 24 giờ); quá hạn thì hệ thống đồng ý, trừ khi hàng đã được lấy. | TC-ORD-01 |
+| BR-50 | Phí giao của mỗi Order = phí cố định của Store, cộng SHIPPING_INTERPROVINCE_SURCHARGE_VND (mặc định 15.000 ₫) khi tỉnh nhận hàng khác tỉnh của địa chỉ nhận trả của Store. Customer đổi địa chỉ được khi Order còn AWAITING_PAYMENT/PENDING và phí giao không đổi; nếu phí khác thì hủy và đặt lại. | TC-ORD-01 |
+| BR-51 | Địa chỉ theo mô hình 34 tỉnh: tỉnh/thành và phường/xã phải có trong danh sách chuẩn (không phân biệt dấu), không còn cấp quận/huyện; số điện thoại 10 chữ số bắt đầu bằng 0 (chấp nhận +84). Địa chỉ cũ giữ nguyên tới khi sửa. | TC-ORD-01 |
 
 ## Bảng trạng thái
 

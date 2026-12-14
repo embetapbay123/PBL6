@@ -2868,5 +2868,42 @@
       "CUSTOMER"
     ],
     "module": "wallet"
+  },
+  {
+    "method": "POST",
+    "path": "/me/orders/{id}/cancel-request",
+    "operation_id": "requestOwnOrderCancellation",
+    "service": "M2",
+    "module": "order",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/orders/{id}/cancel-request/decision",
+    "operation_id": "decideStoreOrderCancellation",
+    "service": "M2",
+    "module": "order",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/me/orders/{id}/address",
+    "operation_id": "changeOwnOrderAddress",
+    "service": "M2",
+    "module": "order",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
   }
 ]

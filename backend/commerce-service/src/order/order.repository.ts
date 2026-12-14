@@ -61,6 +61,7 @@ const latestClosureHistory = `CASE WHEN o.status IN ('CANCELLED', 'EXPIRED') THE
 ) END AS status_history`;
 
 export interface OrderRow {
+  cancel_request?: {status:string;reason:string;created_at:string;respond_by:string;decision_note?:string|null;decided_at?:string|null}|null;
   shipping_mode?: 'LEGACY_MANUAL'|'GHN'|'PLATFORM';
   shipping_delivered_at?: Date|string|null;
   return_policy_snapshot?: Record<string,unknown> | null;
@@ -333,7 +334,8 @@ export class OrderRepository extends OwnedRepository {
               (SELECT h.created_at FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='COMPLETED' ORDER BY h.created_at,h.id LIMIT 1) AS completed_at,
               (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
               p.status AS payment_status,
-              r.status AS refund_status
+              r.status AS refund_status,
+              (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
        LEFT JOIN LATERAL (
@@ -386,7 +388,8 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               ${latestClosureHistory}, p.status AS payment_status,
-              r.status AS refund_status
+              r.status AS refund_status,
+              (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
        LEFT JOIN LATERAL (
@@ -438,7 +441,8 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               p.status AS payment_status,
-              r.status AS refund_status
+              r.status AS refund_status,
+              (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
        LEFT JOIN LATERAL (
@@ -485,7 +489,8 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               ${latestClosureHistory}, p.status AS payment_status,
-              r.status AS refund_status
+              r.status AS refund_status,
+              (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
        LEFT JOIN LATERAL (
@@ -537,7 +542,8 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               p.status AS payment_status,
-              r.status AS refund_status
+              r.status AS refund_status,
+              (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
        LEFT JOIN payment p ON p.order_id = o.id
        LEFT JOIN LATERAL (
@@ -676,6 +682,16 @@ export class OrderRepository extends OwnedRepository {
       WHERE o.status='PENDING'
         AND coalesce((SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='PENDING'),o.created_at)
             < now()-make_interval(hours=>$1)
+      ORDER BY o.created_at,o.id LIMIT $2`,[hours,limit]);
+  }
+  /** BR-47: confirmed orders the carrier has not picked up within the handover deadline. */
+  async findUnhandedPastDeadline(hours:number,limit:number):Promise<Array<{id:string;store_id:string;status:string}>> {
+    return this.manager.query(`SELECT o.id,o.store_id,o.status FROM "order" o
+      WHERE o.status IN ('CONFIRMED','PROCESSING')
+        AND coalesce((SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='CONFIRMED'),o.updated_at)
+            < now()-make_interval(hours=>$1)
+        AND NOT EXISTS(SELECT 1 FROM shipping_shipment s WHERE s.order_id=o.id AND s.leg='OUTBOUND'
+          AND s.status NOT IN ('READY_FOR_PICKUP','CANCELLED','CREATE_FAILED'))
       ORDER BY o.created_at,o.id LIMIT $2`,[hours,limit]);
   }
   async lockPaymentByOrderId(id:string):Promise<PaymentRow|undefined> {

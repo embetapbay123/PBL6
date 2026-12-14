@@ -1,4 +1,5 @@
 import { MAX_PURCHASE_QUANTITY } from './purchase-limit';
+import { deliveryFeeVnd } from './shipping-fee';
 import { CheckoutRunner, CheckoutPlan, commandId, recoveryPending } from './checkout.runner';
 import { queueInventoryCommand } from './order-inventory.runner';
 import { randomUUID } from 'node:crypto';
@@ -498,7 +499,7 @@ export class CheckoutService {
       if (!snapshot) throw new ApiError(503, 'DEPENDENCY_CONTRACT_INVALID', 'Lookup thiếu Store.');
       if (
         !snapshot.return_address ||
-        ['recipient_name', 'phone', 'line1', 'ward', 'district', 'city'].some(
+        ['recipient_name', 'phone', 'line1', 'ward', 'city'].some(
           key =>
             typeof snapshot.return_address![key as keyof typeof snapshot.return_address] !== 'string' ||
             !snapshot.return_address![key as keyof typeof snapshot.return_address]!.trim(),
@@ -509,7 +510,7 @@ export class CheckoutService {
           'STORE_RETURN_ADDRESS_REQUIRED',
           'Cửa hàng chưa hoàn thiện địa chỉ nhận trả để nhận đơn mới.',
         );
-      store.shipping_vnd = moneyNumber(snapshot.shipping_fee_vnd);
+      store.shipping_vnd = moneyNumber(deliveryFeeVnd(snapshot.shipping_fee_vnd, snapshot.return_address.city, context?.address_snapshot?.city));
       store.payable_vnd = moneyNumber(
         BigInt(store.goods_vnd) -
           BigInt(store.store_discount_vnd) -

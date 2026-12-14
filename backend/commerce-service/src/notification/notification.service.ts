@@ -3,11 +3,12 @@ import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
 
 const changes=`SELECT 'ORDER_STATUS'::text AS kind,h.id AS event_id,h.order_id,h.to_status AS status,h.created_at AS occurred_at
-  FROM order_status_history h JOIN "order" o ON o.id=h.order_id WHERE o.customer_user_id=$1
+  FROM order_status_history h JOIN "order" o ON o.id=h.order_id WHERE o.customer_user_id=$1 AND h.actor_user_id IS DISTINCT FROM $1
   UNION ALL SELECT 'PAYMENT_EVENT'::text AS kind,e.id AS event_id,p.order_id,e.event_type AS status,e.received_at AS occurred_at
   FROM payment_event e LEFT JOIN payment_attempt a ON a.id=e.attempt_id JOIN payment p ON p.id=coalesce(e.payment_id,a.payment_id) JOIN "order" o ON o.id=p.order_id WHERE o.customer_user_id=$1
   UNION ALL SELECT 'RETURN_STATUS'::text AS kind,h.id AS event_id,r.order_id,h.to_status AS status,h.created_at AS occurred_at
-  FROM return_status_history h JOIN order_return_request r ON r.id=h.request_id JOIN "order" o ON o.id=r.order_id WHERE o.customer_user_id=$1`;
+  FROM return_status_history h JOIN order_return_request r ON r.id=h.request_id JOIN "order" o ON o.id=r.order_id WHERE o.customer_user_id=$1 AND h.actor_user_id IS DISTINCT FROM $1`;
+// D-14: the customer is not notified of their own actions (placing, cancelling, requesting a return).
 const readJoin='LEFT JOIN customer_notification_read r ON r.customer_user_id=$1 AND r.kind=n.kind AND r.event_id=n.event_id';
 
 /** Notifications project immutable, owned order/payment events; they do not infer payment success. */

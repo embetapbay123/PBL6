@@ -70,6 +70,27 @@ export class OrderController {
     return this.service.cancelOwnOrder(id, dto, req.auth, req.correlationId);
   }
 
+  @Post('me/orders/:id/address')
+  @HttpCode(200)
+  @Roles('CUSTOMER')
+  changeOwnOrderAddress(@Param('id') id: string, @Body() dto: OperationInputs['changeOwnOrderAddress']['body'], @Req() req: any) {
+    return this.service.changeOwnOrderAddress(id, dto, req.auth, req.correlationId);
+  }
+
+  @Post('me/orders/:id/cancel-request')
+  @HttpCode(200)
+  @Roles('CUSTOMER')
+  requestOwnOrderCancellation(@Param('id') id: string, @Body() dto: OperationInputs['requestOwnOrderCancellation']['body'], @Req() req: any) {
+    return this.service.requestOwnOrderCancellation(id, dto, req.auth, req.correlationId);
+  }
+
+  @Post('store/orders/:id/cancel-request/decision')
+  @HttpCode(200)
+  @Roles('SELLER', 'STORE_OWNER')
+  decideStoreOrderCancellation(@Param('id') id: string, @Body() dto: OperationInputs['decideStoreOrderCancellation']['body'], @Req() req: any) {
+    return this.service.decideStoreOrderCancellation(id, dto, req.auth, req.correlationId);
+  }
+
   @Get('store/orders')
   @Roles('SELLER', 'STORE_OWNER')
   listStoreOrders(@Req() req:any) {

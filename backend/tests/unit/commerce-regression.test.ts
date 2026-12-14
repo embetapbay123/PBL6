@@ -8,6 +8,8 @@ import { PaymentPort } from '../../commerce-service/src/payment/payment.port';
 import { schemaErrors } from '../../shared/src/contract-validation';
 import bundle from '../../shared/src/contracts.runtime.generated.json';
 import { CheckoutQuoteRecord } from '../../commerce-service/src/order/quote-store';
+// These fixtures predate the BR-50 fee zone; keep the flat Store fee here.
+process.env.SHIPPING_INTERPROVINCE_SURCHARGE_VND='0';
 
 const manager={query:jest.fn(),queryRunner:{isTransactionActive:true}};
 jest.mock('../../shared/src/database',()=>({database:{get manager(){return manager;},query:(...args:any[])=>manager.query(...args),transaction:jest.fn(async(work:any)=>work(manager))}}));

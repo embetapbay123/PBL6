@@ -139,8 +139,8 @@ export class CreateAddressBodyDto {
   "line1"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},true),defaultMessage:()=> 'Invalid contract field'}})
   "ward"!: string;
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},true),defaultMessage:()=> 'Invalid contract field'}})
-  "district"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200, "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."},false),defaultMessage:()=> 'Invalid contract field'}})
+  "district"?: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},true),defaultMessage:()=> 'Invalid contract field'}})
   "city"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
@@ -263,8 +263,8 @@ export class UpdateOwnStoreBodyDto {
   "shipping_fee_vnd"?: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
   "expected_version"!: number;
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "object", "additionalProperties": false, "required": ["recipient_name", "phone", "line1", "ward", "district", "city"], "properties": {"recipient_name": {"type": "string", "minLength": 1, "maxLength": 200}, "phone": {"type": "string", "minLength": 1, "maxLength": 30}, "line1": {"type": "string", "minLength": 1, "maxLength": 500}, "ward": {"type": "string", "minLength": 1, "maxLength": 200}, "district": {"type": "string", "minLength": 1, "maxLength": 200}, "city": {"type": "string", "minLength": 1, "maxLength": 200}}},false),defaultMessage:()=> 'Invalid contract field'}})
-  "return_address"?: {"recipient_name": string; "phone": string; "line1": string; "ward": string; "district": string; "city": string};
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "object", "additionalProperties": false, "required": ["recipient_name", "phone", "line1", "ward", "city"], "properties": {"recipient_name": {"type": "string", "minLength": 1, "maxLength": 200}, "phone": {"type": "string", "minLength": 1, "maxLength": 30}, "line1": {"type": "string", "minLength": 1, "maxLength": 500}, "ward": {"type": "string", "minLength": 1, "maxLength": 200}, "district": {"type": "string", "maxLength": 200, "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."}, "city": {"type": "string", "minLength": 1, "maxLength": 200}}},false),defaultMessage:()=> 'Invalid contract field'}})
+  "return_address"?: {"recipient_name": string; "phone": string; "line1": string; "ward": string; "district"?: string; "city": string};
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 2048, "description": "URL ảnh HTTP(S); chuỗi rỗng xóa ảnh đại diện."},false),defaultMessage:()=> 'Invalid contract field'}})
   "logo_url"?: string;
 }
@@ -1939,6 +1939,8 @@ export class CreateReturnRequestBodyDto {
   "reason"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
   "expected_order_version"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["MISSING_ITEMS", "WRONG_ITEM", "DAMAGED", "NOT_AS_DESCRIBED", "CHANGE_OF_MIND"], "description": "Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46)."},false),defaultMessage:()=> 'Invalid contract field'}})
+  "reason_code"?: "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "NOT_AS_DESCRIBED" | "CHANGE_OF_MIND";
 }
 export class CreateReturnRequestPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -2424,8 +2426,8 @@ export class ResolveStoreReturnBodyDto {
   "operation_id"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
   "expected_version"!: number;
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE"]},true),defaultMessage:()=> 'Invalid contract field'}})
-  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE", "WITHDRAW"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE" | "WITHDRAW";
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
   "note"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["STORE", "CUSTOMER"]},false),defaultMessage:()=> 'Invalid contract field'}})
@@ -2448,8 +2450,8 @@ export class RespondOwnReturnBodyDto {
   "operation_id"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
   "expected_version"!: number;
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE"]},true),defaultMessage:()=> 'Invalid contract field'}})
-  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE", "WITHDRAW"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE" | "WITHDRAW";
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
   "note"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["STORE", "CUSTOMER"]},false),defaultMessage:()=> 'Invalid contract field'}})
@@ -2469,8 +2471,8 @@ export class ResolveAdminReturnBodyDto {
   "operation_id"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
   "expected_version"!: number;
-  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE"]},true),defaultMessage:()=> 'Invalid contract field'}})
-  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["PROPOSE_REFUND", "ACCEPT_REFUND", "DECLINE_REFUND", "DISPUTE", "RESOLVE", "WITHDRAW"]},true),defaultMessage:()=> 'Invalid contract field'}})
+  "action"!: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE" | "WITHDRAW";
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 2000},true),defaultMessage:()=> 'Invalid contract field'}})
   "note"!: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["STORE", "CUSTOMER"]},false),defaultMessage:()=> 'Invalid contract field'}})
@@ -3827,6 +3829,56 @@ export class PayOrderWithWalletQueryDto {
 }
 export class PayOrderWithWalletHeadersDto {
 }
+export class RequestOwnOrderCancellationBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
+  "reason"?: string;
+}
+export class RequestOwnOrderCancellationPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class RequestOwnOrderCancellationQueryDto {
+}
+export class RequestOwnOrderCancellationHeadersDto {
+}
+export class DecideStoreOrderCancellationBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "accept"!: boolean;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
+  "note"?: string;
+}
+export class DecideStoreOrderCancellationPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class DecideStoreOrderCancellationQueryDto {
+}
+export class DecideStoreOrderCancellationHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class ChangeOwnOrderAddressBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 9007199254740991},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "address_id"!: string;
+}
+export class ChangeOwnOrderAddressPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class ChangeOwnOrderAddressQueryDto {
+}
+export class ChangeOwnOrderAddressHeadersDto {
+}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -4377,6 +4429,9 @@ export const runtimeDtos = {
   deleteWalletBankLink: {body: undefined, path: DeleteWalletBankLinkPathDto, query: DeleteWalletBankLinkQueryDto, headers: DeleteWalletBankLinkHeadersDto},
   withdrawWallet: {body: WithdrawWalletBodyDto, path: WithdrawWalletPathDto, query: WithdrawWalletQueryDto, headers: WithdrawWalletHeadersDto},
   payOrderWithWallet: {body: PayOrderWithWalletBodyDto, path: PayOrderWithWalletPathDto, query: PayOrderWithWalletQueryDto, headers: PayOrderWithWalletHeadersDto},
+  requestOwnOrderCancellation: {body: RequestOwnOrderCancellationBodyDto, path: RequestOwnOrderCancellationPathDto, query: RequestOwnOrderCancellationQueryDto, headers: RequestOwnOrderCancellationHeadersDto},
+  decideStoreOrderCancellation: {body: DecideStoreOrderCancellationBodyDto, path: DecideStoreOrderCancellationPathDto, query: DecideStoreOrderCancellationQueryDto, headers: DecideStoreOrderCancellationHeadersDto},
+  changeOwnOrderAddress: {body: ChangeOwnOrderAddressBodyDto, path: ChangeOwnOrderAddressPathDto, query: ChangeOwnOrderAddressQueryDto, headers: ChangeOwnOrderAddressHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},

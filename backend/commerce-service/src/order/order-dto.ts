@@ -29,6 +29,18 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
       : {}),
     ...(order.completed_at ? { completed_at: new Date(order.completed_at).toISOString() } : {}),
     ...(order.address_snapshot ? { address_snapshot: order.address_snapshot } : {}),
+    ...(order.cancel_request
+      ? {
+          cancel_request: {
+            status: order.cancel_request.status as 'REQUESTED' | 'ACCEPTED' | 'REJECTED',
+            reason: order.cancel_request.reason,
+            requested_at: new Date(order.cancel_request.created_at).toISOString(),
+            respond_by: new Date(order.cancel_request.respond_by).toISOString(),
+            ...(order.cancel_request.decision_note ? { decision_note: order.cancel_request.decision_note } : {}),
+            ...(order.cancel_request.decided_at ? { decided_at: new Date(order.cancel_request.decided_at).toISOString() } : {}),
+          },
+        }
+      : {}),
     amounts: {
       goods_vnd: moneyNumber(order.goods_vnd),
       store_discount_vnd: moneyNumber(order.store_discount_vnd),

@@ -1,4 +1,6 @@
 import {once} from '../../../shared/src/idempotency';
+import {bookPlatformReturnPickup} from '../shipping/platform-delivery.service';
+import {deliveryApiConfigured} from '../shipping/delivery-api';
 import {returnRefundAmount,walletRefundsEnabled} from '../payment/wallet-credit';
 import {commandId} from '../order/checkout.runner';
 import type {OperationInputs,OperationOutputs} from '../../../shared/src/operations.generated';
@@ -11,9 +13,10 @@ import { ApiError } from '../../../shared/src/errors';
 import { audit } from '../../../shared/src/audit';
 import { moneyNumber } from '../../../shared/src/money';
 type Scope='CUSTOMER'|'STORE'|'ADMIN';
+const WITHDRAWN_NOTE='Khách đã rút yêu cầu.';
 const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',i.quantity,'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id) AS items
   FROM order_return_request r JOIN "order" o ON o.id=r.order_id LEFT JOIN payment p ON p.order_id=o.id LEFT JOIN refund f ON f.order_id=o.id`;
-const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:moneyNumber(row.payable_vnd),...(row.shipping_vnd!=null?{shipping_vnd:moneyNumber(row.shipping_vnd)}:{}),...(row.refund_status==='SUCCEEDED'&&row.refunded_vnd!=null?{refunded_vnd:moneyNumber(row.refunded_vnd)}:{}),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
+const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row.shipping_mode??'LEGACY_MANUAL',legacy_policy:!readReturnPolicy(row.return_policy_snapshot),...(readReturnPolicy(row.return_policy_snapshot)?{return_policy_snapshot:readReturnPolicy(row.return_policy_snapshot)}:{}),...Object.fromEntries(['reason_code','original_type','fault_party','fee_payer','return_instructions','inspection_note','inventory_status','exchange_status','conversion_status','conversion_note','last_error'].filter(key=>row[key]!=null).map(key=>[key,row[key]])),...(row.exchange_dispatch_snapshot?{exchange_dispatch:row.exchange_dispatch_snapshot}:{}),inspection:row.inspection_json??[],items:(row.items??[]).map((item:any)=>({...item,...(item.unit_price_vnd==null?{}:{unit_price_vnd:moneyNumber(item.unit_price_vnd)})})),id:row.id,order_id:row.order_id,type:row.type,reason:row.reason,status:row.status,version:row.version,payment_method:row.payment_method,amount_vnd:moneyNumber(row.payable_vnd),...(row.shipping_vnd!=null?{shipping_vnd:moneyNumber(row.shipping_vnd)}:{}),...(row.refund_status==='SUCCEEDED'&&row.refunded_vnd!=null?{refunded_vnd:moneyNumber(row.refunded_vnd)}:{}),created_at:new Date(row.created_at).toISOString(),updated_at:new Date(row.updated_at).toISOString(),...(row.decision_note?{decision_note:row.decision_note}:{}),...(row.replacement_reference?{replacement_reference:row.replacement_reference}:{}),...(row.refund_status?{refund_status:row.refund_status}:{})});
 export class ReturnsService {
   constructor(private readonly source?:DataSource) {}
   private get db():DataSource{return this.source ?? database;}
@@ -41,7 +44,7 @@ export class ReturnsService {
     const rows=await this.db.manager.query(projection+where+' ORDER BY r.updated_at DESC,r.id LIMIT $5 OFFSET $6',[...args,size,(page-1)*size]);
     return {items:rows.map((row:any)=>({...map(row),...(scope==='ADMIN'?{admin_context:{store_id:row.store_id,customer_user_id:row.customer_user_id,order_created_at:new Date(row.order_created_at).toISOString(),order_status:row.order_status,...(row.payment_status?{payment_status:row.payment_status}:{}),...(row.collected_vnd==null?{}:{collected_vnd:moneyNumber(row.collected_vnd)}),...(row.refunded_vnd==null?{}:{refunded_vnd:moneyNumber(row.refunded_vnd)})}}:{})})),page,size,total:count.total};
   }
-  async create(orderId:string,input:{type:'REFUND'|'EXCHANGE';reason:string;expected_order_version:number},auth:any,trace:string){
+  async create(orderId:string,input:{type:'REFUND'|'EXCHANGE';reason:string;expected_order_version:number;reason_code?:string},auth:any,trace:string){
     const reason=input.reason.trim();if(!reason)throw new ApiError(422,'VALIDATION_FAILED','Cần lý do đổi trả.');
     return this.db.transaction(async manager=>{
       const [order]=await manager.query('SELECT * FROM "order" WHERE id=$1 FOR UPDATE',[orderId]);this.authorize(order,auth,'CUSTOMER');
@@ -56,7 +59,7 @@ export class ReturnsService {
         if(new Date(completion.checked_at).getTime()>new Date(completion.created_at).getTime()+168*3600000)throw new ApiError(409,'RETURN_WINDOW_EXPIRED','Đã quá thời hạn 7×24 giờ đổi trả của đơn. Yêu cầu đã gửi đúng hạn vẫn tiếp tục được xử lý.');
       }
 
-      const [row]=await manager.query('INSERT INTO order_return_request(order_id,type,reason,original_type) VALUES($1,$2,$3,$2) RETURNING id',[orderId,input.type,reason]);
+      const [row]=await manager.query('INSERT INTO order_return_request(order_id,type,reason,original_type,reason_code) VALUES($1,$2,$3,$2,$4) RETURNING id',[orderId,input.type,reason,input.reason_code??null]);
       await this.history(manager,row.id,null,'REQUESTED',auth.user_id,reason);
       const [result]=await manager.query(projection+' WHERE r.id=$1',[row.id]);
       await audit(manager,'M2',auth.user_id,'ReturnRequest',row.id,'CREATE',trace,{},map(result));return map(result);
@@ -154,6 +157,7 @@ export class ReturnsService {
         if(before.type==='REFUND'&&input.status==='COMPLETED'&&(!returnSettlementReady(before)||!noMoney&&(before.refund_status!=='SUCCEEDED'||BigInt(before.refunded_vnd??0)!==expectedReturnRefund(before))))throw new ApiError(409,'REFUND_NOT_CONFIRMED','Chưa đối chiếu kiểm hàng và bằng chứng hoàn đủ tiền, gồm phí giao ban đầu. Đơn 0đ không tạo khoản hoàn giả.');
         await manager.query('UPDATE order_return_request SET status=$2,decision_note=coalesce($3,decision_note),version=version+1,updated_at=now() WHERE id=$1',[id,nextStatus,note??null]);
         await this.history(manager,id,before.status,nextStatus,auth.user_id,note);
+        if(before.status==='REQUESTED'&&nextStatus==='APPROVED')await scheduleReturnPickup(manager,id);
         const [after]=await manager.query(projection+' WHERE r.id=$1',[id]);await audit(manager,'M2',auth.user_id,'ReturnRequest',id,input.status,trace,map(before),map(after));return map(after);
       };
       return input.operation_id?once(manager,'M2.Return.transition',input.operation_id,{...input,id,actor:auth.user_id,scope},execute):execute();
@@ -166,15 +170,23 @@ export class ReturnsService {
       return once(manager,'M2.Return.resolution',input.operation_id,{...input,id,actor:auth.user_id,scope},async()=>{
         if(before.version!==input.expected_version)throw new ApiError(409,'VERSION_CONFLICT','Yêu cầu đã thay đổi. Đọc lại trước khi quyết định.');
         const note=input.note.trim();if(!note)throw new ApiError(422,'DECISION_NOTE_REQUIRED','Cần giải thích quyết định.');
-        if(['COMPLETED','REJECTED','EXCHANGE_SENT'].includes(before.status)||before.exchange_status==='PENDING'||before.exchange_status==='APPLIED')throw new ApiError(409,'RETURN_RESOLUTION_CLOSED','Không thay quyết định sau khi hàng đổi đang bàn giao hoặc yêu cầu đã kết thúc.');
-        if(input.action==='PROPOSE_REFUND'){
+        let resolvedStatus=before.status;
+        const reopening=input.action==='DISPUTE'&&before.status==='REJECTED'&&before.decision_note!==WITHDRAWN_NOTE;
+        if(!reopening&&(['COMPLETED','REJECTED','EXCHANGE_SENT'].includes(before.status))||before.exchange_status==='PENDING'||before.exchange_status==='APPLIED')throw new ApiError(409,'RETURN_RESOLUTION_CLOSED','Không thay quyết định sau khi hàng đổi đang bàn giao hoặc yêu cầu đã kết thúc.');
+        if(input.action==='WITHDRAW'){
+          if(scope!=='CUSTOMER'||before.status!=='REQUESTED')throw new ApiError(409,'RETURN_WITHDRAW_NOT_ALLOWED','Chỉ rút được yêu cầu khi Shop chưa duyệt.');
+          resolvedStatus='REJECTED';
+          await manager.query("UPDATE order_return_request SET status='REJECTED',decision_note=$2 WHERE id=$1",[id,WITHDRAWN_NOTE]);
+        }else if(input.action==='PROPOSE_REFUND'){
+
           if(scope!=='STORE'||before.type!=='EXCHANGE'||!['APPROVED','RECEIVED'].includes(before.status))throw new ApiError(409,'RETURN_CONVERSION_NOT_ALLOWED','Store chỉ đề nghị hoàn tiền trước khi gửi hàng đổi.');
           await manager.query("UPDATE order_return_request SET conversion_status='PROPOSED',conversion_note=$2 WHERE id=$1",[id,note]);
         }else if(['ACCEPT_REFUND','DECLINE_REFUND'].includes(input.action)){
           if(scope!=='CUSTOMER'||before.type!=='EXCHANGE'||before.conversion_status!=='PROPOSED')throw new ApiError(409,'RETURN_CONSENT_REQUIRED','Chỉ khách của đơn được phản hồi đề nghị đang chờ.');
           await manager.query("UPDATE order_return_request SET conversion_status=$2::varchar,type=CASE WHEN $2::varchar='ACCEPTED' THEN 'REFUND' ELSE type END WHERE id=$1",[id,input.action==='ACCEPT_REFUND'?'ACCEPTED':'DECLINED']);
         }else if(input.action==='DISPUTE'){
-          if(scope!=='CUSTOMER'||!['APPROVED','RECEIVED'].includes(before.status))throw new ApiError(409,'RETURN_DISPUTE_NOT_ALLOWED','Khách có thể yêu cầu Admin xem xét quyết định trước khi xử lý xong.');
+          if(scope!=='CUSTOMER'||!(['APPROVED','RECEIVED'].includes(before.status)||reopening))throw new ApiError(409,'RETURN_DISPUTE_NOT_ALLOWED','Khách có thể yêu cầu Admin xem xét khi Shop từ chối hoặc trước khi xử lý xong.');
+          if(reopening){resolvedStatus='REQUESTED';await manager.query("UPDATE order_return_request SET status='REQUESTED' WHERE id=$1",[id]);}
           if((await manager.query('SELECT id FROM refund WHERE order_id=$1',[before.order_id])).length)throw new ApiError(409,'REFUND_ALREADY_IN_PROGRESS','Khoản hoàn đã đang xử lý. Giữ nguyên giao dịch và liên hệ Admin từ đơn để xem xét phí riêng.');
           await manager.query("UPDATE order_return_request SET fault_party='DISPUTED',fee_payer=NULL WHERE id=$1",[id]);
         }else{
@@ -183,7 +195,7 @@ export class ReturnsService {
         }
         await manager.query('UPDATE order_return_request SET version=version+1,updated_at=now() WHERE id=$1',[id]);
         await this.record(manager,id,auth,input.action,{note,...(input.fault_party?{fault_party:input.fault_party}:{})});
-        await this.history(manager,id,before.status,before.status,auth.user_id,note);
+        await this.history(manager,id,before.status,resolvedStatus,auth.user_id,note);
         const [after]=await manager.query(projection+' WHERE r.id=$1',[id]);await audit(manager,'M2',auth.user_id,'ReturnRequest',id,input.action,trace,map(before),map(after));return map(after);
       });
     });
@@ -196,4 +208,12 @@ export function returnSettlementReady(row:any):boolean {
 /** Wallet refunds keep the delivery fee of a change-of-mind return (BR-46); provider refunds stay full. */
 export function expectedReturnRefund(row:any):bigint {
   return walletRefundsEnabled()?returnRefundAmount({payable_vnd:row.payable_vnd,shipping_vnd:row.shipping_vnd??0},row.fault_party):BigInt(row.payable_vnd);
+}
+
+/** D-107: an approved return on platform delivery gets its carrier pickup without a customer step. */
+export async function scheduleReturnPickup(manager:EntityManager,id:string){
+  const [request]=await manager.query('SELECT * FROM order_return_request WHERE id=$1',[id]);
+  const [order]=request?await manager.query('SELECT * FROM "order" WHERE id=$1',[request.order_id]):[];
+  if(!order||order.shipping_mode!=='PLATFORM'||request.fault_party==='DISPUTED'||!deliveryApiConfigured())return;
+  await bookPlatformReturnPickup(manager,order,request);
 }

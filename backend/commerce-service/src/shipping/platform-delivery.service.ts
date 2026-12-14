@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {DataSource} from 'typeorm';
+import {DataSource,type EntityManager} from 'typeorm';
 import {database} from '../../../shared/src/database';
 import {ApiError} from '../../../shared/src/errors';
 import {once} from '../../../shared/src/idempotency';
@@ -38,19 +38,29 @@ export class PlatformDeliveryService {
         if(!deliveryApiConfigured())throw new ApiError(503,'DELIVERY_NOT_CONFIGURED','Chưa kết nối hệ thống giao hàng.');
         if(order.shipping_mode!=='PLATFORM'||request.status!=='APPROVED')throw new ApiError(409,'RETURN_PICKUP_NOT_ALLOWED','Chỉ đặt lấy hàng cho yêu cầu trả hàng đã được duyệt.');
         if(request.version!==input.expected_version)throw new ApiError(409,'VERSION_CONFLICT','Yêu cầu đã thay đổi.');
-        const [existing]=await manager.query("SELECT id FROM shipping_shipment WHERE return_request_id=$1 AND leg='CUSTOMER_RETURN' AND status NOT IN ('CANCELLED','RETURNED')",[id]);
-        if(existing)throw new ApiError(409,'RETURN_PICKUP_EXISTS','Đã có lịch lấy hàng trả.');
-        const [pickup]=await manager.query("SELECT * FROM shipping_pickup_location WHERE store_id=$1 AND provider='PLATFORM' AND enabled",[order.store_id]);
-        const destination=order.return_policy_snapshot?.return_address??pickup?.address_json;
-        if(!destination)throw new ApiError(409,'RETURN_ADDRESS_MISSING','Cần địa chỉ nhận hàng trả để đặt lịch.');
-        const shipmentId=randomUUID(),code='pbl6-'+shipmentId;
-        const [row]=await manager.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,provider,environment,account_key,client_order_code,status,request_json)
-          VALUES($1,$2,$3,$4,'CUSTOMER_RETURN','PLATFORM','production','platform-internal',$5,'CREATING',$6) RETURNING *`,
-          [shipmentId,order.id,order.store_id,id,code,{from:order.address_snapshot,to:destination}]);
-        await manager.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CREATE')",[input.operation_id,shipmentId]);
-        await manager.query('UPDATE order_return_request SET version=version+1,updated_at=now() WHERE id=$1',[id]);
+        const row=await bookPlatformReturnPickup(manager,order,request,input.operation_id);
+        if(!row)throw new ApiError(409,'RETURN_PICKUP_EXISTS','Đã có lịch lấy hàng trả.');
         return shipmentView(manager,row);
       });
     });
   }
+}
+
+/**
+ * Book the carrier pickup of an approved return (D-107). Returns undefined when one is already booked.
+ * The caller holds the order and return-request locks.
+ */
+export async function bookPlatformReturnPickup(manager:EntityManager,order:any,request:any,operationId:string=randomUUID()){
+  const [existing]=await manager.query("SELECT id FROM shipping_shipment WHERE return_request_id=$1 AND leg='CUSTOMER_RETURN' AND status NOT IN ('CANCELLED','RETURNED')",[request.id]);
+  if(existing)return undefined;
+  const [pickup]=await manager.query("SELECT * FROM shipping_pickup_location WHERE store_id=$1 AND provider='PLATFORM' AND enabled",[order.store_id]);
+  const destination=order.return_policy_snapshot?.return_address??pickup?.address_json;
+  if(!destination)throw new ApiError(409,'RETURN_ADDRESS_MISSING','Cần địa chỉ nhận hàng trả để đặt lịch.');
+  const shipmentId=randomUUID(),code='pbl6-'+shipmentId;
+  const [row]=await manager.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,provider,environment,account_key,client_order_code,status,request_json)
+    VALUES($1,$2,$3,$4,'CUSTOMER_RETURN','PLATFORM','production','platform-internal',$5,'CREATING',$6) RETURNING *`,
+    [shipmentId,order.id,order.store_id,request.id,code,{from:order.address_snapshot,to:destination}]);
+  await manager.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CREATE')",[operationId,shipmentId]);
+  await manager.query('UPDATE order_return_request SET version=version+1,updated_at=now() WHERE id=$1',[request.id]);
+  return row;
 }

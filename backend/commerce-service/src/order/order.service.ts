@@ -16,7 +16,8 @@ import { config } from '../../../shared/src/config';
 import { InternalClients } from '../../../shared/src/internal-clients';
 import { moneyNumber } from '../../../shared/src/money';
 import { CatalogDirectory } from '../catalog-client';
-import { requireStorePermission } from '../scope';
+import { accessToken, requireStorePermission } from '../scope';
+import { deliveryFeeVnd } from './shipping-fee';
 import { PaymentService } from '../payment/payment.service';
 import { PaymentPort } from '../payment/payment.port';
 import { DataSource, EntityManager } from 'typeorm';
@@ -54,6 +55,7 @@ async function emitOrderCompleted(
   );
 }
 
+export const OUT_OF_STOCK_REASON = 'Sản phẩm hết hàng';
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export { commandId as deterministicUuid } from './checkout.runner';
@@ -117,6 +119,8 @@ export class OrderService {
   async recoverOrders() {
     await this.checkout.checkoutRunner().tick();
     await this.runOrderDeadlines();
+    await this.runHandoverDeadlines();
+    await this.runCancelRequestDeadlines();
     await new OrderInventoryRunner(this.source, (op, body, corr) =>
       this.getInternalClients().call(op, body, corr),
     ).tick();
@@ -359,6 +363,19 @@ export class OrderService {
       await this.closeOnDeadline(candidate, 'PENDING', async (manager, order, correlation) =>
         this.closeCancelled(manager, order, 'CONFIRM_TIMEOUT', correlation, ORDER_SYSTEM_ACTOR));
   }
+  /**
+   * BR-47: a confirmed order the carrier has not picked up within ORDER_HANDOVER_DEADLINE_HOURS is cancelled
+   * with HANDOVER_TIMEOUT. A booked, not yet picked parcel gets a carrier CANCEL command in the same transaction.
+   */
+  async runHandoverDeadlines(): Promise<void> {
+    const repo = new OrderRepository(this.source.manager);
+    const hours = positiveSetting('ORDER_HANDOVER_DEADLINE_HOURS', 72);
+    for (const candidate of await repo.findUnhandedPastDeadline(hours, 20))
+      await this.closeOnDeadline(candidate, candidate.status, async (manager, order, correlation) => {
+        if (!(await this.cancelBookedParcels(manager, order.id))) return;
+        await this.closeCancelled(manager, order, 'HANDOVER_TIMEOUT', correlation, ORDER_SYSTEM_ACTOR);
+      });
+  }
   private async closeOnDeadline(
     candidate: { id: string; store_id: string },
     expectedStatus: string,
@@ -375,6 +392,175 @@ export class OrderService {
         level: 'warn', service: 'M2', event: 'ORDER_DEADLINE_SKIPPED', order_id: candidate.id, correlation_id: correlation,
         code: error instanceof ApiError ? (error.getResponse() as { code?: string }).code : 'UNEXPECTED',
       }));
+    }
+  }
+
+  /** Queue a carrier CANCEL for each booked, not yet picked parcel. False when a parcel is already moving. */
+  private async cancelBookedParcels(manager: EntityManager, orderId: string): Promise<boolean> {
+    const parcels = await manager.query(
+      "SELECT * FROM shipping_shipment WHERE order_id=$1 AND leg='OUTBOUND' AND status NOT IN ('CANCELLED','CREATE_FAILED') FOR UPDATE",
+      [orderId],
+    );
+    if (parcels.some((row: any) => row.status !== 'READY_FOR_PICKUP' || !row.tracking_code)) return false;
+    for (const parcel of parcels)
+      if ((await manager.query("SELECT id FROM shipping_command WHERE shipment_id=$1 AND status IN ('PENDING','UNKNOWN')", [parcel.id])).length)
+        return false;
+    for (const parcel of parcels) {
+      await manager.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CANCEL')", [randomUUID(), parcel.id]);
+      await manager.query('UPDATE shipping_shipment SET version=version+1,updated_at=now() WHERE id=$1', [parcel.id]);
+    }
+    return true;
+  }
+
+  /** D-08: before the Store confirms, the customer may move the delivery address when the fee stays the same. */
+  async changeOwnOrderAddress(
+    id: string,
+    input: OperationInputs['changeOwnOrderAddress']['body'],
+    auth: any,
+    correlation: string,
+  ): Promise<OperationOutputs['changeOwnOrderAddress']> {
+    if (!auth?.user_id) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    if (!UUID_REGEX.test(id) || !UUID_REGEX.test(input?.address_id ?? '') || !Number.isInteger(input?.expected_version))
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Yêu cầu đổi địa chỉ không hợp lệ.');
+    const [target] = await this.source.query('SELECT store_id FROM "order" WHERE id=$1 AND customer_user_id=$2', [id, auth.user_id]);
+    if (!target) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
+    const context = await this.getInternalClients().call(
+      'ResolveCheckoutContext',
+      { token: accessToken(auth), address_id: input.address_id, store_ids: [target.store_id] },
+      correlation,
+    );
+    const store = context.stores?.[0];
+    if (!store?.return_address) throw new ApiError(409, 'STORE_RETURN_ADDRESS_REQUIRED', 'Cửa hàng chưa có địa chỉ nhận trả.');
+    return this.source.transaction(async manager => {
+      const repo = new OrderRepository(manager);
+      const order = await repo.lockCustomerOrderById(id, auth.user_id);
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
+      if (order.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Đơn đã thay đổi. Tải lại để xem trạng thái mới.');
+      if (!['AWAITING_PAYMENT', 'PENDING'].includes(order.status))
+        throw new ApiError(409, 'ADDRESS_CHANGE_NOT_ALLOWED', 'Chỉ đổi địa chỉ khi Shop chưa xác nhận đơn.');
+      const fee = deliveryFeeVnd(store.shipping_fee_vnd, store.return_address?.city, context.address_snapshot?.city);
+      if (fee !== BigInt(order.shipping_vnd))
+        throw new ApiError(
+          409,
+          'SHIPPING_FEE_CHANGED',
+          `Địa chỉ mới có phí giao ${moneyNumber(fee).toLocaleString('vi-VN')} ₫ thay vì ${moneyNumber(order.shipping_vnd).toLocaleString('vi-VN')} ₫. Hãy hủy đơn và đặt lại.`,
+        );
+      await manager.query('UPDATE "order" SET address_snapshot=$2,version=version+1 WHERE id=$1', [id, context.address_snapshot]);
+      await audit(manager, 'M2', auth.user_id, 'Order', id, 'CHANGE_ADDRESS', correlation, { address_snapshot: order.address_snapshot }, { address_snapshot: context.address_snapshot });
+      const current = await repo.findCustomerOrderById(id, auth.user_id);
+      return this.mapOrderRowToDto(current!);
+    });
+  }
+
+  /** BR-49: once the Store has confirmed, the customer asks instead of cancelling. */
+  async requestOwnOrderCancellation(
+    id: string,
+    input: OperationInputs['requestOwnOrderCancellation']['body'],
+    auth: any,
+    _correlation: string,
+  ): Promise<OperationOutputs['requestOwnOrderCancellation']> {
+    if (!auth?.user_id) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    const reason = input?.reason?.trim();
+    if (!UUID_REGEX.test(id) || !Number.isInteger(input?.expected_version) || !reason || reason.length > 200)
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Cần chọn lý do hủy.');
+    return this.source.transaction(async manager => {
+      const repo = new OrderRepository(manager);
+      const order = await repo.lockCustomerOrderById(id, auth.user_id);
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
+      if (order.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Đơn đã thay đổi. Tải lại để xem trạng thái mới.');
+      if (!['CONFIRMED', 'PROCESSING'].includes(order.status))
+        throw new ApiError(409, 'CANCEL_REQUEST_NOT_ALLOWED', 'Chỉ gửi yêu cầu hủy khi Shop đã xác nhận và chưa giao hàng.');
+      const [moving] = await manager.query(
+        "SELECT id FROM shipping_shipment WHERE order_id=$1 AND leg='OUTBOUND' AND status NOT IN ('READY_FOR_PICKUP','CANCELLED','CREATE_FAILED','CREATING')",
+        [id],
+      );
+      if (moving) throw new ApiError(409, 'ORDER_ALREADY_HANDED_OVER', 'Đơn đã giao cho đơn vị vận chuyển, không thể hủy.');
+      const [open] = await manager.query("SELECT id FROM order_cancel_request WHERE order_id=$1 AND status='REQUESTED'", [id]);
+      if (open) throw new ApiError(409, 'CANCEL_REQUEST_EXISTS', 'Bạn đã gửi yêu cầu hủy cho đơn này.');
+      const hours = positiveSetting('CANCEL_REQUEST_RESPONSE_HOURS', 24);
+      await manager.query(
+        "INSERT INTO order_cancel_request(id,order_id,customer_user_id,reason,status,respond_by) VALUES($1,$2,$3,$4,'REQUESTED',now()+make_interval(hours=>$5))",
+        [randomUUID(), id, auth.user_id, reason, hours],
+      );
+      await manager.query('UPDATE "order" SET version=version+1 WHERE id=$1', [id]);
+      const current = await repo.findCustomerOrderById(id, auth.user_id);
+      return this.mapOrderRowToDto(current!);
+    });
+  }
+
+  async decideStoreOrderCancellation(
+    id: string,
+    input: OperationInputs['decideStoreOrderCancellation']['body'],
+    auth: any,
+    correlation: string,
+  ): Promise<OperationOutputs['decideStoreOrderCancellation']> {
+    const storeId = requireStorePermission(auth, 'order.store.read_status_cancel');
+    const note = input?.note?.trim();
+    if (!UUID_REGEX.test(id) || !Number.isInteger(input?.expected_version) || typeof input?.accept !== 'boolean')
+      throw new ApiError(422, 'VALIDATION_FAILED', 'Yêu cầu không hợp lệ.');
+    if (!input.accept && !note) throw new ApiError(422, 'DECISION_NOTE_REQUIRED', 'Cần nêu lý do từ chối để khách biết.');
+    return this.source.transaction(async manager => {
+      const repo = new OrderRepository(manager);
+      const order = await repo.lockStoreOrderById(id, storeId);
+      if (!order) throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy Order.');
+      if (order.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Đơn đã thay đổi. Tải lại để xem trạng thái mới.');
+      const [request] = await manager.query("SELECT * FROM order_cancel_request WHERE order_id=$1 AND status='REQUESTED' FOR UPDATE", [id]);
+      if (!request) throw new ApiError(409, 'CANCEL_REQUEST_NOT_FOUND', 'Không còn yêu cầu hủy đang chờ.');
+      if (input.accept) await this.acceptCancelRequest(manager, order, request, auth.user_id, note, correlation);
+      else {
+        await manager.query(
+          "UPDATE order_cancel_request SET status='REJECTED',decision_note=$2,decided_by=$3,decided_at=now() WHERE id=$1",
+          [request.id, note, auth.user_id],
+        );
+        await manager.query('UPDATE "order" SET version=version+1 WHERE id=$1', [id]);
+      }
+      const current = await repo.findStoreOrderById(id, storeId);
+      return this.mapOrderRowToDto(current!);
+    });
+  }
+
+  private async acceptCancelRequest(
+    manager: EntityManager,
+    order: OrderRow & { items: OrderItemRow[] },
+    request: { id: string; reason: string },
+    actor: string,
+    note: string | undefined,
+    correlation: string,
+  ): Promise<void> {
+    if (!['CONFIRMED', 'PROCESSING'].includes(order.status) || !(await this.cancelBookedParcels(manager, order.id)))
+      throw new ApiError(409, 'ORDER_ALREADY_HANDED_OVER', 'Đơn đã giao cho đơn vị vận chuyển, không thể hủy.');
+    await manager.query(
+      "UPDATE order_cancel_request SET status='ACCEPTED',decision_note=$2,decided_by=$3,decided_at=now() WHERE id=$1",
+      [request.id, note ?? null, actor],
+    );
+    await this.closeCancelled(manager, order, request.reason, correlation, actor, 'CUSTOMER');
+  }
+
+  /** BR-49: a cancel request the Store leaves unanswered is accepted; one overtaken by pickup is closed. */
+  async runCancelRequestDeadlines(): Promise<void> {
+    const due = await this.source.query(
+      "SELECT c.id,c.order_id,o.store_id FROM order_cancel_request c JOIN \"order\" o ON o.id=c.order_id WHERE c.status='REQUESTED' AND c.respond_by<now() ORDER BY c.respond_by LIMIT 20",
+    );
+    for (const candidate of due) {
+      const correlation = randomUUID();
+      try {
+        await this.source.transaction(async manager => {
+          const order = await new OrderRepository(manager).lockStoreOrderById(candidate.order_id, candidate.store_id);
+          const [request] = await manager.query("SELECT * FROM order_cancel_request WHERE id=$1 AND status='REQUESTED' FOR UPDATE", [candidate.id]);
+          if (!order || !request) return;
+          try {
+            await this.acceptCancelRequest(manager, order, request, ORDER_SYSTEM_ACTOR, 'Tự chấp nhận do Shop không trả lời đúng hạn.', correlation);
+          } catch (error) {
+            if (!(error instanceof ApiError)) throw error;
+            await manager.query(
+              "UPDATE order_cancel_request SET status='REJECTED',decision_note='Đơn đã giao cho đơn vị vận chuyển.',decided_at=now() WHERE id=$1",
+              [request.id],
+            );
+          }
+        });
+      } catch {
+        console.warn(JSON.stringify({ level: 'warn', service: 'M2', event: 'CANCEL_REQUEST_DEADLINE_SKIPPED', order_id: candidate.order_id, correlation_id: correlation }));
+      }
     }
   }
 
@@ -460,7 +646,9 @@ export class OrderService {
       // Never overwrite an uncertain Consume: first replay it, then Restock if it applied.
       if (!stock.command_kind) {
         if (stock.state === 'RESERVED') await queueInventoryCommand(manager, id, 'RELEASE', correlation);
-        else if (stock.state === 'CONSUMED') await queueInventoryCommand(manager, id, 'RESTOCK', correlation);
+        // D-89: a Store that cancels for lack of stock does not put phantom units back on sale.
+        else if (stock.state === 'CONSUMED' && !(actorKind === 'STORE' && reason === OUT_OF_STOCK_REASON))
+          await queueInventoryCommand(manager, id, 'RESTOCK', correlation);
       }
       await this.vouchers(manager).releaseVoucherReservations(order.purchase_group_id);
   }

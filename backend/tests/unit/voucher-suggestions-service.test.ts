@@ -3,6 +3,8 @@ import {OrderRepository, type VoucherCheckoutRow} from '../../commerce-service/s
 import {validateOperation, operationContracts} from '../../shared/src/request-contract';
 import {schemaErrors} from '../../shared/src/contract-validation';
 import {fingerprint} from '../../shared/src/idempotency';
+// These fixtures predate the BR-50 fee zone; keep the flat Store fee here.
+process.env.SHIPPING_INTERPROVINCE_SURCHARGE_VND='0';
 
 const id=(n:number)=>'b1020000-0000-4000-8000-'+String(n).padStart(12,'0');
 const product=id(1),variant=id(2),store=id(3),user=id(4),address=id(5),line=id(6);

@@ -3,6 +3,8 @@ import {OrderService} from '../../commerce-service/src/order/order.service';
 import {validateOperation} from '../../shared/src/request-contract';
 import {schemaErrors} from '../../shared/src/contract-validation';
 import type {OperationInputs} from '../../shared/src/operations.generated';
+// These fixtures predate the BR-50 fee zone; keep the flat Store fee here.
+process.env.SHIPPING_INTERPROVINCE_SURCHARGE_VND='0';
 
 const product='66000000-0000-4000-8000-000000000001',variant='66000000-0000-4000-8000-000000000002',store='66000000-0000-4000-8000-000000000003',address='66000000-0000-4000-8000-000000000004',user='66000000-0000-4000-8000-000000000005';
 const direct={source:'BUY_NOW' as const,buy_now:{product_id:product,variant_id:variant,quantity:2},address_id:address,payment_methods:{[store]:'COD' as const}};
