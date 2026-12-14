@@ -19,8 +19,8 @@ test("batch metadata preserves public visibility and count/page predicates", asy
     expect(sql).toContain("p.status='ACTIVE'");
     expect(sql).toContain("p.moderation_status='VISIBLE'");
     expect(sql).toContain("p.store_id=ANY($1::uuid[])");
-    expect(sql).toContain("p.id=ANY($3::uuid[])");
-    expect(args[2]).toEqual([id]);
+    expect(sql).toContain("p.id=ANY($4::uuid[])");
+    expect(args[3]).toEqual([id]);
   }
 });
 test.each(["bad", id + ",bad", Array(101).fill(id).join(",")])(

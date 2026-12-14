@@ -1,5 +1,5 @@
 import { OwnedRepository } from '../../../shared/src/repository';
-import {searchPattern, searchRegexPattern} from '../../../shared/src/search';
+import {searchPattern, searchRegexPattern, searchTerms} from '../../../shared/src/search';
 import { categoryResponse, productResponse, productTypeResponse } from './catalog.mapper';
 
 const PRODUCT_COLUMNS = `p.id, p.store_id, p.product_type_id, p.title, p.description,
@@ -41,13 +41,20 @@ export class CatalogRepository extends OwnedRepository {
   async page(storeIds:string[],query:ProductQuery) {
     const rawPattern=query.q && /[\p{L}\p{N}]/u.test(query.q) ? searchRegexPattern(query.q) : undefined;
     const likePattern=searchPattern(query.q)??'%';
-    const filters:unknown[]=[storeIds,rawPattern ?? likePattern];
+    const terms=searchTerms(query.q);
+    // $2 = whole phrase, $3 = its words. Words match independently of order; when no product has
+    // every word, the page falls back to products matching some of them, ranked by how many.
+    const filters:unknown[]=[storeIds,rawPattern ?? likePattern,terms];
     const conditions=[`p.status='ACTIVE'`,`p.moderation_status='VISIBLE'`,`p.store_id=ANY($1::uuid[])`];
-    if(rawPattern){
-      conditions.push(`(marketplace_search(p.title) ~ ('\\m' || $2) OR marketplace_search(p.description) ~ ('\\m' || $2))`);
-    } else {
-      conditions.push(`(marketplace_search(p.title) LIKE $2 OR marketplace_search(p.description) LIKE $2)`);
-    }
+    const termHit=`(marketplace_search(p.title) ~ ('\\m' || t) OR marketplace_search(p.description) ~ ('\\m' || t))`;
+    const searchConditions={
+      // Only one-letter words: there is no word list, so match the phrase itself.
+      ALL:terms.length
+        ? `NOT EXISTS(SELECT 1 FROM unnest($3::text[]) t WHERE NOT ${termHit})`
+        : `(marketplace_search(p.title) ~ ('\\m' || $2) OR marketplace_search(p.description) ~ ('\\m' || $2))`,
+      PARTIAL:`EXISTS(SELECT 1 FROM unnest($3::text[]) t WHERE ${termHit})`,
+    };
+    const likeCondition=`(marketplace_search(p.title) LIKE $2 OR marketplace_search(p.description) LIKE $2)`;
     if(query.ids){filters.push(query.ids.split(','));conditions.push(`p.id=ANY($${filters.length}::uuid[])`);}
     if(query.category_id){filters.push(query.category_id);conditions.push(`pt.category_id=$${filters.length}`);}
     if(query.product_type_id){filters.push(query.product_type_id);conditions.push(`p.product_type_id=$${filters.length}`);}
@@ -67,27 +74,37 @@ export class CatalogRepository extends OwnedRepository {
       }
       conditions.push(`EXISTS(SELECT 1 FROM product_variant fv JOIN inventory fi ON fi.variant_id=fv.id AND fi.store_id=fv.store_id WHERE ${prices.join(' AND ')})`);
     }
-    const where=conditions.join(' AND ');
     const hasSearch=Boolean(query.q && query.q.trim());
-    const order=query.sort==='price_asc' ? 'min_price ASC NULLS LAST, p.id'
+    const termRank=`(SELECT count(*) FROM unnest($3::text[]) t WHERE marketplace_search(p.title) ~ ('\\m' || t))*2
+      + (SELECT count(*) FROM unnest($3::text[]) t WHERE marketplace_search(p.description) ~ ('\\m' || t))`;
+    const order=(match:'ALL'|'PARTIAL')=>query.sort==='price_asc' ? 'min_price ASC NULLS LAST, p.id'
       : query.sort==='price_desc' ? 'min_price DESC NULLS LAST, p.id'
       : query.sort==='newest' ? 'p.first_published_at DESC NULLS LAST, p.id'
       : query.sort==='best_selling' ? 'p.sold_count DESC, p.id'
       : query.sort==='rating' ? 'average_rating DESC NULLS LAST, p.id'
-      : (hasSearch && rawPattern) ? `CASE WHEN marketplace_search(p.title) ~ ('\\m' || $2) THEN 0 ELSE 1 END, p.title ASC, p.id`
+      : (hasSearch && rawPattern) ? `CASE WHEN marketplace_search(p.title) ~ ('\\m' || $2) THEN 0 ELSE 1 END, ${termRank} DESC, p.title ASC, p.id`
       : 'p.title ASC, p.id';
 
-    const [count]=await this.manager.query(
-      `SELECT count(*)::int AS total FROM product p JOIN product_type pt ON pt.id=p.product_type_id WHERE ${where}`,filters);
+    const countWhere=async(where:string)=>(await this.manager.query(
+      `SELECT count(*)::int AS total FROM product p JOIN product_type pt ON pt.id=p.product_type_id WHERE ${where}`,filters))[0];
+    let match:'ALL'|'PARTIAL'='ALL';
+    let where=[...conditions,rawPattern ? searchConditions.ALL : likeCondition].join(' AND ');
+    let count=await countWhere(where);
+    if(rawPattern && count.total===0 && terms.length>1){
+      match='PARTIAL';
+      where=[...conditions,searchConditions.PARTIAL].join(' AND ');
+      count=await countWhere(where);
+    }
     const minPriceSql = hasPriceFilter
       ? `(SELECT min(v.price_vnd) FROM product_variant v JOIN inventory fi ON fi.variant_id=v.id AND fi.store_id=v.store_id WHERE ${inStockPrices.join(' AND ')})`
       : `coalesce((SELECT min(v.price_vnd) FROM product_variant v JOIN inventory fi ON fi.variant_id=v.id AND fi.store_id=v.store_id WHERE ${inStockPrices.join(' AND ')}), (SELECT min(v.price_vnd) FROM product_variant v WHERE v.product_id=p.id AND v.status='ACTIVE'))`;
     const rows=await this.manager.query(
       `SELECT ${PRODUCT_COLUMNS}, ${minPriceSql} AS min_price${query.sort==='rating' ? ", (SELECT avg(r.rating) FROM review r WHERE r.product_id=p.id AND r.status='VISIBLE') AS average_rating" : ''}
          FROM product p JOIN product_type pt ON pt.id=p.product_type_id
-        WHERE ${where} ORDER BY ${order} LIMIT $${filters.length+1} OFFSET $${filters.length+2}`,
+        WHERE ${where} ORDER BY ${order(match)} LIMIT $${filters.length+1} OFFSET $${filters.length+2}`,
       [...filters,query.size,(query.page-1)*query.size]);
-    return {items:await this.withRelations(rows),total:count.total,page:query.page,size:query.size};
+    return {items:await this.withRelations(rows),total:count.total,page:query.page,size:query.size,
+      ...(hasSearch && rawPattern ? {match} : {})};
   }
 
   /** Detail is scoped to the Stores that are still active, so a locked Store looks like a 404. */

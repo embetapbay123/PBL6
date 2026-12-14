@@ -8,3 +8,11 @@ test('searchRegexPattern canonicalizes and escapes regex metacharacters',()=>{
   expect(searchRegexPattern(' ')).toBeUndefined();
   expect(searchRegexPattern()).toBeUndefined();
 });
+test('searchTerms splits a query into distinct accent-free words and drops one-letter ones',()=>{
+  const {searchTerms}=require('../../shared/src/search');
+  expect(searchTerms(' Áo khoác mùa ĐÔNG, áo ')).toEqual(['ao','khoac','mua','dong']);
+  expect(searchTerms('a b')).toEqual([]);
+  expect(searchTerms()).toEqual([]);
+  expect(searchTerms('c++ (x2)')).toEqual(['x2']);
+  expect(searchTerms('1 2 3 4 5 6 7 8 9 10 11 12 13 14 15')).toHaveLength(6);
+});

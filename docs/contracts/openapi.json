@@ -36952,6 +36952,14 @@
           "size": {
             "type": "integer",
             "maximum": 9007199254740991
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "PARTIAL"
+            ],
+            "description": "Chỉ có khi tìm theo q. ALL: sản phẩm chứa mọi từ khóa. PARTIAL: không sản phẩm nào chứa đủ, trả về sản phẩm khớp một phần."
           }
         },
         "required": [

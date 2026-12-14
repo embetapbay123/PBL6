@@ -4849,6 +4849,11 @@ export interface components {
             total: number;
             page: number;
             size: number;
+            /**
+             * @description Chỉ có khi tìm theo q. ALL: sản phẩm chứa mọi từ khóa. PARTIAL: không sản phẩm nào chứa đủ, trả về sản phẩm khớp một phần.
+             * @enum {string}
+             */
+            match?: "ALL" | "PARTIAL";
         };
         PageInventory: {
             items: components["schemas"]["InventoryBalance"][];

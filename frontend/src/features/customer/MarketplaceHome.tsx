@@ -408,6 +408,11 @@ export function MarketplaceHome() {
           )}
           {!products.error && products.data && (
             <>
+              {products.data.match === "PARTIAL" && products.data.items.length > 0 && (
+                <p className="catalog-partial-note" role="status">
+                  Không có sản phẩm chứa đủ mọi từ khóa. Đây là các sản phẩm gần đúng nhất.
+                </p>
+              )}
               <div
                 className={
                   "market-product-grid" +

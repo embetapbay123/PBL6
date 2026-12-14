@@ -5606,3 +5606,12 @@ workspaces retain table density. */
   background: #ffffff !important;
   color: #0f172a !important;
 }
+
+.catalog-partial-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 14px;
+}
