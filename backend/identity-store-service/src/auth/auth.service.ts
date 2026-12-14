@@ -38,7 +38,7 @@ export class AuthService {
     );
     const rolePermissions: string[] = rolePermissionRows.map((r: any) => r.code);
     const [member] = await database.query(
-      `SELECT m.id AS membership_id,m.store_id,m.role,m.status
+      `SELECT m.id AS membership_id,m.store_id,m.role,m.status,s.status AS store_status
        FROM store_membership m
        JOIN store s ON s.id=m.store_id
        WHERE m.user_id=$1 AND m.status='ACTIVE'
@@ -55,7 +55,7 @@ export class AuthService {
       [member.membership_id],
     )).map((p: any)=>p.code) : [];
     return {user_id:user.id, roles:[...new Set(roles)], role_permissions:rolePermissions, token_version:user.version,
-      ...(member ? {store_membership:{store_id:member.store_id,role:member.role,status:member.status,permissions}} : {})};
+      ...(member ? {store_membership:{store_id:member.store_id,role:member.role,status:member.status,store_status:member.store_status,permissions}} : {})};
   }
   async resolve(token: string) {
     const claims = verifyToken(token,config('M3').publicKey);

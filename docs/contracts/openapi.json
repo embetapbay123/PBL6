@@ -34970,6 +34970,14 @@
                 "type": "string",
                 "maxLength": 200
               },
+              "store_status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "LOCKED"
+                ],
+                "description": "Trạng thái hiện hành của Store; LOCKED chặn bán mới (BR-34)."
+              },
               "permissions": {
                 "type": "array",
                 "items": {

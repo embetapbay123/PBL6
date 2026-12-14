@@ -4317,6 +4317,11 @@ export interface components {
                 /** @enum {string} */
                 role?: "SELLER" | "OWNER";
                 status?: string;
+                /**
+                 * @description Trạng thái hiện hành của Store; LOCKED chặn bán mới (BR-34).
+                 * @enum {string}
+                 */
+                store_status?: "ACTIVE" | "LOCKED";
                 permissions?: string[];
             };
             token_version: number;

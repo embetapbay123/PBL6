@@ -4,7 +4,7 @@ import { audit } from '../../../shared/src/audit';
 import { moneyNumber } from '../../../shared/src/money';
 import { VoucherRepository, VoucherRow } from './voucher.repository';
 import { OrderService } from '../order/order.service';
-import { requireStorePermission } from '../scope';
+import { requireActiveStore, requireStorePermission } from '../scope';
 import { DataSource, EntityManager } from 'typeorm';
 import type { OperationOutputs, OperationInputs } from '../../../shared/src/operations.generated';
 
@@ -96,6 +96,7 @@ export class VoucherService {
     correlation: string
   ): Promise<OperationOutputs['createStoreVoucher']> {
     const storeId = this.verifyStoreOwner(auth);
+    requireActiveStore(auth);
     const userId = auth?.user_id;
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
 
@@ -170,6 +171,8 @@ export class VoucherService {
     correlation: string
   ): Promise<OperationOutputs['updateStoreVoucher']> {
     const storeId = this.verifyStoreOwner(auth);
+    // Stopping a voucher stays allowed so a locked Store can still withdraw an offer.
+    if (input.status !== 'STOPPED') requireActiveStore(auth);
     const userId = auth?.user_id;
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
 

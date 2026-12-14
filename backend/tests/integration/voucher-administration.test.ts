@@ -8,7 +8,7 @@ import {validateOperation} from '../../shared/src/request-contract';
 const suite=process.env.M2_DATABASE_URL?describe:describe.skip;
 suite('Store and Platform voucher cap edits use explicit null and preserve history',()=>{
  let root:DataSource,db:DataSource,schema:string,service:VoucherService;
- const store=randomUUID(),owner=randomUUID(),admin={user_id:randomUUID(),roles:['ADMIN'],role_permissions:['platform.admin']},auth={user_id:owner,roles:['STORE_OWNER'],store_membership:{store_id:store,role:'OWNER',status:'ACTIVE',permissions:[]}};
+ const store=randomUUID(),owner=randomUUID(),admin={user_id:randomUUID(),roles:['ADMIN'],role_permissions:['platform.admin']},auth={user_id:owner,roles:['STORE_OWNER'],store_membership:{store_id:store,role:'OWNER',status:'ACTIVE',store_status:'ACTIVE',permissions:[]}};
  beforeAll(async()=>{root=await new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL}).initialize();schema='voucher_admin_'+randomUUID().replace(/-/g,'');await root.query('CREATE SCHEMA '+schema);db=await new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL,extra:{options:'-csearch_path='+schema+',public'}}).initialize();const dir=resolve(__dirname,'../../commerce-service/migrations');for(const f of readdirSync(dir).filter(n=>n.endsWith('.sql')).sort())await db.query(readFileSync(resolve(dir,f),'utf8'));service=new VoucherService(db);});
  afterAll(async()=>{if(db?.isInitialized)await db.destroy();if(root?.isInitialized){if(/^voucher_admin_[a-f0-9]{32}$/.test(schema))await root.query('DROP SCHEMA '+schema+' CASCADE');await root.destroy();}});
  test.each(['STORE','PLATFORM'] as const)('%s optional cap remains absent when changing quota and can be deliberately added/removed',async scope=>{

@@ -148,6 +148,7 @@ describe('VoucherService Business Logic & Store Isolation (BR-04, BR-06)', () =>
     store_membership: {
       store_id: '11111111-1111-4111-8111-111111111111',
       role: 'OWNER',
+      store_status: 'ACTIVE',
       permissions: ['voucher.store.manage'],
     },
   };
@@ -158,6 +159,7 @@ describe('VoucherService Business Logic & Store Isolation (BR-04, BR-06)', () =>
     store_membership: {
       store_id: '22222222-2222-4222-8222-222222222222',
       role: 'OWNER',
+      store_status: 'ACTIVE',
       permissions: ['voucher.store.manage'],
     },
   };
@@ -179,6 +181,25 @@ describe('VoucherService Business Logic & Store Isolation (BR-04, BR-06)', () =>
   });
 
   // --- Store Voucher tests ---
+  test('a locked Store cannot create or re-enable vouchers but can still stop one (BR-34)', async () => {
+    const service = new VoucherService();
+    const locked = { ...storeAOwner, store_membership: { ...storeAOwner.store_membership, store_status: 'LOCKED' } };
+    const body: any = {
+      code: 'LOCKED10', discount_type: 'FIXED', discount_value: 10000,
+      starts_at: '2026-01-01T00:00:00Z', ends_at: '2026-02-01T00:00:00Z', usage_limit: 10, per_customer_limit: 1,
+    };
+    await expect(service.createStoreVoucher(body, locked, correlation)).rejects.toMatchObject({
+      status: 403, response: { code: 'STORE_UNAVAILABLE' },
+    });
+    const id = '33333333-3333-4333-8333-333333333333';
+    await expect(service.updateStoreVoucher(id, { expected_version: 0, status: 'ACTIVE' } as any, locked, correlation))
+      .rejects.toMatchObject({ status: 403, response: { code: 'STORE_UNAVAILABLE' } });
+    mockQuery.mockRejectedValueOnce(new Error('reached the database'));
+    await expect(service.updateStoreVoucher(id, { expected_version: 0, status: 'STOPPED' } as any, locked, correlation))
+      .rejects.toThrow('reached the database');
+    expect(mockQuery).toHaveBeenCalled();
+  });
+
   test('rejects caller without Store membership or without owner role', async () => {
     const service = new VoucherService();
     await expect(service.listStoreVouchers({}, regularCustomer, correlation)).rejects.toMatchObject({

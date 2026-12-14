@@ -13,3 +13,13 @@ export function accessToken(auth: any): string {
   if (!auth?.access_token) throw new ApiError(401, 'UNAUTHENTICATED', 'Thiếu phiên đăng nhập hiện hành.');
   return auth.access_token;
 }
+
+/**
+ * BR-34: a locked Store keeps processing Orders it already has, but cannot start new
+ * sales. Call this on top of requireStorePermission for actions that sell something new.
+ */
+export function requireActiveStore(auth: any): void {
+  if (auth?.store_membership?.store_status !== 'ACTIVE') {
+    throw new ApiError(403, 'STORE_UNAVAILABLE', 'Store đang bị khóa nên không thể tạo hoặc bật ưu đãi mới.');
+  }
+}
