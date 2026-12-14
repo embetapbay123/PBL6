@@ -54,6 +54,16 @@ export function CartProduct({
     : quotedLine || variant
       ? variantLabel(quotedLine?.variant_values ?? variant?.variant_values, quotedLine?.variant_title)
       : "Chưa tải phân loại";
+  if (!data && !quotedLine && (metadataProvided ? metadataLoading : product.isPending))
+    return (
+      <div className="flex items-center gap-3 min-w-0" aria-busy="true" aria-label="Đang tải sản phẩm">
+        <div className="market-cart-image cart-product-image ui-skeleton-picture" />
+        <div className="min-w-0 flex-1">
+          <div className="ui-skeleton-line" />
+          <div className="ui-skeleton-line ui-skeleton-short" />
+        </div>
+      </div>
+    );
   return (
     <div className="flex items-center gap-3 min-w-0">
       <div className="market-cart-image cart-product-image">

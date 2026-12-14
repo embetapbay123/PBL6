@@ -29,7 +29,7 @@ export function StoreLabel({
       <Link ref={link} className={className} to={'/stores/' + id} aria-busy={query.isFetching}>
         <Store size={iconSize} className="shrink-0 text-slate-500" />
         {prefix}
-        {failed ? 'Chưa đọc được tên gian hàng' : query.data?.name ?? 'Đang tải gian hàng…'}
+        {failed ? 'Chưa đọc được tên gian hàng' : query.data?.name ?? <span className="ui-skeleton-line inline-block w-24 h-3 mb-0 align-middle" aria-label="Đang tải gian hàng" />}
       </Link>
       {failed && (
         <UiButton

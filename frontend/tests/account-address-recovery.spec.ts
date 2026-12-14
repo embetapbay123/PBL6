@@ -12,7 +12,10 @@ async function model(page:Page){
   if(path==='/me/addresses/'+id(1)&&req.method()==='PATCH'){s.writes.push({path,body});s.addresses[0]={...s.addresses[0],...body};if(s.hold){s.pending=route;return;}return route.fulfill({json:s.addresses[0]});}
   if(path==='/me'){if(req.method()==='PATCH'){s.writes.push({path,body});s.profile={...s.profile,...body};if(s.hold){s.pending=route;return;}}return route.fulfill({json:s.profile});}
   if(path==='/cart/items')return route.fulfill({json:{items:[{id:id(3),product_id:id(4),variant_id:id(5),store_id:id(6),quantity:2}],total:1,page:1,size:100}});
-  if(path==='/products/'+id(4))return route.fulfill({json:{...f.getProduct.response,id:id(4),store_id:id(6),title:'Áo giữ lựa chọn',status:'ACTIVE',moderation_status:'VISIBLE',variants:[{id:id(5),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'}}]}});
+  const product={...f.getProduct.response,id:id(4),store_id:id(6),title:'Áo giữ lựa chọn',status:'ACTIVE',moderation_status:'VISIBLE',variants:[{id:id(5),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'}}]};
+  if(path==='/products/'+id(4))return route.fulfill({json:product});
+  // The cart reads its products in one batch request.
+  if(path==='/products'&&new URL(req.url()).searchParams.get('ids')===id(4))return route.fulfill({json:{items:[product],total:1,page:1,size:100}});
   if(path==='/stores/'+id(6))return route.fulfill({json:{id:id(6),name:'Store địa chỉ',shipping_fee_vnd:20000}});
   if(path==='/checkout/quotes'){s.quotes.push(body);return route.fulfill({json:{quote_id:id(30+s.quotes.length),stores:[{store_id:id(6),items:[{product_id:id(4),variant_id:id(5),product_title:'Áo giữ lựa chọn',variant_values:{size:'L'},sku:'OPAQUE',quantity:2,unit_price_vnd:100000,line_total_vnd:200000}],amounts:{goods_vnd:200000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:220000}}],payable_total_vnd:220000,expires_at:new Date(Date.now()+600000).toISOString()}});}
   return route.fulfill({json:{items:[],page:1,size:100,total:0}});

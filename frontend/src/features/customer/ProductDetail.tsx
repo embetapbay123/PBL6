@@ -293,6 +293,7 @@ export function ProductDetail() {
         body: { product_id: product.id, variant_id: variant.id, quantity },
       });
       setSuccess(true);
+      cache.setQueryData(["product", product.id], product);
       await cache.invalidateQueries({ queryKey: ["cart-summary"] });
     } catch (value) {
       setError(value);

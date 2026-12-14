@@ -29,6 +29,10 @@ const MAX_PAGES = 200;
 
 const getSelectionKey = (userId?: string) =>
   userId ? `pbl6_checkout_selection_${userId}` : null;
+// Cart lines the saved selection already knew about. A line missing from it was
+// added since, so it starts selected instead of silently left out of checkout.
+const getSeenKey = (userId?: string) =>
+  userId ? `pbl6_cart_seen_${userId}` : null;
 
 async function fetchAllCartItems(
   onProgress: (loaded: number, total: number) => void,
@@ -333,13 +337,16 @@ export const CartPage: React.FC = () => {
         total: all.length,
       });
       let previous: string[] | undefined;
+      let seen: string[] | undefined;
+      const readIds = (key: string | null) => {
+        const raw = sessionStorage.getItem(key ?? "");
+        if (raw === null) return undefined;
+        const values = JSON.parse(raw);
+        return Array.isArray(values) ? values.filter((x): x is string => typeof x === "string") : undefined;
+      };
       try {
-        const raw = sessionStorage.getItem(getSelectionKey(userId) ?? "");
-        if (raw !== null) {
-          const values = JSON.parse(raw);
-          if (Array.isArray(values))
-            previous = values.filter((x) => typeof x === "string");
-        }
+        previous = readIds(getSelectionKey(userId));
+        seen = readIds(getSeenKey(userId));
       } catch {
         /* Select defaults only when no valid saved choice exists. */
       }
@@ -347,7 +354,7 @@ export const CartPage: React.FC = () => {
         new Set(
           previous
             ? all
-                .filter((item) => previous!.includes(item.id))
+                .filter((item) => previous!.includes(item.id) || (seen !== undefined && !seen.includes(item.id)))
                 .map((item) => item.id)
             : all.map((item) => item.id),
         ),
@@ -371,6 +378,7 @@ export const CartPage: React.FC = () => {
           getSelectionKey(userId)!,
           JSON.stringify([...selected]),
         );
+        sessionStorage.setItem(getSeenKey(userId)!, JSON.stringify(items.map((item) => item.id)));
       } catch {
         /* Optional storage. */
       }
@@ -812,7 +820,7 @@ export const CartPage: React.FC = () => {
                               <div className="sm:col-span-2 sm:text-right text-xs my-1 sm:my-0">
                                 <span className="sm:hidden text-slate-500 mr-1">Đơn giá:</span>
                                 <span className="text-slate-700 font-medium whitespace-nowrap">
-                                  {variant ? formatMoney(variant.price_vnd) : "—"}
+                                  {variant ? formatMoney(variant.price_vnd) : batch.isPending ? <span className="ui-skeleton-line inline-block w-16 h-3 mb-0" aria-label="Đang tải giá" /> : "—"}
                                 </span>
                               </div>
 
@@ -831,7 +839,7 @@ export const CartPage: React.FC = () => {
                               {/* Total line price in Shopee Orange */}
                               <div className="sm:col-span-2 sm:text-right text-sm font-bold text-[#ee4d2d] my-1 sm:my-0 whitespace-nowrap">
                                 <span className="sm:hidden text-slate-500 mr-1 font-normal text-xs">Thành tiền:</span>
-                                {variant ? formatMoney(variant.price_vnd * item.quantity) : "—"}
+                                {variant ? formatMoney(variant.price_vnd * item.quantity) : batch.isPending ? <span className="ui-skeleton-line inline-block w-16 h-3 mb-0" aria-label="Đang tải giá" /> : "—"}
                               </div>
 
                               {/* Actions */}
