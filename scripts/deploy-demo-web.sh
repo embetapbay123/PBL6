@@ -28,7 +28,8 @@ docker tag "$previous" pbl6-demo-web:rollback
 docker tag "$candidate" pbl6-demo-web:latest
 docker image rm "$candidate_tag" >/dev/null
 
-if "${compose[@]}" up -d --no-deps --no-build --pull never web; then
+# Force: an unchanged bundle still gets a new image ID, which compose would not swap in.
+if "${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate web; then
   active=$("${compose[@]}" ps -q web)
   if [[ -n $active ]] &&
     [[ $(docker inspect --format '{{.Image}}' "$active") == "$candidate" ]] &&
@@ -41,5 +42,5 @@ fi
 
 echo 'Demo web verification failed. Restoring previous image.' >&2
 docker tag "$previous" pbl6-demo-web:latest
-"${compose[@]}" up -d --no-deps --no-build --pull never web
+"${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate web
 exit 1
