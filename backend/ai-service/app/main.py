@@ -129,7 +129,7 @@ def live(): return {'status':'alive','service':'M4'}
 def ready():
     if engine is None: raise ApiError(503,'DEPENDENCY_UNAVAILABLE','Database chưa sẵn sàng.')
     with engine.connect() as db:
-        expected='012_chat_message_sequence.sql'
+        expected='013_inbox_retention.sql'
         row=db.execute(text('SELECT version FROM schema_migration WHERE version=:version'),{'version':expected}).first()
         if not row: raise ApiError(503,'SCHEMA_NOT_READY','Chưa chạy migration.')
     return {'status':'ready','service':'M4','mode':os.getenv('AI_MODE','mock')}

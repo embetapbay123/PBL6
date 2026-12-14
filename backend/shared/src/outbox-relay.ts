@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { initializeDatabase, database } from './database';
 import { required } from './config';
 import { applyEvent, validSampleEnvelope } from './events';
+import { claimOutbox, markFailed, markPublished, OUTBOX_ALERT_ATTEMPTS, pruneProcessedEvents } from './outbox';
 
 /** Extra periodic work a service runs next to its outbox relay (recovery, shipping sync...). */
 export type WorkerTask = { name: string; intervalMs: number; run: () => Promise<void> };
@@ -72,34 +73,33 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
     }
   }, { noAck: false });
 
+  // Claim with a lease in one short statement, publish without holding locks, then mark each row.
   const publishOutbox = async () => {
-    await database.transaction(async m => {
-      const rows = await m.query(
-        'SELECT * FROM outbox WHERE published_at IS NULL AND next_attempt_at<=now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 20',
-      );
-      for (const row of rows) {
-        try {
-          const event = {
-            event_id: row.id, event_type: row.event_type, schema_version: '1.0', producer: id,
-            occurred_at: row.created_at, correlation_id: row.correlation_id, payload: row.payload,
-          };
-          returned.delete(row.id);
-          channel.publish('pbl6.events', row.event_type, Buffer.from(JSON.stringify(event)), {
-            persistent: true, mandatory: true, messageId: row.id,
-          });
-          await channel.waitForConfirms();
-          if (returned.has(row.id)) throw new Error('No consumer route');
-          await m.query('UPDATE outbox SET published_at=now() WHERE id=$1', [row.id]);
-        } catch {
-          const delay = Math.min(300, 2 ** Math.min(row.attempts, 8)) + Math.random();
-          await m.query(
-            "UPDATE outbox SET attempts=attempts+1,next_attempt_at=now()+$2*interval '1 second' WHERE id=$1",
-            [row.id, delay],
-          );
-          log('warn', id, 'OUTBOX_RETRY', { correlation_id: row.correlation_id });
-        }
+    const rows = await claimOutbox(database);
+    for (const row of rows) {
+      let published = false;
+      try {
+        const event = {
+          event_id: row.id, event_type: row.event_type, schema_version: '1.0', producer: id,
+          occurred_at: row.created_at, correlation_id: row.correlation_id, payload: row.payload,
+        };
+        returned.delete(row.id);
+        channel.publish('pbl6.events', row.event_type, Buffer.from(JSON.stringify(event)), {
+          persistent: true, mandatory: true, messageId: row.id,
+        });
+        await channel.waitForConfirms();
+        if (returned.has(row.id)) throw new Error('No consumer route');
+        published = true;
+      } catch {
+        const attempts = await markFailed(database, row);
+        log(attempts >= OUTBOX_ALERT_ATTEMPTS ? 'error' : 'warn', id,
+          attempts >= OUTBOX_ALERT_ATTEMPTS ? 'OUTBOX_PARKED' : 'OUTBOX_RETRY',
+          { correlation_id: row.correlation_id, event_type: row.event_type, attempts });
       }
-    });
+      // A failed mark after a confirmed publish leaves the lease to expire and the row is sent again;
+      // consumers deduplicate by event_id (inbox), so at-least-once delivery stays safe.
+      if (published) await markPublished(database, row.id);
+    }
   };
 
   let running = false;
@@ -119,7 +119,11 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
   await tick();
 
   const busy = new Set<string>();
-  const timers = (options.tasks ?? []).map(task => {
+  const tasks: WorkerTask[] = [
+    { name: 'OUTBOX_PRUNE', intervalMs: 10 * 60 * 1000, run: () => pruneProcessedEvents(database) },
+    ...(options.tasks ?? []),
+  ];
+  const timers = tasks.map(task => {
     const run = async () => {
       if (busy.has(task.name)) return;
       busy.add(task.name);

@@ -33,7 +33,7 @@ def test_readiness_requires_the_chat_sequence_migration(monkeypatch):
     monkeypatch.setattr(module,'engine',Engine())
     response=TestClient(app).get('/health/ready')
     assert response.status_code==503
-    assert requested==['012_chat_message_sequence.sql']
+    assert requested==['013_inbox_retention.sql']
 
 def test_mock_is_deterministic():
     items=[{'id':'b'},{'id':'a'}]
