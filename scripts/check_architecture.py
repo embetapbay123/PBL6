@@ -2,6 +2,7 @@
 
 1. `backend/shared/src` is infrastructure: it must not import any service's code.
 2. A service must not import another service's code (cross-service calls go through HTTP/events).
+3. Migration numbers are unique per service (files apply in name order; duplicates are ambiguous).
 
 Seed and migration tools live in shared/ but run outside the services; they are allowed to
 read service files from disk, not to import service modules either.
@@ -41,10 +42,35 @@ def check_imports() -> list[str]:
     return errors
 
 
+MIGRATION_FOLDERS = SERVICES + ("ai-service",)
+# Duplicates that already reached deployed databases; renaming them would re-apply them.
+KNOWN_DUPLICATES = {
+    ("commerce-service", "028"): {"028_customer_wallet.sql", "028_storefront_sales_lookup.sql"},
+    ("identity-store-service", "005"): {"005_one_pending_store_application.sql", "005_staff_invitations.sql"},
+}
+MIGRATION_NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
+
+
+def check_migrations() -> list[str]:
+    errors: list[str] = []
+    for folder in MIGRATION_FOLDERS:
+        seen: dict[str, set[str]] = {}
+        for file in sorted((BACKEND / folder / "migrations").glob("*.sql")):
+            match = MIGRATION_NAME.match(file.name)
+            if not match:
+                errors.append(f"{folder}/migrations/{file.name}: expected NNN_snake_case.sql")
+                continue
+            seen.setdefault(match.group(1), set()).add(file.name)
+        for number, names in seen.items():
+            if len(names) > 1 and KNOWN_DUPLICATES.get((folder, number)) != names:
+                errors.append(f"{folder}/migrations: number {number} used by {sorted(names)}")
+    return errors
+
+
 def main() -> int:
-    errors = check_imports()
+    errors = check_imports() + check_migrations()
     for error in errors:
-        print("BOUNDARY:", error)
+        print("ARCHITECTURE:", error)
     if errors:
         print(f"{len(errors)} architecture violation(s)")
         return 1
