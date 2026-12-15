@@ -117,17 +117,28 @@ export class OrderService {
   }
 
   async recoverOrders() {
-    await this.checkout.checkoutRunner().tick();
-    await this.runOrderDeadlines();
-    await this.runHandoverDeadlines();
-    await this.runCancelRequestDeadlines();
-    await new OrderInventoryRunner(this.source, (op, body, corr) =>
-      this.getInternalClients().call(op, body, corr),
-    ).tick();
-    await new DeliveryReturnRunner(this.source, (op, body, corr) =>
-      this.getInternalClients().call(op, body, corr),
-    ).tick();
-    await new ReturnsRunner(this.source, (op, body, corr) => this.getInternalClients().call(op, body, corr)).tick();
+    const call = (op: any, body: any, corr: string) => this.getInternalClients().call(op, body, corr);
+    // Each step runs on its own: one failing step must not stop the deadlines and runners after it.
+    const steps: Array<[string, () => Promise<unknown>]> = [
+      ['CHECKOUT_RECOVERY', () => this.checkout.checkoutRunner().tick()],
+      ['CONFIRM_DEADLINE', () => this.runOrderDeadlines()],
+      ['HANDOVER_DEADLINE', () => this.runHandoverDeadlines()],
+      ['CANCEL_REQUEST_DEADLINE', () => this.runCancelRequestDeadlines()],
+      ['ORDER_INVENTORY', () => new OrderInventoryRunner(this.source, call).tick()],
+      ['DELIVERY_RETURN', () => new DeliveryReturnRunner(this.source, call).tick()],
+      ['RETURNS', () => new ReturnsRunner(this.source, call).tick()],
+    ];
+    let failed: unknown;
+    for (const [step, run] of steps) {
+      try {
+        await run();
+      } catch (error) {
+        failed ??= error;
+        console.error(JSON.stringify({ service: 'M2', code: 'ORDER_RUNNER_FAILED', step,
+          reason: (error as { code?: string })?.code ?? (error as Error)?.name ?? 'UNKNOWN' }));
+      }
+    }
+    if (failed) throw failed;
   }
 
   async getPurchaseGroupOrders(

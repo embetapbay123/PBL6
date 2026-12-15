@@ -37,7 +37,8 @@ export function returnDeadlineMs(order: Order) {
 /** Whether the customer may still open a return; the server enforces the same window. */
 export function returnWindowOpen(order: Order, now = Date.now()) {
   const deadline = returnDeadlineMs(order);
-  return canRequestOrderReturn(order) && (deadline === undefined || now <= deadline);
+  // An order already refunded in full has nothing left to return.
+  return canRequestOrderReturn(order) && order.refund_status !== 'SUCCEEDED' && (deadline === undefined || now <= deadline);
 }
 export function orderNextStep(order:Order,store=false){
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='PROCESSING')return store?'Đóng gói và đặt lịch lấy hàng.':'Chờ cửa hàng bàn giao cho hãng vận chuyển.';

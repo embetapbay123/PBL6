@@ -688,7 +688,7 @@ export class OrderRepository extends OwnedRepository {
   async findUnhandedPastDeadline(hours:number,limit:number):Promise<Array<{id:string;store_id:string;status:string}>> {
     return this.manager.query(`SELECT o.id,o.store_id,o.status FROM "order" o
       WHERE o.status IN ('CONFIRMED','PROCESSING')
-        AND coalesce((SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='CONFIRMED'),o.updated_at)
+        AND coalesce((SELECT max(h.created_at) FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='CONFIRMED'),o.created_at)
             < now()-make_interval(hours=>$1)
         AND NOT EXISTS(SELECT 1 FROM shipping_shipment s WHERE s.order_id=o.id AND s.leg='OUTBOUND'
           AND s.status NOT IN ('READY_FOR_PICKUP','CANCELLED','CREATE_FAILED'))
