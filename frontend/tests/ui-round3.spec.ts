@@ -700,7 +700,7 @@ test("Store audit source switching keeps one query and one result area", async (
     .click();
   await expect(page).toHaveURL(/source=commerce/);
   await expect(
-    page.getByRole("heading", { name: "Nhật ký Store", exact: true }),
+    page.getByRole("heading", { name: "Nhật ký hoạt động", exact: true }),
   ).toBeVisible();
   expect(s.audit.length).toBeGreaterThan(0);
   await expect(

@@ -17,6 +17,7 @@ import type { OperationInputs, OperationOutputs } from "../../api/operations.gen
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { useCommand, useStoreAccess } from "../useLiveData";
 import { Modal } from "../../components/Modal";
+import { SellerPageHeader, SellerRefreshButton } from "../../components/seller/SellerPage";
 
 type InventoryRow = OperationOutputs["listStoreInventory"]["items"][number];
 /** Variants of one product sit together, in the order the page returned them. */
@@ -146,26 +147,21 @@ export function StoreInventory() {
     );
   return (
     <section className="seller-inventory-page">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h1 style={{ margin: 0 }}>Quản lý tồn kho</h1>
-        <button
-          type="button"
-          className="ui-button ui-button-secondary text-xs"
-          disabled={inventory.isFetching || movements.isFetching}
-          onClick={() =>
-            void Promise.all(
-              [
-                "store-inventory",
-                "store-stock-movements",
-                "inventory-reconciliation",
-                "stock-commitments",
-              ].map((key) => cache.invalidateQueries({ queryKey: [key] })),
-            )
-          }
-        >
-          Đọc lại tồn kho và đối chiếu
-        </button>
-      </div>
+      <SellerPageHeader
+        title="Tồn kho"
+        actions={
+          <SellerRefreshButton
+            busy={inventory.isFetching || movements.isFetching}
+            onClick={() =>
+              void Promise.all(
+                ["store-inventory", "store-stock-movements", "inventory-reconciliation", "stock-commitments"].map((key) =>
+                  cache.invalidateQueries({ queryKey: [key] }),
+                ),
+              )
+            }
+          />
+        }
+      />
       {adjustmentNotice && (
         <div role="status" className="ui-alert ui-alert-success mb-3">
           <span>Đã ghi nhận điều chỉnh: {adjustmentNotice}. </span>
@@ -293,8 +289,8 @@ export function StoreInventory() {
           {filters.variant_id
             ? "một phân loại"
             : "các phân loại của một sản phẩm"}{" "}
-          từ liên kết. Bộ lọc áp dụng cho cả tồn và lịch sử; bỏ lọc để tìm toàn
-          Store.
+          từ liên kết. Bộ lọc áp dụng cho cả tồn và lịch sử; bỏ lọc để xem cả
+          Shop.
         </p>
       )}
       <nav className="workspace-sections" aria-label="Khu vực quản lý kho">

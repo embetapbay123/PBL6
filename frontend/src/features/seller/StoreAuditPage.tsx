@@ -1,4 +1,3 @@
-import { SourceNavigation } from "../../components/SourceNavigation";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -17,6 +16,7 @@ import {
   Pagination,
 } from "../../bootstrap/components";
 import { AuditActor, useAuditActorLabels } from "../admin/AuditActors";
+import { SellerPageHeader, SellerTabs } from "../../components/seller/SellerPage";
 type Source = "catalog" | "commerce" | "identity";
 const calendarDay = (value: string | null) => {
   if (!value || !Number.isFinite(Date.parse(value))) return "";
@@ -239,40 +239,32 @@ export function StoreAuditPage() {
           new ApiError(
             403,
             "OWNER_REQUIRED",
-            "Chỉ Owner hiện hành có trang nhật ký Store.",
+            "Chỉ chủ Shop xem được nhật ký hoạt động.",
           )
         }
       />
     );
   return (
     <section>
-      <h1>Nhật ký Store</h1>
-      <p className="text-xs text-slate-500 mb-2">
-        Lịch sử ghi nhận các thao tác quản lý sản phẩm, đơn hàng, kho và nhân viên của gian hàng theo thời gian thực.
-      </p>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', margin: '8px 0 12px' }}>
-        <SourceNavigation
-          value={source}
-          onChange={(value) => setParams({ source: value })}
-        />
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-          Khu vực nhật ký
-          <select
-            value={source}
-            onChange={(e) => patch("source", e.target.value)}
-            style={{ height: 36, borderRadius: 6, border: '1px solid #cbd5e1', padding: '0 10px', background: '#fff', fontSize: '13px', color: '#0f172a' }}
-          >
-            <option value="catalog">Sản phẩm và kho</option>
-            <option value="commerce">Đơn hàng và thanh toán</option>
-            <option value="identity">Store và nhân viên</option>
-          </select>
-        </label>
-      </div>
+      <SellerPageHeader
+        title="Nhật ký hoạt động"
+        description="Ai đã làm gì với sản phẩm, kho, đơn hàng và nhân viên của Shop."
+      />
+      <SellerTabs
+        label="Khu vực nhật ký"
+        value={source}
+        onChange={(value) => patch("source", value)}
+        items={[
+          { value: "catalog", label: "Sản phẩm và kho" },
+          { value: "commerce", label: "Đơn hàng và thanh toán" },
+          { value: "identity", label: "Shop và nhân viên" },
+        ]}
+      />
       <form
-        className="order-filter-panel audit-filter-panel"
+        className="audit-filter-panel"
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr)) auto',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
           gap: '10px',
           alignItems: 'end',
           padding: '12px 14px',

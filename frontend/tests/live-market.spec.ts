@@ -342,7 +342,7 @@ test("Seller permissions hide Owner tools and deny direct inventory access befor
 }) => {
   const calls = await setup(page, "SELLER");
   await page.goto("/seller/products");
-  const menu = page.getByRole("complementary", { name: "Menu Store" });
+  const menu = page.getByRole("complementary", { name: "Menu Shop" });
   await expect(menu.getByRole("link", { name: "Voucher" })).toHaveCount(
     0,
   );

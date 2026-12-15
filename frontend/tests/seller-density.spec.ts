@@ -19,7 +19,7 @@ async function setup(page:Page){
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();return {reads,products};
 }
 test('product status tabs and column sort query the full list; the table scrolls with the page and details are directly accessible',async({page},info)=>{
- const {reads}=await setup(page);await page.goto('/seller/products');const region=page.getByRole('region',{name:'Bảng sản phẩm Store, cuộn ngang để xem đủ cột'});await expect(region.locator('tbody tr')).toHaveCount(20);expect(await region.evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);
+ const {reads}=await setup(page);await page.goto('/seller/products');const region=page.getByRole('region',{name:'Bảng sản phẩm, cuộn ngang để xem đủ cột'});await expect(region.locator('tbody tr')).toHaveCount(20);expect(await region.evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);
  await page.getByRole('button',{name:'Sắp xếp Giá bán tăng dần'}).click();await expect.poll(()=>reads.some(v=>v.includes('sort=PRICE_ASC'))).toBe(true);
  await page.getByRole('navigation',{name:'Lọc nhanh sản phẩm'}).getByRole('button',{name:'Bản nháp'}).click();await expect(region.locator('tbody tr')).toHaveCount(13);await expect(page).toHaveURL(/status=DRAFT/);
  await region.getByRole('button',{name:'Chi tiết Áo quản lý 01',exact:true}).click();await expect(page.getByRole('dialog').getByRole('columnheader',{name:'Phân loại'})).toBeVisible();await page.screenshot({path:info.outputPath('product-details.png')});

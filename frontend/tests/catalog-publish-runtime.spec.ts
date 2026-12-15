@@ -25,8 +25,8 @@ test('Owner publishes twelve UI-created variants among300products and Customer p
   }
   async function portal(view: Page) {
     await view.getByRole('button', {name: 'Menu tài khoản', exact: true}).click();
-    await view.getByRole('navigation', {name: 'Menu tài khoản', exact: true}).getByRole('link', {name: 'Store Portal', exact: true}).click();
-    await view.getByRole('complementary').getByRole('link', {name: 'Sản phẩm', exact: true}).click();
+    await view.getByRole('navigation', {name: 'Menu tài khoản', exact: true}).getByRole('link', {name: 'Kênh người bán', exact: true}).click();
+    await view.getByRole('complementary').getByRole('link', {name: 'Tất cả sản phẩm', exact: true}).click();
   }
   async function catalog(view: Page, query: string) {
     await view.getByRole('banner').getByRole('searchbox', {name: 'Tìm kiếm toàn sàn', exact: true}).fill(query);

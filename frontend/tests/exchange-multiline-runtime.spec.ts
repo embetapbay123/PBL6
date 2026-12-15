@@ -16,8 +16,8 @@ test('whole-order exchange identifies each original line; order-only staff dispa
   };
   async function returnsMenu(view:Page){
     await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
-    await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Store Portal',exact:true}).click();
-    await view.getByRole('complementary').getByRole('link',{name:'Đổi trả',exact:true}).click();
+    await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true}).click();
+    await view.getByRole('complementary').getByRole('link',{name:'Trả hàng / Hoàn tiền',exact:true}).click();
   }
   try{
     const employee=await f.actor('order-only');

@@ -12,7 +12,11 @@ import type {
 } from "../api/operations.generated";
 import { ErrorView, Loading, Pagination } from "../bootstrap/components";
 import { formatMoney, useCommand } from "./useLiveData";
-import { Sparkles, Ticket } from "lucide-react";
+import { Ticket } from "lucide-react";
+import { SellerPageHeader, SellerTabs } from "../components/seller/SellerPage";
+
+const shortDateTime = (value: string) =>
+  new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 type Voucher = OperationOutputs["createStoreVoucher"];
 const localDateTime = (date: Date) =>
@@ -176,26 +180,25 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
   return (
     <section>
       {dialog}
-      <h1>{scope === "STORE" ? "Voucher gian hàng" : "Voucher toàn sàn"}</h1>
-      <p className="text-slate-500">
-        Theo dõi ưu đãi, giới hạn sử dụng và số lượt đã áp dụng.
-      </p>
-      <button
-        disabled={controlsLocked || !!statusReview}
-        onClick={async () => {
-          if (!(await discardDraft())) return;
-          formCommand.setError(undefined);
-          formCommand.setNotice("");
-          setEditing(undefined);
-          setShowForm((v) => !v);
-        }}
-      >
-        {showForm
-          ? editing
-            ? "Đóng form sửa"
-            : "Đóng form tạo"
-          : "Tạo voucher mới"}
-      </button>
+      <SellerPageHeader
+        title={scope === "STORE" ? "Voucher của Shop" : "Voucher toàn sàn"}
+        description="Theo dõi ưu đãi, giới hạn sử dụng và số lượt đã áp dụng."
+        actions={
+          <button
+            className="ui-button ui-button-primary"
+            disabled={controlsLocked || !!statusReview}
+            onClick={async () => {
+              if (!(await discardDraft())) return;
+              formCommand.setError(undefined);
+              formCommand.setNotice("");
+              setEditing(undefined);
+              setShowForm((v) => !v);
+            }}
+          >
+            {showForm ? (editing ? "Đóng form sửa" : "Đóng form tạo") : "Tạo voucher mới"}
+          </button>
+        }
+      />
       {showForm && (
         <Modal
           variant="dialog"
@@ -287,32 +290,24 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
 
             return (
               <>
-                <div className="shopee-marketing-banner mb-4">
-                  <div className="flex items-center gap-2 text-xs font-bold text-orange-700">
-                    <Sparkles size={15} className="text-orange-500" /> Gợi ý thiết lập Voucher hiệu quả:
-                  </div>
-                  <p className="text-xs text-slate-600 m-0 mt-1">
-                    Thiết lập song song 2 nhóm voucher: <strong>Voucher giảm nhẹ</strong> (kích thích chốt đơn nhanh với giá trị đơn nhỏ) và <strong>Voucher giảm sâu</strong> (đơn giá trị cao để tăng giá trị trung bình đơn hàng AOV).
+                <details className="seller-hint">
+                  <summary>Gợi ý thiết lập voucher</summary>
+                  <p>
+                    Chạy song song hai nhóm: <strong>giảm nhẹ</strong> cho đơn nhỏ để chốt đơn nhanh, và <strong>giảm sâu</strong> cho đơn giá trị cao để tăng giá trị trung bình mỗi đơn.
                   </p>
-                </div>
+                </details>
 
-                <div className="shopee-voucher-tabs mb-3 flex items-center gap-2 flex-wrap">
-                  {[
-                    ["ALL", `Tất cả (${allVouchers.length})`],
-                    ["ONGOING", `Đang diễn ra (${allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() <= now && new Date(v.ends_at).getTime() >= now).length})`],
-                    ["UPCOMING", `Sắp diễn ra (${allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() > now).length})`],
-                    ["EXPIRED", `Đã kết thúc / Đã dừng (${allVouchers.filter(v => v.status === 'STOPPED' || new Date(v.ends_at).getTime() < now).length})`],
-                  ].map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`shopee-tab-pill ${voucherFilter === key ? "is-active" : ""}`}
-                      onClick={() => setVoucherFilter(key as typeof voucherFilter)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <SellerTabs
+                  label="Lọc voucher theo thời hạn"
+                  value={voucherFilter}
+                  onChange={(value) => setVoucherFilter(value)}
+                  items={[
+                    { value: "ALL" as const, label: "Tất cả", count: allVouchers.length },
+                    { value: "ONGOING" as const, label: "Đang diễn ra", count: allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() <= now && new Date(v.ends_at).getTime() >= now).length },
+                    { value: "UPCOMING" as const, label: "Sắp diễn ra", count: allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() > now).length },
+                    { value: "EXPIRED" as const, label: "Đã kết thúc / Đã dừng", count: allVouchers.filter(v => v.status === 'STOPPED' || new Date(v.ends_at).getTime() < now).length },
+                  ]}
+                />
 
                 <div className="boot-card market-table-scroll">
                   <table>
@@ -365,8 +360,8 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                                 {v.usage_summary && <small>Còn {v.usage_summary.remaining_count} lượt · đã dùng {v.usage_summary.redeemed_count} · đang giữ {v.usage_summary.reserved_count}</small>}
                               </td>
                               <td>
-                                <span className="text-xs">{new Date(v.starts_at).toLocaleString("vi-VN")}</span>
-                                <p className="text-xs text-slate-500 m-0">đến {new Date(v.ends_at).toLocaleString("vi-VN")}</p>
+                                <span className="text-xs">{shortDateTime(v.starts_at)}</span>
+                                <p className="text-xs text-slate-500 m-0">đến {shortDateTime(v.ends_at)}</p>
                               </td>
                               <td>
                                 {isStopped ? (

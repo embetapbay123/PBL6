@@ -19,6 +19,8 @@ import { AdminReturnContext } from "./AdminReturnContext";
 import { CustomerOrderCard } from "../customer/CustomerOrderCard";
 import { useProductBatch } from "../customer/useProductBatch";
 import type {OperationInputs, OperationOutputs} from '../../api/operations.generated';
+import { SellerPageHeader, SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
+const returnStatusTabs = [["", "Tất cả"], ["REQUESTED", "Chờ duyệt"], ["APPROVED", "Đã duyệt"], ["RECEIVED", "Đã nhận hàng"], ["EXCHANGE_SENT", "Hàng đổi đã gửi"], ["COMPLETED", "Hoàn tất"], ["REJECTED", "Đã từ chối"]] as const;
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
 type ReturnListView = {
   key: string;
@@ -355,78 +357,45 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
     const activeRequest = query.error ? undefined : query.data?.items.find((r) => r.id === returnIdFromUrl);
     return (
       <section className="seller-return-detail-page">
-        <div style={{ margin: "14px 0 16px" }}>
+        <header className="seller-page-header">
           <Link
             ref={backLink}
+            className="seller-page-back"
             to={{ pathname: "/seller/returns", search: origin?.search ?? "" }}
             onClick={(event) => {
               if (!origin || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               event.preventDefault();
               navigate(-1);
             }}
-            className="audit-sub-btn"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 6,
-              padding: "7px 16px",
-              fontSize: "13px",
-              fontWeight: 600,
-              background: "#ffffff",
-              color: "#0f172a",
-              border: "1px solid #94a3b8",
-              borderRadius: 8,
-              cursor: "pointer",
-              textDecoration: "none",
-            }}
           >
-            ← Quay lại danh sách đổi trả
+            ← Danh sách trả hàng / hoàn tiền
           </Link>
-          <button
-            type="button"
-            className="audit-sub-btn"
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-            style={{
-              padding: "7px 16px",
-              fontSize: "13px",
-              fontWeight: 600,
-              background: "#ffffff",
-              color: "#0f172a",
-              border: "1px solid #94a3b8",
-              borderRadius: 8,
-              cursor: "pointer",
-            }}
-          >
-            Làm mới
-          </button>
-        </div>
+          <div className="seller-page-title-row">
+            <div className="seller-page-title">
+              <h1>
+                {activeRequest ? `${activeRequest.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"} #${activeRequest.id.slice(-8).toUpperCase()}` : "Yêu cầu trả hàng"}
+              </h1>
+              {activeRequest && (
+                <p>
+                  Đơn{" "}
+                  <Link to={`/seller/orders/${activeRequest.order_id}`}>#{activeRequest.order_id.slice(-8).toUpperCase()}</Link>
+                  {" · "}Gửi lúc {new Date(activeRequest.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" })}
+                </p>
+              )}
+            </div>
+            <div className="seller-page-actions">
+              <SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />
+            </div>
+          </div>
+        </header>
 
         {query.isLoading && <Loading />}
         {query.error && <ErrorView error={query.error} onRetry={() => void query.refetch()} />}
         {activeRequest ? (
           <div
             id="seller-return-detail-card"
-            className="seller-return-detail-section"
-            style={{
-              border: "1px solid #fed7aa",
-              borderRadius: 12,
-              background: "#ffffff",
-              padding: 24,
-              boxShadow: "0 4px 14px rgba(234, 88, 12, 0.07)",
-            }}
+            className="seller-return-detail-section seller-panel"
           >
-            {!canInspectReturn(activeRequest, scope) && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #fed7aa", paddingBottom: 14, marginBottom: 18 }}>
-              <div>
-                <span style={{ fontSize: '13px', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
-                  Hồ sơ chi tiết & Xử lý yêu cầu
-                </span>
-                <h1 style={{ margin: "6px 0 4px", fontSize: "20px", color: "#0f172a" }}>
-                  {activeRequest.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"} #{activeRequest.id.slice(-8).toUpperCase()}
-                </h1>
-                <small style={{ color: "#64748b" }}>Đơn hàng #{activeRequest.order_id.slice(-8).toUpperCase()}</small>
-              </div>
-            </div>}
             <ReturnRequestView
               key={activeRequest.id}
               request={activeRequest}
@@ -482,11 +451,20 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         </>
       ) : (
         <>
-          <h1 ref={listHeading} tabIndex={-1}>Quản lý yêu cầu đổi trả</h1>
-          <div className="seller-refresh-bar"><button type="button" disabled={query.isFetching || waiting.isFetching} onClick={() => { if(scope!=='ADMIN') setPolling(true); void query.refetch(); if(scope==='STORE')void waiting.refetch(); }}>Làm mới</button></div>
+          {scope === "STORE" ? (
+            <SellerPageHeader
+              title="Trả hàng / Hoàn tiền"
+              headingRef={listHeading}
+              actions={<SellerRefreshButton busy={query.isFetching || waiting.isFetching} onClick={() => { setPolling(true); void query.refetch(); void waiting.refetch(); }} />}
+            />
+          ) : (
+            <>
+              <h1 ref={listHeading} tabIndex={-1}>Quản lý yêu cầu đổi trả</h1>
+              <div className="seller-refresh-bar"><button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>Làm mới</button></div>
+            </>
+          )}
         </>
       )}
-      {scope === 'STORE' && <p role="status">Chờ xét duyệt: {waiting.isLoading ? 'đang tải' : waiting.error ? 'không tải được' : waiting.data?.total ?? '—'}</p>}
       {scope === "ADMIN" && (
         <form
           className="admin-return-search-form"
@@ -569,7 +547,13 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           </button>
         </div>
       )}
-      {(scope === "STORE" || scope === "ADMIN") && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{([['','Tất cả'],['REQUESTED','Chờ duyệt'],['APPROVED','Đã duyệt'],['RECEIVED','Đã nhận hàng'],['EXCHANGE_SENT','Hàng đổi đã gửi'],['COMPLETED','Hoàn tất'],['REJECTED','Đã từ chối']] as const).map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
+      {scope === "STORE" && <SellerTabs
+        label="Lọc trạng thái đổi trả"
+        value={statusFilter ?? ""}
+        onChange={(value) => setParams((current) => { const next = new URLSearchParams(current); next.delete("page"); next.delete("dispute"); value ? next.set("status", value) : next.delete("status"); return next; })}
+        items={returnStatusTabs.map(([value, label]) => ({ value, label, count: value === "REQUESTED" ? waiting.data?.total : undefined }))}
+      />}
+      {scope === "ADMIN" && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{returnStatusTabs.map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
         {scope === "ADMIN" && <button type="button" aria-pressed={disputeFilter} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('status');next.set('dispute','1');return next;});}}>Tranh chấp</button>}</nav>}
       {query.isLoading && <Loading />}
       {query.error && (

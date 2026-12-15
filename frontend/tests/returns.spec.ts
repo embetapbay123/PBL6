@@ -29,7 +29,7 @@ test('return details restore the filter, page, scroll and keyboard opener',async
  expect(before.top).toBeGreaterThan(0);
  await page.keyboard.press('Enter');
  await expect(page.getByRole('heading',{name:'Đổi hàng #'+approved.at(-1)!.id.slice(-8),exact:true})).toBeVisible();
- const back=page.getByRole('link',{name:/Quay lại danh sách đổi trả/});
+ const back=page.getByRole('link',{name:/Danh sách trả hàng/});
  await expect(back).toBeFocused();
  await page.keyboard.press('Enter');
  await expect(page).toHaveURL(/status=APPROVED&page=2/);

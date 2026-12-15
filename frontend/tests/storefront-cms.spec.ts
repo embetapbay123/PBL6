@@ -39,9 +39,9 @@ async function setup(page:Page,{editor=true,populated=false,staff=false}={}){
  });
  page.on('pageerror',e=>state.errors.push(e.message));await page.goto(staff?'/seller/inventory':editor?'/seller/storefront':'/stores/'+store);return state;
 }
-async function fillGroup(page:Page){await page.getByLabel('Hiển thị nội dung trên trang gian hàng',{exact:true}).check();await page.getByRole('button',{name:'Thêm nhóm',exact:true}).click();await page.getByLabel('Tên nhóm',{exact:true}).fill('Những lựa chọn mỗi ngày');await page.getByRole('button',{name:/Chọn sản phẩm \(0\/12\)/}).click();await page.getByRole('button',{name:/Áo khoác cotton sáng màu Chọn/}).click();await page.getByRole('button',{name:/Quần ống rộng màu be Chọn/}).click();await page.getByRole('button',{name:'Xong',exact:true}).click();}
+async function fillGroup(page:Page){await page.getByLabel('Hiển thị nội dung trên trang Shop',{exact:true}).check();await page.getByRole('button',{name:'Thêm nhóm',exact:true}).click();await page.getByLabel('Tên nhóm',{exact:true}).fill('Những lựa chọn mỗi ngày');await page.getByRole('button',{name:/Chọn sản phẩm \(0\/12\)/}).click();await page.getByRole('button',{name:/Áo khoác cotton sáng màu Chọn/}).click();await page.getByRole('button',{name:/Quần ống rộng màu be Chọn/}).click();await page.getByRole('button',{name:'Xong',exact:true}).click();}
 for(const width of [390,1366])test(`owner saves a draft, previews and publishes at ${width}px`,async({page},info)=>{
- await page.setViewportSize({width,height:900});const state=await setup(page);await expect(page.getByRole('heading',{name:'Trang gian hàng',exact:true})).toBeVisible();await fillGroup(page);await expect(page.getByRole('button',{name:'Xuất bản',exact:true})).toBeDisabled();
+ await page.setViewportSize({width,height:900});const state=await setup(page);await expect(page.getByRole('heading',{name:'Trang trí Shop',exact:true})).toBeVisible();await fillGroup(page);await expect(page.getByRole('button',{name:'Xuất bản',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Lưu nháp',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã lưu nháp.'})).toBeVisible();expect(state.live.enabled).toBe(false);await page.getByRole('button',{name:'Xem trước bản đã lưu',exact:true}).click();await expect(page.getByLabel('Xem trước trang gian hàng',{exact:true}).getByRole('heading',{name:'Những lựa chọn mỗi ngày',exact:true})).toBeVisible();await page.screenshot({path:info.outputPath('storefront-owner-preview.png'),fullPage:true});
  await page.getByRole('button',{name:'Xuất bản',exact:true}).click();await expect(page.getByRole('status')).toContainText('Đã xuất bản');expect(state.saves).toHaveLength(1);expect(state.publishes).toEqual([{expected_version:1}]);expect(state.live.enabled).toBe(true);expect(state.errors).toEqual([]);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -63,9 +63,9 @@ for(const width of [320,390,1366])test(`published storefront has banner, ordered
 
 test('staff cannot see owner storefront navigation or fetch a draft through a direct URL',async({page})=>{
  const state=await setup(page,{editor:false,staff:true});
- const menu=page.getByRole('complementary',{name:'Menu Store',exact:true});
+ const menu=page.getByRole('complementary',{name:'Menu Shop',exact:true});
  await expect(menu.getByRole('link',{name:'Tồn kho',exact:true})).toBeVisible();
- await expect(menu.getByRole('link',{name:'Trang gian hàng',exact:true})).toHaveCount(0);
+ await expect(menu.getByRole('link',{name:'Trang trí Shop',exact:true})).toHaveCount(0);
  await page.goto('/seller/storefront');await expect(page.getByText('Bạn không có quyền mở trang này.',{exact:true})).toBeVisible();
  expect(state.editorReads).toBe(0);expect(state.saves).toHaveLength(0);expect(state.publishes).toHaveLength(0);expect(state.errors).toEqual([]);
 });

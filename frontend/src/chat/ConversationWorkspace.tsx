@@ -25,6 +25,7 @@ import {
 import { useChat, conversationEntry } from "./ChatProvider";
 import {mediaCapabilities} from './chat-media';
 import {ChatAttachmentView,ChatUploadTray} from './ChatMedia';
+import { SellerPageHeader } from "../components/seller/SellerPage";
 
 type Scope = "CUSTOMER" | "STORE";
 export function MessagesWorkspace({
@@ -253,7 +254,8 @@ export function MessagesWorkspace({
     >
       {deleteDialog}
       {deleteError != null && <ErrorView error={deleteError} />}
-      {!compact && (
+      {!compact && scope === "STORE" && <SellerPageHeader title="Tin nhắn" />}
+      {!compact && scope !== "STORE" && (
         <div className="chat-page-heading">
           <div>
             <h1>
@@ -377,7 +379,6 @@ export function MessagesWorkspace({
               onPage={changeListPage}
             />
           )}
-          {scope === "STORE" && <p className="chat-sidebar-note">Hội thoại trong phạm vi Store hiện tại.</p>}
         </aside>
         <div className="chat-thread">
           {!id ? (

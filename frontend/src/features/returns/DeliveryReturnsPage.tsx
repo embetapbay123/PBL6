@@ -25,6 +25,7 @@ import { CodRefundForm } from "./CodRefundForm";
 import { ContactStoreButton } from "../customer/ContactStoreButton";
 import { InspectionSummary } from "../../components/InspectionSummary";
 import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
+import { SellerPageHeader, SellerRefreshButton } from '../../components/seller/SellerPage';
 type Case = OperationOutputs["getOwnDeliveryReturn"];
 type Line = OperationInputs["inspectDeliveryReturn"]["body"]["lines"][number];
 type Command = { operation_id: string };
@@ -328,9 +329,15 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
     );
   return (
     <section>
-      <h1>Giao thất bại và hoàn về</h1>
-      <div className="seller-refresh-bar"><button onClick={()=>{setPolling(true);void refresh();}} disabled={data.isFetching}>Làm mới</button></div>
-      {!!data.data?.total && <p>Kiểm hàng và xử lý tồn, tiền trước khi đóng hồ sơ.</p>}
+      {admin ? <>
+        <h1>Giao thất bại và hoàn về</h1>
+        <div className="seller-refresh-bar"><button onClick={()=>{setPolling(true);void refresh();}} disabled={data.isFetching}>Làm mới</button></div>
+      </> : <SellerPageHeader
+        title="Giao không thành công"
+        description="Kiện giao thất bại được hoàn về Shop. Kiểm hàng rồi đóng hồ sơ."
+        actions={<SellerRefreshButton onClick={()=>{setPolling(true);void refresh();}} busy={data.isFetching}/>}
+      />}
+      {admin && !!data.data?.total && <p>Kiểm hàng và xử lý tồn, tiền trước khi đóng hồ sơ.</p>}
       {!!data.data?.total && data.data.summary && <div className="delivery-return-summary" aria-label={orderId ? 'Tổng hồ sơ của đơn' : 'Tổng hồ sơ trong phạm vi hiện tại'}><div><strong>{data.data.summary.open}</strong><span>Hồ sơ chưa đóng</span></div><div><strong>{data.data.summary.awaiting_inspection}</strong><span>Chờ nhận và kiểm hàng</span></div></div>}
       {data.error ? (
         <ErrorView error={data.error} onRetry={() => void data.refetch()} />

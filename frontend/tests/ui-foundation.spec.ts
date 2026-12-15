@@ -198,11 +198,11 @@ test("Owner portal links are grouped separately and the current brand tokens agr
     exact: true,
   });
   await expect(
-    nav.getByRole("link", { name: "Quản lý Store", exact: true }),
+    nav.getByRole("link", { name: "Kênh người bán", exact: true }),
   ).toHaveAttribute("href", "/seller");
   await expect(
-    nav.getByRole("link", { name: "Store Portal", exact: true }),
-  ).toHaveCount(0);
+    nav.getByRole("link", { name: "Kênh người bán", exact: true }),
+  ).toHaveCount(1);
   expect(
     await nav
       .locator(".market-portal-links")

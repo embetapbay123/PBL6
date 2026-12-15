@@ -20,7 +20,7 @@ async function setup(page:Page){
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();await page.goto('/seller/messages');return state;
 }
 test('inbox shows server unread, marks only displayed newest message, and archives/reopens without deleting',async({page})=>{
- const state=await setup(page);const contacts=page.getByRole('navigation',{name:'Hội thoại'});await expect(contacts.getByLabel('2 tin nhắn chưa đọc')).toBeVisible();await expect(contacts).toContainText('Đơn được nhắc tới: #00000009');await expect(contacts).toContainText('Khách nhắc sản phẩm: Áo thun quà tặng');await expect(page.getByRole('complementary',{name:'Menu Store'}).getByRole('link',{name:'Tin nhắn · 2 tin chưa đọc'})).toBeVisible();
+ const state=await setup(page);const contacts=page.getByRole('navigation',{name:'Hội thoại'});await expect(contacts.getByLabel('2 tin nhắn chưa đọc')).toBeVisible();await expect(contacts).toContainText('Đơn được nhắc tới: #00000009');await expect(contacts).toContainText('Khách nhắc sản phẩm: Áo thun quà tặng');await expect(page.getByRole('complementary',{name:'Menu Shop'}).getByRole('link',{name:'Tin nhắn · 2 tin chưa đọc'})).toBeVisible();
  await contacts.getByRole('link',{name:/Nguyễn An/}).click();await expect.poll(()=>state.reads).toEqual([id(5)]);await expect(contacts.getByLabel('2 tin nhắn chưa đọc')).toHaveCount(0);
  await page.getByRole('button',{name:'Lưu trữ hội thoại',exact:true}).click();await expect(page).toHaveURL(/\/seller\/messages$/);expect(state.archives).toEqual([true]);
  await page.getByRole('button',{name:'Xem hội thoại đã lưu trữ',exact:true}).click();await page.getByRole('navigation',{name:'Hội thoại'}).getByRole('link',{name:/Nguyễn An/}).click();await page.getByRole('button',{name:'Mở lại hội thoại',exact:true}).click();expect(state.archives).toEqual([true,false]);await expect(page).toHaveURL(/\/seller\/messages$/);
@@ -34,7 +34,7 @@ test('Seller can minimize the inbox and return to an unsent draft without leavin
  await setup(page); await page.goto('/seller/inventory');
  const launch=page.getByRole('button',{name:/Tin nhắn khách hàng/});
  await expect(launch).toBeVisible(); await launch.click();
- const panel=page.getByRole('region',{name:'Hộp thư Store'});
+ const panel=page.getByRole('region',{name:'Hộp thư Shop'});
  await panel.getByRole('link',{name:/Nguyễn An/}).click();
  await panel.getByLabel('Nội dung tin nhắn').fill('Tôi đang kiểm tra đơn của bạn.');
  await panel.getByRole('button',{name:'Thu nhỏ tin nhắn'}).click();

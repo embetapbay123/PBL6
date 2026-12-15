@@ -54,7 +54,7 @@ function StorefrontForm({initial}:{initial:Draft}){
   }
   const intent=replay?pending!:{kind,version:saved.version,content:structuredClone(content)};flight.current=true;setBusy(true);setError(undefined);setNotice('');setCanReplay(false);
   try{const value=await (intent.kind==='save'?callOperation('updateOwnStorefront',{body:{expected_version:intent.version,content:intent.content}}):callOperation('publishOwnStorefront',{body:{expected_version:intent.version}}));if(!mounted.current)return;accept(value);setNotice(intent.kind==='save'?'Đã lưu nháp. Trang công khai giữ bản đã xuất bản.':'Đã xuất bản trang gian hàng.');}
-  catch(e){if(!mounted.current)return;setError(e);if(e instanceof ApiError&&(e.status===0||e.status>=500||e.status===409)){setPending(intent);setNotice('Chưa xác nhận thay đổi. Đọc lại trước khi tiếp tục.');}}
+  catch(e){if(!mounted.current)return;setError(e);if(e instanceof ApiError&&(e.status===0||e.status>=500||e.status===409)){setPending(intent);setNotice('Chưa xác nhận thay đổi. Tải lại bản đã lưu trước khi tiếp tục.');}}
   finally{flight.current=false;if(mounted.current)setBusy(false);}
  }
  async function readSaved(){if(dirty&&!window.confirm('Thay nội dung đang sửa bằng bản đã lưu?'))return;setPending(undefined);setCanReplay(false);if(flight.current)return;flight.current=true;setBusy(true);try{const value=await callOperation('getOwnStorefront');if(mounted.current){accept(value);setNotice('Đã đọc lại bản đã lưu.');}}catch(e){if(mounted.current)setError(e);}finally{flight.current=false;if(mounted.current)setBusy(false);}}
@@ -74,14 +74,15 @@ function StorefrontForm({initial}:{initial:Draft}){
  }
  async function showPreview(){if(blocked||dirty)return;setBusy(true);setError(undefined);try{const value=await callOperation('previewOwnStorefront');if(mounted.current)setPreview(value);}catch(e){if(mounted.current)setError(e);}finally{if(mounted.current)setBusy(false);}}
  return <>
-  <header className="storefront-editor-heading"><div><Link to="/seller/settings">← Thông tin gian hàng</Link><h1>Trang gian hàng</h1><p>{saved.published_at?`Xuất bản lúc ${new Date(saved.published_at).toLocaleString('vi-VN')}`:'Chưa xuất bản'}{dirty?' · Có thay đổi chưa lưu':''}</p></div>
-   <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked} onClick={()=>void readSaved()}>Đọc lại</Button><Button variant="secondary" disabled={blocked||!dirty} onClick={()=>void command('save')}>Lưu nháp</Button><Button disabled={blocked||dirty||saved.version===0} onClick={()=>void command('publish')}>Xuất bản</Button></div>
+  <header className="storefront-editor-heading"><div><Link className="seller-page-back" to="/seller/settings">← Hồ sơ Shop</Link><h1>Trang trí Shop</h1><p>{saved.published_at?`Xuất bản lúc ${new Date(saved.published_at).toLocaleString('vi-VN')}`:'Chưa xuất bản'}{dirty?' · Có thay đổi chưa lưu':''}</p></div>
+   <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked} onClick={()=>void readSaved()}>Tải lại bản đã lưu</Button><Button variant="secondary" disabled={blocked||!dirty} onClick={()=>void command('save')}>Lưu nháp</Button><Button disabled={blocked||dirty||saved.version===0} onClick={()=>void command('publish')}>Xuất bản</Button></div>
   </header>
   {error!==undefined&&<ErrorView error={error}/>}{notice&&<p role="status" className={pending?'storefront-editor-warning':'storefront-editor-notice'}>{notice}</p>}
   {pending&&<div className="storefront-editor-actions"><Button disabled={busy} onClick={()=>void read()}>Đọc trạng thái</Button>{canReplay&&<Button variant="secondary" disabled={busy} onClick={()=>void command(pending.kind,true)}>Thử lại cùng nội dung</Button>}<Button variant="secondary" disabled={busy} onClick={()=>void readSaved()}>Dùng bản đã lưu</Button></div>}
   {uploading&&<p role="status">{percent<100?'Đang tải banner: '+percent+'%':'Đang kiểm tra ảnh…'} <button type="button" onClick={()=>uploadController.current?.abort()}>Hủy tải</button></p>}
   <div className="storefront-editor-fields">
-   <label className="storefront-check"><input type="checkbox" checked={content.enabled} disabled={blocked} onChange={e=>change({...content,enabled:e.target.checked})}/>Hiển thị nội dung trên trang gian hàng</label>
+   <label className="storefront-check"><input type="checkbox" checked={content.enabled} disabled={blocked} onChange={e=>change({...content,enabled:e.target.checked})}/>Hiển thị nội dung trên trang Shop</label>
+   <p className="storefront-check-hint">Khi tắt, trang Shop không hiện banner, ưu đãi và nhóm sản phẩm dưới đây.</p>
    <fieldset disabled={blocked}><legend>Banner</legend>
     <span className="storefront-file-field"><span>Ảnh banner</span><label className={'ui-button ui-button-secondary storefront-file-button'+(blocked?' is-disabled':'')}>{content.banner?'Đổi ảnh banner':'Chọn ảnh banner'}<input className="sr-only" aria-label="Ảnh banner" type="file" accept="image/jpeg,image/png,image/webp" disabled={blocked} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void uploadBanner(file);}}/></label></span><small>JPG, PNG hoặc WebP tĩnh, tối đa 2 MB. Ảnh ngang giúp bố cục gọn hơn.</small>
     {!uploading&&upload.current&&<Button variant="secondary" onClick={()=>void uploadBanner()}>Tải lại banner</Button>}

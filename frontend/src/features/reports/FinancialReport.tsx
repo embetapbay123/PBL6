@@ -9,6 +9,7 @@ import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { CashChart, downloadReportCsv } from "./CashChart";
 import { Button } from "../../components/ui/Button";
 import { Download, Sparkles, CheckCircle2, Clock, Wallet, Calendar, ArrowDownRight } from "lucide-react";
+import { SellerPageHeader, SellerTabs } from "../../components/seller/SellerPage";
 
 type Scope = "STORE" | "ADMIN";
 type Summary = Pick<
@@ -223,11 +224,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
     );
   return (
     <section className="seller-financial-report">
-      <h1>
-        {scope === "ADMIN"
-          ? "Báo cáo thu / hoàn toàn sàn"
-          : "Báo cáo gian hàng"}
-      </h1>
+      {scope === "ADMIN" ? <h1>Báo cáo thu / hoàn toàn sàn</h1> : <SellerPageHeader title="Doanh thu và báo cáo" />}
       <details className="report-definition"><summary>Cách tính</summary><p>
         Kỳ theo giờ Việt Nam (Asia/Ho_Chi_Minh): gồm đầu ngày bắt đầu, không gồm
         đầu ngày kết thúc. Thu / hoàn tính theo sự kiện tiền đã xác nhận, độc
@@ -355,7 +352,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
       ) : (
         query.data && (
           <>
-            <nav className="order-status-tabs" aria-label="Nội dung báo cáo">{[['summary','Tổng hợp'],['cash','Thu / hoàn theo kỳ'],['entries','Giao dịch'],['gaps','Khoản chưa rõ ngày']].map(([value,label])=><button type="button" key={value} aria-pressed={reportView===value} onClick={()=>setReportView(value)}>{label}</button>)}</nav>
+            <SellerTabs label="Nội dung báo cáo" value={reportView} onChange={(value) => setReportView(value)} items={[{value:'summary',label:'Tổng hợp'},{value:'cash',label:'Thu / hoàn theo kỳ'},{value:'entries',label:'Giao dịch'},{value:'gaps',label:'Khoản chưa rõ ngày'}]} />
             <div className="report-current-period">
               <p role="status">
                 <strong>Kỳ đang xem:</strong> <time dateTime={from}>{from}</time> đến trước <time dateTime={to}>{to}</time> (giờ Việt Nam)

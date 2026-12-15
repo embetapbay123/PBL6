@@ -10,6 +10,7 @@ import {Button} from '../../components/ui/Button';
 import {ShipmentControls,shipmentStatusLabel} from './ShippingPanel';
 import {PlatformPickupEditor} from './PlatformPickupEditor';
 import './shipping.css';
+import {SellerPageHeader,SellerRefreshButton,SellerTabs} from '../../components/seller/SellerPage';
 
 type Pickup=OperationOutputs['listShippingLocations']['items'][number];
 function PickupEditor({location,environment,configured,done}:{location?:Pickup;environment:'staging'|'production';configured:boolean;done:()=>Promise<unknown>}){
@@ -38,7 +39,7 @@ const shipmentGroups = [
   { key: 'pickup', label: 'Chuẩn bị lấy hàng', statuses: ['CREATING', 'CREATE_UNKNOWN', 'READY_FOR_PICKUP'] },
   { key: 'transit', label: 'Đang vận chuyển', statuses: ['PICKED_UP', 'IN_TRANSIT', 'OUT_FOR_DELIVERY', 'MANUAL_IN_TRANSIT'] },
   { key: 'attention', label: 'Cần xử lý', statuses: ['CREATE_FAILED', 'DELIVERY_ATTEMPT_FAILED', 'RETURN_PENDING', 'RETURN_ATTEMPT_FAILED', 'EXCEPTION'] },
-  { key: 'returned', label: 'Chuyển hoàn', statuses: ['RETURNING', 'RETURNED'] },
+  { key: 'returned', label: 'Hoàn về Shop', statuses: ['RETURNING', 'RETURNED'] },
   { key: 'delivered', label: 'Đã giao / đã nhận', statuses: ['DELIVERED', 'MANUAL_RECEIVED'] },
   { key: 'cancelled', label: 'Đã hủy', statuses: ['CANCELLED'] },
 ];
@@ -108,9 +109,17 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
     setParams(next);
   }
   const rows = needsScan ? query.data?.items.slice((page - 1) * shipmentPageSize, page * shipmentPageSize) : query.data?.items;
-  return (
-    <section className="shipping-panel shipping-queue" aria-label="Danh sách vận đơn">
-      <h2>Vận đơn</h2>
+  return (<>
+    {!admin && <SellerPageHeader title="Vận chuyển" actions={<SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />} />}
+    <section className={'shipping-panel shipping-queue' + (admin ? '' : ' seller-panel')} aria-label="Danh sách vận đơn">
+      {admin ? <h2>Vận đơn</h2> : <>
+        <SellerTabs
+          label="Nhóm trạng thái vận đơn"
+          value={group?.key ?? ''}
+          onChange={value => update({shipment_status: value})}
+          items={[{value: '', label: 'Tất cả'}, ...shipmentGroups.map(item => ({value: item.key, label: item.label}))]}
+        />
+      </>}
       <form className="shipping-queue-filters" onSubmit={event => {
         event.preventDefault();
         const value = draft.trim().replace(/^#\s*/, '');
@@ -122,12 +131,12 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
           <input type="search" value={draft} maxLength={100} onChange={event => setDraft(event.target.value)} />
         </label>
         <Button type="submit">Tìm</Button>
-        <label>Nhóm trạng thái
+        {admin && <label>Nhóm trạng thái
           <select value={group?.key ?? ''} onChange={event => update({shipment_status: event.target.value})}>
             <option value="">Tất cả</option>
             {shipmentGroups.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
           </select>
-        </label>
+        </label>}
       </form>
       {query.error ? <ErrorView error={query.error} onRetry={() => void query.refetch()} retryBusy={query.isFetching} /> : !query.data ? <Loading /> : <>
         {!!query.data.total && <p className="shipping-muted" role="status">{query.data.total.toLocaleString('vi-VN')} vận đơn</p>}
@@ -158,7 +167,7 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
         <Pagination page={page} size={shipmentPageSize} total={query.data.total} showTotal={false} onPage={next => update({shipment_page: next > 1 ? String(next) : ''})} />
       </>}
     </section>
-  );
+  </>);
 }
 export function ShippingAdmin(){
   const connection=useQuery({queryKey:['shipping-connection'],queryFn:({signal})=>callOperation('getShippingConnection',{}, {signal})});

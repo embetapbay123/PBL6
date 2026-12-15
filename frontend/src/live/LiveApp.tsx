@@ -38,6 +38,7 @@ import {
   Wallet,
   Truck,
   RotateCcw,
+  PackagePlus,
   PackageX,
   ScrollText,
   Paintbrush,
@@ -277,43 +278,50 @@ function ApplicationRoutes() {
     },
   ]);
 }
-// Grouped like a marketplace seller centre: each group is one area of work.
-const merchantSectionGroups = [
-  { title: "", items: [["/seller", "Tổng quan", LayoutDashboard]] },
+// Grouped by area of work, like a marketplace seller centre.
+// Each item: path, label, icon, and optionally the pattern that marks it active.
+type MerchantItem = readonly [string, string, typeof LayoutDashboard, RegExp?];
+const merchantSectionGroups: ReadonlyArray<{ title: string; items: ReadonlyArray<MerchantItem> }> = [
+  { title: "", items: [["/seller", "Tổng quan", LayoutDashboard, /^\/seller\/?$/]] },
   {
     title: "Đơn hàng",
     items: [
-      ["/seller/orders", "Đơn hàng", ReceiptText],
+      ["/seller/orders", "Tất cả đơn hàng", ReceiptText],
       ["/seller/shipping", "Vận chuyển", Truck],
-      ["/seller/returns", "Đổi trả", RotateCcw],
-      ["/seller/delivery-returns", "Giao thất bại / hoàn về", PackageX],
+      ["/seller/returns", "Trả hàng / Hoàn tiền", RotateCcw],
+      ["/seller/delivery-returns", "Giao không thành công", PackageX],
     ],
   },
   {
     title: "Sản phẩm",
     items: [
-      ["/seller/products", "Sản phẩm", ShoppingBag],
+      ["/seller/products", "Tất cả sản phẩm", ShoppingBag, /^\/seller\/products(?!\/new)/],
+      ["/seller/products/new", "Thêm sản phẩm", PackagePlus],
       ["/seller/inventory", "Tồn kho", Boxes],
     ],
   },
   {
-    title: "Khách hàng",
-    items: [
-      ["/seller/messages", "Tin nhắn", MessageSquare],
-      ["/seller/vouchers", "Voucher", Ticket],
-    ],
+    title: "Chăm sóc khách hàng",
+    items: [["/seller/messages", "Tin nhắn", MessageSquare]],
   },
   {
-    title: "Quản lý Shop",
+    title: "Marketing",
+    items: [["/seller/vouchers", "Voucher của Shop", Ticket]],
+  },
+  {
+    title: "Tài chính và số liệu",
+    items: [["/seller/reports", "Doanh thu và báo cáo", BarChart3]],
+  },
+  {
+    title: "Shop",
     items: [
-      ["/seller/reports", "Báo cáo", BarChart3],
-      ["/seller/settings", "Thông tin gian hàng", Settings],
-      ["/seller/storefront", "Trang gian hàng", Paintbrush],
+      ["/seller/settings", "Hồ sơ Shop", Settings],
+      ["/seller/storefront", "Trang trí Shop", Paintbrush],
       ["/seller/staff", "Nhân viên", Users],
-      ["/seller/audit", "Nhật ký", ScrollText],
+      ["/seller/audit", "Nhật ký hoạt động", ScrollText],
     ],
   },
-] as const;
+];
 
 const adminSectionGroups = [
   {
@@ -357,19 +365,19 @@ const adminSectionGroups = [
 const sellerRouteTitle = (pathname: string): string => {
   if (pathname === "/seller" || pathname === "/seller/") return "Tổng quan";
   if (pathname.startsWith("/seller/orders")) return "Đơn hàng";
-  if (pathname.startsWith("/seller/products/new")) return "Thêm sản phẩm mới";
+  if (pathname.startsWith("/seller/products/new")) return "Thêm sản phẩm";
   if (pathname.startsWith("/seller/products")) return "Sản phẩm";
-  if (pathname.startsWith("/seller/inventory")) return "Tồn kho & Đối chiếu";
-  if (pathname.startsWith("/seller/returns")) return "Đổi trả & Khiếu nại";
-  if (pathname.startsWith("/seller/vouchers")) return "Voucher Store";
+  if (pathname.startsWith("/seller/inventory")) return "Tồn kho";
+  if (pathname.startsWith("/seller/returns")) return "Trả hàng / Hoàn tiền";
+  if (pathname.startsWith("/seller/vouchers")) return "Voucher của Shop";
   if (pathname.startsWith("/seller/staff")) return "Nhân viên";
-  if (pathname.startsWith("/seller/storefront")) return "Trang trí gian hàng";
+  if (pathname.startsWith("/seller/storefront")) return "Trang trí Shop";
   if (pathname.startsWith("/seller/messages")) return "Tin nhắn";
-  if (pathname.startsWith("/seller/reports")) return "Báo cáo tài chính";
-  if (pathname.startsWith("/seller/settings")) return "Thông tin gian hàng";
-  if (pathname.startsWith("/seller/shipping")) return "Vận đơn giao hàng";
-  if (pathname.startsWith("/seller/delivery-returns")) return "Giao thất bại & hoàn về";
-  if (pathname.startsWith("/seller/audit")) return "Nhật ký Store";
+  if (pathname.startsWith("/seller/reports")) return "Doanh thu và báo cáo";
+  if (pathname.startsWith("/seller/settings")) return "Hồ sơ Shop";
+  if (pathname.startsWith("/seller/shipping")) return "Vận chuyển";
+  if (pathname.startsWith("/seller/delivery-returns")) return "Giao không thành công";
+  if (pathname.startsWith("/seller/audit")) return "Nhật ký hoạt động";
   // A page added to the menu but not listed above still gets its menu name, not "Tổng quan".
   const menuItem = merchantSectionGroups
     .flatMap((group) => group.items as readonly (readonly [string, string, unknown])[])
@@ -463,7 +471,7 @@ function Market() {
         }
       >
         {portal === "seller" && merchant && (
-          <aside className="market-sidebar" aria-label="Menu Store">
+          <aside className="market-sidebar" aria-label="Menu Shop">
             {merchantSectionGroups.map((group) => {
               const visibleItems = group.items.filter(([path]) =>
                 path.includes("audit") ||
@@ -488,7 +496,8 @@ function Market() {
               return (
                 <div key={group.title || "work"} className="market-sidebar-group">
                   {group.title && <div className="market-sidebar-group-title">{group.title}</div>}
-                  {visibleItems.map(([to, label, Icon]) => {
+                  {visibleItems.map(([to, label, Icon, match]) => {
+                    const active = (match ?? new RegExp("^" + to.replace(/\//g, "\\/") + "(?:\\/|$)")).test(location.pathname);
                     const waiting =
                       to === "/seller/orders" ? pendingOrders.data?.total
                         : to === "/seller/returns" ? pendingReturns.data?.total
@@ -499,12 +508,13 @@ function Market() {
                         : to === "/seller/returns" ? "yêu cầu chờ duyệt"
                           : "tin chưa đọc";
                     return (
-                      <NavLink
+                      <Link
                         key={to}
                         title={collapsed ? label : undefined}
                         aria-label={waiting ? `${label} · ${waiting} ${waitingText}` : undefined}
-                        end={to === "/seller"}
                         to={to}
+                        className={active ? "active" : ""}
+                        aria-current={active ? "page" : undefined}
                       >
                         <Icon size={18} aria-hidden="true" />
                         <span>{label}</span>
@@ -513,7 +523,7 @@ function Market() {
                             {waiting > 99 ? "99+" : waiting}
                           </span>
                         )}
-                      </NavLink>
+                      </Link>
                     );
                   })}
                 </div>

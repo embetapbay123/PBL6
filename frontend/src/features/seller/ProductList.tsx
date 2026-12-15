@@ -2,7 +2,7 @@ import { Button as UiButton } from "../../components/ui/Button";
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, RefreshCw, Eye, SquarePen, Package, Store, Sparkles, CheckCircle2 } from "lucide-react";
+import { Plus, Eye, SquarePen, Package, Store, Sparkles, CheckCircle2 } from "lucide-react";
 import { ActionMenu } from "../../components/ActionMenu";
 import { Modal } from "../../components/Modal";
 import { ProductModerationNotice } from "./ProductModerationNotice";
@@ -18,6 +18,7 @@ import {
   Pagination,
 } from "../../bootstrap/components";
 import { SellerSubNav } from "../../live/SellerWorkspace";
+import { SellerPageHeader, SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
 import { AttributeFields } from "./AttributeFields";
 import { useProductTypes } from "./useProductTypes";
 import { VariantMatrix, type MatrixRow } from "./VariantMatrix";
@@ -79,6 +80,20 @@ export function SellerProductList() {
         { signal },
       ),
   });
+  // Tab counts follow the search box, like the status tabs of a marketplace product list.
+  const counts = useQuery({
+    queryKey: ["own-store-products", "counts", search],
+    queryFn: async ({ signal }) => {
+      const read = (value?: "ACTIVE" | "DRAFT" | "STOPPED") =>
+        callOperation(
+          "listOwnStoreProducts",
+          { query: { page: 1, size: 1, ...(search ? { q: search } : {}), ...(value ? { status: value } : {}) } },
+          { signal },
+        ).then((result) => result.total);
+      const [all, active, draft, stopped] = await Promise.all([read(), read("ACTIVE"), read("DRAFT"), read("STOPPED")]);
+      return { "": all, ACTIVE: active, DRAFT: draft, STOPPED: stopped } as Record<string, number>;
+    },
+  });
   const showCreate = params.get("create") === "1",
     canWrite = access.can("product.store.read_write");
   const navigate = useNavigate();
@@ -116,6 +131,7 @@ export function SellerProductList() {
       });
       await Promise.all([
         refetch(),
+        counts.refetch(),
         cache.invalidateQueries({
           queryKey: ["own-store-product", decision.id],
         }),
@@ -139,55 +155,52 @@ export function SellerProductList() {
   return (
     <section>
       <SellerSubNav />
-      <div className="seller-products-toolbar">
-        <div>
-          <h1>Sản phẩm của Store</h1>
-          <p>Quản lý sản phẩm, phân loại và trạng thái hiển thị.</p>
-        </div>
-        <div>
-          <UiButton
-            variant="secondary"
-            type="submit"
-            onClick={() => void refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw size={15} />
-            Làm mới
-          </UiButton>
-          {access.id && (
-            <Link
-              className="ui-button ui-button-secondary"
-              to={"/stores/" + access.id}
-            >
-              <Store size={15} />
-              Xem gian hàng
-            </Link>
-          )}
-          {canWrite && (
-            <Link
-              className="ui-button ui-button-primary inline-flex items-center gap-1.5"
-              to="/seller/products/new"
-              style={{ textDecoration: 'none' }}
-            >
-              <Plus size={17} />
-              Thêm sản phẩm mới
-            </Link>
-          )}
-        </div>
-      </div>
+      <SellerPageHeader
+        title="Sản phẩm"
+        actions={
+          <>
+            <SellerRefreshButton onClick={() => { void refetch(); void counts.refetch(); }} busy={isFetching} />
+            {access.id && (
+              <Link className="ui-button ui-button-secondary" to={"/stores/" + access.id}>
+                <Store size={15} />
+                Xem trang Shop
+              </Link>
+            )}
+            {canWrite && (
+              <Link
+                className="ui-button ui-button-primary inline-flex items-center gap-1.5"
+                to="/seller/products/new"
+                style={{ textDecoration: "none" }}
+              >
+                <Plus size={17} />
+                Thêm sản phẩm
+              </Link>
+            )}
+          </>
+        }
+      />
       {Boolean(location.state?.notice) && (
         <div className="mb-4 p-3.5 bg-emerald-50 border border-emerald-300 rounded-xl text-emerald-800 text-sm flex items-center gap-2">
           <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
           <span>{String(location.state?.notice)}</span>
         </div>
       )}
-      <nav className="order-status-tabs" aria-label="Lọc nhanh sản phẩm">{[['','Tất cả'],['ACTIVE','Đang bán'],['DRAFT','Bản nháp'],['STOPPED','Dừng bán']].map(([value,label])=><button key={value} type="button" aria-pressed={status===value} onClick={()=>setFilter('status',value)}>{label}</button>)}</nav>
+      <SellerTabs
+        label="Lọc nhanh sản phẩm"
+        value={status}
+        onChange={(value) => setFilter("status", value)}
+        items={([["", "Tất cả"], ["ACTIVE", "Đang bán"], ["DRAFT", "Bản nháp"], ["STOPPED", "Dừng bán"]] as const).map(([value, label]) => ({
+          value: value as string,
+          label,
+          count: counts.data?.[value],
+        }))}
+      />
       <div className="seller-product-filters seller-filter-bar">
         <input
           type="search"
           maxLength={200}
-          aria-label="Tìm tên hoặc SKU trong Store"
-          placeholder="Tìm tên hoặc SKU trong toàn Store"
+          aria-label="Tìm tên hoặc SKU trong Shop"
+          placeholder="Tìm tên hoặc SKU"
           value={search}
           onChange={(event) => setFilter("q", event.target.value)}
         />
@@ -200,7 +213,7 @@ export function SellerProductList() {
         )}
         <span>
           {data
-            ? data.total.toLocaleString("vi-VN") + " sản phẩm trong gian hàng"
+            ? data.total.toLocaleString("vi-VN") + " sản phẩm"
             : "Đang tải danh sách"}
         </span>
       </div>
@@ -218,7 +231,7 @@ export function SellerProductList() {
             className="market-table-scroll"
             tabIndex={0}
             role="region"
-            aria-label="Bảng sản phẩm Store, cuộn ngang để xem đủ cột"
+            aria-label="Bảng sản phẩm, cuộn ngang để xem đủ cột"
           >
             <table>
               <thead>
@@ -264,7 +277,7 @@ export function SellerProductList() {
                           ).toLocaleString("vi-VN") + " ₫"
                         : "Chưa có giá"}
                     </td>
-                    <td>{product.variants?.length ?? 0} biến thể</td>
+                    <td>{product.variants?.length ?? 0} phân loại</td>
                     <td style={{ fontSize: "14px", fontWeight: 500 }}>{product.sold_count ?? 0}</td>
                     <td>
                       <span className="market-badge">
@@ -338,8 +351,8 @@ export function SellerProductList() {
           {!items.length && (
             <Empty>
               {search || status
-                ? "Không có sản phẩm phù hợp với bộ lọc trong Store."
-                : "Store chưa có sản phẩm nào."}
+                ? "Không có sản phẩm phù hợp với bộ lọc."
+                : "Shop chưa có sản phẩm nào."}
             </Empty>
           )}
           <Pagination
@@ -443,7 +456,7 @@ export function SellerProductList() {
           <p>
             {decision.status === "ACTIVE"
               ? "Sản phẩm sẽ ngừng xuất hiện trong danh sách mua sắm."
-              : "Sản phẩm và biến thể cần đáp ứng điều kiện bán hàng của hệ thống."}
+              : "Sản phẩm và phân loại cần đáp ứng điều kiện bán hàng của hệ thống."}
           </p>
           {actionError !== undefined && <ErrorView error={actionError} />}
           <div className="ui-actions">

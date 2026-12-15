@@ -63,10 +63,10 @@ test('shipment lookup searches beyond the first API batch and opens the matching
   await expect(queue.getByText('Đã giao',{exact:true})).toBeVisible();
   await expect(queue.getByRole('button',{name:'Trang sau'})).toHaveCount(0);
   expect(state.shipmentReads.some(params=>params.get('size')==='100'&&params.get('page')==='2')).toBe(true);
-  await queue.getByLabel('Nhóm trạng thái').selectOption('pickup');
+  await queue.getByRole('button',{name:'Chuẩn bị lấy hàng',exact:true}).click();
   await expect(queue.getByText('Không tìm thấy vận đơn phù hợp.')).toBeVisible();
   await expect(queue.getByText(/0 kết quả/)).toHaveCount(0);
-  await queue.getByLabel('Nhóm trạng thái').selectOption('delivered');
+  await queue.getByRole('button',{name:'Đã giao / đã nhận',exact:true}).click();
   await search.fill('#00000011');
   await search.press('Enter');
   await expect.poll(()=>Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({shipment_status:'delivered',shipment_q:'00000011'});
@@ -165,7 +165,7 @@ test('order actions stay visible while scrolling and an order opens on its own p
   await expect.poll(fits).toBe(true);
   await page.setViewportSize({width:1280,height:720});
   await expect(page.locator('.seller-chat-launcher')).toHaveCount(0);
-  await expect(page.getByRole('complementary',{name:'Menu Store'}).getByRole('link',{name:'Tin nhắn'})).toBeVisible();
+  await expect(page.getByRole('complementary',{name:'Menu Shop'}).getByRole('link',{name:'Tin nhắn'})).toBeVisible();
   await opener.focus();await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/seller\/orders\/[^/?]+$/);
   await expect(page.getByRole('region',{name:'Xử lý đơn Store',exact:true})).toBeVisible();

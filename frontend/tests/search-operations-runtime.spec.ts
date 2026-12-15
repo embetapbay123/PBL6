@@ -100,8 +100,8 @@ test('Customer Seller and Admin search hundred-order datasets by Vietnamese snap
     const customerUrl = page.url(); await page.reload(); await expect(page).toHaveURL(customerUrl); await expect(page.getByText(title, {exact: true})).toBeVisible(); await expect(page.getByRole('combobox', {name: 'Trạng thái đơn', exact: true})).toHaveValue('COMPLETED'); await expect(page.getByRole('combobox', {name: 'Tình trạng tiền', exact: true})).toHaveValue('SUCCEEDED');
     await page.screenshot({path: info.outputPath('customer-hundred-orders-desktop.png'), fullPage: true});
     const seller = await newView(); await login(seller, a, a.owner.email);
-    await seller.getByRole('button', {name: 'Menu tài khoản', exact: true}).click(); await seller.getByRole('navigation', {name: 'Menu tài khoản', exact: true}).getByRole('link', {name: 'Store Portal', exact: true}).click();
-    await seller.getByRole('complementary').getByRole('link', {name: 'Đơn hàng', exact: true}).click(); await expect(seller.locator('.boot-pagination')).toContainText('100 kết quả');
+    await seller.getByRole('button', {name: 'Menu tài khoản', exact: true}).click(); await seller.getByRole('navigation', {name: 'Menu tài khoản', exact: true}).getByRole('link', {name: 'Kênh người bán', exact: true}).click();
+    await seller.getByRole('complementary').getByRole('link', {name: 'Tất cả đơn hàng', exact: true}).click(); await expect(seller.locator('.boot-pagination')).toContainText('100 kết quả');
     await search(seller, 'dien thoai do'); await expect(seller.locator('tbody tr')).toHaveCount(2);
     await seller.getByRole('button', {name: 'Hoàn tất', exact: true}).click(); await expect(seller.locator('tbody tr')).toHaveCount(1);
     await seller.locator('tbody').getByRole('button', {name: 'Xem đơn', exact: true}).click(); await expect(seller.getByRole('dialog')).toContainText(sku); await expect(seller.getByRole('dialog')).toContainText(a.address.recipient_name);

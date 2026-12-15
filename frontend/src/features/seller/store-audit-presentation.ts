@@ -17,7 +17,7 @@ export function auditValueText(value:unknown, key='', literal=false):string {
     if(key==='cancelled_by'&&text==='CUSTOMER')return 'Khách hàng';
     if(key==='cancelled_by'&&text==='STORE')return 'Shop';
     if(key==='permissions')return permissions[text]??text;
-    const label=key==='status'||key==='state'||key.endsWith('_status')?states[text]:key==='role'?({OWNER:'Chủ Store',SELLER:'Nhân viên'} as Record<string,string>)[text]:key==='method'?({COD:'Thu hộ COD',SANDBOX:'Thanh toán online'} as Record<string,string>)[text]:undefined;
+    const label=key==='status'||key==='state'||key.endsWith('_status')?states[text]:key==='role'?({OWNER:'Chủ Shop',SELLER:'Nhân viên'} as Record<string,string>)[text]:key==='method'?({COD:'Thu hộ COD',SANDBOX:'Thanh toán online'} as Record<string,string>)[text]:undefined;
     if(label)return label+' ('+text+')';
   }
   return text;

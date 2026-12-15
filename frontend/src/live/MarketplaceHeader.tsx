@@ -341,7 +341,7 @@ export function MarketplaceHeader() {
                       )}
                     </>
                   )}
-                  {merchant && <Link to="/seller">Store Portal</Link>}
+                  {merchant && <Link to="/seller">Kênh người bán</Link>}
                   {admin && <Link to="/admin">Admin Portal</Link>}
                   {session && (
                     <div className="account-menu-footer">
@@ -399,7 +399,7 @@ export function MarketplaceHeader() {
                 to={merchant ? "/seller" : "/customer/store-applications"}
               >
                 <Store size={17} />
-                {merchant ? "Quản lý Store" : "Đăng ký bán hàng"}
+                {merchant ? "Kênh người bán" : "Đăng ký bán hàng"}
               </Link>
             </div>
           </nav>

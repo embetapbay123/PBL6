@@ -11,6 +11,8 @@ import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { formatMoney, useCommand, useStoreAccess } from "../useLiveData";
 import { Modal } from "../../components/Modal";
+import { Link } from "react-router-dom";
+import { SellerPageHeader } from "../../components/seller/SellerPage";
 
 export function StoreSettings() {
   const access = useStoreAccess();
@@ -39,14 +41,14 @@ export function StoreSettings() {
           new ApiError(
             403,
             "FORBIDDEN",
-            "Chỉ chủ gian hàng được sửa thông tin Store.",
+            "Chỉ chủ Shop được sửa hồ sơ Shop.",
           )
         }
       />
     );
   return (
     <section>
-      <h1>Thông tin gian hàng</h1>
+      <SellerPageHeader title="Hồ sơ Shop" actions={<Link className="ui-button ui-button-secondary" to="/seller/storefront">Trang trí Shop</Link>} />
       {state.error ? (
         <ErrorView
           error={state.error}
@@ -171,10 +173,10 @@ function StoreSettingsForm({
         className="boot-card store-settings-form"
         aria-label="Thông tin gian hàng hiện tại"
       >
-        <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Gian hàng của bạn</p><UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
+        <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Shop của bạn</p><UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
         <dl className="read-only-fields">
           <div>
-            <dt>Tên gian hàng</dt>
+            <dt>Tên Shop</dt>
             <dd>{store.name}</dd>
             <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
           </div>
@@ -183,15 +185,15 @@ function StoreSettingsForm({
             <dd><span className={'seller-status '+(store.status==='ACTIVE'?'is-active':'is-inactive')}>{store.status === "ACTIVE" ? "Đang hoạt động" : store.status==='LOCKED'?"Đã khóa":store.status}</span></dd>
           </div>
           <div>
-            <dt>Phí giao hàng & Vận hành</dt>
+            <dt>Phí giao hàng</dt>
             <dd>
               <strong>{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
-              <p className="text-xs text-slate-500 m-0 mt-0.5">Cước phí giao hàng cố định của Shop · Thời gian chuẩn bị hàng: 1.5 ngày</p>
+              <p className="text-xs text-slate-500 m-0 mt-0.5">Phí cố định cho đơn cùng tỉnh với Shop; đơn khác tỉnh cộng thêm phụ phí. Shop cần bàn giao hàng trong 72 giờ sau khi xác nhận đơn.</p>
             </dd>
             <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
           </div>
           <div>
-            <dt>Địa chỉ nhận hàng trả (Return Address)</dt>
+            <dt>Địa chỉ nhận hàng trả</dt>
             <dd>
               {store.return_address ? (
                 <>

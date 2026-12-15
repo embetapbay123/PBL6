@@ -31,7 +31,7 @@ test('paused writer retains readers, resumes frozen work and recovers a committe
  }
  async function openReturns(view:Page,who:'owner'|'buyer'|'admin'){
   await login(view,who);await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();const menu=view.getByRole('navigation',{name:'Menu tài khoản',exact:true});
-  if(who==='owner'){await menu.getByRole('link',{name:'Store Portal',exact:true}).click();await view.getByRole('complementary').getByRole('link',{name:'Đổi trả',exact:true}).click();}
+  if(who==='owner'){await menu.getByRole('link',{name:'Kênh người bán',exact:true}).click();await view.getByRole('complementary').getByRole('link',{name:'Trả hàng / Hoàn tiền',exact:true}).click();}
   else if(who==='buyer'){await menu.getByRole('link',{name:'Đơn hàng',exact:true}).click();await view.getByRole('link',{name:'Đổi trả',exact:true}).click();}
   else{await menu.getByRole('link',{name:/Admin/}).click();await view.getByRole('button',{name:'Đổi trả',exact:true}).click();}
  }

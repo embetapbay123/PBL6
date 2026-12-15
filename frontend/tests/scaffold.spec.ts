@@ -49,7 +49,7 @@ test('catalog error retry preserves the request and recovers through the API on 
 test('Owner edit sample writes through the real API and keeps optimistic version',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@pbl6.test');await page.getByLabel('Mật khẩu',{exact:true}).fill(process.env.SEED_PASSWORD!);
  await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();
- await page.getByRole('link',{name:'Store Portal',exact:true}).click();await page.getByRole('link',{name:'Sản phẩm',exact:true}).click();await page.getByRole('link',{name:'Sửa sản phẩm',exact:true}).first().click();
+ await page.getByRole('link',{name:'Kênh người bán',exact:true}).click();await page.getByRole('link',{name:'Tất cả sản phẩm',exact:true}).click();await page.getByRole('link',{name:'Sửa sản phẩm',exact:true}).first().click();
  await expect(page.getByRole('heading',{name:'Sửa sản phẩm',exact:true})).toBeVisible();const input=page.getByLabel('Tên sản phẩm');const original=await input.inputValue();
  try{
   await input.fill(original+' · mẫu');await page.getByRole('button',{name:'Lưu'}).click();await expect(page.getByRole('status')).toHaveText('Đã lưu sản phẩm.');

@@ -8,6 +8,7 @@ import { callOperation } from "../../api/operations";
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { SellerSubNav } from "../../live/SellerWorkspace";
 import { isUncertainMutation } from "../../api/client";
+import { SellerPageHeader, SellerTabs } from "../../components/seller/SellerPage";
 import {
   invitationLabels,
   invitationStatus,
@@ -201,34 +202,27 @@ export function StaffPage() {
   };
 
   return (
-    <main className="boot-card">
+    <section className="seller-staff-page">
       <SellerSubNav />
       {dialog}
-      <header className="seller-staff-heading">
-        <h1>Quản lý nhân viên Store</h1>
-        <Button aria-expanded={inviteOpen} aria-controls="staff-invite-form" disabled={locked} onClick={() => setInviteOpen(value => !value)}>
-          {inviteOpen ? "Thu gọn" : "Mời nhân viên"}
-        </Button>
-      </header>
-      <nav
-        className="workspace-sections"
-        aria-label="Khu vực quản lý nhân viên"
-      >
-        <button
-          type="button"
-          aria-pressed={tab === "staff"}
-          onClick={() => setTab("staff")}
-        >
-          Nhân viên ({staffTotal})
-        </button>
-        <button
-          type="button"
-          aria-pressed={tab === "invitations"}
-          onClick={() => setTab("invitations")}
-        >
-          Lời mời ({inviteTotal})
-        </button>
-      </nav>
+      <SellerPageHeader
+        title="Nhân viên"
+        actions={
+          <Button aria-expanded={inviteOpen} aria-controls="staff-invite-form" disabled={locked} onClick={() => setInviteOpen(value => !value)}>
+            {inviteOpen ? "Thu gọn" : "Mời nhân viên"}
+          </Button>
+        }
+      />
+      <div className="seller-panel">
+      <SellerTabs
+        label="Khu vực quản lý nhân viên"
+        value={tab}
+        onChange={(value) => setTab(value)}
+        items={[
+          { value: "staff" as const, label: "Nhân viên", count: staffTotal },
+          { value: "invitations" as const, label: "Lời mời", count: inviteTotal },
+        ]}
+      />
       {permissionEdit && (
         <PermissionEditor
           member={permissionEdit}
@@ -317,7 +311,6 @@ export function StaffPage() {
                               <div>
                                 <strong>{member.email}</strong>
                                 <br />
-                                <small style={{ color: '#94a3b8', fontSize: '13px' }}>ID: {member.id.slice(0, 8)}…</small>
                               </div>
                             </div>
                           </td>
@@ -350,7 +343,7 @@ export function StaffPage() {
                                   }}>
                                     Sửa quyền
                                   </Button>
-                                  <ActionMenu label={`Thêm thao tác cho ${member.email}`} triggerText="Thêm" disabled={locked}>
+                                  <ActionMenu label={`Thêm thao tác cho ${member.email}`} triggerText="Khác" disabled={locked}>
                                     <Button className="staff-lock-action" variant="secondary" disabled={locked} onClick={() => void update(member, { status: "LOCKED" })}>
                                       Khóa nhân viên
                                     </Button>
@@ -449,7 +442,8 @@ export function StaffPage() {
           )}
         </>
       )}
-    </main>
+      </div>
+    </section>
   );
 }
 
@@ -493,7 +487,7 @@ function PermissionEditor({
         </>
       )}
       <fieldset disabled={busy || error != null}>
-        <legend>Quyền trong Store</legend>
+        <legend>Quyền trong Shop</legend>
         <StaffPermissionScope />
         <PermissionPresets
           disabled={busy || error != null}

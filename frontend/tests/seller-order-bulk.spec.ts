@@ -20,8 +20,8 @@ async function setup(page:Page,{failId}:{failId?:string}={}){
 test('Store confirms several new orders at once and sees the work counts',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  const s=await setup(page);await page.goto('/seller/orders');
- const menu=page.getByRole('complementary',{name:'Menu Store'});
- await expect(menu.getByRole('link',{name:/Đơn hàng/})).toContainText('3');
+ const menu=page.getByRole('complementary',{name:'Menu Shop'});
+ await expect(menu.getByRole('link',{name:/đơn hàng/i})).toContainText('3');
  await expect(page.getByRole('banner')).toContainText('Cửa hàng Kiểm Thử');
  const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});
  await expect(tabs.getByRole('button',{name:/Chờ xác nhận/})).toContainText('3');

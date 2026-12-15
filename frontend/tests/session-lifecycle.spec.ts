@@ -28,7 +28,7 @@ test('CR-016 changing principal on refresh never replays a mutation under the ne
  const result=await probe(p,'/cart/items',{method:'POST',body:JSON.stringify({variant_id:'65000000-0000-4000-8000-000000000020',quantity:2})});
  expect(result.code).toBe('SESSION_CHANGED');expect(posts).toEqual(['Bearer token-A']);
  await expect(p.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();await expect(p.locator('main')).not.toContainText('STORE_OWNER');
- await p.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(p.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Store Portal',exact:true})).toHaveCount(0);
+ await p.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(p.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true})).toHaveCount(0);
 });
 test('same-principal refresh retries the exact body/key and keeps an unsent form',async({page:p})=>{
  const posts:any[]=[];
