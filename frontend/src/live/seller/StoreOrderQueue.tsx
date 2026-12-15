@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Package } from "lucide-react";
+import { Link } from "react-router-dom";
+import { MessageCircle, Package } from "lucide-react";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { callOperation } from "../../api/operations";
 import { paymentMethodLabel, paymentStatusLabel } from "../../components/OrderListTools";
-import { orderStatusWithCancellation } from "../../components/OrderPresentation";
+import { orderClosureReason, orderStatusWithCancellation } from "../../components/OrderPresentation";
 import { SortHeader } from "../../components/SortHeader";
 import { ProductImage } from "../../components/ProductImage";
 import { useProductBatch } from "../../features/customer/useProductBatch";
@@ -41,52 +42,213 @@ export async function confirmStoreOrder(order: Pick<Order, "id" | "version">) {
     : confirmed;
 }
 
-function Items({ order, images }: { order: Order; images: Map<string, string> }) {
-  const items = order.items ?? [];
-  if (!items.length) return <span className="store-order-muted">Đơn cũ chưa có dữ liệu món trong bản đọc này.</span>;
-  const first = record(items[0].product_snapshot);
-  const title = typeof first.title === "string" ? first.title : "Mục đơn cũ chưa lưu tên";
-  const variant =
-    typeof first.variant_title === "string" && first.variant_title ? first.variant_title : "";
+type Item = NonNullable<Order["items"]>[number];
+const CONFIRM_HOURS = 48,
+  SHOWN_ITEMS = 3;
+const timeParts = new Intl.DateTimeFormat("vi-VN", {
+  timeZone: "Asia/Ho_Chi_Minh",
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+/** "15/12 13:28" in Vietnam time. */
+const shortTime = (value: string | number) => {
+  const part = Object.fromEntries(timeParts.formatToParts(new Date(value)).map((p) => [p.type, p.value]));
+  return `${part.day}/${part.month} ${part.hour}:${part.minute}`;
+};
+const shippingLabel: Record<string, string> = {
+  PLATFORM: "Giao qua PBL6",
+  GHN: "Giao Hàng Nhanh",
+  LEGACY_MANUAL: "Shop tự giao",
+};
+
+function recipient(order: Order) {
+  const address = record(order.address_snapshot);
+  return {
+    name: typeof address.recipient_name === "string" ? address.recipient_name : "",
+    city: typeof address.city === "string" ? address.city : "",
+  };
+}
+
+function ItemRow({ item, images }: { item: Item; images: Map<string, string> }) {
+  const snapshot = record(item.product_snapshot);
+  const title = typeof snapshot.title === "string" ? snapshot.title : "Mục đơn cũ chưa lưu tên";
+  const variant = typeof snapshot.variant_title === "string" && snapshot.variant_title !== "Phân loại tiêu chuẩn" ? snapshot.variant_title : "";
+  const productId = typeof item.product_id === "string" ? item.product_id : undefined;
   const image =
-    typeof first.image_url === "string" && first.image_url.trim()
-      ? first.image_url
-      : typeof items[0].product_id === "string"
-        ? images.get(items[0].product_id)
+    typeof snapshot.image_url === "string" && snapshot.image_url.trim()
+      ? snapshot.image_url
+      : productId
+        ? images.get(productId)
         : undefined;
-  const units = items.reduce((sum, item) => sum + (typeof item.quantity === "number" ? item.quantity : 1), 0);
+  const quantity = typeof item.quantity === "number" ? item.quantity : 1;
+  const sku = typeof item.sku_snapshot === "string" ? item.sku_snapshot : "";
+  const price = typeof item.unit_price_vnd === "number" ? item.unit_price_vnd : undefined;
+  const thumb = (
+    <span className="store-order-thumb">
+      {image ? <ProductImage src={image} name={title} alt="" /> : <Package size={18} aria-hidden="true" />}
+    </span>
+  );
   return (
-    <div className="store-order-items">
-      <span className="store-order-thumb">
-        {image ? <ProductImage src={image} name={title} alt="" /> : <Package size={18} aria-hidden="true" />}
-      </span>
-      <span className="store-order-items-text">
-        <span className="store-order-item-title">{title}</span>
+    <div className="store-order-item">
+      {productId ? (
+        <Link to={"/products/" + productId} target="_blank" rel="noopener" tabIndex={-1} aria-hidden="true">
+          {thumb}
+        </Link>
+      ) : (
+        thumb
+      )}
+      <span className="store-order-item-text">
+        {productId ? (
+          <Link className="store-order-item-title" to={"/products/" + productId} target="_blank" rel="noopener" title="Mở trang sản phẩm">
+            {title}
+          </Link>
+        ) : (
+          <span className="store-order-item-title">{title}</span>
+        )}
         <span className="store-order-muted">
-          {variant && variant + " · "}x{typeof items[0].quantity === "number" ? items[0].quantity : 1}
-          {items.length > 1 && <> · và {items.length - 1} món khác ({units} sản phẩm)</>}
+          {variant && "Phân loại: " + variant}
+          {variant && sku && " · "}
+          {sku && "SKU: " + sku}
         </span>
+      </span>
+      <span className="store-order-item-qty">
+        x{quantity}
+        {price !== undefined && <span className="store-order-muted">{money(price)}</span>}
       </span>
     </div>
   );
 }
 
+function Items({ order, images }: { order: Order; images: Map<string, string> }) {
+  const [all, setAll] = useState(false);
+  const items = order.items ?? [];
+  if (!items.length) return <span className="store-order-muted">Đơn cũ chưa có dữ liệu món trong bản đọc này.</span>;
+  const shown = all ? items : items.slice(0, SHOWN_ITEMS);
+  const units = items.reduce((sum, item) => sum + (typeof item.quantity === "number" ? item.quantity : 1), 0);
+  return (
+    <div className="store-order-items">
+      {shown.map((item, index) => (
+        <ItemRow key={typeof item.id === "string" ? item.id : index} item={item} images={images} />
+      ))}
+      {items.length > 1 && (
+        <span className="store-order-items-more">
+          {items.length} món · {units} sản phẩm
+          {items.length > SHOWN_ITEMS && (
+            <button type="button" className="store-order-link" onClick={() => setAll(!all)}>
+              {all ? "Thu gọn" : "Xem thêm " + (items.length - SHOWN_ITEMS) + " món"}
+            </button>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** What the Store does next, with the deadline when the list can tell it (BR-42: 48 hours to confirm). */
+function nextStep(order: Order, now = Date.now()): { text: string; urgent?: boolean } | undefined {
+  if (order.cancel_request?.status === "REQUESTED")
+    return { text: "Trả lời yêu cầu hủy trước " + shortTime(order.cancel_request.respond_by), urgent: true };
+  if (order.status === "PENDING") {
+    const placed = Date.parse(order.created_at ?? "");
+    if (!Number.isFinite(placed)) return { text: "Cần xác nhận đơn" };
+    const due = placed + CONFIRM_HOURS * 3600000;
+    const left = due - now;
+    return left <= 0
+      ? { text: "Đã quá hạn xác nhận", urgent: true }
+      : { text: "Xác nhận trước " + shortTime(due), urgent: left < 12 * 3600000 };
+  }
+  if (order.status === "CONFIRMED" || order.status === "PROCESSING")
+    return { text: order.shipping_mode === "LEGACY_MANUAL" ? "Đóng gói và tự giao" : "Đóng gói, chờ đơn vị giao đến lấy" };
+  if (order.status === "CANCELLED" || order.status === "EXPIRED") return { text: "Lý do: " + orderClosureReason(order) };
+  return undefined;
+}
+
 function Status({ order }: { order: Order }) {
   const stale = staleShipping(order);
+  const step = nextStep(order);
+  const tone =
+    order.status === "PENDING" || order.cancel_request?.status === "REQUESTED"
+      ? " is-warning"
+      : order.status === "CANCELLED" || order.status === "EXPIRED"
+        ? " is-muted"
+        : order.status === "COMPLETED"
+          ? " is-success"
+          : "";
   return (
     <span className="store-order-status">
-      <span className={"market-badge" + (order.status === "PENDING" ? " is-warning" : "")}>
+      <span className={"store-order-state" + tone}>
         {order.status === "PENDING" ? "Chờ xác nhận" : orderStatusWithCancellation(order)}
       </span>
-      {order.cancel_request?.status === "REQUESTED" && (
-        <span className="market-badge is-danger">Khách yêu cầu hủy</span>
-      )}
       {stale && (
-        <span className="market-badge is-danger" title="Đơn vị giao chưa báo giao xong. Mở đơn để xem hành trình.">
+        <span className="store-order-alert" title="Đơn vị giao chưa báo giao xong. Mở đơn để xem hành trình.">
           {stale}
         </span>
       )}
+      {step && <span className={step.urgent ? "store-order-alert" : "store-order-muted"}>{step.text}</span>}
     </span>
+  );
+}
+
+function Shipping({ order }: { order: Order }) {
+  const { city } = recipient(order);
+  return (
+    <span className="store-order-shipping">
+      <span>{shippingLabel[order.shipping_mode ?? ""] ?? "Chưa rõ cách giao"}</span>
+      {city && <span className="store-order-muted">Giao tới {city}</span>}
+      {order.shipping_delivered_at && (
+        <span className="store-order-muted">Đã giao {shortTime(order.shipping_delivered_at)}</span>
+      )}
+    </span>
+  );
+}
+
+function Paid({ order }: { order: Order }) {
+  const a = order.amounts;
+  const discount = a.store_discount_vnd + a.platform_discount_vnd;
+  const breakdown =
+    "Tiền hàng " + money(a.goods_vnd) + (discount ? " · Giảm " + money(discount) : "") + " · Phí giao " + money(a.shipping_vnd);
+  return (
+    <span className="store-order-paid">
+      <strong className="store-order-money" title={breakdown}>
+        {money(a.payable_vnd)}
+      </strong>
+      <span className="store-order-muted">{order.payment_method === "COD" ? "COD" : paymentMethodLabel(order.payment_method)}</span>
+      <span className="store-order-muted">
+        {paymentStatusLabel(order.payment_status, a.payable_vnd, order.payment_method, order.refunded_vnd)}
+      </span>
+    </span>
+  );
+}
+
+function OrderHead({ order, pick }: { order: Order; pick?: React.ReactNode }) {
+  const { name } = recipient(order);
+  return (
+    <div className="store-order-head">
+      {pick}
+      <strong className="store-order-code" title={order.id}>
+        Đơn {shortId(order.id)}
+      </strong>
+      {order.created_at && Number.isFinite(Date.parse(order.created_at)) && (
+        <span className="store-order-muted">
+          Đặt <time dateTime={order.created_at}>{shortTime(order.created_at)}</time>
+        </span>
+      )}
+      <span className="store-order-buyer">
+        Người nhận: <strong>{name || "Chưa lưu"}</strong>
+      </span>
+      {name && (
+        <Link
+          className="store-order-chat"
+          to={"/seller/messages?q=" + encodeURIComponent(name)}
+          aria-label={"Tìm tin nhắn với " + name}
+        >
+          <MessageCircle size={14} aria-hidden="true" /> Nhắn khách
+        </Link>
+      )}
+    </div>
   );
 }
 
@@ -145,7 +307,6 @@ export function StoreOrderQueue({
     onConfirmed();
   }
   if (!orders.length) return <p>Không có đơn hàng phù hợp.</p>;
-  const picking = canConfirm && pending.length > 0;
   const action = (order: Order) => (
     <span className="store-order-actions">
       {canConfirm && order.status === "PENDING" && (
@@ -164,26 +325,16 @@ export function StoreOrderQueue({
       </button>
     </span>
   );
-  const recipient = (order: Order) => {
-    const address = record(order.address_snapshot);
-    return typeof address.recipient_name === "string" ? address.recipient_name : "Chưa lưu người nhận";
-  };
-  const created = (order: Order) =>
-    order.created_at && Number.isFinite(Date.parse(order.created_at)) ? (
-      <time dateTime={order.created_at}>
-        {new Date(order.created_at).toLocaleString("vi-VN", {
-          timeZone: "Asia/Ho_Chi_Minh",
-          day: "2-digit",
-          month: "2-digit",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-      </time>
-    ) : null;
-  const payment = (order: Order) =>
-    (order.payment_method === "COD" ? "COD" : paymentMethodLabel(order.payment_method)) +
-    " · " +
-    paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd);
+  const pick = (order: Order) =>
+    canConfirm && order.status === "PENDING" ? (
+      <input
+        type="checkbox"
+        aria-label={"Chọn đơn " + shortId(order.id)}
+        checked={picked.has(order.id)}
+        disabled={busy}
+        onChange={() => toggle(order.id)}
+      />
+    ) : undefined;
   return (
     <>
       {canConfirm && pending.length > 0 && (
@@ -220,88 +371,59 @@ export function StoreOrderQueue({
         <table>
           <thead>
             <tr>
-              {picking && <th className="store-order-pick"><span className="sr-only">Chọn</span></th>}
               {onSort ? (
                 <SortHeader label="Đơn hàng" value={sort ?? "CREATED_DESC"} ascending="CREATED_ASC" descending="CREATED_DESC" onChange={onSort} />
               ) : (
                 <th>Đơn hàng</th>
               )}
-              <th>Sản phẩm</th>
-              <th>Trạng thái</th>
               {onSort ? (
-                <SortHeader label="Phải trả" value={sort} ascending="TOTAL_ASC" descending="TOTAL_DESC" onChange={onSort} />
+                <SortHeader label="Khách trả" value={sort} ascending="TOTAL_ASC" descending="TOTAL_DESC" onChange={onSort} />
               ) : (
-                <th>Phải trả</th>
+                <th>Khách trả</th>
               )}
+              <th>Trạng thái</th>
+              <th>Vận chuyển</th>
               <th>
                 <span className="sr-only">Thao tác</span>
               </th>
             </tr>
           </thead>
-          <tbody>
-            {orders.map((order) => (
-              <tr key={order.id} className={picked.has(order.id) ? "is-picked" : undefined}>
-                {picking && (
-                  <td className="store-order-pick">
-                    {order.status === "PENDING" && (
-                      <input
-                        type="checkbox"
-                        aria-label={"Chọn đơn " + shortId(order.id)}
-                        checked={picked.has(order.id)}
-                        disabled={busy}
-                        onChange={() => toggle(order.id)}
-                      />
-                    )}
-                  </td>
-                )}
-                <td>
-                  <strong className="store-order-code" title={order.id}>
-                    Đơn {shortId(order.id)}
-                  </strong>
-                  <span className="store-order-muted">
-                    {recipient(order)} · {created(order)}
-                  </span>
+          {orders.map((order) => (
+            <tbody key={order.id} className={"store-order-group" + (picked.has(order.id) ? " is-picked" : "")}>
+              <tr className="store-order-head-row">
+                <td colSpan={5}>
+                  <OrderHead order={order} pick={pick(order)} />
                 </td>
+              </tr>
+              <tr>
                 <td className="store-order-product-cell">
                   <Items order={order} images={images} />
+                </td>
+                <td>
+                  <Paid order={order} />
                 </td>
                 <td>
                   <Status order={order} />
                 </td>
                 <td>
-                  <strong className="store-order-money">{money(order.amounts.payable_vnd)}</strong>
-                  <span className="store-order-muted">{payment(order)}</span>
+                  <Shipping order={order} />
                 </td>
                 <td>{action(order)}</td>
               </tr>
-            ))}
-          </tbody>
+            </tbody>
+          ))}
         </table>
       </div>
       <div className="order-queue-cards" role="list" aria-label="Các đơn hàng phù hợp">
         {orders.map((order) => (
           <article className="store-order-card" role="listitem" key={order.id}>
-            <header>
-              {canConfirm && order.status === "PENDING" && (
-                <input
-                  type="checkbox"
-                  aria-label={"Chọn đơn " + shortId(order.id)}
-                  checked={picked.has(order.id)}
-                  disabled={busy}
-                  onChange={() => toggle(order.id)}
-                />
-              )}
-              <h3 title={order.id}>Đơn {shortId(order.id)}</h3>
-              <Status order={order} />
-            </header>
+            <OrderHead order={order} pick={pick(order)} />
+            <Status order={order} />
             <Items order={order} images={images} />
-            <p className="store-order-muted">
-              {recipient(order)} · {created(order)}
-            </p>
-            <p>
-              <strong className="store-order-money">{money(order.amounts.payable_vnd)}</strong>{" "}
-              <span className="store-order-muted">{payment(order)}</span>
-            </p>
+            <div className="store-order-card-foot">
+              <Paid order={order} />
+              <Shipping order={order} />
+            </div>
             {action(order)}
           </article>
         ))}

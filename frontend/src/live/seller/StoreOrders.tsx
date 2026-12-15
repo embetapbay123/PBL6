@@ -6,7 +6,7 @@ import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderTimeline, o
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Store } from "lucide-react";
+import { MessageCircle, Store } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -245,6 +245,11 @@ function StoreOrderActions({
       </header>
       <div className="seller-order-payment-summary">
         <span>Mã đơn <strong title={order.id}>#{order.id.slice(-8).toUpperCase()}</strong></span>
+        {recipientName(order) && (
+          <Link className="store-order-chat" to={"/seller/messages?q=" + encodeURIComponent(recipientName(order))}>
+            <MessageCircle size={14} aria-hidden="true" /> Nhắn {recipientName(order)}
+          </Link>
+        )}
         {codDue > 0 ? (
           <span><strong>COD {formatMoney(codDue)}</strong> · Đơn vị giao thu hộ khi giao hàng</span>
         ) : (
@@ -255,10 +260,7 @@ function StoreOrderActions({
         )}
       </div>
       {closed ? <OrderClosureDetails order={order} /> : <p>Trạng thái: <strong>{orderStatusWithCancellation(order)}</strong></p>}
-      {(codDue === 0 || codDue !== total) && <p>
-        Tổng thanh toán:{" "}
-        <strong>{formatMoney(total)}</strong>
-      </p>}
+      <OrderMoney order={order} />
       {order.payment_status === "UNKNOWN" && (
         <p role="status">Chưa rõ kết quả thanh toán. Chờ đối soát, không xử lý lại.</p>
       )}
@@ -358,5 +360,47 @@ function StoreOrderActions({
         </button>
       </div>
     </Modal>
+  );
+}
+
+function recipientName(order: StoreOrder) {
+  const address = order.address_snapshot as Record<string, unknown> | undefined;
+  return typeof address?.recipient_name === "string" ? address.recipient_name : "";
+}
+
+/** Payment details as the Seller Center shows them: goods, discounts, shipping, what the customer pays. */
+function OrderMoney({ order }: { order: StoreOrder }) {
+  const a = order.amounts;
+  const rows: Array<[string, number, string?]> = [
+    ["Tiền hàng", a.goods_vnd],
+    ...(a.store_discount_vnd ? [["Voucher của Shop", -a.store_discount_vnd, "Shop chịu"] as [string, number, string]] : []),
+    ...(a.platform_discount_vnd ? [["Voucher của sàn", -a.platform_discount_vnd, "Sàn chịu"] as [string, number, string]] : []),
+    ["Phí giao hàng", a.shipping_vnd],
+  ];
+  return (
+    <section className="seller-order-money" aria-label="Thông tin thanh toán">
+      <h3>Thông tin thanh toán</h3>
+      <dl>
+        {rows.map(([label, value, note]) => (
+          <div key={label}>
+            <dt>
+              {label}
+              {note && <small> · {note}</small>}
+            </dt>
+            <dd>{value < 0 ? "−" + formatMoney(-value) : formatMoney(value)}</dd>
+          </div>
+        ))}
+        <div className="is-total">
+          <dt>Khách trả</dt>
+          <dd>{formatMoney(a.payable_vnd)}</dd>
+        </div>
+        {!!order.refunded_vnd && (
+          <div className="is-refund">
+            <dt>Đã hoàn cho khách</dt>
+            <dd>−{formatMoney(order.refunded_vnd)}</dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }

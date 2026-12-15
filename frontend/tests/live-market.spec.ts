@@ -263,7 +263,7 @@ test("inventory retries preserve operation ID, payload and version across a relo
   });
   await page.goto("/seller/inventory");
   await expect(
-    page.getByRole("cell").filter({hasText:'Live product from API · Đỏ / M · SKU: LIVE-SKU'}),
+    page.getByRole("cell").filter({hasText:'SKU: LIVE-SKU'}),
   ).toBeVisible();
   await page.getByRole("button", { name: "Điều chỉnh", exact: true }).click();
   await page.getByRole('spinbutton',{name:'Số lượng',exact:true}).fill("2");

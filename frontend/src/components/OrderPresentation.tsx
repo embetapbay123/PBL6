@@ -8,6 +8,7 @@ import { callOperation } from "../api/operations";
 import {useCurrentOrderImages} from './useCurrentOrderImages';
 import {ProductImage} from './ProductImage';
 import { ProgressSteps } from "./ui/ProgressSteps";
+import { Link } from "react-router-dom";
 type Order = OperationOutputs["getOwnOrder"];
 export function OrderNextStep({
   order,
@@ -154,7 +155,13 @@ export function OrderItemIdentity({
       <div>
       <p>
         <strong>
-          {text(snapshot.title) ?? "Sản phẩm chưa có tên"}
+          {scope === "STORE" && typeof item.product_id === "string" ? (
+            <Link to={"/products/" + item.product_id} target="_blank" rel="noopener" title="Mở trang sản phẩm">
+              {text(snapshot.title) ?? "Sản phẩm chưa có tên"}
+            </Link>
+          ) : (
+            text(snapshot.title) ?? "Sản phẩm chưa có tên"
+          )}
         </strong>
       </p>
       <p>

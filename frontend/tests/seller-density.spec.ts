@@ -25,9 +25,9 @@ test('product status tabs and column sort query the full list; the table scrolls
  await region.getByRole('button',{name:'Chi tiết Áo quản lý 01',exact:true}).click();await expect(page.getByRole('dialog').getByRole('columnheader',{name:'Phân loại'})).toBeVisible();await page.screenshot({path:info.outputPath('product-details.png')});
 });
 test('stock tabs and headers preserve URL state and rows link to actual products',async({page},info)=>{
- const {reads,products}=await setup(page);await page.goto('/seller/inventory');await expect(page.locator('tbody tr')).toHaveCount(20);
+ const {reads,products}=await setup(page);await page.goto('/seller/inventory');await expect(page.locator('tbody tr.inv-variant-row')).toHaveCount(20);
  await page.getByRole('button',{name:'Sắp xếp Có thể bán tăng dần'}).click();await expect.poll(()=>reads.some(v=>v.includes('sort=AVAILABLE_ASC'))).toBe(true);
- await page.getByRole('button',{name:'Sắp hết',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(4);await expect(page).toHaveURL(/stock=LOW/);await expect(page.getByRole('link',{name:'Xem sản phẩm'}).first()).toHaveAttribute('href','/products/'+products[1].id);await page.screenshot({path:info.outputPath('inventory-1440.png')});
+ await page.getByRole('button',{name:'Sắp hết',exact:true}).click();await expect(page.locator('tbody tr.inv-variant-row')).toHaveCount(4);await expect(page).toHaveURL(/stock=LOW/);await expect(page.getByRole('link',{name:'Xem trên gian hàng'}).first()).toHaveAttribute('href','/products/'+products[1].id);await page.screenshot({path:info.outputPath('inventory-1440.png')});
 });
 test('overview offers a row of clickable work counts and collapsed guides',async({page},info)=>{
  await setup(page);await page.goto('/seller');const work=page.getByRole('region',{name:'Việc cần làm',exact:true});await expect(work.getByRole('link')).not.toHaveCount(0);await expect(work.getByRole('link').first()).toHaveAttribute('href',/^\/seller\//);await expect(page.locator('.seller-overview-guides details[open]')).toHaveCount(0);await page.screenshot({path:info.outputPath('overview-1440.png')});

@@ -18,6 +18,17 @@ import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { useCommand, useStoreAccess } from "../useLiveData";
 import { Modal } from "../../components/Modal";
 
+type InventoryRow = OperationOutputs["listStoreInventory"]["items"][number];
+/** Variants of one product sit together, in the order the page returned them. */
+function groupByProduct(items: InventoryRow[]) {
+  const groups = new Map<string, InventoryRow[]>();
+  for (const item of items) {
+    const key = item.product_id ?? item.variant_id;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.values()];
+}
+
 export function StoreInventory() {
   const cache = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -170,7 +181,7 @@ export function StoreInventory() {
       {view === "inventory" && (
         <details className="inventory-explanation">
           <summary>Cách tính tồn</summary>
-          <p>Có thể bán = tồn thương mại − hàng đang giữ cho đơn.</p>
+          <p>Có thể bán = tồn kho − hàng đang giữ cho đơn chưa giao.</p>
         </details>
       )}
       {view === "inventory" && inventory.data?.items && (() => {
@@ -323,81 +334,104 @@ export function StoreInventory() {
               <p className="inventory-result-count">
                 {inventory.data.total.toLocaleString("vi-VN")} phân loại
               </p>
-              <div className="boot-card market-table-scroll">
+              <div className="boot-card market-table-scroll inv-table">
                 <table>
                   <thead>
                     <tr>
-                      <SortHeader label="Sản phẩm / SKU" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
-                      <th style={{ width: '15%' }}>Tồn thương mại</th>
-                      <th style={{ width: '15%' }}>Đang giữ</th>
+                      <SortHeader label="Sản phẩm / phân loại" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
+                      <th style={{ width: '12%' }}>Tồn kho</th>
+                      <th style={{ width: '12%' }}>Đang giữ cho đơn</th>
                       <SortHeader label="Có thể bán" value={sort} ascending="AVAILABLE_ASC" descending="AVAILABLE_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
                       <th style={{ width: '22%', textAlign: 'right' }}>Thao tác</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {inventory.data.items.map((item) => (
-                      <tr key={item.variant_id}>
-                        <td>
-                          <div className="seller-inventory-identity">
-                            {inventoryImages.get(item.variant_id) && (
-                              <div className="order-item-current-image">
-                                <ProductImage src={inventoryImages.get(item.variant_id)} name={item.product_title ?? 'sản phẩm'} alt="Ảnh sản phẩm"/>
-                              </div>
-                            )}
-                            <div>
-                              <strong style={{ display: 'block', fontSize: '13.5px', color: '#0f172a' }}>{variantName(item)}</strong>
-                              {item.product_id && (
-                                <div className="inventory-item-links" style={{ marginTop: '2px', fontSize: '13px' }}>
-                                  <Link to={'/products/'+item.product_id}>Xem sản phẩm</Link>
-                                </div>
+                  {groupByProduct(inventory.data.items).map((group, index, groups) => {
+                    const first = group[0];
+                    // A product at either end of the page may have more variants on the next or previous page.
+                    const mayContinue =
+                      inventory.data.total > inventory.data.items.length && (index === 0 || index === groups.length - 1);
+                    const image = group.map((item) => inventoryImages.get(item.variant_id)).find(Boolean);
+                    const total = group.reduce((sum, item) => sum + item.available_quantity, 0);
+                    const out = group.filter((item) => item.available_quantity === 0).length;
+                    return (
+                      <tbody key={first.product_id ?? first.variant_id} className="inv-group">
+                        <tr className="inv-product-row">
+                          <td colSpan={5}>
+                            <div className="inv-product">
+                              <span className="inv-product-thumb">
+                                {image && <ProductImage src={image} name={first.product_title ?? "sản phẩm"} alt="" />}
+                              </span>
+                              <span className="inv-product-text">
+                                <strong>{first.product_title ?? "Chưa tải được tên sản phẩm"}</strong>
+                                <span className="inv-product-meta">
+                                  {group.length} phân loại{mayContinue ? " trên trang này" : ""} · Có thể bán {total.toLocaleString("vi-VN")}
+                                  {out > 0 && <span className="inv-out"> · {out} hết hàng</span>}
+                                </span>
+                              </span>
+                              {first.product_id && (
+                                <span className="inv-product-links">
+                                  {access.can("product.store.read_write") && (
+                                    <Link to={"/seller/products/" + first.product_id + "/edit"}>Sửa sản phẩm</Link>
+                                  )}
+                                  <Link to={"/products/" + first.product_id} target="_blank" rel="noopener">
+                                    Xem trên gian hàng
+                                  </Link>
+                                </span>
                               )}
                             </div>
-                          </div>
-                        </td>
-                        <td style={{ fontSize: '14px', fontWeight: 600 }}>{item.quantity}</td>
-                        <td style={{ fontSize: '14px', color: '#64748b' }}>{item.reserved_quantity}</td>
-                        <td>
-                          <span className={'market-badge ' + (item.available_quantity === 0 ? 'is-danger' : item.available_quantity < 5 ? 'is-warning' : 'is-success')} style={{ fontWeight: 700, fontSize: '13px' }}>
-                            {item.available_quantity}
-                          </span>
-                          {item.available_quantity === 0 ? <span className="seller-low-stock"> · Hết hàng</span> : item.available_quantity < 5 && <span className="seller-low-stock"> · Còn ít (dưới 5)</span>}
-                        </td>
-                        <td className="inventory-row-actions">
-                          <UiButton
-                            variant="secondary"
-                            disabled={
-                              !item.product_title || inventory.isFetching
-                            }
-                            onClick={() => setSelected(item)}
-                          >
-                            Điều chỉnh
-                          </UiButton>
-                          <ActionMenu label={`Thao tác khác cho ${variantName(item)}`} triggerText="Khác">
-                            {item.product_id && access.can('product.store.read_write') && (
-                              <Link
-                                className="ui-button ui-button-secondary"
-                                to={'/seller/products/'+item.product_id+'/edit'}
-                              >
-                                Chỉnh sửa sản phẩm
-                              </Link>
-                            )}
-                            <Link
-                              className="ui-button ui-button-secondary"
-                              to={`/seller/inventory?variant_id=${item.variant_id}&view=history#stock-history`}
-                            >
-                              Xem biến động
-                            </Link>
-                            <Link
-                              className="ui-button ui-button-secondary"
-                              to={`/seller/inventory?variant_id=${item.variant_id}&view=reconciliation#stock-reconciliation`}
-                            >
-                              Đối chiếu kỳ
-                            </Link>
-                          </ActionMenu>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
+                          </td>
+                        </tr>
+                        {group.map((item) => {
+                          const values = variantLabel(item.variant_values, "");
+                          return (
+                            <tr key={item.variant_id} className="inv-variant-row">
+                              <td>
+                                <span className="inv-variant">
+                                  <span>{item.product_title ? values || "Phân loại tiêu chuẩn" : variantName(item)}</span>
+                                  {item.sku && <span className="inv-sku">SKU: {item.sku}</span>}
+                                </span>
+                              </td>
+                              <td className="inv-num" data-label="Tồn kho">{item.quantity}</td>
+                              <td className="inv-num inv-muted" data-label="Đang giữ">{item.reserved_quantity}</td>
+                              <td className="inv-num" data-label="Có thể bán">
+                                <strong className={item.available_quantity === 0 ? "inv-out" : item.available_quantity < 5 ? "inv-low" : undefined}>
+                                  {item.available_quantity}
+                                </strong>
+                                {item.available_quantity === 0 ? (
+                                  <span className="inv-flag inv-out">Hết hàng</span>
+                                ) : (
+                                  item.available_quantity < 5 && <span className="inv-flag inv-low">Sắp hết</span>
+                                )}
+                              </td>
+                              <td className="inventory-row-actions">
+                                <UiButton
+                                  variant="secondary"
+                                  disabled={!item.product_title || inventory.isFetching}
+                                  onClick={() => setSelected(item)}
+                                >
+                                  Điều chỉnh
+                                </UiButton>
+                                <ActionMenu label={`Thao tác khác cho ${variantName(item)}`} triggerText="Khác">
+                                  <Link
+                                    className="ui-button ui-button-secondary"
+                                    to={`/seller/inventory?variant_id=${item.variant_id}&view=history#stock-history`}
+                                  >
+                                    Xem biến động
+                                  </Link>
+                                  <Link
+                                    className="ui-button ui-button-secondary"
+                                    to={`/seller/inventory?variant_id=${item.variant_id}&view=reconciliation#stock-reconciliation`}
+                                  >
+                                    Đối chiếu kỳ
+                                  </Link>
+                                </ActionMenu>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    );
+                  })}
                 </table>
                 {!inventory.data.items.length && (
                   <p>Chưa có phân loại nào trong kho.</p>

@@ -118,11 +118,13 @@ export function OrderStatusTabs({
   /** Orders waiting in each status; shown on the Store's work tabs. */
   counts?: Partial<Record<string, number>>;
 }) {
+  // Confirming starts preparation at once (D-41), so "Đã xác nhận" shows only while it holds orders.
+  const showConfirmed = !counts || (counts.CONFIRMED ?? 0) > 0 || filters.query.status === "CONFIRMED";
   const tabs = filters.storeScope
     ? [
         ["", "Tất cả"],
         ["PENDING", "Chờ xác nhận"],
-        ["CONFIRMED", "Đã xác nhận"],
+        ...(showConfirmed ? [["CONFIRMED", "Đã xác nhận"]] : []),
         ["PROCESSING", "Đang chuẩn bị"],
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
@@ -151,6 +153,7 @@ export function OrderStatusTabs({
       {tabs.map(([value, label]) => (
         <Fragment key={value}>
         {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
+        {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns">Trả hàng / Hoàn tiền</Link>}
         {returnsActive ? (
           <Link to={value ? `/customer/orders?status=${value}` : "/customer/orders"}>{label}</Link>
         ) : (

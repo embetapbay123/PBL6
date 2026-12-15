@@ -216,6 +216,8 @@ Làm lại khu Shop (15/12, theo phản hồi "rối, nhỏ, bí bách"):
 - Tổng quan: thẻ bằng 0 để màu xám; thẻ "Đang chuẩn bị" đếm đơn PROCESSING; bỏ câu "Duy trì phản hồi ≥ 85%" (một phần D-117).
 - Vòng 2, theo Seller Center của Shopee/Lazada (phản hồi "vẫn rối mắt"): nền xám, mỗi khối là một thẻ trắng không viền; menu chia nhóm Đơn hàng / Sản phẩm / Khách hàng / Quản lý Shop, bỏ icon khi menu mở rộng; tab dạng gạch chân; trạng thái trong bảng là chữ màu thay cho nhãn xám; thao tác phụ trên dòng là link xanh, chỉ việc tiếp theo là nút đặc.
 - Tổng quan vòng 2: còn "Việc cần làm" (một hàng số, số có việc màu xanh) và "Phân tích bán hàng" 7 ngày (giá trị đơn, số đơn, hàng đã giao xong, đã hoàn tiền; có thêm doanh số theo D-117); thiết lập shop và quyền nằm ở cột phải. Bỏ 3 thẻ đếm, "Thông tin vận hành" và dải "đã hoàn tất 4/4 bước".
+- Vòng 3 (phản hồi "đơn chưa chia kỹ, thiếu link"): danh sách đơn thành từng khối như Shopee: dòng đầu có mã đơn, giờ đặt, người nhận, "Nhắn khách"; từng món có ảnh, link trang sản phẩm, phân loại, SKU, số lượng, đơn giá; cột Khách trả / Trạng thái (kèm hạn xác nhận 48 giờ, lý do hủy) / Vận chuyển. Tab "Đã xác nhận" ẩn khi trống, thêm tab "Trả hàng / Hoàn tiền". Chi tiết đơn có "Thông tin thanh toán" (tiền hàng, voucher Shop/sàn, phí giao, khách trả, đã hoàn) và link sản phẩm.
+- Tồn kho vòng 3 (D-118): gom phân loại dưới từng sản phẩm, có ảnh, "Sửa sản phẩm", "Xem trên gian hàng", tổng có thể bán; nhãn Hết hàng/Sắp hết; đổi "Tồn thương mại" thành "Tồn kho"; điện thoại hiện dạng thẻ có nhãn.
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).

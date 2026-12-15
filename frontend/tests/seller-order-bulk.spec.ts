@@ -26,7 +26,7 @@ test('Store confirms several new orders at once and sees the work counts',async(
  const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});
  await expect(tabs.getByRole('button',{name:/Chờ xác nhận/})).toContainText('3');
  const table=page.getByRole('region',{name:/Danh sách đơn hàng/});
- await expect(table).toContainText('và 1 món khác (3 sản phẩm)');
+ await expect(table).toContainText('2 món · 3 sản phẩm');
  await expect(table).toContainText(/Đặt \d+ ngày, chưa giao xong/);
  await table.getByRole('checkbox',{name:'Chọn đơn #'+id(1).slice(-8).toUpperCase()}).check();
  await table.getByRole('checkbox',{name:'Chọn đơn #'+id(2).slice(-8).toUpperCase()}).check();
