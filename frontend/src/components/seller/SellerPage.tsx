@@ -65,14 +65,17 @@ export function SellerTabs<T extends string>({
   items,
   value,
   onChange,
+  variant = "tabs",
 }: {
   label: string;
   items: ReadonlyArray<SellerTab<T>>;
   value: T;
   onChange: (value: T) => void;
+  /** "chips" for a second, smaller filter row under the main tabs. */
+  variant?: "tabs" | "chips";
 }) {
   return (
-    <nav className="seller-tabs" aria-label={label}>
+    <nav className={variant === "chips" ? "seller-tabs seller-tabs-chips" : "seller-tabs"} aria-label={label}>
       {items.map((item) => (
         <button
           key={item.value}
@@ -103,6 +106,40 @@ export function SellerSaveBar({ children, note }: { children: ReactNode; note?: 
     <div className="seller-save-bar">
       <div className="seller-save-bar-note">{note}</div>
       <div className="seller-save-bar-actions">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Short page switcher for the top of a long table ("2/5 ‹ ›"); the full pager stays at the bottom.
+ * Renders nothing when everything fits on one page.
+ */
+export function SellerTopPager({
+  page,
+  size,
+  total,
+  onPage,
+  disabled,
+}: {
+  page: number;
+  size: number;
+  total: number;
+  onPage: (page: number) => void;
+  disabled?: boolean;
+}) {
+  const pages = Math.ceil(total / size);
+  if (pages <= 1) return null;
+  return (
+    <div className="seller-top-pager" role="group" aria-label="Chuyển trang ở đầu bảng">
+      <span>
+        <strong>{page}</strong>/{pages}
+      </span>
+      <button type="button" aria-label="Lùi trang" disabled={disabled || page <= 1} onClick={() => onPage(page - 1)}>
+        ‹
+      </button>
+      <button type="button" aria-label="Tới trang kế" disabled={disabled || page >= pages} onClick={() => onPage(page + 1)}>
+        ›
+      </button>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { OrderListIdentity } from "../../components/OrderListTools";
+import { OrderListIdentity, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts } from "../../components/OrderListTools";
 import {Link,useLocation,useNavigate,useSearchParams,useParams} from "react-router-dom";
 import { ReturnActions } from "./ReturnActions";
 import {useCustomerReturnShipping} from '../shipping/ReturnShipping';
@@ -293,6 +293,9 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
       return { items: [], total: 0, page: 1, size: 20 };
     },
   });
+  // The Shop sees returns as one tab of its order page.
+  const orderTabs = useOrderListFilters(true);
+  const orderCounts = useStoreOrderWorkCounts(allowed && scope === "STORE" && !storeReturnId);
   const waiting = useQuery({
     queryKey: ['return-requests', 'STORE', 'waiting-count'],
     enabled: allowed && scope === 'STORE' && !storeReturnId,
@@ -453,7 +456,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         <>
           {scope === "STORE" ? (
             <SellerPageHeader
-              title="Trả hàng / Hoàn tiền"
+              title="Đơn hàng"
               headingRef={listHeading}
               actions={<SellerRefreshButton busy={query.isFetching || waiting.isFetching} onClick={() => { setPolling(true); void query.refetch(); void waiting.refetch(); }} />}
             />
@@ -547,12 +550,15 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           </button>
         </div>
       )}
-      {scope === "STORE" && <SellerTabs
+      {scope === "STORE" && <div className="seller-panel seller-orders-panel seller-returns-tabs">
+        <OrderStatusTabs filters={orderTabs} counts={orderCounts.data} returnsActive />
+        <SellerTabs
+        variant="chips"
         label="Lọc trạng thái đổi trả"
         value={statusFilter ?? ""}
         onChange={(value) => setParams((current) => { const next = new URLSearchParams(current); next.delete("page"); next.delete("dispute"); value ? next.set("status", value) : next.delete("status"); return next; })}
         items={returnStatusTabs.map(([value, label]) => ({ value, label, count: value === "REQUESTED" ? waiting.data?.total : undefined }))}
-      />}
+      /></div>}
       {scope === "ADMIN" && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{returnStatusTabs.map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
         {scope === "ADMIN" && <button type="button" aria-pressed={disputeFilter} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('status');next.set('dispute','1');return next;});}}>Tranh chấp</button>}</nav>}
       {query.isLoading && <Loading />}

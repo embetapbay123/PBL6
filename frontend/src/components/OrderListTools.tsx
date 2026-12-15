@@ -153,9 +153,9 @@ export function OrderStatusTabs({
       {tabs.map(([value, label]) => (
         <Fragment key={value}>
         {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
-        {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns">Trả hàng / Hoàn tiền</Link>}
+        {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns" aria-current={returnsActive ? "page" : undefined}>Trả hàng / Hoàn tiền</Link>}
         {returnsActive ? (
-          <Link to={value ? `/customer/orders?status=${value}` : "/customer/orders"}>{label}</Link>
+          <Link to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
         ) : (
           <button type="button" aria-pressed={(filters.query.status ?? "") === value}
             onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
@@ -423,4 +423,24 @@ export function OrderStoreLabel({ id, compact = false }: { id: string; compact?:
       <small>Mã Store: {id}</small>
     </p>
   );
+}
+
+/** How many Shop orders wait in each active step; shared by the order list and the returns tab. */
+export function useStoreOrderWorkCounts(enabled: boolean) {
+  return useQuery({
+    queryKey: ["store-orders-pending-count"],
+    staleTime: 0,
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    queryFn: async ({ signal }) => {
+      const statuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"] as const;
+      const pages = await Promise.all(
+        statuses.map((status) =>
+          callOperation("listStoreOrders", { query: { status, size: 1 } }, { signal }),
+        ),
+      );
+      return Object.fromEntries(statuses.map((status, index) => [status, pages[index].total])) as Record<string, number>;
+    },
+    enabled,
+  });
 }

@@ -18,7 +18,7 @@ import {
   Pagination,
 } from "../../bootstrap/components";
 import { SellerSubNav } from "../../live/SellerWorkspace";
-import { SellerPageHeader, SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
+import { SellerPageHeader, SellerRefreshButton, SellerTabs, SellerTopPager } from "../../components/seller/SellerPage";
 import { AttributeFields } from "./AttributeFields";
 import { useProductTypes } from "./useProductTypes";
 import { VariantMatrix, type MatrixRow } from "./VariantMatrix";
@@ -216,6 +216,7 @@ export function SellerProductList() {
             ? data.total.toLocaleString("vi-VN") + " sản phẩm"
             : "Đang tải danh sách"}
         </span>
+        {data && <SellerTopPager page={page} size={data.size} total={data.total} onPage={setPage} />}
       </div>
       {isFetching && <Loading />}
       {error && (
@@ -263,7 +264,9 @@ export function SellerProductList() {
                         <div>
                           <strong>{product.title}</strong>
                           <small>
-                            {product.images?.length ?? 0} ảnh sản phẩm
+                            {product.variants?.[0]?.sku
+                              ? `SKU: ${product.variants[0].sku}${product.variants.length > 1 ? ` và ${product.variants.length - 1} SKU khác` : ""}`
+                              : `${product.images?.length ?? 0} ảnh sản phẩm`}
                           </small>
                         </div>
                       </div>

@@ -1,7 +1,7 @@
 import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
 import { StoreOrderQueue, confirmStoreOrder } from "./StoreOrderQueue";
 import { canCancelOrder, codToCollect } from "../../components/order-actions";
-import { OrderListFilters, OrderStatusTabs, useOrderListFilters, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
+import { OrderListFilters, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
 import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderProgressTracker, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -12,6 +12,7 @@ import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { formatMoney, useCommand, useStoreAccess } from "../useLiveData";
+import { SellerPageHeader, SellerTopPager } from "../../components/seller/SellerPage";
 
 type StoreOrder = OperationOutputs["getStoreOrder"];
 export function StoreOrders() {
@@ -30,22 +31,7 @@ export function StoreOrders() {
     enabled: canReadOrders,
   });
   // Work tabs show how many orders wait in each active step.
-  const workCounts = useQuery({
-    queryKey: ["store-orders-pending-count"],
-    staleTime: 0,
-    refetchInterval: 30000,
-    refetchIntervalInBackground: false,
-    queryFn: async ({ signal }) => {
-      const statuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"] as const;
-      const pages = await Promise.all(
-        statuses.map((status) =>
-          callOperation("listStoreOrders", { query: { status, size: 1 } }, { signal }),
-        ),
-      );
-      return Object.fromEntries(statuses.map((status, index) => [status, pages[index].total]));
-    },
-    enabled: canReadOrders,
-  });
+  const workCounts = useStoreOrderWorkCounts(canReadOrders);
   const refreshCounts = () => {
     void workCounts.refetch();
     void cache.invalidateQueries({ queryKey: ["seller-overview"] });
@@ -85,7 +71,7 @@ export function StoreOrders() {
     );
   return (
     <section>
-      <h1>Đơn hàng</h1>
+      <SellerPageHeader title="Đơn hàng" />
       <div className="seller-panel seller-orders-panel">
       <OrderStatusTabs filters={filters} counts={workCounts.data} />
       <OrderListFilters filters={filters} />
@@ -95,7 +81,10 @@ export function StoreOrders() {
         <Loading />
       ) : (
         <>
-          <p className="table-result-note">{data.data.total} đơn</p>
+          <div className="seller-result-row">
+            <p className="table-result-note">{data.data.total} đơn</p>
+            <SellerTopPager page={filters.page} size={data.data.size} total={data.data.total} onPage={(page) => filters.set("page", String(page))} />
+          </div>
           <StoreOrderQueue
             key={JSON.stringify(filters.query)}
             orders={data.data.items}
