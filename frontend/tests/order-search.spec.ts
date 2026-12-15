@@ -318,8 +318,8 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
     .locator("tbody")
     .getByRole("button", { name: "Xem đơn", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("009264");
-  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("009264");
+  await page.goBack();
   await expect(page).toHaveURL(/q=009264.*status=AWAITING_PAYMENT/);
   expect(m.details).toContain("/store/orders/" + m.orders[44].id);
   for (const width of process.env.CORE_FIX_DESKTOP_ONLY === "1"

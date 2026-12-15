@@ -2,17 +2,16 @@ import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
 import { StoreOrderQueue, confirmStoreOrder } from "./StoreOrderQueue";
 import { canCancelOrder, codToCollect } from "../../components/order-actions";
 import { OrderListFilters, OrderStatusTabs, useOrderListFilters, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
-import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderProgressTracker, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessageCircle, Store } from "lucide-react";
+import { ChevronLeft, MessageCircle, Store } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { formatMoney, useCommand, useStoreAccess } from "../useLiveData";
-import { Modal } from "../../components/Modal";
 
 type StoreOrder = OperationOutputs["getStoreOrder"];
 export function StoreOrders() {
@@ -20,8 +19,7 @@ export function StoreOrders() {
     location = useLocation(),
     filters = useOrderListFilters(true),
     cache = useQueryClient(),
-    [selected, setSelected] = useState<StoreOrder>(),
-    [detailError, setDetailError] = useState<unknown>();
+    navigate = useNavigate();
   const linkedOrderId = location.state?.openOrderId as unknown;
   const canReadOrders = access.can("order.store.read_status_cancel");
   const data = useQuery({
@@ -52,22 +50,14 @@ export function StoreOrders() {
     void workCounts.refetch();
     void cache.invalidateQueries({ queryKey: ["seller-overview"] });
   };
-  const detailGeneration = useRef(0);
-  useEffect(
-    () => () => {
-      detailGeneration.current++;
-    },
-    [],
-  );
   useEffect(() => {
     void workCounts.refetch();
   }, [filters.query.status]);
+  // Older links pass the order to open in history state; the order now has its own page.
   useEffect(() => {
-    detailGeneration.current++;
-    setSelected(undefined);
     if (canReadOrders && typeof linkedOrderId === "string" && linkedOrderId === filters.query.q)
-      void open(linkedOrderId);
-  }, [JSON.stringify(filters.query), linkedOrderId, canReadOrders]);
+      navigate("/seller/orders/" + linkedOrderId, { replace: true, state: { from: location.search } });
+  }, [linkedOrderId, canReadOrders]);
   useEffect(() => {
     if (
       data.data &&
@@ -81,16 +71,6 @@ export function StoreOrders() {
         { replace: true },
       );
   }, [data.data, data.isFetching, data.error, filters.page]);
-  async function open(id: string) {
-    const ticket = ++detailGeneration.current;
-    setDetailError(undefined);
-    try {
-      const result = await callOperation("getStoreOrder", { path: { id } });
-      if (ticket === detailGeneration.current) setSelected(result);
-    } catch (e) {
-      if (ticket === detailGeneration.current) setDetailError(e);
-    }
-  }
   if (!canReadOrders)
     return (
       <ErrorView
@@ -109,7 +89,6 @@ export function StoreOrders() {
       <div className="seller-panel seller-orders-panel">
       <OrderStatusTabs filters={filters} counts={workCounts.data} />
       <OrderListFilters filters={filters} />
-      {detailError != null && <ErrorView error={detailError} />}{" "}
       {data.error ? (
         <ErrorView error={data.error} onRetry={() => void data.refetch()} />
       ) : !data.data ? (
@@ -123,7 +102,7 @@ export function StoreOrders() {
             canConfirm={access.can("order.store.read_status_cancel")}
             sort={filters.query.sort}
             onSort={(value) => filters.set("sort", value)}
-            onOpen={(id) => void open(id)}
+            onOpen={(id) => navigate("/seller/orders/" + id, { state: { from: location.search } })}
             onConfirmed={() => {
               void data.refetch();
               refreshCounts();
@@ -138,32 +117,56 @@ export function StoreOrders() {
         </>
       )}
       </div>
-      {selected && (
+    </section>
+  );
+}
+/** The Store's order page: details on the left, the next actions on the right. */
+export function StoreOrderDetail() {
+  const { id = "" } = useParams<{ id: string }>();
+  const access = useStoreAccess(),
+    location = useLocation(),
+    cache = useQueryClient();
+  const from = typeof location.state?.from === "string" ? (location.state.from as string) : "";
+  const back = "/seller/orders" + from;
+  const canRead = access.can("order.store.read_status_cancel");
+  const order = useQuery({
+    queryKey: ["store-order", id],
+    staleTime: 0,
+    queryFn: ({ signal }) => callOperation("getStoreOrder", { path: { id } }, { signal }),
+    enabled: canRead && !!id,
+  });
+  if (!canRead)
+    return <ErrorView error={new ApiError(403, "FORBIDDEN", "Bạn chưa có quyền xem và xử lý đơn hàng.")} />;
+  return (
+    <section className="seller-order-page">
+      <Link className="seller-order-back" to={back}>
+        <ChevronLeft size={16} aria-hidden="true" /> Danh sách đơn hàng
+      </Link>
+      {order.error ? (
+        <ErrorView error={order.error} onRetry={() => void order.refetch()} />
+      ) : !order.data ? (
+        <Loading />
+      ) : (
         <StoreOrderActions
-          key={selected.id}
-          order={selected}
-          close={() => {
-            detailGeneration.current++;
-            setSelected(undefined);
-            refreshCounts();
-          }}
-          updated={(o) => {
-            setSelected(o);
-            void data.refetch();
-            refreshCounts();
+          key={order.data.id}
+          order={order.data}
+          updated={(next) => {
+            cache.setQueryData(["store-order", id], next);
+            void cache.invalidateQueries({ queryKey: ["store-orders"] });
+            void cache.invalidateQueries({ queryKey: ["store-orders-pending-count"] });
+            void cache.invalidateQueries({ queryKey: ["seller-overview"] });
           }}
         />
       )}
     </section>
   );
 }
+
 function StoreOrderActions({
   order,
-  close,
   updated,
 }: {
   order: StoreOrder;
-  close: () => void;
   updated: (o: StoreOrder) => void;
 }) {
   const access = useStoreAccess(),
@@ -236,43 +239,52 @@ function StoreOrderActions({
     ["SUCCEEDED", "REFUNDED", "CANCELLED"].includes(order.payment_status ?? ""));
   const paymentStatus = paymentStatusLabel(order.payment_status, total);
   return (
-    <Modal label="Xử lý đơn Store" onClose={close} busy={command.busy}>
-      <header className="seller-order-dialog-header">
-        <h2>Xử lý đơn hàng</h2>
-        <button type="button" className="ui-button ui-button-secondary" onClick={close} disabled={command.busy}>
-          Đóng
+    <div className="seller-order-detail" role="region" aria-label="Xử lý đơn Store">
+      <header className="seller-order-page-header">
+        <h1 title={order.id}>Đơn #{order.id.slice(-8).toUpperCase()}</h1>
+        <span className={"seller-order-page-status" + (order.status === "PENDING" ? " is-warning" : closed ? " is-muted" : "")}>
+          {order.status === "PENDING" ? "Chờ xác nhận" : orderStatusWithCancellation(order)}
+        </span>
+        {order.created_at && (
+          <span className="seller-order-page-time">Đặt lúc {new Date(order.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</span>
+        )}
+        <button type="button" className="ui-button ui-button-secondary" onClick={reload} disabled={command.busy}>
+          Làm mới
         </button>
       </header>
-      <div className="seller-order-payment-summary">
-        <span>Mã đơn <strong title={order.id}>#{order.id.slice(-8).toUpperCase()}</strong></span>
-        {recipientName(order) && (
-          <Link className="store-order-chat" to={"/seller/messages?q=" + encodeURIComponent(recipientName(order))}>
-            <MessageCircle size={14} aria-hidden="true" /> Nhắn {recipientName(order)}
-          </Link>
-        )}
-        {codDue > 0 ? (
-          <span><strong>COD {formatMoney(codDue)}</strong> · Đơn vị giao thu hộ khi giao hàng</span>
-        ) : (
-          <span>
-            {isCod ? "COD" : paymentMethodLabel(order.payment_method)}
-            {" · "}{total === 0 ? "Không cần thu tiền" : closed && isCod ? "Đơn đã đóng, không thu tiền" : paymentStatus}
-          </span>
-        )}
-      </div>
-      {closed ? <OrderClosureDetails order={order} /> : <p>Trạng thái: <strong>{orderStatusWithCancellation(order)}</strong></p>}
-      <OrderMoney order={order} />
-      {order.payment_status === "UNKNOWN" && (
-        <p role="status">Chưa rõ kết quả thanh toán. Chờ đối soát, không xử lý lại.</p>
-      )}
-      {order.refund_status && (
-        <p>
-          {order.refund_status === "SUCCEEDED"
-            ? refundLabel(order)
-            : "Chưa xác nhận hoàn tiền"}{" "}
-          · {refundStatusLabel(order.refund_status)}
-        </p>
-      )}
-      <div className="seller-order-layout"><div className="seller-order-information"><OrderPackingSheet order={order} showPayment={false} awb /><OrderTimeline order={order} /></div><div className="seller-order-commands">
+      <div className={"seller-order-layout" + (closed ? " is-closed" : "")}>
+        <div className="seller-order-information">
+          {closed ? <OrderClosureDetails order={order} /> : <OrderProgressTracker order={order} />}
+          <div className="seller-order-payment-summary">
+            {codDue > 0 ? (
+              <span><strong>COD {formatMoney(codDue)}</strong> · Đơn vị giao thu hộ khi giao hàng</span>
+            ) : (
+              <span>
+                {isCod ? "COD" : paymentMethodLabel(order.payment_method)}
+                {" · "}{total === 0 ? "Không cần thu tiền" : closed && isCod ? "Đơn đã đóng, không thu tiền" : paymentStatus}
+              </span>
+            )}
+            {recipientName(order) && (
+              <Link className="store-order-chat" to={"/seller/messages?q=" + encodeURIComponent(recipientName(order))}>
+                <MessageCircle size={14} aria-hidden="true" /> Nhắn {recipientName(order)}
+              </Link>
+            )}
+          </div>
+          <OrderPackingSheet order={order} showPayment={false} awb />
+          <OrderMoney order={order} />
+          {order.payment_status === "UNKNOWN" && (
+            <p role="status">Chưa rõ kết quả thanh toán. Chờ đối soát, không xử lý lại.</p>
+          )}
+          {order.refund_status && (
+            <p>
+              {order.refund_status === "SUCCEEDED" ? refundLabel(order) : "Chưa xác nhận hoàn tiền"}
+              {" · "}{refundStatusLabel(order.refund_status)}
+            </p>
+          )}
+          <OrderTimeline order={order} />
+        </div>
+        <div className="seller-order-commands">
+          <h2>Xử lý đơn</h2>
       {command.error != null && <ErrorView error={command.error} />}{" "}
       {command.notice && <p role="status">{command.notice}</p>}
       {stale && (
@@ -354,12 +366,7 @@ function StoreOrderActions({
         </Link>
       )}
       </div></div>
-      <div className="ui-actions">
-        <button type="button" className="ui-button ui-button-secondary" onClick={reload} disabled={command.busy}>
-          Làm mới
-        </button>
-      </div>
-    </Modal>
+    </div>
   );
 }
 

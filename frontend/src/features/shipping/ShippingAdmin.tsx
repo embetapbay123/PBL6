@@ -140,7 +140,7 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
               <tbody>{rows.map(shipment => (
                 <tr key={shipment.id}>
                   <td>
-                    <Link className="shipping-order-link" to={`${admin ? '/admin?tab=orders&' : '/seller/orders?'}q=${encodeURIComponent(shipment.order_id)}`} state={{openOrderId: shipment.order_id}}>
+                    <Link className="shipping-order-link" to={admin ? `/admin?tab=orders&q=${encodeURIComponent(shipment.order_id)}` : `/seller/orders/${shipment.order_id}`} state={admin ? {openOrderId: shipment.order_id} : undefined}>
                       #{shipment.order_id.slice(-8).toUpperCase()}
                     </Link><br />
                     <span>{shipment.tracking_code ?? 'Đang cấp mã'}</span><br />

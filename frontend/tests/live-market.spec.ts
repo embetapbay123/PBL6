@@ -328,7 +328,7 @@ test("Store order conflicts block further writes until a fresh version is read",
   ).toBeDisabled();
   await page.getByRole("button", { name: "Làm mới" }).click();
   await page.getByRole("button", { name: "Xác nhận đơn",exact:true }).click();
-  await expect(page.getByRole("dialog")).toContainText("Đã xác nhận");
+  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("Đã xác nhận");
   expect(
     calls.filter((c) => c.path.endsWith("/status")).map((c) => c.body),
   ).toEqual([

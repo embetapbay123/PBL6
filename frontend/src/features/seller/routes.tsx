@@ -11,6 +11,7 @@ const StoreSettings=lazy(()=>import('../../live/seller/StoreSettings').then(modu
 const StorefrontPage=lazy(()=>import('./StorefrontPage').then(module=>({default:module.StorefrontPage})));
 const StoreInventory=lazy(()=>import('../../live/seller/StoreInventory').then(module=>({default:module.StoreInventory})));
 const StoreOrders=lazy(()=>import('../../live/seller/StoreOrders').then(module=>({default:module.StoreOrders})));
+const StoreOrderDetail=lazy(()=>import('../../live/seller/StoreOrders').then(module=>({default:module.StoreOrderDetail})));
 const ShippingQueue=lazy(()=>import('../shipping/ShippingAdmin').then(module=>({default:module.ShippingQueue})));
 const StoreReports=lazy(()=>import('../../live/seller/StoreReports').then(module=>({default:module.StoreReports})));
 const VoucherPanel=lazy(()=>import('../../live/VoucherPanel').then(module=>({default:module.VoucherPanel})));
@@ -24,6 +25,7 @@ export const sellerRoutes:RouteObject[]=[
   {path:'/seller/storefront',element:<ProtectedRoute roles={['STORE_OWNER']}><StorefrontPage/></ProtectedRoute>},
   {path:'/seller/inventory',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreInventory/></ProtectedRoute>},
   {path:'/seller/orders',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreOrders/></ProtectedRoute>},
+  {path:'/seller/orders/:id',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreOrderDetail/></ProtectedRoute>},
   {path:'/seller/shipping',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><ShippingQueue/></ProtectedRoute>},
   {path:'/seller/messages/:id?',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><MessagesPage scope="STORE"/></ProtectedRoute>},
   {path:'/seller/delivery-returns',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><DeliveryReturnsPage/></ProtectedRoute>},

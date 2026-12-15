@@ -80,7 +80,7 @@ test('shipment lookup searches beyond the first API batch and opens the matching
     await queue.screenshot({path:info.outputPath(`shipping-queue-${width}.png`)});
   }
   await link.click();
-  await expect(page.getByRole('dialog',{name:'Xử lý đơn Store'})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Xử lý đơn Store',exact:true})).toBeVisible();
   expect(state.writes).toEqual([]);
 });
 
@@ -149,7 +149,7 @@ for(const width of [1280,390])test('Delivery orders require pickup booking and w
     : {weight:500,length:20,width:15,height:8,note:''});
 });
 
-test('order actions stay visible while scrolling and the dialog returns keyboard focus',async({page})=>{
+test('order actions stay visible while scrolling and an order opens on its own page with a way back',async({page})=>{
   await page.setViewportSize({width:1024,height:768});
   await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
   await page.goto('/seller/orders');
@@ -167,14 +167,10 @@ test('order actions stay visible while scrolling and the dialog returns keyboard
   await expect(page.locator('.seller-chat-launcher')).toHaveCount(0);
   await expect(page.getByRole('complementary',{name:'Menu Store'}).getByRole('link',{name:'Tin nhắn'})).toBeVisible();
   await opener.focus();await page.keyboard.press('Enter');
-  const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store'});
-  const close=dialog.getByRole('button',{name:'Đóng',exact:true});
-  await expect(close).toBeInViewport();
-  await dialog.evaluate(element=>{element.scrollTop=element.scrollHeight;});
-  await expect(close).toBeInViewport();
-  await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(opener).toBeFocused();
+  await expect(page).toHaveURL(/\/seller\/orders\/[^/?]+$/);
+  await expect(page.getByRole('region',{name:'Xử lý đơn Store',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Danh sách đơn hàng',exact:true}).click();
+  await expect(table).toBeVisible();
 });
 
 test('missing Delivery pickup blocks booking without offering manual shipping',async({page})=>{
