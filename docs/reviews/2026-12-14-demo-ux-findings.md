@@ -169,6 +169,9 @@ Nguồn tham khảo:
   - D-88: tab "Tranh chấp" cho Admin; Admin chỉ ra phán quyết, không dùng form kiểm hàng của Shop.
 - **Chat và AI (b691d80, f33294a):** D-18, D-60, D-61, D-62, D-63, D-64, D-65, D-66 (trạng thái đang soạn rõ hơn, chưa stream), D-67, D-68, D-69, D-70. D-19 dùng luồng gửi ảnh có sẵn của chat Shop.
 - **Lỗi phát sinh khi deploy:** tìm sản phẩm trả 500 (d9446af); đường dẫn worker trong compose của server.
+- **Lỗi tìm ra khi test trên demo (539dfa6):**
+  - Worker M2 dừng ở bước hạn bàn giao do truy vấn đọc cột không có. Từ 7847bb4 đến 539dfa6, các bước sau nó không chạy trên demo: hạn yêu cầu huỷ, trả tồn kho, hoàn hàng giao lỗi, tự duyệt trả hàng. Nay mỗi bước chạy riêng và ghi log theo tên.
+  - AI loại câu so sánh có nêu chênh lệch giá; thẻ đơn hiện mã lý do thô (CONFIRM_TIMEOUT); đơn đã hoàn đủ vẫn có nút "Yêu cầu đổi trả".
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).
