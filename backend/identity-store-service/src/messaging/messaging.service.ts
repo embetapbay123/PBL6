@@ -57,6 +57,9 @@ export class MessagingService {
   async list(context:Context,side:Side,page=1,size=20,q?:string,archived=false):Promise<OperationOutputs['listOwnConversations']> {
     const field=side==='CUSTOMER'?'customer_user_id':'store_id',owner=side==='CUSTOMER'?context.user_id:this.store(context);
     const pattern=searchPattern(q);
+    const unreadCount=side==='CUSTOMER'
+      ?"(SELECT count(*)::int FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='STORE' AND m.store_sequence>greatest(c.customer_read_sequence,c.customer_deleted_through))"
+      :"(SELECT count(*)::int FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence)";
     const name=side==='CUSTOMER'?'s.name':"concat_ws(' ',p.display_name,u.email)";
     const visibility=side==='CUSTOMER'?' AND NOT c.customer_hidden':'';
     const cutoff=side==='CUSTOMER'?' AND store_sequence>c.customer_deleted_through':'';
@@ -71,10 +74,11 @@ export class MessagingService {
       (SELECT coalesce(nullif(content,''),'Đã gửi tệp đính kèm') FROM store_message WHERE conversation_id=c.id${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_message,
       (SELECT order_id FROM store_message WHERE conversation_id=c.id AND order_id IS NOT NULL${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_order_id,
       (SELECT left(substr(split_part(content,E'\\n',1),11),200) FROM store_message WHERE conversation_id=c.id AND sender_side='CUSTOMER' AND content LIKE 'Sản phẩm: %'${cutoff} ORDER BY store_sequence DESC LIMIT 1) AS last_product_mention,
-      c.store_archived_at,(SELECT count(*)::int FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence) AS unread_count
+      c.store_archived_at,${unreadCount} AS unread_count
       ${joins} WHERE ${where} ORDER BY c.updated_at DESC,c.id LIMIT $4 OFFSET $5`,[...args,size,(page-1)*size]);
-    const unread=side==='STORE'?await this.source.manager.query(`SELECT coalesce(sum((SELECT count(*) FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence)),0)::int AS total FROM store_conversation c WHERE c.store_id=$1 AND c.store_archived_at IS NULL`,[owner]):undefined;
-    return {items:rows.map((row:any)=>({id:row.id,store_id:row.store_id,store_name:row.store_name,customer_name:row.customer_name,updated_at:timestamp(row.updated_at),...(row.last_message===null?{}:{last_message:row.last_message}),...(row.last_order_id?{last_order_id:row.last_order_id}:{}),...(row.last_product_mention?{last_product_mention:row.last_product_mention}:{}),...(side==='STORE'?{unread_count:row.unread_count,archived:!!row.store_archived_at}:{})})),total:count.total,page,size,...(unread?{unread_total:unread[0].total}:{})};
+    const unread=side==='STORE'?await this.source.manager.query(`SELECT coalesce(sum((SELECT count(*) FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence)),0)::int AS total FROM store_conversation c WHERE c.store_id=$1 AND c.store_archived_at IS NULL`,[owner])
+      :await this.source.manager.query(`SELECT coalesce(sum((SELECT count(*) FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='STORE' AND m.store_sequence>greatest(c.customer_read_sequence,c.customer_deleted_through))),0)::int AS total FROM store_conversation c WHERE c.customer_user_id=$1 AND NOT c.customer_hidden`,[owner]);
+    return {items:rows.map((row:any)=>({id:row.id,store_id:row.store_id,store_name:row.store_name,customer_name:row.customer_name,updated_at:timestamp(row.updated_at),...(row.last_message===null?{}:{last_message:row.last_message}),...(row.last_order_id?{last_order_id:row.last_order_id}:{}),...(row.last_product_mention?{last_product_mention:row.last_product_mention}:{}),unread_count:row.unread_count,...(side==='STORE'?{archived:!!row.store_archived_at}:{})})),total:count.total,page,size,unread_total:unread[0].total};
   }
   private async storeState(manager:EntityManager,id:string,storeId:string){
     const [row]=await manager.query(`SELECT c.id,c.store_archived_at,(SELECT count(*)::int FROM store_message m WHERE m.conversation_id=c.id AND m.sender_side='CUSTOMER' AND m.store_sequence>c.store_read_sequence) AS unread_count FROM store_conversation c WHERE c.id=$1 AND c.store_id=$2`,[id,storeId]);
@@ -119,6 +123,8 @@ export class MessagingService {
     const cutoff=side==='CUSTOMER'?thread.customer_deleted_through:0;
     const [count]=await this.source.manager.query('SELECT count(*)::int AS total FROM store_message WHERE conversation_id=$1 AND store_sequence>$2',[id,cutoff]);
     const rows=await this.source.manager.query('SELECT id,conversation_id,sender_side,content,created_at,order_id,attachment_ids FROM store_message WHERE conversation_id=$1 AND store_sequence>$2 ORDER BY store_sequence DESC LIMIT $3 OFFSET $4',[id,cutoff,size,(page-1)*size]);
+    // D-67: opening the newest page marks the Store's replies as read for the customer.
+    if(side==='CUSTOMER'&&page===1)await this.source.manager.query('UPDATE store_conversation SET customer_read_sequence=greatest(customer_read_sequence,store_message_sequence) WHERE id=$1',[id]);
     return {conversation_id:id,conversation:{id:thread.id,store_id:thread.store_id,store_name:thread.store_name,customer_name:thread.customer_name,updated_at:timestamp(thread.updated_at)},items:await this.messages(this.source.manager,rows),total:count.total,page,size};
   }
   async send(id:string,input:{content:string;client_message_id:string;order_id?:string;attachment_ids?:string[]},context:Context,side:Side,correlation=''):Promise<OperationOutputs['sendOwnConversationMessage']> {

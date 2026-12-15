@@ -1,4 +1,5 @@
 import { useId, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowUp,
   LoaderCircle,
@@ -130,7 +131,15 @@ export function ChatPages({
 /** Only server-owned attachments are rendered as media. Text never fetches arbitrary URLs. */
 export function ChatMessageContent({content,markdown=false}:{content:string;markdown?:boolean}) {
   if(!content)return null;
-  if(!markdown)return <div className="chat-message-content"><p className="chat-text-line whitespace-pre-wrap">{content}</p></div>;
+  if(!markdown){
+    // D-70: "Sản phẩm: <title>\n<link>" from the product page shows as a product card, not a raw link.
+    const product=/^Sản phẩm: ([^\n]{1,300})\n(?:https?:\/\/[^\s/]+)?\/products\/([A-Za-z0-9_-]{1,80})[^\S\n]*(?:\n+([\s\S]*))?$/.exec(content);
+    if(product)return <div className="chat-message-content">
+      <Link className="chat-product-mention" to={"/products/"+product[2]}><span>Sản phẩm</span><strong>{product[1]}</strong><small>Xem sản phẩm</small></Link>
+      {product[3]?.trim()&&<p className="chat-text-line whitespace-pre-wrap">{product[3].trim()}</p>}
+    </div>;
+    return <div className="chat-message-content"><p className="chat-text-line whitespace-pre-wrap">{content}</p></div>;
+  }
   return <div className="chat-message-content chat-markdown">{markdownBlocks(content)}</div>;
 }
 

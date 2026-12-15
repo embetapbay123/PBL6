@@ -135,6 +135,8 @@ export function MessagesWorkspace({
           "CONVERSATION_CONTEXT_INVALID",
           "Kết quả không khớp hội thoại đã chọn. Hãy đọc lại trước khi gửi.",
         );
+      // D-67: reading the newest page clears the customer's unread marker.
+      if (scope === "CUSTOMER" && messagePage === 1) void cache.invalidateQueries({ queryKey: ["conversations", "CUSTOMER"] });
       return result;
     },
   });
@@ -350,7 +352,7 @@ export function MessagesWorkspace({
                             </span>
                             {scope==='STORE' && thread.last_product_mention && <small className="chat-order-reference">Khách nhắc sản phẩm: {thread.last_product_mention}</small>}
                             {thread.last_order_id && <small className="chat-order-reference">Đơn được nhắc tới: #{thread.last_order_id.slice(-8).toUpperCase()}</small>}
-                            {scope==='STORE'&&!!thread.unread_count&&<span className="chat-unread-badge" aria-label={thread.unread_count+' tin nhắn chưa đọc'}>{thread.unread_count>99?'99+':thread.unread_count}</span>}
+                            {!!thread.unread_count&&<span className="chat-unread-badge" aria-label={thread.unread_count+' tin nhắn chưa đọc'}>{thread.unread_count>99?'99+':thread.unread_count}</span>}
                           </span>
                         </Link>
                         {scope === "CUSTOMER" && (

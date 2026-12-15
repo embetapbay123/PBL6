@@ -38975,7 +38975,7 @@
           "unread_count": {
             "type": "integer",
             "minimum": 0,
-            "description": "Unread customer messages in the shared Store inbox."
+            "description": "Unread messages from the other side: customer messages in the Store inbox, or Store replies for the customer."
           },
           "archived": {
             "type": "boolean"
@@ -39072,7 +39072,7 @@
           "unread_total": {
             "type": "integer",
             "minimum": 0,
-            "description": "Unread customer messages across non-archived Store conversations."
+            "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer)."
           }
         },
         "required": [

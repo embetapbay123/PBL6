@@ -358,7 +358,8 @@ html {
   min-height: 44px;
   position: relative;
 }
-.header-cart b {
+.header-cart b,
+.market-header-chat b {
   position: absolute;
   right: -5px;
   top: 0;

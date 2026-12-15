@@ -98,6 +98,14 @@ export function MarketplaceHeader() {
     merchant = roles.some((role) => ["STORE_OWNER", "SELLER"].includes(role)),
     admin = roles.includes("ADMIN"),
     portal = /^\/(seller|admin)(\/|$)/.test(location.pathname);
+  // D-67: Store replies the customer has not opened yet; shares the chat center's cache entry.
+  const storeChats = useQuery({
+    queryKey: ["conversations", "CUSTOMER", 1, "", false],
+    enabled: customer,
+    refetchInterval: 30000,
+    queryFn: () => callOperation("listOwnConversations", { query: { page: 1, size: 20 } }),
+  });
+  const chatUnread = storeChats.data?.unread_total ?? 0;
   const cart = useQuery({
     queryKey: ["cart-summary"],
     enabled: customer,
@@ -270,6 +278,7 @@ export function MarketplaceHeader() {
                     onClick={() => chat.openChat()}
                   >
                     <MessageSquare size={22} />
+                    {chatUnread > 0 && <b aria-label={chatUnread + " tin nhắn chưa đọc"}>{chatUnread > 99 ? "99+" : chatUnread}</b>}
                   </button>
                 )}
               </>
