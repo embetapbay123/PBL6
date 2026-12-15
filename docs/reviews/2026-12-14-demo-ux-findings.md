@@ -248,3 +248,45 @@ Xem lại các trang Shop còn lại sau khi làm Đơn hàng, Tồn kho và tra
 - D-140 Trang gian hàng: không có xem trước bên cạnh khi soạn; nút "Đọc lại" khó hiểu; ô "Hiển thị nội dung trên trang gian hàng" không nói rõ tắt thì sao.
 - D-141 Nhân viên: hiện email và "ID: 56226a97…" thay vì tên; nút "Thêm" không rõ là gì; có thẻ main lồng trong main.
 - D-142 Chung: còn trộn "Store", "Shop", "gian hàng" trong tiêu đề ("Sản phẩm của Store", "Quản lý nhân viên Store", "Nhật ký Store", "Voucher gian hàng"). Nhiều trang còn nút "Làm mới" ở đầu trang.
+
+## Rà soát Thêm / Sửa sản phẩm (15/12, 1440px)
+
+Xem trên demo với Shop An Nhiên, so với trang đăng sản phẩm của Shopee/Lazada. Chưa sửa.
+
+### P1: khó dùng hằng ngày
+
+- D-143 Thêm và Sửa là hai giao diện khác nhau. Thêm là một form dài có 4 khối và thanh lưu ở dưới. Sửa chia 5 tab, mỗi tab có nút lưu riêng (D-131). Người bán phải học hai cách. Nên dùng chung một trang có các khối giống nhau và một thanh lưu.
+- D-144 Tồn kho:
+  - Khi tạo sản phẩm không nhập được tồn. "Lưu & Mở bán ngay" tạo sản phẩm Đang bán với tồn 0 nên khách không mua được, phải sang Tồn kho điều chỉnh từng phân loại.
+  - Tab "Tồn kho" trong trang sửa là link sang `/seller/inventory`, rời khỏi trang sửa.
+  - Cần cột "Kho hàng" trong bảng phân loại. API `adjustInventory` đã có, gọi được sau khi tạo.
+- D-145 Ảnh:
+  - Chỉ dán được link https, không tải ảnh từ máy. Banner ở Trang trí Shop đã tải được tệp, ảnh sản phẩm thì chưa (cần backend).
+  - Các nút "Mẫu Áo thun / Giày / Ba lô / Đồng hồ" là dữ liệu demo nhưng hiện với mọi Shop.
+  - Ảnh chỉ được lưu sau khi sản phẩm đã tạo, nên nếu lỗi thì sản phẩm vẫn được tạo mà thiếu ảnh.
+- D-146 Bảng phân loại khi thêm:
+  - Cột "Tên hiển thị *" bắt nhập cho từng dòng dù đã có Màu/Size.
+  - Cột "Trạng thái" hiện "Mặc định / Thứ 2", thực ra là thứ tự.
+  - Không có cột kho.
+  - Tiêu đề "DANH SÁCH BIẾN THỂ SKU" viết hoa và còn chữ "biến thể"; nút "+ + Thêm Nhóm phân loại 2" bị lặp dấu +.
+- D-147 Sửa phân loại:
+  - Mỗi phân loại là một khối gập, phải mở từng khối để đổi giá.
+  - Thêm phân loại là form từng cái (SKU, tên hiển thị, giá, Kích cỡ, Màu sắc gõ tự do), khác với khi tạo (chọn thẻ).
+  - Không thêm được một giá trị mới cho cả nhóm (ví dụ thêm màu Đen cho mọi size) trong một lần.
+- D-148 Ngành hàng:
+  - Ô chọn trộn "Danh mục · Thời trang" với "Thời trang · Bộ sưu tập 2026" (8 dòng), không rõ nên chọn dòng nào và không tìm được.
+  - Sau khi tạo không đổi được, trang sửa chỉ hiện chữ.
+- D-149 Nút "Lưu & Mở bán ngay" mờ khi thiếu thông tin nhưng không nói thiếu gì (không có title hay dòng báo).
+
+### P2: chưa gọn
+
+- D-150 Chữ:
+  - Huy hiệu "Đăng sản phẩm nhanh" và câu giới thiệu dài không cần.
+  - Khung "Công thức đặt tên chuẩn SEO" luôn mở ở cả hai trang.
+  - Khối 4 "Lưu ý đóng gói & vận chuyển" chỉ là chữ và gọi "Quản lý Tồn kho" (menu ghi "Tồn kho").
+  - Trang sửa còn chữ "Biến thể" (D-142).
+- D-151 Trang sửa chưa dùng khung trang chung:
+  - Nút "← Quay lại" có viền to, tiêu đề hai dòng, trong khối lại có tiêu đề "Sửa sản phẩm".
+  - "Điều kiện bán" gập nằm giữa hàng tab và form.
+  - Ở danh sách, tên sản phẩm không bấm được, chỉ có nút "Sửa".
+- Ghi chú: không có cân nặng hay kích thước kiện như Shopee. Phí giao ở đây cố định theo Shop nên tạm chấp nhận.
