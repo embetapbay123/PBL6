@@ -190,7 +190,7 @@ Còn lại:
 
 | Mã | Mức | Vai trò | Vấn đề |
 |---|---|---|---|
-| D-112 | P1 | Shop, Admin | Vận đơn kẹt "Đã lấy hàng" hoặc "Đang giao" 12 ngày (#01AFB53A, #7552F02C, #717EF0D8…) không có cảnh báo. Cột "Xử lý" ở trang Vận đơn của Shop luôn trống, tổng quan Admin ghi "Không có việc tồn đọng". |
+| D-112 | P1 | Shop, Admin | 18 vận đơn giao kẹt "Đã lấy hàng" từ 2/12 (#01AFB53A, #7552F02C, #717EF0D8…) không có cảnh báo. Cột "Xử lý" ở trang Vận đơn của Shop luôn trống, tổng quan Admin ghi "Không có việc tồn đọng". |
 | D-113 | P1 | Shop | Tab đơn "Chờ lấy hàng" (CONFIRMED) đứng trước "Đang đóng gói" (PROCESSING), trong khi từ D-41 nút "Xác nhận đơn" đi thẳng sang PROCESSING. Tên tab sai thứ tự công việc và khác nhãn trạng thái ("Đang chuẩn bị"). |
 | D-114 | P1 | Shop | Không chọn nhiều đơn được: không xác nhận, in AWB hay đặt lấy hàng hàng loạt. Tab trạng thái không có số đếm. |
 | D-115 | P2 | Shop | "Tất cả" ở trang Đơn hàng có 21 đơn nhưng báo cáo ghi 24, vì tab "Tất cả" bỏ qua đơn hết hạn thanh toán. |
@@ -202,9 +202,15 @@ Còn lại:
 | D-121 | P2 | Admin | Kiểm duyệt sản phẩm là danh sách toàn bộ sản phẩm, không có hàng đợi (mới đăng, bị báo cáo). Mỗi thẻ lặp "Tên/trạng thái Store hiện tại" và mã Store. |
 | D-122 | P2 | Admin | Trang Danh mục hiện cùng lúc 4 form (tạo/sửa danh mục, tạo/sửa loại). Mỗi dòng vận đơn lặp "Mở cổng điều phối Delivery ↗". Đầu mỗi tab lặp "Duyệt gian hàng →" và "Về cửa hàng". |
 | D-46 | P2 | Tất cả | 503 "Chưa kiểm tra được giới hạn truy cập" xảy ra cả khi không deploy (khoảng 8 phút sau deploy web, 15/12). |
+| D-123 | P1 | Khách, Shop | 3 yêu cầu trả "Đã duyệt" từ 2/12 (giao qua nền tảng, lỗi khách: #161E4E16, #B1AB62E0, #CC44A09A) không có vận đơn lấy hàng trả. `scheduleReturnPickup` chỉ chạy lúc chuyển REQUESTED → APPROVED, không có bước quét lại; khách không còn nút đặt lịch (D-107), nên yêu cầu kẹt mãi. |
+| D-124 | P2 | Khách, Shop | Tin "nhắn Shop" từ trang sản phẩm lưu sản phẩm dưới dạng chữ trong bản nháp. Khách gõ vào dòng đầu thì nội dung dính vào tên sản phẩm ("Áo thun Everyday cổ trònShop còn size L…"): thẻ sản phẩm không hiện, dòng "Khách nhắc sản phẩm" bên Shop mang cả câu hỏi. |
+| D-125 | P2 | Shop | Nhật ký Store hiện mã thô và dính chữ: "IMAGE_ADDTúi mini…", "Điều chỉnh khoTúi mini…"; cột người thực hiện hiện UUID. |
+| D-126 | P2 | Shop | Trang gian hàng có cả "Lưu nháp", "Xuất bản" và "Lưu nháp và xuất bản". Cài đặt ghi "Cước phí giao hàng cố định" dù đã có phụ phí khác tỉnh (D-04); nhãn "Return Address" tiếng Anh. |
+| D-127 | P2 | Admin | Hồ sơ mở gian hàng dùng bố cục riêng (không có menu quản trị, có "← Quay lại trang quản trị"). Danh sách tài khoản không có cột/bộ lọc vai trò, hiện "Phiên bản: 0" và "Mã đối chiếu". |
+| D-128 | P2 | Tất cả | Trong một phiên test 15/12, API lỗi chập chờn 3 lần (503 edge, "Không kết nối được API" khi đăng nhập nhanh và ở Hồ sơ giao thất bại của Admin); tải lại thì hết. Log edge-guard, gateway, tunnel không có lỗi; chưa rõ nguyên nhân. |
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).
-- D-112, D-113, D-114 (P1 mới từ rà soát UX Shop/Admin).
+- D-112, D-113, D-114, D-123 (P1 mới từ rà soát Shop/Admin).
 - D-66: trả lời AI theo dạng stream.
 - Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.
