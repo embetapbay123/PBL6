@@ -164,11 +164,13 @@ Nguồn tham khảo:
   - Khách đổi được địa chỉ khi đơn chưa xác nhận.
 - **Đổi trả và trạng thái:** D-09, D-10, D-13, D-16, D-85 (lý do theo danh mục), D-87, D-88 (bỏ mặc định "Chưa thống nhất"), D-89, D-91, D-95, D-111.
 - **Người mua, Shop, Admin:** D-07, D-11, D-12, D-14, D-15, D-17 (đã hết từ trước), D-20, D-21, D-40, D-41, D-42, D-43, D-97.
+- **Đổi trả, phần sau (b691d80):**
+  - D-85: khách chọn món và số lượng trả, gửi kèm tối đa 3 ảnh. Trả một phần thì hoàn phần tiền hàng, không hoàn phí giao.
+  - D-88: tab "Tranh chấp" cho Admin; Admin chỉ ra phán quyết, không dùng form kiểm hàng của Shop.
+- **Chat và AI (b691d80, f33294a):** D-18, D-60, D-61, D-62, D-63, D-64, D-65, D-66 (trạng thái đang soạn rõ hơn, chưa stream), D-67, D-68, D-69, D-70. D-19 dùng luồng gửi ảnh có sẵn của chat Shop.
 - **Lỗi phát sinh khi deploy:** tìm sản phẩm trả 500 (d9446af); đường dẫn worker trong compose của server.
 
 Còn lại:
-- D-85: trả theo từng dòng sản phẩm, và ảnh bằng chứng (tạm gửi qua chat với Shop).
-- D-88: hàng đợi tranh chấp riêng cho Admin.
-- Đợt 6 (chat/AI: D-18, D-19, D-60…D-70).
-- Toàn bộ P2.
+- Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).
+- D-66: trả lời AI theo dạng stream.
 - Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.
