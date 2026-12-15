@@ -300,3 +300,8 @@ Thêm và Sửa sản phẩm dùng chung `features/seller/ProductForm.tsx`: ba k
 - D-149: thanh lưu ghi "Còn thiếu: …".
 - D-150, D-151: bỏ huy hiệu, câu giới thiệu, khung SEO và khối lưu ý; ảnh mẫu thu vào "Ảnh mẫu"; đầu trang dùng khung chung.
 - Còn lại: D-145 tải ảnh từ máy (cần backend), D-148 danh sách ngành hàng (dữ liệu taxonomy), ngành hàng vẫn không đổi được sau khi tạo.
+
+Danh sách sản phẩm (đợt 3, 15/12):
+- D-129: thêm cột Kho (tổng có thể bán, "Hết hàng" tô đỏ) và giá dạng khoảng thấp–cao; dòng phụ là SKU hoặc số phân loại.
+- D-130: bỏ popup "Chi tiết". Bấm số phân loại để mở bảng phân loại ngay trong dòng, sửa nhanh giá và kho rồi lưu một lần; tên sản phẩm mở trang sửa. Thông tin kiểm duyệt xem ở trang sửa.
+- Xoá form tạo sản phẩm cũ còn sót trong `ProductList.tsx` (không còn được dùng).

@@ -563,7 +563,7 @@ function SalesCard(props: {
 /* ------------------------------------------------------------------ */
 
 /** Sets each SKU's on-hand stock; returns how many writes failed. */
-async function writeStock(
+export async function writeStock(
   changes: { variantId: string; delta: number; version: number }[],
 ): Promise<number> {
   let failed = 0;

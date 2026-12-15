@@ -1,16 +1,16 @@
 import { Button as UiButton } from "../../components/ui/Button";
-import { FormEvent, useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Eye, SquarePen, Package, Store, Sparkles, CheckCircle2 } from "lucide-react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, SquarePen, Package, Store, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
 import { ActionMenu } from "../../components/ActionMenu";
 import { Modal } from "../../components/Modal";
-import { ProductModerationNotice } from "./ProductModerationNotice";
 import { useStoreAccess } from "../../live/useLiveData";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { callOperation } from "../../api/operations";
-import { useUnsavedChanges } from "../../components/useUnsavedChanges";
-import { ApiError, isUncertainMutation } from "../../api/client";
+import { ApiError } from "../../api/client";
+import { writeStock } from "./ProductForm";
+import "./product-form.css";
 import {
   Loading,
   Empty,
@@ -19,10 +19,6 @@ import {
 } from "../../bootstrap/components";
 import { SellerSubNav } from "../../live/SellerWorkspace";
 import { SellerPageHeader, SellerRefreshButton, SellerTabs, SellerTopPager } from "../../components/seller/SellerPage";
-import { AttributeFields } from "./AttributeFields";
-import { useProductTypes } from "./useProductTypes";
-import { VariantMatrix, type MatrixRow } from "./VariantMatrix";
-import { parseVariantPrice } from "./variant-price";
 import { SortHeader } from '../../components/SortHeader';
 import { variantLabel } from '../../components/variant-identity';
 
@@ -56,7 +52,7 @@ export function SellerProductList() {
       { replace: true },
     );
   const returnTo = location.pathname + location.search;
-  const [inspect, setInspect] = useState<ManagedProduct>(),
+  const [open, setOpen] = useState<string>(),
     [decision, setDecision] = useState<ManagedProduct>(),
     [busy, setBusy] = useState(false),
     [blocked, setBlocked] = useState(false),
@@ -116,6 +112,20 @@ export function SellerProductList() {
     }
   }
   const items = data?.items ?? [];
+  const canStock = access.can("inventory.store.read_adjust");
+  // Same cache key as the product page, so opening a product does not read its stock again.
+  const stock = useQueries({
+    queries: items.map((product) => ({
+      queryKey: ["store-inventory", "product-form", product.id],
+      enabled: canStock && !!product.id,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        callOperation("listStoreInventory", { query: { product_id: product.id!, size: 100 } }, { signal }),
+    })),
+  });
+  const stockOf = (index: number) => {
+    const list = stock[index]?.data?.items;
+    return list ? list.reduce((sum, item) => sum + item.available_quantity, 0) : undefined;
+  };
   async function changeStatus() {
     if (!decision?.id || decision.version === undefined || busy || blocked)
       return;
@@ -239,48 +249,61 @@ export function SellerProductList() {
                 <tr>
                   <SortHeader label="Sản phẩm" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setFilter('sort',value)}/>
                   <SortHeader label="Giá bán" value={sort} ascending="PRICE_ASC" descending="PRICE_DESC" onChange={value=>setFilter('sort',value)}/>
-                  <th scope="col">Phân loại</th>
+                  {canStock && <th scope="col">Kho</th>}
                   <th scope="col">Đã bán</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((product) => (
-                  <tr key={product.id}>
+                {items.map((product, index) => {
+                  const prices = (product.variants ?? []).map((variant) => variant.price_vnd);
+                  const low = prices.length ? Math.min(...prices) : undefined,
+                    high = prices.length ? Math.max(...prices) : undefined;
+                  const expanded = open === product.id,
+                    total = stockOf(index);
+                  return (
+                  <Fragment key={product.id}>
+                  <tr className={expanded ? "pl-row-open" : undefined}>
                     <td>
                       <div className="seller-product-title">
                         {product.images?.[0]?.image_url ? (
-                          <img
-                            src={product.images[0].image_url}
-                            alt=""
-                            loading="lazy"
-                          />
+                          <img src={product.images[0].image_url} alt="" loading="lazy" />
                         ) : (
                           <span className="seller-product-placeholder">
                             <Package size={20} />
                           </span>
                         )}
                         <div>
-                          <strong>{product.title}</strong>
-                          <small>
-                            {product.variants?.[0]?.sku
-                              ? `SKU: ${product.variants[0].sku}${product.variants.length > 1 ? ` và ${product.variants.length - 1} SKU khác` : ""}`
-                              : `${product.images?.length ?? 0} ảnh sản phẩm`}
-                          </small>
+                          <Link className="pl-title" state={{ returnTo }} to={"/seller/products/" + product.id + "/edit"}>
+                            {product.title}
+                          </Link>
+                          <button
+                            type="button"
+                            className="pl-toggle"
+                            aria-expanded={expanded}
+                            onClick={() => setOpen(expanded ? undefined : product.id)}
+                          >
+                            {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                            {(product.variants?.length ?? 0) > 1
+                              ? `${product.variants!.length} phân loại`
+                              : `SKU: ${product.variants?.[0]?.sku ?? "—"}`}
+                          </button>
                         </div>
                       </div>
                     </td>
                     <td>
-                      {product.variants?.length
-                        ? Math.min(
-                            ...product.variants.map(
-                              (variant) => variant.price_vnd,
-                            ),
-                          ).toLocaleString("vi-VN") + " ₫"
-                        : "Chưa có giá"}
+                      {low === undefined
+                        ? "Chưa có giá"
+                        : low === high
+                          ? low.toLocaleString("vi-VN") + " ₫"
+                          : `${low.toLocaleString("vi-VN")} – ${high!.toLocaleString("vi-VN")} ₫`}
                     </td>
-                    <td>{product.variants?.length ?? 0} phân loại</td>
+                    {canStock && (
+                      <td className={total === 0 ? "pl-out" : undefined}>
+                        {total === undefined ? "…" : total === 0 ? "Hết hàng" : total.toLocaleString("vi-VN")}
+                      </td>
+                    )}
                     <td style={{ fontSize: "14px", fontWeight: 500 }}>{product.sold_count ?? 0}</td>
                     <td>
                       <span className="market-badge">
@@ -300,22 +323,12 @@ export function SellerProductList() {
                           className="ui-button ui-button-secondary"
                           state={{ returnTo }}
                           to={"/seller/products/" + product.id + "/edit"}
+                          aria-label={"Sửa " + product.title}
                           style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 11px", fontSize: '13px', textDecoration: "none" }}
                         >
                           <SquarePen size={14} />
                           Sửa
                         </Link>
-                        <UiButton
-                          variant="ghost"
-                          size="sm"
-                          type="button"
-                          aria-label={"Chi tiết " + product.title}
-                          onClick={() => setInspect(product)}
-                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 10px", fontSize: '13px' }}
-                        >
-                          <Eye size={14} />
-                          Chi tiết
-                        </UiButton>
                         <ActionMenu label={"Thao tác " + product.title}>
                           <UiButton
                             variant="secondary"
@@ -347,7 +360,26 @@ export function SellerProductList() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  {expanded && (
+                    <QuickEdit
+                      product={product}
+                      inventory={stock[index]?.data?.items}
+                      canWrite={canWrite}
+                      canStock={canStock}
+                      columns={canStock ? 6 : 5}
+                      onSaved={async () => {
+                        await Promise.all([
+                          refetch(),
+                          stock[index]?.refetch(),
+                          cache.invalidateQueries({ queryKey: ["own-store-product", product.id] }),
+                          cache.invalidateQueries({ queryKey: ["products"] }),
+                        ]);
+                      }}
+                    />
+                  )}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -365,80 +397,6 @@ export function SellerProductList() {
             onPage={setPage}
           />
         </>
-      )}
-      {inspect && (
-        <Modal
-          label={"Chi tiết " + inspect.title}
-          onClose={() => setInspect(undefined)}
-        >
-          <div className="seller-product-inspect">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '10px' }}>
-              <div>
-                <h2 style={{ margin: '0 0 6px', fontSize: '20px' }}>{inspect.title}</h2>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <span className="market-badge">{inspect.status==='ACTIVE'?'Đang bán':inspect.status==='DRAFT'?'Bản nháp':'Dừng bán'}</span>
-                  <span style={{ fontSize: '13px', color: inspect.moderation_status==='HIDDEN' ? '#b91c1c' : '#15803d' }}>
-                    {inspect.moderation_status==='HIDDEN' ? '● Đang bị ẩn' : '● Được hiển thị'}
-                  </span>
-                </div>
-              </div>
-              <Link
-                className="ui-button ui-button-primary"
-                state={{ returnTo }}
-                to={"/seller/products/" + inspect.id + "/edit"}
-                style={{ textDecoration: 'none', padding: '7px 14px', fontSize: '13px' }}
-              >
-                Chỉnh sửa sản phẩm
-              </Link>
-            </div>
-            {inspect.images && inspect.images.length > 0 && (
-              <div className="market-moderation-images" style={{ margin: '8px 0', padding: '6px 0' }}>
-                {inspect.images.map((image) => (
-                  <img key={image.id} src={image.image_url} alt={inspect.title} style={{ borderRadius: '8px', border: '1px solid #e2e8f0' }} />
-                ))}
-              </div>
-            )}
-            <details className="product-description" open>
-              <summary>Mô tả sản phẩm</summary>
-              <p>{inspect.description || "Chưa có mô tả."}</p>
-            </details>
-            {inspect.moderation_status==='HIDDEN'?<ProductModerationNotice product={inspect}/>:<details><summary>Lịch sử kiểm duyệt</summary><ProductModerationNotice product={inspect}/></details>}
-            <h3 style={{ margin: '14px 0 6px', fontSize: '15px' }}>Biến thể ({inspect.variants?.length ?? 0})</h3>
-            <div className="market-table-scroll" style={{ maxHeight: '220px' }}>
-              <table>
-                <thead>
-                  <tr>
-                    <th>Phân loại</th>
-                    <th>SKU</th>
-                    <th>Giá bán</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {inspect.variants?.map((variant) => (
-                    <tr key={variant.id}>
-                      <td><strong>{variantLabel(variant.variant_values,'Tiêu chuẩn')}</strong></td>
-                      <td><code>{variant.sku || '—'}</code></td>
-                      <td style={{ fontWeight: 650 }}>{variant.price_vnd.toLocaleString('vi-VN')} ₫</td>
-                      <td>
-                        <span className="market-badge">{variant.status==='ACTIVE'?'Đang bán':'Dừng bán'}</span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="ui-actions" style={{ marginTop: '14px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
-              <UiButton
-                variant="secondary"
-                type="submit"
-                onClick={() => setInspect(undefined)}
-              >
-                Đóng
-              </UiButton>
-            </div>
-          </div>
-        </Modal>
       )}
       {decision && (
         <Modal
@@ -504,355 +462,150 @@ export function SellerProductList() {
   );
 }
 
-function CreateProductModal({
-  close,
-  onCreated,
+type Inventory = OperationOutputs["listStoreInventory"]["items"][number];
+
+/** Price and stock of every classification, edited in place and saved together. */
+function QuickEdit({
+  product,
+  inventory,
+  canWrite,
+  canStock,
+  columns,
+  onSaved,
 }: {
-  close: () => void;
-  onCreated: () => void;
+  product: ManagedProduct;
+  inventory: Inventory[] | undefined;
+  canWrite: boolean;
+  canStock: boolean;
+  columns: number;
+  onSaved: () => Promise<unknown>;
 }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [productTypeId, setProductTypeId] = useState("");
-  const [attributes, setAttributes] = useState<Record<string, unknown>>({});
-  const [status, setStatus] = useState<"DRAFT" | "ACTIVE">("DRAFT");
-  const [createdId, setCreatedId] = useState("");
-  const [uncertain, setUncertain] = useState(false);
-  const types = useProductTypes();
-  const selectedType = types.data?.find((type) => type.id === productTypeId);
-  const [sku, setSku] = useState("");
-  const [matrix, setMatrix] = useState(false),
-    [matrixRows, setMatrixRows] = useState<MatrixRow[]>([]),
-    [matrixPreviewCurrent, setMatrixPreviewCurrent] = useState(false);
-  const [price, setPrice] = useState("");
-  const [appliedPrice, setAppliedPrice] = useState<number>();
-  const [imageUrl, setImageUrl] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<unknown>();
-  const parsedPrice = parseVariantPrice(price);
-  const customPriceCount = matrixRows.filter(row => row.customPrice !== undefined).length;
-  const hasCommonRows = matrixRows.length > customPriceCount;
-  const commonPricePending = hasCommonRows && (appliedPrice === undefined || appliedPrice !== parsedPrice);
-  const matrixVariants = matrixRows.flatMap(({ customPrice, ...row }) => {
-    const price_vnd = customPrice === undefined ? appliedPrice : parseVariantPrice(customPrice);
-    return row.sku.trim() && price_vnd !== undefined ? [{ ...row, sku: row.sku.trim(), price_vnd }] : [];
-  });
-  const readyToPrice = matrix
-    ? matrixPreviewCurrent && matrixRows.length > 0 && !commonPricePending && matrixVariants.length === matrixRows.length
-    : parsedPrice !== undefined;
-
-  const releaseUnsaved = useUnsavedChanges(
-    !createdId &&
-      !uncertain &&
-      !!(title || sku || price || description || imageUrl || productTypeId),
-  );
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (
-      submitting ||
-      uncertain ||
-      createdId ||
-      !selectedType ||
-      !readyToPrice
-    )
-      return;
-    setSubmitting(true);
-    setError(undefined);
-    try {
-      const prod = await callOperation("createProduct", {
-        body: {
-          product_type_id: productTypeId,
-          title: title.trim(),
-          description: description.trim() || undefined,
-          attributes: matrix
-            ? { ...attributes, ...matrixRows[0].variant_values }
-            : attributes,
-          variants: matrix
-            ? matrixVariants
-            : [
-                {
-                  sku: sku.trim(),
-                  price_vnd: parsedPrice!,
-                  variant_values: Object.fromEntries(
-                    (selectedType?.attribute_definitions ?? [])
-                      .filter(
-                        (definition) =>
-                          definition.variant_axis &&
-                          attributes[definition.code] !== undefined,
-                      )
-                      .map((definition) => [
-                        definition.code,
-                        attributes[definition.code],
-                      ]),
-                  ),
-                  is_default: true,
-                },
-              ],
-          status,
+  const variants = product.variants ?? [];
+  const initial = () =>
+    Object.fromEntries(
+      variants.map((variant) => [
+        variant.id!,
+        {
+          price: String(variant.price_vnd),
+          stock: String(inventory?.find((item) => item.variant_id === variant.id)?.quantity ?? ""),
         },
-      });
+      ]),
+    );
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false),
+    [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  // Stock arrives after the row opens; fill it in until the Shop starts typing.
+  const loaded = !!inventory;
+  useEffect(() => {
+    if (loaded) setDraft((current) => Object.fromEntries(Object.entries(initial()).map(([key, value]) => [key, { price: current[key]?.price ?? value.price, stock: current[key]?.stock || value.stock }])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+  const priceChanged = variants.filter((variant) => Number(draft[variant.id!]?.price) !== variant.price_vnd);
+  const stockChanges = canStock && inventory
+    ? variants.flatMap((variant) => {
+        const current = inventory.find((item) => item.variant_id === variant.id);
+        const value = draft[variant.id!]?.stock ?? "";
+        const delta = Number(value) - (current?.quantity ?? 0);
+        return value !== "" && delta ? [{ variantId: variant.id!, delta, version: current?.version ?? 0 }] : [];
+      })
+    : [];
+  const invalid = variants.some((variant) => {
+    const row = draft[variant.id!];
+    return !/^\d+$/.test(row?.price ?? "") || Number(row?.price) <= 0 || (canStock && row?.stock !== "" && !/^\d+$/.test(row?.stock ?? ""));
+  });
+  const changed = priceChanged.length + stockChanges.length;
 
-      const prodId = prod.id;
-      if (!prodId)
-        throw new Error(
-          "Máy chủ không trả về mã sản phẩm. Kiểm tra danh sách trước khi thử lại.",
-        );
-      setCreatedId(prodId);
-      if (prodId && imageUrl.trim()) {
-        await callOperation("addProductImage", {
-          path: { id: prodId },
+  async function save() {
+    if (busy || !changed || invalid) return;
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      if (priceChanged.length) {
+        await callOperation("updateProduct", {
+          path: { id: product.id! },
           body: {
-            image_url: imageUrl.trim(),
-            position: 0,
+            expected_version: product.version!,
+            variants: variants.map((variant) => ({
+              id: variant.id,
+              sku: variant.sku,
+              price_vnd: Number(draft[variant.id!].price),
+              variant_values: variant.variant_values,
+              is_default: !!variant.is_default,
+              status: variant.status,
+            })),
           },
         });
       }
-
-      releaseUnsaved();
-      onCreated();
-    } catch (err) {
-      if (
-        err instanceof ApiError &&
-        [
-          "INVALID_VARIANT_ATTRIBUTES",
-          "INVALID_ATTRIBUTES",
-          "INVALID_PRODUCT_TYPE",
-        ].includes(err.code)
-      )
-        await types.refetch();
-      if (isUncertainMutation(err)) setUncertain(true);
-      setError(err);
+      const failed = await writeStock(stockChanges);
+      await onSaved();
+      setMessage(failed ? { ok: false, text: `Đã lưu giá; kho của ${failed} phân loại chưa lưu được, tải lại rồi thử lại.` } : { ok: true, text: "Đã lưu." });
+    } catch (error) {
+      setMessage({
+        ok: false,
+        text:
+          error instanceof ApiError && error.status === 409
+            ? "Sản phẩm vừa được sửa ở nơi khác. Tải lại danh sách rồi sửa lại."
+            : error instanceof Error
+              ? error.message
+              : "Chưa lưu được.",
+      });
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
-  };
+  }
 
+  const editable = canWrite && product.version !== undefined;
   return (
-    <Modal label="Thêm sản phẩm mới" onClose={close} busy={submitting}>
-      <div>
-        <h3>Thêm sản phẩm mới</h3>
-        {error !== undefined && <ErrorView error={error} />}
-        {createdId && (
-          <p role="status">
-            Sản phẩm đã được tạo (mã {createdId}). Nếu thêm ảnh thất bại, không
-            tạo sản phẩm lần nữa.{" "}
-            <Link to={"/seller/products/" + createdId + "/edit"}>
-              Tiếp tục hoàn thiện sản phẩm
-            </Link>
-          </p>
-        )}
-        {uncertain && (
-          <p role="alert">
-            Chưa xác định được kết quả. Đóng form và kiểm tra danh sách sản phẩm
-            trước khi tạo lại để tránh trùng.
-          </p>
-        )}
-        <form onSubmit={handleSubmit}>
-          <fieldset disabled={submitting || uncertain || !!createdId}>
-            <label>
-              Loại sản phẩm *
-              <select
-                required
-                value={productTypeId}
-                onChange={(e) => {
-                  setProductTypeId(e.target.value);
-                  setAttributes({});
-                  setMatrix(false);
-                  setMatrixRows([]);
-                  setMatrixPreviewCurrent(false);
-                  setAppliedPrice(undefined);
-                }}
-              >
-                <option value="">Chọn loại sản phẩm</option>
-                {types.data
-                  ?.filter((type) => type.status !== "STOPPED")
-                  .map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {type.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {types.isLoading && <Loading />}
-            {types.error && (
-              <ErrorView
-                error={types.error}
-                onRetry={() => {
-                  void types.refetch();
-                }}
-              />
-            )}
-            {selectedType && (
-              <AttributeFields
-                definitions={selectedType.attribute_definitions.filter(
-                  (definition) => !matrix || !definition.variant_axis,
-                )}
-                values={attributes}
-                onChange={setAttributes}
-                disabled={submitting}
-              />
-            )}
-            <label>
-              Trạng thái ban đầu
-              <select
-                value={status}
-                onChange={(e) =>
-                  setStatus(e.target.value as "DRAFT" | "ACTIVE")
-                }
-              >
-                <option value="DRAFT">Nháp</option>
-                <option value="ACTIVE">Đang bán</option>
-              </select>
-            </label>
-            <p>Biến thể mới có tồn kho bằng 0. Hãy nhập kho trước khi bán.</p>
-            {!!selectedType?.attribute_definitions.some(
-              (definition) => definition.variant_axis,
-            ) && (
-              <label className="permission-option">
-                <input
-                  type="checkbox"
-                  checked={matrix}
-                  onChange={(event) => {
-                    setMatrix(event.target.checked);
-                    setMatrixPreviewCurrent(false);
-                  }}
-                />
-                Tạo nhiều phân loại theo ma trận
-              </label>
-            )}
-            <div className="shopee-seo-tip-box" style={{ margin: '12px 0 8px', padding: '10px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px' }}>
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 mb-1">
-                <Sparkles size={14} className="text-amber-600" />
-                <span>Gợi ý đặt tên chuẩn SEO:</span>
-              </div>
-              <p className="text-xs text-amber-700 m-0">
-                <strong>[Loại SP]</strong> + <strong>[Thương hiệu]</strong> + <strong>[Model / Mã đặc trưng]</strong> + <strong>[Đặc tính nổi bật / Màu sắc / Size]</strong>
-              </p>
-              <p className="text-[11px] text-amber-600/90 mt-1 mb-0 italic">
-                * Tránh spam từ khóa, không viết IN HOA toàn bộ, không chèn số điện thoại để tối ưu điểm hiển thị trên sàn.
-              </p>
-            </div>
-            <label>
-              <span className="flex items-center justify-between">
-                <span>Tên sản phẩm *</span>
-                <span className="font-normal text-xs text-slate-500">{title.length}/200 ký tự</span>
-              </span>
-              <input
-                required
-                maxLength={200}
-                value={title}
-                placeholder="VD: Áo Thun Nam Cotton Cổ Tròn Thoáng Khí Phong Cách Basic"
-                onChange={(e) => setTitle(e.target.value)}
-              />
-            </label>
-            <label>
-              Mô tả
-              <textarea
-                rows={3}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </label>
-            <div className="create-product-pricing">
-              <label>
-                {matrix
-                  ? "Tiền tố SKU cho các tổ hợp *"
-                  : "SKU phân loại mặc định *"}
-                <input
-                  required
-                  maxLength={matrix ? 196 : 200}
-                  value={sku}
-                  placeholder="VD: SKU-SP-01"
-                  onChange={(e) => {
-                    setSku(e.target.value);
-                    if (matrix) setMatrixPreviewCurrent(false);
-                  }}
-                />
-              </label>
-              <div className="create-product-price">
-                <label>
-                  {matrix ? "Giá chung (VNĐ)" : "Giá bán (VNĐ) *"}
-                  <input type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1}
-                    required={!matrix || hasCommonRows} value={price}
-                    onChange={event => setPrice(event.target.value)} />
-                </label>
-                {price !== "" && parsedPrice === undefined && <p className="variant-inline-error">Nhập giá là số nguyên từ 0 ₫.</p>}
-                {matrix && matrixRows.length > 0 && (
-                  <>
-                    <UiButton variant="secondary" disabled={parsedPrice === undefined || !commonPricePending}
-                      onClick={() => setAppliedPrice(parsedPrice)}>
-                      Áp dụng giá cho các phân loại
-                    </UiButton>
-                    <p role="status" className="create-product-price-note">
-                      {commonPricePending && (appliedPrice === undefined
-                        ? "Nhập và áp dụng giá chung trước khi tạo."
-                        : `Giá mới chưa được áp dụng. Các dòng giá chung vẫn dùng ${appliedPrice.toLocaleString("vi-VN")} ₫.`)}
-                      {!!customPriceCount && ` ${customPriceCount} phân loại giữ giá riêng.`}
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-            <label>
-              <span>Ảnh bìa sản phẩm (Tỷ lệ 1:1)</span>
-              <input
-                type="url"
-                pattern="https?://.+"
-                placeholder="https://images.unsplash.com/..."
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-              />
-              <span className="text-xs text-slate-500 mt-1 block font-normal">
-                ★ Gợi ý ảnh bìa: Tỷ lệ vuông 1:1, phông sáng sạch. Bạn có thể bổ sung thêm tối đa 8 ảnh bộ sưu tập sau khi tạo.
-              </span>
-              {/^https?:\/\//.test(imageUrl) && (
-                <img
-                  className="product-url-preview"
-                  src={imageUrl}
-                  alt="Xem trước ảnh sản phẩm"
-                  referrerPolicy="no-referrer"
-                />
-              )}
-            </label>
-            {matrix && selectedType && (
-              <VariantMatrix
-                key={productTypeId}
-                axes={selectedType.attribute_definitions.filter(
-                  (definition) => definition.variant_axis,
-                )}
-                sku={sku}
-                commonPrice={appliedPrice}
-                rows={matrixRows}
-                current={matrixPreviewCurrent}
-                onSelectionChange={() => setMatrixPreviewCurrent(false)}
-                onGenerate={rows => {
-                  setMatrixRows(rows);
-                  setAppliedPrice(parsedPrice);
-                  setMatrixPreviewCurrent(true);
-                }}
-                onChange={setMatrixRows}
-              />
-            )}
-          </fieldset>
-          <div style={{ display: "flex", gap: "0.75rem", marginTop: "1rem" }}>
-            <button
-              type="submit"
-              disabled={
-                submitting ||
-                !!createdId ||
-                uncertain ||
-                !selectedType ||
-                !readyToPrice
-              }
-            >
-              {submitting ? "Đang tạo..." : "Tạo sản phẩm"}
-            </button>
-            <button type="button" onClick={close} disabled={submitting}>
-              Hủy
-            </button>
-          </div>
-        </form>
-      </div>
-    </Modal>
+    <tr className="pl-quick">
+      <td colSpan={columns}>
+        <table className="pl-quick-table" aria-label={"Phân loại của " + product.title}>
+          <thead>
+            <tr>
+              <th scope="col">Phân loại</th>
+              <th scope="col">SKU</th>
+              <th scope="col">Giá (₫)</th>
+              {canStock && <th scope="col">Kho</th>}
+              {canStock && <th scope="col">Có thể bán</th>}
+              <th scope="col">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody>
+            {variants.map((variant) => {
+              const label = variantLabel(variant.variant_values, "Tiêu chuẩn"),
+                current = inventory?.find((item) => item.variant_id === variant.id);
+              const set = (key: "price" | "stock", value: string) =>
+                setDraft((all) => ({ ...all, [variant.id!]: { ...all[variant.id!], [key]: value.replace(/\D/g, "") } }));
+              return (
+                <tr key={variant.id}>
+                  <td>{label}</td>
+                  <td><code>{variant.sku || "—"}</code></td>
+                  <td>
+                    <input inputMode="numeric" aria-label={"Giá " + label} disabled={!editable || busy} value={draft[variant.id!]?.price ?? ""} onChange={(event) => set("price", event.target.value)} />
+                  </td>
+                  {canStock && (
+                    <td>
+                      <input inputMode="numeric" aria-label={"Kho " + label} disabled={!inventory || busy} value={draft[variant.id!]?.stock ?? ""} onChange={(event) => set("stock", event.target.value)} />
+                    </td>
+                  )}
+                  {canStock && <td>{current ? current.available_quantity.toLocaleString("vi-VN") : "…"}{current?.reserved_quantity ? <small> · {current.reserved_quantity} đang giữ</small> : null}</td>}
+                  <td>{variant.status === "ACTIVE" ? "Đang bán" : "Dừng bán"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="pl-quick-bar" role="status">
+          <span className={message && !message.ok ? "pl-error" : undefined}>
+            {message?.text ?? (invalid ? "Giá phải lớn hơn 0; kho là số nguyên." : changed ? `${changed} thay đổi chưa lưu` : "Sửa giá hoặc kho rồi bấm Lưu.")}
+          </span>
+          <UiButton variant="secondary" size="sm" disabled={busy || !changed} onClick={() => { setDraft(initial()); setMessage(undefined); }}>
+            Bỏ
+          </UiButton>
+          <UiButton variant="primary" size="sm" disabled={busy || !changed || invalid} onClick={() => void save()}>
+            {busy ? "Đang lưu…" : "Lưu"}
+          </UiButton>
+        </div>
+      </td>
+    </tr>
   );
 }

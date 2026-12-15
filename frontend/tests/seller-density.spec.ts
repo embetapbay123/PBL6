@@ -22,7 +22,7 @@ test('product status tabs and column sort query the full list; the table scrolls
  const {reads}=await setup(page);await page.goto('/seller/products');const region=page.getByRole('region',{name:'Bảng sản phẩm, cuộn ngang để xem đủ cột'});await expect(region.locator('tbody tr')).toHaveCount(20);expect(await region.evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);
  await page.getByRole('button',{name:'Sắp xếp Giá bán tăng dần'}).click();await expect.poll(()=>reads.some(v=>v.includes('sort=PRICE_ASC'))).toBe(true);
  await page.getByRole('navigation',{name:'Lọc nhanh sản phẩm'}).getByRole('button',{name:'Bản nháp'}).click();await expect(region.locator('tbody tr')).toHaveCount(13);await expect(page).toHaveURL(/status=DRAFT/);
- await region.getByRole('button',{name:'Chi tiết Áo quản lý 01',exact:true}).click();await expect(page.getByRole('dialog').getByRole('columnheader',{name:'Phân loại'})).toBeVisible();await page.screenshot({path:info.outputPath('product-details.png')});
+ await region.getByRole('row',{name:/Áo quản lý 01/}).getByRole('button',{expanded:false}).click();await expect(region.getByRole('table',{name:'Phân loại của Áo quản lý 01'}).getByRole('columnheader',{name:'Phân loại'})).toBeVisible();await page.screenshot({path:info.outputPath('product-details.png')});
 });
 test('stock tabs and headers preserve URL state and rows link to actual products',async({page},info)=>{
  const {reads,products}=await setup(page);await page.goto('/seller/inventory');await expect(page.locator('tbody tr.inv-variant-row')).toHaveCount(20);
@@ -31,4 +31,18 @@ test('stock tabs and headers preserve URL state and rows link to actual products
 });
 test('overview offers a row of clickable work counts and collapsed guides',async({page},info)=>{
  await setup(page);await page.goto('/seller');const work=page.getByRole('region',{name:'Việc cần làm',exact:true});await expect(work.getByRole('link')).not.toHaveCount(0);await expect(work.getByRole('link').first()).toHaveAttribute('href',/^\/seller\//);await expect(page.locator('.seller-overview-guides details[open]')).toHaveCount(0);await page.screenshot({path:info.outputPath('overview-1440.png')});
+});
+test('a product row opens its classifications and saves price and stock in one step',async({page})=>{
+ const {products}=await setup(page);const patches:any[]=[],adjustments:any[]=[];const first=products[0];
+ await page.route('**/api/v1/store/inventory?*',route=>{const pid=new URL(route.request().url()).searchParams.get('product_id');const p=products.find((x:any)=>x.id===pid)??first;return route.fulfill({json:{items:p.variants.map((v:any)=>({variant_id:v.id,product_id:p.id,sku:v.sku,quantity:4,reserved_quantity:1,available_quantity:3,version:2})),page:1,size:100,total:p.variants.length}});});
+ await page.route('**/api/v1/store/products/'+first.id,route=>{if(route.request().method()!=='PATCH')return route.fallback();patches.push(route.request().postDataJSON());return route.fulfill({json:{...first,version:(first.version??0)+1}});});
+ await page.route('**/api/v1/store/inventory/adjustments',route=>{adjustments.push(route.request().postDataJSON());return route.fulfill({json:{variant_id:first.variants[0].id,quantity:9,reserved_quantity:1,available_quantity:8,version:3}});});
+ await page.goto('/seller/products');const region=page.getByRole('region',{name:'Bảng sản phẩm, cuộn ngang để xem đủ cột'});
+ await expect(region.getByRole('columnheader',{name:'Kho'})).toBeVisible();
+ await region.getByRole('row',{name:new RegExp(first.title)}).first().getByRole('button',{expanded:false}).click();
+ const table=region.getByRole('table',{name:'Phân loại của '+first.title});await expect(table.getByRole('textbox').nth(1)).toHaveValue('4');
+ await table.getByRole('textbox').nth(0).fill('123000');await table.getByRole('textbox').nth(1).fill('9');
+ await expect(region).toContainText('2 thay đổi chưa lưu');await region.getByRole('button',{name:'Lưu',exact:true}).click();await expect(region).toContainText('Đã lưu.');
+ expect(patches).toHaveLength(1);expect(patches[0].expected_version).toBe(first.version);expect(patches[0].variants).toHaveLength(first.variants.length);expect(patches[0].variants[0]).toMatchObject({id:first.variants[0].id,price_vnd:123000});
+ expect(adjustments).toEqual([expect.objectContaining({variant_id:first.variants[0].id,delta_quantity:5,expected_version:2})]);
 });
