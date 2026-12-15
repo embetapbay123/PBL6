@@ -1299,6 +1299,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -1354,6 +1355,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -1430,6 +1432,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -1485,6 +1488,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -1540,6 +1544,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -1595,6 +1600,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -6621,6 +6627,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -6677,6 +6684,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,
@@ -6732,6 +6740,7 @@
       "payment_method": "SANDBOX",
       "payment_status": "fixture-value",
       "refund_status": "fixture-value",
+      "refunded_vnd": 1,
       "payment_expires_at": "2026-10-02T00:00:00Z",
       "amounts": {
         "goods_vnd": 0,

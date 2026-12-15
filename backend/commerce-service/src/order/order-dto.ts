@@ -23,6 +23,7 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
     payment_method: order.payment_method as any,
     payment_status: order.payment_status ?? undefined,
     refund_status: order.refund_status ?? undefined,
+    ...(Number(order.refunded_vnd ?? 0) > 0 ? { refunded_vnd: Number(order.refunded_vnd) } : {}),
     payment_expires_at: order.payment_expires_at ? new Date(order.payment_expires_at).toISOString() : undefined,
     ...(readReturnPolicy(order.return_policy_snapshot)
       ? { return_policy_snapshot: readReturnPolicy(order.return_policy_snapshot)! }

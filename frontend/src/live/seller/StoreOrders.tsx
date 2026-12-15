@@ -2,7 +2,7 @@ import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
 import { OrderQueue } from "../../components/OrderQueue";
 import { canCancelOrder, codToCollect } from "../../components/order-actions";
 import { OrderListFilters, OrderStatusTabs, useOrderListFilters, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
-import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderTimeline, orderStatusWithCancellation } from "../../components/OrderPresentation";
+import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -262,7 +262,7 @@ function StoreOrderActions({
       {order.refund_status && (
         <p>
           {order.refund_status === "SUCCEEDED"
-            ? "Đã hoàn tiền"
+            ? refundLabel(order)
             : "Chưa xác nhận hoàn tiền"}{" "}
           · {refundStatusLabel(order.refund_status)}
         </p>

@@ -55,12 +55,23 @@ function closureEvent(order: Order) {
   return order.timeline?.filter(event => event.status === order.status).at(-1);
 }
 
+/** "Đã hoàn tiền" only when the whole payable amount went back; otherwise the amount refunded. */
+export function refundLabel(order: Pick<Order, "refunded_vnd" | "amounts">) {
+  const refunded = order.refunded_vnd;
+  return refunded !== undefined && refunded < order.amounts.payable_vnd
+    ? `Đã hoàn ${(refunded).toLocaleString("vi-VN")} ₫`
+    : "Đã hoàn tiền";
+}
+
 export function orderStatusWithCancellation(order: Order) {
   const event = order.status === 'CANCELLED' ? closureEvent(order) : undefined;
   if (event) return cancellationLabels[event.actor_kind];
   if (order.cancel_request?.status === 'REQUESTED') return orderStatusLabel(order.status) + ' · Khách yêu cầu hủy';
   // D-95/D-111: one wording for customer, Store and Admin.
-  if (order.refund_status === 'SUCCEEDED' && ['SHIPPED', 'COMPLETED'].includes(order.status)) return 'Đã hoàn tiền';
+  if (order.refund_status === 'SUCCEEDED' && ['SHIPPED', 'COMPLETED'].includes(order.status)) {
+    const label = refundLabel(order);
+    return label === 'Đã hoàn tiền' ? label : orderStatusLabel(order.status) + ' · ' + label;
+  }
   if (order.status === 'SHIPPED' && order.shipping_delivered_at) {
     const deadline = returnDeadlineMs(order);
     const days = deadline === undefined ? undefined : Math.ceil((deadline - Date.now()) / 86400000);
@@ -104,7 +115,7 @@ function collectionInstruction(order: Order) {
   if (order.amounts.payable_vnd === 0)
     return "Đơn 0đ, không cần thu tiền.";
   if (order.payment_status === "REFUNDED")
-    return "Đã hoàn tiền. Không thu lại.";
+    return refundLabel(order) + ". Không thu lại.";
   if (order.payment_status === "CANCELLED")
     return "Đã hủy khoản thu. Không thu tiền.";
   if (order.payment_status === "UNKNOWN")

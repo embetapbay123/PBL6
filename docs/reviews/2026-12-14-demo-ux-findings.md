@@ -172,6 +172,11 @@ Nguồn tham khảo:
 - **Lỗi tìm ra khi test trên demo (539dfa6):**
   - Worker M2 dừng ở bước hạn bàn giao do truy vấn đọc cột không có. Từ 7847bb4 đến 539dfa6, các bước sau nó không chạy trên demo: hạn yêu cầu huỷ, trả tồn kho, hoàn hàng giao lỗi, tự duyệt trả hàng. Nay mỗi bước chạy riêng và ghi log theo tên.
   - AI loại câu so sánh có nêu chênh lệch giá; thẻ đơn hiện mã lý do thô (CONFIRM_TIMEOUT); đơn đã hoàn đủ vẫn có nút "Yêu cầu đổi trả".
+- **Vòng trả một phần + tranh chấp (đơn #3D533CA7, 15/12):** khách trả 1/2 túi kèm ảnh, số tiền 291.470 ₫ (phần hàng, không phí giao) → Shop từ chối → khách yêu cầu Admin → Admin xử khách đúng → hệ thống tự tạo vận đơn lấy hàng trả → Shop kiểm hàng (hỏng) → 291.470 ₫ vào ví khách. Lỗi tìm ra và đã sửa:
+  - Đơn hoàn một phần hiện "Đã hoàn tiền" như hoàn đủ. Order có thêm `refunded_vnd`; nhãn ghi "Hoàn tất · Đã hoàn 291.470 ₫".
+  - Sau khi khách yêu cầu Admin, trang khách vẫn ghi "Chờ cửa hàng xét duyệt"; nay ghi Admin đang xem xét.
+  - Shop ghi hàng hỏng nhưng thấy "Đã cộng tồn theo kiểm hàng" (kho thực tế không cộng); nhãn nay theo biên bản kiểm hàng.
+  - Còn lại: Admin chỉ thấy lý do khách khiếu nại trong "Lịch sử đổi trả" (đang thu gọn), chưa hiện cạnh ô phán quyết.
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).

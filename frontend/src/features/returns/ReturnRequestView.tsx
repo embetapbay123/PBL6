@@ -111,7 +111,9 @@ export function ReturnRequestView({
           {!['COMPLETED','REJECTED'].includes(request.status)&&<p role="status">{converting ? "Phản hồi đề nghị hoàn tiền của cửa hàng." :
             request.status === "APPROVED" && !!request.inspection?.length
               ? "Cửa hàng đang kiểm tra hàng trả."
-              : customerNextStep[request.status]}</p>}
+              : request.status === "REQUESTED" && request.fault_party === "DISPUTED"
+                ? "Admin đang xem xét yêu cầu. Kết quả là quyết định cuối cùng."
+                : customerNextStep[request.status]}</p>}
           {request.status === "REJECTED" && request.decision_note && <p>{request.decision_note}</p>}
           {request.status === "APPROVED" && (
             request.inspection?.length ? (
@@ -284,7 +286,9 @@ export function ReturnRequestView({
                 <td>
                   <span className="market-badge">
                     {request.inventory_status === "APPLIED"
-                      ? "Đã cộng tồn theo kiểm hàng"
+                      ? (request.inspection ?? []).some((line) => line.resellable_quantity > 0)
+                        ? "Đã cộng tồn phần bán lại được"
+                        : "Không cộng tồn: hàng không bán lại được"
                       : request.inventory_status === "LEGACY_RECONCILED"
                         ? "Đã đối chiếu đơn cũ"
                         : request.inventory_status === "PENDING"

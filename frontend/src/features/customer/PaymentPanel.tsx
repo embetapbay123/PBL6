@@ -9,6 +9,7 @@ import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { usePaymentStatus } from "./usePaymentStatus";
 import { canStartOrderPayment } from "../../components/order-actions";
+import { refundLabel } from "../../components/OrderPresentation";
 import { useWallet } from "./walletService";
 import { Wallet, QrCode, CheckCircle2, ArrowRight } from "lucide-react";
 
@@ -224,7 +225,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   )
     return (
       <Alert level="success" data-testid="payment-refunded">
-        Đã hoàn tiền.
+        {refundLabel(order)} vào ví PBL6.
       </Alert>
     );
 
@@ -271,7 +272,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     )
       return (
         <Alert level="success" data-testid="payment-refunded">
-          Đã hoàn tiền.
+          {refundLabel(order)} vào ví PBL6.
         </Alert>
       );
     if (order?.payment_status === "UNKNOWN")

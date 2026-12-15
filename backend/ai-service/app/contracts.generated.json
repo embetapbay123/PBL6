@@ -7004,6 +7004,13 @@
                     "type": "string",
                     "maxLength": 200
                   },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+                  },
                   "payment_expires_at": {
                     "type": "string",
                     "format": "date-time"
@@ -7378,6 +7385,13 @@
                   "refund_status": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
                   },
                   "payment_expires_at": {
                     "type": "string",
@@ -8144,6 +8158,13 @@
                     "type": "string",
                     "maxLength": 200
                   },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+                  },
                   "payment_expires_at": {
                     "type": "string",
                     "format": "date-time"
@@ -8508,6 +8529,13 @@
               "type": "string",
               "maxLength": 200
             },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+            },
             "payment_expires_at": {
               "type": "string",
               "format": "date-time"
@@ -8864,6 +8892,13 @@
             "refund_status": {
               "type": "string",
               "maxLength": 200
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
             },
             "payment_expires_at": {
               "type": "string",
@@ -9271,6 +9306,13 @@
                     "type": "string",
                     "maxLength": 200
                   },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+                  },
                   "payment_expires_at": {
                     "type": "string",
                     "format": "date-time"
@@ -9639,6 +9681,13 @@
             "refund_status": {
               "type": "string",
               "maxLength": 200
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
             },
             "payment_expires_at": {
               "type": "string",
@@ -10011,6 +10060,13 @@
               "type": "string",
               "maxLength": 200
             },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+            },
             "payment_expires_at": {
               "type": "string",
               "format": "date-time"
@@ -10372,6 +10428,13 @@
             "refund_status": {
               "type": "string",
               "maxLength": 200
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
             },
             "payment_expires_at": {
               "type": "string",
@@ -10736,6 +10799,13 @@
             "refund_status": {
               "type": "string",
               "maxLength": 200
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
             },
             "payment_expires_at": {
               "type": "string",
@@ -13940,6 +14010,13 @@
                   "refund_status": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "refunded_vnd": {
+                    "type": "integer",
+                    "format": "int64",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
                   },
                   "payment_expires_at": {
                     "type": "string",
@@ -44110,6 +44187,13 @@
               "type": "string",
               "maxLength": 200
             },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+            },
             "payment_expires_at": {
               "type": "string",
               "format": "date-time"
@@ -44477,6 +44561,13 @@
               "type": "string",
               "maxLength": 200
             },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
+            },
             "payment_expires_at": {
               "type": "string",
               "format": "date-time"
@@ -44835,6 +44926,13 @@
             "refund_status": {
               "type": "string",
               "maxLength": 200
+            },
+            "refunded_vnd": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần."
             },
             "payment_expires_at": {
               "type": "string",

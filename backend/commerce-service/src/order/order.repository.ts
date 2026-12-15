@@ -84,6 +84,7 @@ export interface OrderRow {
   created_at: Date;
   payment_status?: string | null;
   refund_status?: string | null;
+  refunded_vnd?: string | number | null;
 }
 
 export interface OrderItemRow {
@@ -333,7 +334,7 @@ export class OrderRepository extends OwnedRepository {
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               (SELECT h.created_at FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='COMPLETED' ORDER BY h.created_at,h.id LIMIT 1) AS completed_at,
               (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
-              p.status AS payment_status,
+              p.status AS payment_status, p.refunded_vnd AS refunded_vnd,
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -387,7 +388,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              ${latestClosureHistory}, p.status AS payment_status,
+              ${latestClosureHistory}, p.status AS payment_status, p.refunded_vnd AS refunded_vnd,
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -440,7 +441,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              p.status AS payment_status,
+              p.status AS payment_status, p.refunded_vnd AS refunded_vnd,
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -488,7 +489,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              ${latestClosureHistory}, p.status AS payment_status,
+              ${latestClosureHistory}, p.status AS payment_status, p.refunded_vnd AS refunded_vnd,
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -541,7 +542,7 @@ export class OrderRepository extends OwnedRepository {
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
-              p.status AS payment_status,
+              p.status AS payment_status, p.refunded_vnd AS refunded_vnd,
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
