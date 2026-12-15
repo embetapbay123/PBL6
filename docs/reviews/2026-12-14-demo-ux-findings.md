@@ -214,6 +214,8 @@ Làm lại khu Shop (15/12, theo phản hồi "rối, nhỏ, bí bách"):
 - Chữ trong khu Shop tối thiểu 13px (nội dung 14px), bỏ chữ in hoa ở nhãn và tiêu đề bảng, bảng cuộn theo trang thay vì khung 520px.
 - Trang Đơn hàng: mỗi đơn một dòng (khoảng 80px thay vì 145–225px), tab theo đúng thứ tự công việc có số đếm (D-113), nút "Xác nhận" ngay trên dòng và chọn nhiều đơn để xác nhận hàng loạt (D-114, phần xác nhận). Đơn đang giao quá lâu có nhãn đỏ "Đặt N ngày, chưa giao xong" (một phần D-112).
 - Tổng quan: thẻ bằng 0 để màu xám; thẻ "Đang chuẩn bị" đếm đơn PROCESSING; bỏ câu "Duy trì phản hồi ≥ 85%" (một phần D-117).
+- Vòng 2, theo Seller Center của Shopee/Lazada (phản hồi "vẫn rối mắt"): nền xám, mỗi khối là một thẻ trắng không viền; menu chia nhóm Đơn hàng / Sản phẩm / Khách hàng / Quản lý Shop, bỏ icon khi menu mở rộng; tab dạng gạch chân; trạng thái trong bảng là chữ màu thay cho nhãn xám; thao tác phụ trên dòng là link xanh, chỉ việc tiếp theo là nút đặc.
+- Tổng quan vòng 2: còn "Việc cần làm" (một hàng số, số có việc màu xanh) và "Phân tích bán hàng" 7 ngày (giá trị đơn, số đơn, hàng đã giao xong, đã hoàn tiền; có thêm doanh số theo D-117); thiết lập shop và quyền nằm ở cột phải. Bỏ 3 thẻ đếm, "Thông tin vận hành" và dải "đã hoàn tất 4/4 bước".
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).

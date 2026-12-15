@@ -277,29 +277,39 @@ function ApplicationRoutes() {
     },
   ]);
 }
-// One short list for daily work, then the shop's own settings. Badges show work waiting.
+// Grouped like a marketplace seller centre: each group is one area of work.
 const merchantSectionGroups = [
+  { title: "", items: [["/seller", "Tổng quan", LayoutDashboard]] },
   {
-    title: "",
+    title: "Đơn hàng",
     items: [
-      ["/seller", "Tổng quan", LayoutDashboard],
       ["/seller/orders", "Đơn hàng", ReceiptText],
       ["/seller/shipping", "Vận chuyển", Truck],
       ["/seller/returns", "Đổi trả", RotateCcw],
-      ["/seller/products", "Sản phẩm", ShoppingBag],
-      ["/seller/inventory", "Tồn kho", Boxes],
-      ["/seller/messages", "Tin nhắn", MessageSquare],
-      ["/seller/vouchers", "Voucher", Ticket],
-      ["/seller/reports", "Báo cáo", BarChart3],
+      ["/seller/delivery-returns", "Giao thất bại / hoàn về", PackageX],
     ],
   },
   {
-    title: "Cửa hàng",
+    title: "Sản phẩm",
     items: [
+      ["/seller/products", "Sản phẩm", ShoppingBag],
+      ["/seller/inventory", "Tồn kho", Boxes],
+    ],
+  },
+  {
+    title: "Khách hàng",
+    items: [
+      ["/seller/messages", "Tin nhắn", MessageSquare],
+      ["/seller/vouchers", "Voucher", Ticket],
+    ],
+  },
+  {
+    title: "Quản lý Shop",
+    items: [
+      ["/seller/reports", "Báo cáo", BarChart3],
       ["/seller/settings", "Thông tin gian hàng", Settings],
       ["/seller/storefront", "Trang gian hàng", Paintbrush],
       ["/seller/staff", "Nhân viên", Users],
-      ["/seller/delivery-returns", "Giao thất bại / hoàn về", PackageX],
       ["/seller/audit", "Nhật ký", ScrollText],
     ],
   },

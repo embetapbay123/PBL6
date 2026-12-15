@@ -106,6 +106,7 @@ export function StoreOrders() {
   return (
     <section>
       <h1>Đơn hàng</h1>
+      <div className="seller-panel seller-orders-panel">
       <OrderStatusTabs filters={filters} counts={workCounts.data} />
       <OrderListFilters filters={filters} />
       {detailError != null && <ErrorView error={detailError} />}{" "}
@@ -136,6 +137,7 @@ export function StoreOrders() {
           />
         </>
       )}
+      </div>
       {selected && (
         <StoreOrderActions
           key={selected.id}
