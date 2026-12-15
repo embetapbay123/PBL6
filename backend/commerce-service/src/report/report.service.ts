@@ -28,6 +28,7 @@ export function adminOrderResponse(row: OrderAdminRow) {
     payment_method: row.payment_method as any,
     payment_status: row.payment_status ?? undefined,
     refund_status: row.refund_status ?? (Number(row.refunded_vnd ?? 0) > 0 ? 'REFUNDED' : undefined),
+    ...(Number(row.refunded_vnd ?? 0) > 0 ? { refunded_vnd: Number(row.refunded_vnd) } : {}),
     payment_expires_at: row.payment_expires_at instanceof Date
       ? row.payment_expires_at.toISOString()
       : (row.payment_expires_at ? new Date(row.payment_expires_at).toISOString() : undefined),

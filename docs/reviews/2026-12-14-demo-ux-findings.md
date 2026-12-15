@@ -178,7 +178,33 @@ Nguồn tham khảo:
   - Shop ghi hàng hỏng nhưng thấy "Đã cộng tồn theo kiểm hàng" (kho thực tế không cộng); nhãn nay theo biên bản kiểm hàng.
   - Admin chỉ thấy lý do khách khiếu nại trong "Lịch sử đổi trả" (đang thu gọn); nay hiện "Khách khiếu nại" ngay trên ô phán quyết.
 
+## Rà soát UX Shop và Admin (15/12, sau đợt sửa P0/P1)
+
+Đi qua tổng quan, đơn, vận đơn, sản phẩm, tồn kho, báo cáo của Shop (desktop và mobile 375px) và tổng quan, đơn, giao nhận, kiểm duyệt, gian hàng của Admin.
+
+Đã sửa ngay:
+- Danh sách đơn Admin hiện "Đã hoàn tiền" cho đơn hoàn một phần (truy vấn danh sách Admin chưa trả `refunded_vnd`).
+- Danh sách đơn Admin hiện "Store: <UUID>" thay cho tên Store.
+
+Còn lại:
+
+| Mã | Mức | Vai trò | Vấn đề |
+|---|---|---|---|
+| D-112 | P1 | Shop, Admin | Vận đơn kẹt "Đã lấy hàng" hoặc "Đang giao" 12 ngày (#01AFB53A, #7552F02C, #717EF0D8…) không có cảnh báo. Cột "Xử lý" ở trang Vận đơn của Shop luôn trống, tổng quan Admin ghi "Không có việc tồn đọng". |
+| D-113 | P1 | Shop | Tab đơn "Chờ lấy hàng" (CONFIRMED) đứng trước "Đang đóng gói" (PROCESSING), trong khi từ D-41 nút "Xác nhận đơn" đi thẳng sang PROCESSING. Tên tab sai thứ tự công việc và khác nhãn trạng thái ("Đang chuẩn bị"). |
+| D-114 | P1 | Shop | Không chọn nhiều đơn được: không xác nhận, in AWB hay đặt lấy hàng hàng loạt. Tab trạng thái không có số đếm. |
+| D-115 | P2 | Shop | "Tất cả" ở trang Đơn hàng có 21 đơn nhưng báo cáo ghi 24, vì tab "Tất cả" bỏ qua đơn hết hạn thanh toán. |
+| D-116 | P2 | Shop | Báo cáo loại trọn đơn hoàn một phần khỏi "Tiền hàng đơn hoàn tất" (#3D533CA7 bị bỏ cả 867.000 ₫ dù chỉ hoàn 291.470 ₫). Chưa có số "Shop thực nhận" (gắn với D-110). |
+| D-117 | P2 | Shop | Thẻ tổng quan tô đỏ/cam cả khi bằng 0. "Tin nhắn khách chờ: Duy trì phản hồi ≥ 85%" không hiện tỉ lệ thật. Không có doanh số hôm nay/7 ngày. |
+| D-118 | P2 | Shop | Danh sách sản phẩm không có ô tìm, không có cột tồn; tồn kho là 74 dòng phẳng không gom theo sản phẩm, không đưa dòng hết/sắp hết lên đầu. |
+| D-119 | P2 | Shop | Mobile: hamburger, dải menu ngang và dải tab chồng nhau, nội dung bắt đầu ở nửa dưới màn hình; thẻ đơn hiện UUID đầy đủ. Header Shop vẫn có link "Bán hàng cùng PBL6". |
+| D-120 | P2 | Admin | Danh sách Store không có số đơn, doanh số, tỉ lệ hoàn/hủy, đánh giá; chỉ có "Khóa Store", hiện "Phiên bản: 1" và "Mã đối chiếu". |
+| D-121 | P2 | Admin | Kiểm duyệt sản phẩm là danh sách toàn bộ sản phẩm, không có hàng đợi (mới đăng, bị báo cáo). Mỗi thẻ lặp "Tên/trạng thái Store hiện tại" và mã Store. |
+| D-122 | P2 | Admin | Trang Danh mục hiện cùng lúc 4 form (tạo/sửa danh mục, tạo/sửa loại). Mỗi dòng vận đơn lặp "Mở cổng điều phối Delivery ↗". Đầu mỗi tab lặp "Duyệt gian hàng →" và "Về cửa hàng". |
+| D-46 | P2 | Tất cả | 503 "Chưa kiểm tra được giới hạn truy cập" xảy ra cả khi không deploy (khoảng 8 phút sau deploy web, 15/12). |
+
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).
+- D-112, D-113, D-114 (P1 mới từ rà soát UX Shop/Admin).
 - D-66: trả lời AI theo dạng stream.
 - Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.
