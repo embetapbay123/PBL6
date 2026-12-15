@@ -43,8 +43,10 @@ export const refundStatusLabel = (value: string) =>
   value === "REFUNDED"
     ? "Đã xác nhận hoàn"
     : (refunds[value as keyof typeof refunds] ?? value);
-export const paymentStatusLabel = (value?: string, payable?: number, method?: string) =>
-  payable === 0 && value === "SUCCEEDED"
+export const paymentStatusLabel = (value?: string, payable?: number, method?: string, refunded?: number) =>
+  value === "REFUNDED" && refunded !== undefined && payable !== undefined && refunded < payable
+    ? `Đã hoàn ${refunded.toLocaleString("vi-VN")} ₫`
+    : payable === 0 && value === "SUCCEEDED"
     ? "Không cần thu tiền (0 ₫)"
     : method === "COD" && value === "PENDING"
       ? "Thu khi giao hàng"

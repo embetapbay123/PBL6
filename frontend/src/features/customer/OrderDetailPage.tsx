@@ -424,7 +424,7 @@ function Detail({ id }: { id?: string }) {
                 <div className="order-bill-row order-bill-payment-method">
                   <span className="order-bill-label">Phương thức thanh toán:</span>
                   <span className="order-bill-value text-slate-700">
-                    {paymentMethodLabel(data.payment_method)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method)})
+                    {paymentMethodLabel(data.payment_method)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method, data.refunded_vnd)})
                   </span>
                 </div>
               </div>

@@ -235,7 +235,7 @@ export function PrintPackingSlip({
         ${escapeHtml(amountBox.amount)}
       </div>
       <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
-        ${escapeHtml(paymentMethodLabel(order.payment_method))} · ${escapeHtml(paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method))}
+        ${escapeHtml(paymentMethodLabel(order.payment_method))} · ${escapeHtml(paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd))}
       </div>
     </div>
 
