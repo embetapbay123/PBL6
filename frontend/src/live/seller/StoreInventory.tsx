@@ -196,7 +196,7 @@ export function StoreInventory() {
                 <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#92400e' }}>
                   Cảnh báo tồn kho thấp
                 </div>
-                <div style={{ fontSize: '12.5px', color: '#78350f', marginTop: '2px' }}>
+                <div style={{ fontSize: '13px', color: '#78350f', marginTop: '2px' }}>
                   {outOfStockCount > 0 && <span style={{ color: '#dc2626', fontWeight: 600 }}>• Có {outOfStockCount} phân loại đã hết hàng. </span>}
                   {lowStockCount > 0 && <span style={{ color: '#d97706', fontWeight: 600 }}>• Có {lowStockCount} phân loại sắp hết hàng (tồn &lt; 5). </span>}
                   Kịp thời nhập hàng để tránh đơn bị hủy do hết hàng.
@@ -347,7 +347,7 @@ export function StoreInventory() {
                             <div>
                               <strong style={{ display: 'block', fontSize: '13.5px', color: '#0f172a' }}>{variantName(item)}</strong>
                               {item.product_id && (
-                                <div className="inventory-item-links" style={{ marginTop: '2px', fontSize: '12px' }}>
+                                <div className="inventory-item-links" style={{ marginTop: '2px', fontSize: '13px' }}>
                                   <Link to={'/products/'+item.product_id}>Xem sản phẩm</Link>
                                 </div>
                               )}

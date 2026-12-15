@@ -36,6 +36,14 @@ import {
   MessageSquare,
   Key,
   Wallet,
+  Truck,
+  RotateCcw,
+  PackageX,
+  ScrollText,
+  Paintbrush,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ReceiptText,
 } from "lucide-react";
 import { AuthProvider, useAuth } from "../api/auth-context";
 import { api, sessionScope } from "../api/client";
@@ -55,6 +63,7 @@ import "../chat/chat-workspace.css";
 import "../styles/ui-components.css";
 import "../styles/seller-workspace.css";
 import "../styles/customer-polish.css";
+import "../styles/seller-shell.css";
 import { StoreContextNotice } from "../components/StoreContextNotice";
 import { MarketplaceHeader } from "./MarketplaceHeader";
 import { listenFavoritesChange } from "../features/customer/favorite-state";
@@ -268,42 +277,30 @@ function ApplicationRoutes() {
     },
   ]);
 }
+// One short list for daily work, then the shop's own settings. Badges show work waiting.
 const merchantSectionGroups = [
   {
-    title: "Tổng quan",
-    items: [["/seller", "Tổng quan", LayoutDashboard]],
-  },
-  {
-    title: "Bán hàng",
+    title: "",
     items: [
-      ["/seller/orders", "Đơn hàng Store", Package],
-      ["/seller/shipping", "Vận đơn giao hàng", Package],
-      ["/seller/returns", "Đổi trả", Package],
-      ["/seller/delivery-returns", "Giao thất bại / hoàn về", Package],
-    ],
-  },
-  {
-    title: "Hàng hóa",
-    items: [
-      ["/seller/products", "Sản phẩm Store", ShoppingBag],
+      ["/seller", "Tổng quan", LayoutDashboard],
+      ["/seller/orders", "Đơn hàng", ReceiptText],
+      ["/seller/shipping", "Vận chuyển", Truck],
+      ["/seller/returns", "Đổi trả", RotateCcw],
+      ["/seller/products", "Sản phẩm", ShoppingBag],
       ["/seller/inventory", "Tồn kho", Boxes],
-    ],
-  },
-  {
-    title: "Khách hàng & Ưu đãi",
-    items: [
-      ["/seller/messages", "Tin nhắn khách hàng", MessageSquare],
-      ["/seller/storefront", "Trang gian hàng", Store],
-      ["/seller/vouchers", "Voucher Store", Ticket],
-    ],
-  },
-  {
-    title: "Thiết lập & Báo cáo",
-    items: [
-      ["/seller/staff", "Nhân viên & lời mời", Users],
-      ["/seller/settings", "Thông tin gian hàng", Settings],
+      ["/seller/messages", "Tin nhắn", MessageSquare],
+      ["/seller/vouchers", "Voucher", Ticket],
       ["/seller/reports", "Báo cáo", BarChart3],
-      ["/seller/audit", "Nhật ký Store", ShieldCheck],
+    ],
+  },
+  {
+    title: "Cửa hàng",
+    items: [
+      ["/seller/settings", "Thông tin gian hàng", Settings],
+      ["/seller/storefront", "Trang gian hàng", Paintbrush],
+      ["/seller/staff", "Nhân viên", Users],
+      ["/seller/delivery-returns", "Giao thất bại / hoàn về", PackageX],
+      ["/seller/audit", "Nhật ký", ScrollText],
     ],
   },
 ] as const;
@@ -349,7 +346,7 @@ const adminSectionGroups = [
 
 const sellerRouteTitle = (pathname: string): string => {
   if (pathname === "/seller" || pathname === "/seller/") return "Tổng quan";
-  if (pathname.startsWith("/seller/orders")) return "Đơn hàng Store";
+  if (pathname.startsWith("/seller/orders")) return "Đơn hàng";
   if (pathname.startsWith("/seller/products/new")) return "Thêm sản phẩm mới";
   if (pathname.startsWith("/seller/products")) return "Sản phẩm";
   if (pathname.startsWith("/seller/inventory")) return "Tồn kho & Đối chiếu";
@@ -407,6 +404,9 @@ function Market() {
     location.pathname === "/profile" || location.pathname === "/change-password";
   const can = (code: string) =>
     owner || !!membership?.permissions?.includes(code);
+  const storeWork=portal==='seller'&&membership?.status==='ACTIVE'&&!!membership.store_id&&can('order.store.read_status_cancel');
+  const pendingOrders=useQuery({queryKey:['seller-overview','pending-orders'],enabled:storeWork,queryFn:()=>callOperation('listStoreOrders',{query:{page:1,size:1,status:'PENDING'}}),refetchInterval:30000,refetchIntervalInBackground:false,retry:false});
+  const pendingReturns=useQuery({queryKey:['seller-overview','pending-returns'],enabled:storeWork,queryFn:()=>callOperation('listStoreReturnRequests',{query:{page:1,size:1,status:'REQUESTED'}}),refetchInterval:30000,refetchIntervalInBackground:false,retry:false});
   const unreadMessages=useQuery({queryKey:['store-unread',session?.context?.user_id,membership?.store_id],enabled:portal==='seller'&&membership?.status==='ACTIVE'&&!!membership.store_id&&can('order.store.read_status_cancel'),queryFn:()=>callOperation('listStoreConversations',{query:{page:1,size:1}}),refetchInterval:15000,refetchIntervalInBackground:false,retry:false});
   return (
     <div
@@ -417,7 +417,7 @@ function Market() {
       }
     >
       <MarketplaceHeader />
-      {portal && (
+      {portal === "admin" && (
         <div className="workspace-topbar market-width">
           {hasSidebar && (
             <UiButton
@@ -432,15 +432,7 @@ function Market() {
           <nav aria-label="Breadcrumb">
             <Link to="/">PBL6 Market</Link>
             <span>/</span>
-            <span>{portal === "seller" ? "Kênh người bán" : "Quản trị"}</span>
-            {portal === "seller" && (
-              <>
-                <span>/</span>
-                <span className="font-semibold text-slate-800">
-                  {sellerRouteTitle(location.pathname)}
-                </span>
-              </>
-            )}
+            <span>Quản trị</span>
             {portal === "admin" && (
               <>
                 <span>/</span>
@@ -462,9 +454,6 @@ function Market() {
       >
         {portal === "seller" && merchant && (
           <aside className="market-sidebar" aria-label="Menu Store">
-            <p className="text-xs font-bold tracking-widest text-slate-400 mb-2">
-              QUẢN LÝ GIAN HÀNG
-            </p>
             {merchantSectionGroups.map((group) => {
               const visibleItems = group.items.filter(([path]) =>
                 path.includes("audit") ||
@@ -480,40 +469,56 @@ function Market() {
                       ? can("product.store.read_write")
                       : path.includes("orders") ||
                           path.includes("messages") ||
-                          path.includes("returns")
+                          path.includes("returns") ||
+                          path.includes("shipping")
                         ? can("order.store.read_status_cancel")
                         : true,
               );
               if (!visibleItems.length) return null;
               return (
-                <div key={group.title} className="market-sidebar-group">
-                  <div className="market-sidebar-group-title">{group.title}</div>
-                  {visibleItems.map(([to, label, Icon]) => (
-                    <NavLink
-                      key={to}
-                      aria-label={
-                        to === "/seller/messages" && unreadMessages.data?.unread_total
-                          ? `${label} · ${unreadMessages.data.unread_total} tin chưa đọc`
-                          : label
-                      }
-                      title={label}
-                      end={to === "/seller"}
-                      to={to}
-                    >
-                      <Icon size={17} />
-                      <span>{label}</span>
-                      {to === "/seller/messages" && !!unreadMessages.data?.unread_total && (
-                        <span aria-hidden="true" className="chat-unread-badge">
-                          {unreadMessages.data.unread_total > 99
-                            ? "99+"
-                            : unreadMessages.data.unread_total}
-                        </span>
-                      )}
-                    </NavLink>
-                  ))}
+                <div key={group.title || "work"} className="market-sidebar-group">
+                  {group.title && <div className="market-sidebar-group-title">{group.title}</div>}
+                  {visibleItems.map(([to, label, Icon]) => {
+                    const waiting =
+                      to === "/seller/orders" ? pendingOrders.data?.total
+                        : to === "/seller/returns" ? pendingReturns.data?.total
+                          : to === "/seller/messages" ? unreadMessages.data?.unread_total
+                            : undefined;
+                    const waitingText =
+                      to === "/seller/orders" ? "đơn chờ xác nhận"
+                        : to === "/seller/returns" ? "yêu cầu chờ duyệt"
+                          : "tin chưa đọc";
+                    return (
+                      <NavLink
+                        key={to}
+                        title={collapsed ? label : undefined}
+                        aria-label={waiting ? `${label} · ${waiting} ${waitingText}` : undefined}
+                        end={to === "/seller"}
+                        to={to}
+                      >
+                        <Icon size={18} aria-hidden="true" />
+                        <span>{label}</span>
+                        {!!waiting && (
+                          <span className="seller-nav-badge" aria-hidden="true">
+                            {waiting > 99 ? "99+" : waiting}
+                          </span>
+                        )}
+                      </NavLink>
+                    );
+                  })}
                 </div>
               );
             })}
+            <button
+              type="button"
+              className="seller-sidebar-collapse"
+              aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed((value) => !value)}
+            >
+              {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+              <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
+            </button>
           </aside>
         )}
         {portal === "admin" && admin && (

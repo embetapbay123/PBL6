@@ -418,7 +418,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           >
             {!canInspectReturn(activeRequest, scope) && <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #fed7aa", paddingBottom: 14, marginBottom: 18 }}>
               <div>
-                <span style={{ fontSize: "11.5px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
+                <span style={{ fontSize: '13px', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
                   Hồ sơ chi tiết & Xử lý yêu cầu
                 </span>
                 <h1 style={{ margin: "6px 0 4px", fontSize: "20px", color: "#0f172a" }}>
@@ -555,7 +555,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           <button
             type="button"
             className="ui-button ui-button-secondary"
-            style={{ padding: "4px 10px", fontSize: "12px", background: "#ffffff" }}
+            style={{ padding: "4px 10px", fontSize: '13px', background: "#ffffff" }}
             onClick={() => {
               setParams((current) => {
                 const next = new URLSearchParams(current);
@@ -635,12 +635,12 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                       >
                         <td>
                           <strong style={{ color: "#0f172a" }}>#{r.id.slice(-8).toUpperCase()}</strong>
-                          <small style={{ display: "block", color: "#64748b", fontSize: "11px" }}>
+                          <small style={{ display: "block", color: "#64748b", fontSize: '13px' }}>
                             {new Date(r.created_at).toLocaleDateString("vi-VN")}
                           </small>
                         </td>
                         <td>
-                          <code style={{ fontSize: "12px", color: "#334155" }} title={r.order_id}>#{r.order_id.slice(-8).toUpperCase()}</code>
+                          <code style={{ fontSize: '13px', color: "#334155" }} title={r.order_id}>#{r.order_id.slice(-8).toUpperCase()}</code>
                         </td>
                         <td>
                           <span className={`market-badge ${r.type === "EXCHANGE" ? "is-info" : "is-warning"}`}>
@@ -679,7 +679,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                             className="audit-sub-btn"
                             style={{
                               padding: "5px 14px",
-                              fontSize: "12px",
+                              fontSize: '13px',
                               fontWeight: 600,
                               borderRadius: 6,
                               cursor: "pointer",
@@ -742,12 +742,12 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                       >
                         <td>
                           <strong style={{ color: "#0f172a" }}>#{r.id.slice(-8).toUpperCase()}</strong>
-                          <small style={{ display: "block", color: "#64748b", fontSize: "11px" }}>
+                          <small style={{ display: "block", color: "#64748b", fontSize: '13px' }}>
                             {new Date(r.created_at).toLocaleDateString("vi-VN")}
                           </small>
                         </td>
                         <td>
-                          <code style={{ fontSize: "12px", color: "#334155" }} title={r.order_id}>
+                          <code style={{ fontSize: '13px', color: "#334155" }} title={r.order_id}>
                             #{r.order_id.slice(-8).toUpperCase()}
                           </code>
                         </td>
@@ -755,7 +755,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                           <span style={{ fontSize: "13px", color: "#0f172a", fontWeight: 500 }}>{storeName}</span>
                         </td>
                         <td>
-                          <span style={{ fontSize: "12.5px", color: "#475569" }}>{buyerEmail}</span>
+                          <span style={{ fontSize: '13px', color: "#475569" }}>{buyerEmail}</span>
                         </td>
                         <td>
                           <span className={`market-badge ${r.type === "EXCHANGE" ? "is-info" : "is-warning"}`}>
@@ -777,7 +777,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                             onClick={() => setSelectedReturnId(r.id)}
                             style={{
                               padding: "5px 14px",
-                              fontSize: "12px",
+                              fontSize: '13px',
                               fontWeight: 600,
                               borderRadius: 6,
                               cursor: "pointer",
@@ -821,7 +821,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                 >
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #fed7aa", paddingBottom: 12, marginBottom: 16 }}>
                     <div>
-                      <span style={{ fontSize: "11.5px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
+                      <span style={{ fontSize: '13px', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
                         Hồ sơ đổi trả đang xử lý
                       </span>
                       <h2 style={{ margin: "4px 0 2px", fontSize: "18px", color: "#0f172a" }}>

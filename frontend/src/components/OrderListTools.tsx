@@ -110,17 +110,20 @@ export function OrderStatusTabs({
   filters,
   returns = false,
   returnsActive = false,
+  counts,
 }: {
   filters: ReturnType<typeof useOrderListFilters>;
   returns?: boolean;
   returnsActive?: boolean;
+  /** Orders waiting in each status; shown on the Store's work tabs. */
+  counts?: Partial<Record<string, number>>;
 }) {
   const tabs = filters.storeScope
     ? [
         ["", "Tất cả"],
         ["PENDING", "Chờ xác nhận"],
-        ["CONFIRMED", "Chờ lấy hàng"],
-        ["PROCESSING", "Đang đóng gói"],
+        ["CONFIRMED", "Đã xác nhận"],
+        ["PROCESSING", "Đang chuẩn bị"],
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
         ["CANCELLED", "Đã hủy"],
@@ -152,7 +155,7 @@ export function OrderStatusTabs({
           <Link to={value ? `/customer/orders?status=${value}` : "/customer/orders"}>{label}</Link>
         ) : (
           <button type="button" aria-pressed={(filters.query.status ?? "") === value}
-            onClick={() => filters.set("status", value)}>{label}</button>
+            onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
         )}
         </Fragment>
       ))}

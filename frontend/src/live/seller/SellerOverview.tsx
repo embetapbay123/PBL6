@@ -36,7 +36,8 @@ export function SellerOverview() {
   const confirmedOrders = useQuery({
     queryKey: ['seller-overview', 'confirmed-orders'],
     enabled: access.can('order.store.read_status_cancel'),
-    queryFn: () => callOperation('listStoreOrders', { query: { page: 1, size: 1, status: 'CONFIRMED' } }),
+    // Confirming moves an order straight to preparation (D-41), so preparation is the pickup queue.
+    queryFn: () => callOperation('listStoreOrders', { query: { page: 1, size: 1, status: 'PROCESSING' } }),
   });
   const outOfStock = useQuery({
     queryKey: ['seller-overview', 'out-of-stock'],
@@ -112,12 +113,12 @@ export function SellerOverview() {
               },
               {
                 id: "confirmed",
-                label: "Chờ lấy hàng",
+                label: "Đang chuẩn bị",
                 count: confirmedOrders.error ? "!" : confirmedOrders.isPending ? "…" : (confirmedOrders.data?.total ?? 0),
-                href: "/seller/orders?status=CONFIRMED",
+                href: "/seller/orders?status=PROCESSING",
                 icon: Package,
                 tone: "info",
-                hint: "Chờ đóng gói & giao bưu tá",
+                hint: "Đóng gói và chờ bưu tá lấy",
                 enabled: access.can("order.store.read_status_cancel"),
               },
               {
@@ -147,7 +148,7 @@ export function SellerOverview() {
                 href: "/seller/messages",
                 icon: MessageSquare,
                 tone: "primary",
-                hint: "Duy trì phản hồi ≥ 85%",
+                hint: "Tin chưa đọc",
                 enabled: access.can("order.store.read_status_cancel"),
               },
               {
@@ -167,15 +168,15 @@ export function SellerOverview() {
             return (
               <div className="shopee-todo-section boot-card mb-6 p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold tracking-wide text-slate-800 uppercase flex items-center gap-2 m-0">
-                    <span className="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block" aria-hidden="true" /> Việc cần làm hôm nay
+                  <h2 className="text-base font-semibold text-slate-800 flex items-center gap-2 m-0">
+                    Việc cần làm hôm nay
                   </h2>
                 </div>
                 <div className="shopee-todo-matrix">
                   {todoListCards.map((card) => {
                     const CardIcon = card.icon;
                     return (
-                      <Link key={card.id} to={card.href} className={`shopee-todo-tile tone-${card.tone}`}>
+                      <Link key={card.id} to={card.href} className={`shopee-todo-tile tone-${card.tone}${card.count === 0 ? " is-zero" : ""}`}>
                         <div className="shopee-todo-tile-top">
                           <span className="shopee-todo-label">{card.label}</span>
                           <div className="shopee-todo-icon-bubble">
@@ -274,7 +275,7 @@ export function SellerOverview() {
               <section className="shopee-onboarding-card boot-card mb-6" aria-label="Lộ trình bắt đầu bán hàng">
                 <div className="shopee-onboarding-header">
                   <div className="shopee-onboarding-title-area">
-                    <span className="shopee-tag-pill">HƯỚNG DẪN BÁN HÀNG</span>
+                    <span className="shopee-tag-pill">Hướng dẫn bán hàng</span>
                     <h2 className="text-base font-bold text-slate-800 flex items-center gap-2 mt-1">
                       <Sparkles size={18} className="text-amber-500" /> Lộ trình Bắt đầu Bán hàng cùng PBL6
                     </h2>
@@ -386,7 +387,7 @@ export function SellerOverview() {
                 : "Chưa được cung cấp"}</strong>
             </p>
             {access.owner && (
-              <Link to="/seller/settings" className="ui-button ui-button-secondary" style={{ padding: '6px 12px', fontSize: '12.5px', textDecoration: 'none' }}>Cập nhật gian hàng</Link>
+              <Link to="/seller/settings" className="ui-button ui-button-secondary" style={{ padding: '6px 12px', fontSize: '13px', textDecoration: 'none' }}>Cập nhật gian hàng</Link>
             )}
           </div>
           <div className="seller-overview-guides"><StoreSetupGuide store={store.data} />

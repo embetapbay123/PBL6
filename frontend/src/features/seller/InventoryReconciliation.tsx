@@ -238,7 +238,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
                           <dd>{query.data.current.available_quantity.toLocaleString("vi-VN")}</dd>
                         </dl>
                       </div>
-                      <p style={{ fontSize: 12, color: "#64748b", marginTop: 8 }}>
+                      <p style={{ fontSize: 13, color: "#64748b", marginTop: 8 }}>
                         Đây là ảnh đọc của kho; trạng thái đơn phía dưới được đọc riêng.
                       </p>
 

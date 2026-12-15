@@ -284,7 +284,7 @@ export function SellerProductList() {
                           className="ui-button ui-button-secondary"
                           state={{ returnTo }}
                           to={"/seller/products/" + product.id + "/edit"}
-                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 11px", fontSize: "12.5px", textDecoration: "none" }}
+                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 11px", fontSize: '13px', textDecoration: "none" }}
                         >
                           <SquarePen size={14} />
                           Sửa
@@ -295,7 +295,7 @@ export function SellerProductList() {
                           type="button"
                           aria-label={"Chi tiết " + product.title}
                           onClick={() => setInspect(product)}
-                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 10px", fontSize: "12.5px" }}
+                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 10px", fontSize: '13px' }}
                         >
                           <Eye size={14} />
                           Chi tiết

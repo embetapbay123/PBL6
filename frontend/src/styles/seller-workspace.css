@@ -51,7 +51,7 @@
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--sw-text-main);
 }
 .seller-workspace .market-table-scroll thead th {
@@ -62,8 +62,8 @@
   border-bottom: 2px solid #e2e8f0;
   color: #475569;
   font-weight: 650;
-  font-size: 12.5px;
-  text-transform: uppercase;
+  font-size: 13px;
+  text-transform: none;
   letter-spacing: 0.03em;
   padding: 12px 14px;
   white-space: nowrap;
@@ -140,7 +140,7 @@
   border-radius: 6px;
   background: transparent;
   color: #475569;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 550;
   text-decoration: none;
   cursor: pointer;
@@ -150,7 +150,7 @@
   padding: 0 8px;
   background: #ffffff;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   color: #334155;
 }
 .seller-workspace .order-status-tabs button:hover,
@@ -198,7 +198,7 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: #334155;
   margin: 0;
@@ -218,7 +218,7 @@
   flex-direction: column;
   flex: 1 1 180px;
   gap: 5px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 550;
   color: #334155;
   margin: 0;
@@ -231,7 +231,7 @@
 .seller-workspace .seller-filter-bar input {
   height: 38px;
   padding: 7px 11px;
-  font-size: 13px;
+  font-size: 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #ffffff;
@@ -242,7 +242,7 @@
 .seller-workspace .seller-filter-bar select {
   height: 38px;
   padding: 7px 34px 7px 11px;
-  font-size: 13px;
+  font-size: 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background-color: #ffffff;
@@ -258,7 +258,7 @@
   outline: none;
 }
 .seller-workspace .order-filter-panel button {
-  font-size: 13px;
+  font-size: 14px;
   padding: 8px 14px;
   height: 38px;
   border-radius: 8px;
@@ -288,14 +288,14 @@
 .seller-workspace .store-order-extra-filters > summary {
   cursor: pointer;
   padding: 8px 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .seller-workspace .store-order-extra-filters[open] {
   flex-basis: 100%;
   order: 1;
 }
 .seller-workspace .table-result-note {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--sw-text-muted);
   margin: 8px 0;
 }
@@ -327,7 +327,7 @@
 .seller-workspace .seller-overview-header p {
   margin: 3px 0 0;
   color: var(--sw-text-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .seller-workspace .seller-work-alerts {
   display: grid;
@@ -361,7 +361,7 @@
   padding: 4px 10px;
   background: #c05621;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 700;
   border-radius: 9999px;
   min-width: 28px;
@@ -423,7 +423,7 @@
   letter-spacing: -0.02em;
 }
 .seller-workspace .seller-overview-tile > span {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--sw-primary);
   display: inline-flex;
@@ -452,7 +452,7 @@
 }
 .seller-workspace .seller-operating-info p {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #334155;
 }
 .seller-workspace .seller-status {
@@ -461,7 +461,7 @@
   gap: 6px;
   padding: 3px 10px;
   border-radius: 9999px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .seller-workspace .seller-status.is-active {
@@ -516,7 +516,7 @@
 .seller-workspace .seller-products-toolbar p {
   margin: 3px 0 0;
   color: var(--sw-text-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .seller-workspace .seller-product-title {
   display: flex;
@@ -544,7 +544,7 @@
 }
 .seller-workspace .seller-row-actions .ui-button {
   padding: 6px 12px;
-  font-size: 12.5px;
+  font-size: 13px;
   height: 32px;
 }
 
@@ -574,7 +574,7 @@
   overflow: auto;
   white-space: pre-wrap;
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 14px;
   color: #334155;
 }
 
@@ -588,7 +588,7 @@
   display: flex;
   gap: 12px;
   margin-top: 5px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .seller-workspace .inventory-item-links a {
   color: var(--sw-primary);
@@ -604,7 +604,7 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   background: #fef3c7;
   color: #b45309;
@@ -618,7 +618,7 @@
 .seller-workspace .inventory-row-actions > button {
   min-height: 36px;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .seller-workspace .inventory-row-actions > button + button {
   margin-inline-start: 6px;
@@ -628,7 +628,7 @@
 }
 .inventory-result-count {
   color: var(--sw-text-muted);
-  font-size: 13px;
+  font-size: 14px;
   margin-block: 12px 8px;
 }
 .inventory-adjust-footer {
@@ -647,7 +647,7 @@
 }
 .inventory-amount-help,
 .inventory-amount-error {
-  font-size: 13px;
+  font-size: 14px;
   margin: -8px 0 12px;
 }
 .inventory-amount-help { color: #475569; }
@@ -668,10 +668,10 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
 }
 .seller-workspace .financial-kpi-card dt {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--sw-text-muted);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.03em;
 }
 .seller-workspace .financial-kpi-card dd {
@@ -715,7 +715,7 @@
 .seller-workspace .money-kind {
   padding: 4px 9px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 .seller-workspace .money-kind.is-collection {
@@ -739,7 +739,7 @@
 .return-items-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .return-details-table th,
 .return-details-table td,
@@ -809,7 +809,7 @@
 .store-audit-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .seller-staff-table th,
 .seller-staff-table td,
@@ -849,7 +849,7 @@
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   flex-shrink: 0;
 }
 
@@ -860,7 +860,7 @@
 .seller-returns-summary-table .audit-sub-btn {
   display: inline-flex !important;
   align-items: center !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   padding: 4px 10px !important;
   border-radius: 6px !important;
@@ -885,7 +885,7 @@
 .seller-returns-summary-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .seller-returns-summary-table th {
   background: #f8fafc;
@@ -933,7 +933,7 @@
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   padding: 5px 12px !important;
   border-radius: 6px !important;
@@ -996,7 +996,7 @@
 }
 .voucher-usage-note,
 .voucher-example small {
-  font-size: 13px;
+  font-size: 14px;
   color: #475569;
 }
 .voucher-modal-form .voucher-usage-note {
@@ -1053,7 +1053,7 @@
   flex: 1;
   height: 36px;
   padding: 6px 11px;
-  font-size: 13px;
+  font-size: 14px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   background: #f8fafc;
@@ -1072,7 +1072,7 @@
 .seller-workspace .inv-stock-chip {
   padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   border: 1px solid #e2e8f0;
   background: #f8fafc;
@@ -1106,7 +1106,7 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   color: #334155;
 }
@@ -1115,7 +1115,7 @@
   padding: 5px 10px;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .seller-workspace .inventory-stats-grid {
   display: grid;
@@ -1131,10 +1131,10 @@
   box-shadow: 0 1px 3px rgba(0,0,0,0.04);
 }
 .seller-workspace .inv-stat-card dt {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 650;
   color: var(--sw-text-muted);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
   margin-bottom: 8px;
 }
@@ -1167,9 +1167,9 @@
 }
 .seller-workspace .stock-balance-col-header {
   padding: 10px 16px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.05em;
   background: #f8fafc;
   border-bottom: 2px solid var(--sw-border);
@@ -1184,7 +1184,7 @@
   align-items: center;
   padding: 10px 16px;
   border-bottom: 1px solid #f1f5f9;
-  font-size: 13px;
+  font-size: 14px;
 }
 .seller-workspace .stock-balance-row:last-child { border-bottom: none; }
 .seller-workspace .stock-balance-label { color: #475569; font-weight: 550; }
@@ -1211,7 +1211,7 @@
   flex-direction: column;
   gap: 2px;
 }
-.seller-workspace .stock-balance-footer-metric dt { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em; }
+.seller-workspace .stock-balance-footer-metric dt { font-size: 13px; font-weight: 600; color: #64748b; text-transform: none; letter-spacing: 0.04em; }
 .seller-workspace .stock-balance-footer-metric dd { font-size: 16px; font-weight: 700; margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 768px) {
   .seller-workspace .stock-balance-grid { grid-template-columns: 1fr; }
@@ -1232,10 +1232,10 @@
   box-shadow: 0 1px 3px rgba(0,0,0,0.03);
 }
 .seller-workspace .inv-metric-card dt {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--sw-text-muted);
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.04em;
   margin-bottom: 6px;
 }
@@ -1253,7 +1253,7 @@
   gap: 4px;
   padding: 3px 9px;
   border-radius: 9999px;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 650;
 }
 .seller-workspace .commitment-badge.is-consumed { background: #fef9c3; color: #854d0e; }
@@ -1263,7 +1263,7 @@
   margin-top: 4px;
   padding: 2px 7px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   background: #f1f5f9;
   color: #475569;
@@ -1276,7 +1276,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: 13px;
 }
 .seller-workspace .stock-change span { color: #475569; }
 
@@ -1306,12 +1306,12 @@
   display: inline-block;
   background: #ffedd5;
   color: #c2410c;
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.06em;
   padding: 2px 8px;
   border-radius: 9999px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .shopee-onboarding-progress-badge {
   background: #ffffff;
@@ -1371,7 +1371,7 @@
   border-radius: 50%;
   background: #ffedd5;
   color: #c2410c;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 750;
   display: flex;
   align-items: center;
@@ -1385,7 +1385,7 @@
   display: inline-block;
   background: #ecfdf5;
   color: #047857;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 650;
   padding: 1px 7px;
   border-radius: 4px;
@@ -1397,7 +1397,7 @@
   gap: 4px;
   padding: 6px 14px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 650;
   text-decoration: none !important;
   white-space: nowrap;
@@ -1440,7 +1440,7 @@ button.shopee-link-btn {
   padding: 0 !important;
   min-height: auto !important;
   height: auto !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   color: #64748b !important;
   text-decoration: underline !important;
@@ -1508,7 +1508,7 @@ button.shopee-link-btn.btn-emerald:hover {
   gap: 8px;
 }
 .shopee-todo-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   color: #334155;
 }
@@ -1534,13 +1534,13 @@ button.shopee-link-btn.btn-emerald:hover {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 11px;
+  font-size: 13px;
   color: #64748b;
   border-top: 1px dashed #e2e8f0;
   padding-top: 6px;
 }
 .shopee-todo-arrow {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: bold;
   opacity: 0;
   transform: translateX(-4px);
@@ -1630,7 +1630,7 @@ button.shopee-link-btn.btn-emerald:hover {
   color: #c2410c;
   padding: 2px 5px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -1645,7 +1645,7 @@ button.shopee-link-btn.btn-emerald:hover {
 .shopee-cover-badge {
   background: #ea580c;
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 13px;
   font-weight: 750;
   padding: 2px 6px;
   border-radius: 4px;
@@ -1668,14 +1668,14 @@ button.shopee-link-btn.btn-emerald:hover {
   margin-bottom: 12px;
 }
 .shopee-batch-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 650;
   color: #334155;
 }
 .shopee-batch-input {
   width: 160px;
   padding: 6px 10px !important;
-  font-size: 13px !important;
+  font-size: 14px !important;
   border: 1px solid #cbd5e1 !important;
   border-radius: 6px !important;
   background: #ffffff !important;
@@ -1697,7 +1697,7 @@ button.shopee-link-btn.btn-emerald:hover {
 .shopee-tab-pill {
   padding: 6px 14px !important;
   border-radius: 9999px !important;
-  font-size: 12.5px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   border: 1px solid #e2e8f0 !important;
   background: #ffffff !important;
@@ -1750,7 +1750,7 @@ button.shopee-link-btn.btn-emerald:hover {
   background: #ecfdf5;
   color: #047857;
   border: 1px solid #a7f3d0;
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 9999px;
@@ -1778,7 +1778,7 @@ button.shopee-link-btn.btn-emerald:hover {
   border-color: #cbd5e1;
 }
 .shopee-health-metric-name {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #334155;
   margin-bottom: 6px;
@@ -1793,7 +1793,7 @@ button.shopee-link-btn.btn-emerald:hover {
   margin-bottom: 4px;
 }
 .shopee-health-metric-target {
-  font-size: 11px;
+  font-size: 13px;
   color: #64748b;
   display: flex;
   align-items: center;
@@ -1877,7 +1877,7 @@ button.shopee-link-btn.btn-emerald:hover {
   margin-bottom: 8px;
 }
 .shopee-settlement-badge {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -1908,7 +1908,7 @@ button.shopee-link-btn.btn-emerald:hover {
   margin: 4px 0;
 }
 .shopee-settlement-note {
-  font-size: 11.5px;
+  font-size: 13px;
   color: #64748b;
   margin-top: 4px;
   line-height: 1.4;
@@ -1922,7 +1922,7 @@ button.shopee-link-btn.btn-emerald:hover {
 }
 .shopee-date-btn {
   padding: 5px 12px !important;
-  font-size: 12px !important;
+  font-size: 13px !important;
   font-weight: 600 !important;
   border: 1px solid #e2e8f0 !important;
   background: #ffffff !important;

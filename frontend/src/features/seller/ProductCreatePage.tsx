@@ -450,7 +450,7 @@ export function ProductCreatePage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold text-slate-900 m-0">Thêm sản phẩm mới</h1>
-            <span className="shopee-tag-pill" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '11px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px' }}>
+            <span className="shopee-tag-pill" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', fontSize: '13px', fontWeight: 600, padding: '2px 8px', borderRadius: '999px' }}>
               Đăng sản phẩm nhanh
             </span>
           </div>
@@ -647,7 +647,7 @@ export function ProductCreatePage() {
                     border: '1px solid #e2e8f0',
                     borderRadius: '6px',
                     padding: '3px 8px',
-                    fontSize: '11px',
+                    fontSize: '13px',
                     color: '#475569',
                     cursor: 'pointer',
                     textDecoration: 'none'
@@ -918,7 +918,7 @@ export function ProductCreatePage() {
                           border: '1px solid #e2e8f0',
                           borderRadius: '4px',
                           padding: '1px 6px',
-                          fontSize: '11px',
+                          fontSize: '13px',
                           color: '#475569',
                           cursor: 'pointer',
                           textDecoration: 'none'
@@ -1034,7 +1034,7 @@ export function ProductCreatePage() {
                             border: '1px solid #e2e8f0',
                             borderRadius: '4px',
                             padding: '1px 6px',
-                            fontSize: '11px',
+                            fontSize: '13px',
                             color: '#475569',
                             cursor: 'pointer',
                             textDecoration: 'none'

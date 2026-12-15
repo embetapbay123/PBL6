@@ -165,7 +165,7 @@ test('order actions stay visible while scrolling and the dialog returns keyboard
   await expect.poll(fits).toBe(true);
   await page.setViewportSize({width:1280,height:720});
   await expect(page.locator('.seller-chat-launcher')).toHaveCount(0);
-  await expect(page.getByRole('complementary',{name:'Menu Store'}).getByRole('link',{name:'Tin nhắn khách hàng'})).toBeVisible();
+  await expect(page.getByRole('complementary',{name:'Menu Store'}).getByRole('link',{name:'Tin nhắn'})).toBeVisible();
   await opener.focus();await page.keyboard.press('Enter');
   const dialog=page.getByRole('dialog',{name:'Xử lý đơn Store'});
   const close=dialog.getByRole('button',{name:'Đóng',exact:true});

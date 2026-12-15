@@ -97,7 +97,14 @@ export function MarketplaceHeader() {
     customer = roles.includes("CUSTOMER"),
     merchant = roles.some((role) => ["STORE_OWNER", "SELLER"].includes(role)),
     admin = roles.includes("ADMIN"),
-    portal = /^\/(seller|admin)(\/|$)/.test(location.pathname);
+    portal = /^\/(seller|admin)(\/|$)/.test(location.pathname),
+    sellerPortal = merchant && /^\/seller(\/|$)/.test(location.pathname);
+  const ownStore = useQuery({
+    queryKey: ["own-store"],
+    enabled: sellerPortal,
+    staleTime: 60000,
+    queryFn: () => callOperation("getOwnStore"),
+  });
   // D-67: Store replies the customer has not opened yet; shares the chat center's cache entry.
   const storeChats = useQuery({
     queryKey: ["conversations", "CUSTOMER", 1, "", false],
@@ -172,10 +179,10 @@ export function MarketplaceHeader() {
       <header
         ref={headerRef}
         className={
-          "commerce-header" + (portal ? " commerce-workspace-header" : "")
+          "commerce-header" + (portal ? " commerce-workspace-header" : "") + (sellerPortal ? " seller-header" : "")
         }
       >
-        <div className="commerce-utility">
+        {!sellerPortal && <div className="commerce-utility">
           <div className="market-width">
             <span>
               {import.meta.env.VITE_DEMO_LOGIN_ENABLED === "1"
@@ -194,7 +201,7 @@ export function MarketplaceHeader() {
               {(!session || customer) && <Link to="/customer/orders">Theo dõi đơn hàng</Link>}
             </div>
           </div>
-        </div>
+        </div>}
         <div className="market-width commerce-header-main">
           <Link to="/" className="commerce-brand" aria-label="Trang chủ PBL6">
             <span className="commerce-brand-mark">P6</span>
@@ -202,6 +209,12 @@ export function MarketplaceHeader() {
               PBL6<span> Market</span>
             </strong>
           </Link>
+          {sellerPortal && (
+            <div className="seller-header-context">
+              <span>Kênh người bán</span>
+              <strong>{ownStore.data?.name ?? "Gian hàng của bạn"}</strong>
+            </div>
+          )}
           {!portal && (
             <form
               className="commerce-global-search"
@@ -229,6 +242,11 @@ export function MarketplaceHeader() {
             </form>
           )}
           <div className="commerce-header-actions">
+            {sellerPortal && (
+              <Link className="seller-header-link" to="/">
+                Về trang mua sắm
+              </Link>
+            )}
             {!portal && (!session || customer) && (
               <>
                 <Link
@@ -386,7 +404,7 @@ export function MarketplaceHeader() {
             </div>
           </nav>
         )}
-        {portal && (
+        {portal && !sellerPortal && (
           <div className="market-width commerce-back">
             <Link to="/">← Về trang mua sắm</Link>
             <span>

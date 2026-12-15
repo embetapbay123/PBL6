@@ -1,0 +1,588 @@
+/* Seller portal shell (2026-12 redesign): one header bar, a full-height menu,
+   and a roomier content column. Scoped to .seller-workspace; loaded last. */
+
+.seller-workspace {
+  --seller-header-h: 56px;
+  --seller-menu-w: 232px;
+  background: #f6f7f9;
+}
+
+/* One header bar */
+.seller-workspace .seller-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: #fff;
+  border-bottom: 1px solid #e4e4e7;
+  box-shadow: none;
+}
+.seller-workspace .seller-header .commerce-header-main {
+  width: 100%;
+  max-width: none;
+  min-height: var(--seller-header-h);
+  padding: 0 20px;
+  gap: 20px;
+}
+.seller-workspace .seller-header .commerce-brand-mark {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+.seller-workspace .seller-header .commerce-brand strong {
+  font-size: 18px;
+}
+.seller-header-context {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 20px;
+  border-left: 1px solid #e4e4e7;
+  line-height: 1.25;
+}
+.seller-header-context span {
+  font-size: 12px;
+  color: #71717a;
+}
+.seller-header-context strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: #18181b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seller-workspace .seller-header .commerce-header-actions {
+  margin-left: auto;
+  gap: 16px;
+}
+.seller-header-link {
+  font-size: 14px;
+  color: #52525b;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.seller-header-link:hover {
+  color: #18181b;
+  text-decoration: underline;
+}
+.seller-workspace .seller-header .market-menu-toggle {
+  display: none;
+}
+
+/* Full-height menu on the left, content fills the rest */
+.seller-workspace .market-body.market-portal {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  grid-template-columns: var(--seller-menu-w) minmax(0, 1fr);
+  min-height: calc(100vh - var(--seller-header-h));
+}
+.seller-workspace.sidebar-collapsed .market-body.market-portal {
+  grid-template-columns: 68px minmax(0, 1fr);
+}
+.seller-workspace .market-portal > main,
+.seller-workspace .market-portal > :not(aside) {
+  min-width: 0;
+  padding: 24px 32px 56px;
+}
+.seller-workspace .market-portal > main > *,
+.seller-workspace .market-portal > :not(aside) > * {
+  max-width: 1320px;
+}
+
+.seller-workspace .market-sidebar {
+  position: sticky;
+  top: var(--seller-header-h);
+  height: calc(100vh - var(--seller-header-h));
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 16px 12px;
+  border: 0;
+  border-right: 1px solid #e4e4e7;
+  border-radius: 0;
+  background: #fff;
+  overflow-y: auto;
+}
+.seller-workspace .market-sidebar-group {
+  margin-bottom: 12px;
+}
+.seller-workspace .market-sidebar-group + .market-sidebar-group {
+  padding-top: 12px;
+  border-top: 1px solid #f0f0f2;
+}
+.seller-workspace .market-sidebar-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #71717a;
+  padding: 0 12px 6px;
+}
+.seller-workspace .market-sidebar a,
+.seller-workspace .market-sidebar .market-sidebar-group a {
+  min-height: 40px;
+  padding: 8px 12px;
+  gap: 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #3f3f46;
+  margin-bottom: 2px;
+}
+.seller-workspace .market-sidebar a > svg {
+  color: #71717a;
+}
+.seller-workspace .market-sidebar a:hover,
+.seller-workspace .market-sidebar .market-sidebar-group a:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+.seller-workspace .market-sidebar a.active,
+.seller-workspace .market-sidebar .market-sidebar-group a.active {
+  background: #fff1eb;
+  color: #9a3412;
+  font-weight: 600;
+}
+.seller-workspace .market-sidebar a.active > svg {
+  color: #c2410c;
+}
+.seller-nav-badge {
+  margin-left: auto;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 11px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.seller-sidebar-collapse {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #71717a;
+  font-size: 14px;
+  cursor: pointer;
+}
+.seller-sidebar-collapse:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+.seller-workspace.sidebar-collapsed .market-sidebar {
+  padding-inline: 10px;
+}
+.seller-workspace.sidebar-collapsed .market-sidebar a,
+.seller-workspace.sidebar-collapsed .seller-sidebar-collapse {
+  justify-content: center;
+  padding-inline: 0;
+  position: relative;
+}
+.seller-workspace.sidebar-collapsed .market-sidebar a > span:not(.seller-nav-badge),
+.seller-workspace.sidebar-collapsed .seller-sidebar-collapse > span {
+  display: none;
+}
+.seller-workspace.sidebar-collapsed .seller-nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* Readable type: 14px body, 13px secondary, no 10-12px text in the content column */
+.seller-workspace .market-portal > main {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Tables scroll with the page, not inside a short box */
+.seller-workspace .market-table-scroll {
+  max-height: none;
+  overflow: visible;
+  overflow-x: auto;
+}
+.seller-workspace .market-table-scroll thead th {
+  position: static;
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: #52525b;
+}
+.seller-workspace .market-table-scroll table {
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .seller-workspace .seller-header .commerce-header-main {
+    padding: 0 12px;
+    gap: 12px;
+  }
+  .seller-workspace .seller-header .commerce-brand strong {
+    display: none;
+  }
+  .seller-header-context {
+    padding-left: 12px;
+  }
+  .seller-header-link {
+    display: none;
+  }
+  .seller-workspace .market-body.market-portal,
+  .seller-workspace.sidebar-collapsed .market-body.market-portal {
+    display: block;
+  }
+  .seller-workspace .market-sidebar {
+    position: sticky;
+    top: var(--seller-header-h);
+    z-index: 30;
+    height: auto;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid #e4e4e7;
+    overflow-x: auto;
+  }
+  .seller-workspace .market-sidebar-group,
+  .seller-workspace .market-sidebar-group + .market-sidebar-group {
+    display: contents;
+  }
+  .seller-workspace .market-sidebar-group-title,
+  .seller-sidebar-collapse {
+    display: none;
+  }
+  .seller-workspace .market-sidebar a {
+    flex-shrink: 0;
+    white-space: nowrap;
+    min-height: 36px;
+    padding: 6px 12px;
+  }
+  .seller-workspace .market-sidebar a > svg {
+    display: none;
+  }
+  .seller-workspace .market-portal > main,
+  .seller-workspace .market-portal > :not(aside) {
+    padding: 16px 12px 40px;
+  }
+}
+
+/* Work tabs with counts */
+.seller-workspace .order-status-tabs button {
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.order-tab-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #f4f4f5;
+  color: #3f3f46;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  text-align: center;
+}
+.order-status-tabs button[aria-pressed="true"] .order-tab-count {
+  background: #c2410c;
+  color: #fff;
+}
+
+/* Store order list: one compact row per order */
+.store-order-bulk {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  margin-bottom: 8px;
+  padding: 6px 12px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 14px;
+}
+.store-order-bulk label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.store-order-bulk input,
+.store-order-pick input,
+.store-order-card header input {
+  width: 18px;
+  height: 18px;
+  accent-color: #c2410c;
+  cursor: pointer;
+}
+.store-order-bulk-result {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 14px;
+}
+.store-order-bulk-result.has-errors {
+  background: #fef2f2;
+  color: #991b1b;
+}
+.seller-workspace .store-order-table table {
+  table-layout: auto;
+  min-width: 760px;
+  width: 100%;
+}
+.seller-workspace .store-order-table th,
+.seller-workspace .store-order-table td {
+  padding: 10px 12px;
+  vertical-align: middle;
+  font-size: 14px;
+  white-space: normal;
+}
+.seller-workspace .store-order-table tbody tr.is-picked td {
+  background: #fff7ed;
+}
+.seller-workspace .store-order-table th:last-child,
+.seller-workspace .store-order-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+.seller-workspace .store-order-table .store-order-pick {
+  width: 40px;
+  padding-right: 0;
+}
+.store-order-code {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #18181b;
+}
+.store-order-muted {
+  display: block;
+  font-size: 13px;
+  color: #71717a;
+  line-height: 1.4;
+}
+.store-order-items {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.store-order-thumb {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #f4f4f5;
+  display: grid;
+  place-items: center;
+  color: #a1a1aa;
+}
+.store-order-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.store-order-thumb .product-image-empty span,
+.store-order-thumb .product-image-empty svg {
+  display: none;
+}
+.store-order-items-text {
+  min-width: 0;
+}
+.store-order-item-title {
+  display: block;
+  font-size: 14px;
+  color: #18181b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 320px;
+}
+.store-order-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.seller-workspace .store-order-status .market-badge {
+  font-size: 13px;
+  font-weight: 600;
+}
+.market-badge.is-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.store-order-money {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #18181b;
+  white-space: nowrap;
+}
+.store-order-actions {
+  display: inline-flex;
+  gap: 8px;
+}
+.seller-workspace .store-order-actions .ui-button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.store-order-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fff;
+}
+.store-order-card header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.store-order-card h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.store-order-card p {
+  margin: 0;
+}
+.store-order-card .store-order-actions {
+  display: flex;
+}
+.store-order-card .store-order-actions .ui-button {
+  flex: 1;
+}
+/* Undo the older shared queue column rules that assume the five-column layout. */
+.seller-workspace .store-order-table th:is(:first-child, :nth-child(2), :nth-child(3), :nth-child(4)) {
+  width: auto;
+}
+.seller-workspace .store-order-table td:is(:nth-child(2), :nth-child(4)) {
+  font-weight: 400;
+  color: inherit;
+}
+.seller-workspace .store-order-table th:first-child.store-order-pick {
+  width: 40px;
+}
+.seller-workspace .store-order-table td:nth-last-child(3) {
+  min-width: 170px;
+}
+.seller-workspace .store-order-table td:nth-last-child(2) {
+  min-width: 210px;
+}
+.seller-workspace .store-order-table td > .store-order-code {
+  font-size: 14px;
+  font-weight: 600;
+  color: #18181b;
+}
+/* The product column gives way first so code, status, money and action stay on screen. */
+.seller-workspace .store-order-table table {
+  min-width: 0;
+}
+.seller-workspace .store-order-table td.store-order-product-cell {
+  width: 40%;
+  max-width: 0;
+}
+.seller-workspace .store-order-table .store-order-item-title {
+  max-width: 100%;
+}
+.seller-workspace .store-order-table .store-order-items-text .store-order-muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seller-workspace .store-order-code {
+  white-space: nowrap;
+}
+@media (max-width: 1200px) {
+  .seller-workspace {
+    --seller-menu-w: 200px;
+  }
+  .seller-workspace .market-portal > main {
+    padding: 20px 20px 48px;
+  }
+  .seller-workspace .store-order-table td:nth-last-child(2) {
+    min-width: 170px;
+  }
+  .seller-workspace .store-order-table td:nth-last-child(3) {
+    min-width: 140px;
+  }
+}
+.seller-workspace .order-status-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.seller-workspace .order-status-tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* Type floor for shared components inside the Shop: body 14px, secondary text 13px. */
+.seller-workspace main :is(small, code, .text-xs, [class*="text-[10"], [class*="text-[11"], [class*="text-[12"]) {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.seller-workspace main .market-badge,
+.seller-workspace main .seller-status {
+  font-size: 13px;
+}
+.seller-workspace main .ui-button {
+  font-size: 14px;
+}
+.seller-workspace main table th {
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.seller-workspace main table td {
+  font-size: 14px;
+}
+.seller-workspace main table td :is(a, span, button):not(.market-badge):not(.store-order-muted) {
+  font-size: inherit;
+}
+.seller-workspace main table td :is(small, .store-order-muted) {
+  font-size: 13px;
+}
+.seller-workspace main :is(input, select, textarea) {
+  font-size: 14px;
+}
+
+/* Dashboard work cards: colour only when there is work waiting. */
+.seller-workspace .shopee-todo-tile.is-zero {
+  border-left-color: #e4e4e7;
+  background: #fff;
+}
+.seller-workspace .shopee-todo-tile.is-zero .shopee-todo-count {
+  color: #a1a1aa;
+}
+.seller-workspace .shopee-todo-tile.is-zero .shopee-todo-icon-bubble {
+  background: #f4f4f5;
+  color: #a1a1aa;
+}

@@ -1,5 +1,5 @@
 import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
-import { OrderQueue } from "../../components/OrderQueue";
+import { StoreOrderQueue, confirmStoreOrder } from "./StoreOrderQueue";
 import { canCancelOrder, codToCollect } from "../../components/order-actions";
 import { OrderListFilters, OrderStatusTabs, useOrderListFilters, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
 import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
@@ -31,14 +31,27 @@ export function StoreOrders() {
       callOperation("listStoreOrders", { query: filters.query }, { signal }),
     enabled: canReadOrders,
   });
-  const pendingOrders = useQuery({
+  // Work tabs show how many orders wait in each active step.
+  const workCounts = useQuery({
     queryKey: ["store-orders-pending-count"],
     staleTime: 0,
-    queryFn: ({ signal }) =>
-      callOperation("listStoreOrders", { query: { status: "PENDING", size: 1 } }, { signal }),
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
+    queryFn: async ({ signal }) => {
+      const statuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"] as const;
+      const pages = await Promise.all(
+        statuses.map((status) =>
+          callOperation("listStoreOrders", { query: { status, size: 1 } }, { signal }),
+        ),
+      );
+      return Object.fromEntries(statuses.map((status, index) => [status, pages[index].total]));
+    },
     enabled: canReadOrders,
   });
-  const pendingCount = pendingOrders.data?.total ?? 0;
+  const refreshCounts = () => {
+    void workCounts.refetch();
+    void cache.invalidateQueries({ queryKey: ["seller-overview"] });
+  };
   const detailGeneration = useRef(0);
   useEffect(
     () => () => {
@@ -47,7 +60,7 @@ export function StoreOrders() {
     [],
   );
   useEffect(() => {
-    void pendingOrders.refetch();
+    void workCounts.refetch();
   }, [filters.query.status]);
   useEffect(() => {
     detailGeneration.current++;
@@ -92,23 +105,9 @@ export function StoreOrders() {
     );
   return (
     <section>
-      <h1>Đơn hàng Store</h1>
-      <OrderStatusTabs filters={filters} />
+      <h1>Đơn hàng</h1>
+      <OrderStatusTabs filters={filters} counts={workCounts.data} />
       <OrderListFilters filters={filters} />
-      {!filters.query.status && !filters.query.q && pendingCount > 0 && (
-        <div className="store-orders-work-banner p-3 bg-amber-50 border border-amber-200 rounded-lg mb-3 flex items-center justify-between gap-3" role="status">
-          <div className="text-xs text-amber-900">
-            <strong>Ưu tiên xử lý:</strong> Có <strong>{pendingCount} đơn hàng</strong> chờ xác nhận cần xử lý trước khi đóng gói & giao hàng.
-          </div>
-          <button
-            type="button"
-            className="ui-button ui-button-primary text-xs whitespace-nowrap"
-            onClick={() => filters.set("status", "PENDING")}
-          >
-            Xem {pendingCount} đơn cần xác nhận →
-          </button>
-        </div>
-      )}
       {detailError != null && <ErrorView error={detailError} />}{" "}
       {data.error ? (
         <ErrorView error={data.error} onRetry={() => void data.refetch()} />
@@ -117,7 +116,18 @@ export function StoreOrders() {
       ) : (
         <>
           <p className="table-result-note">{data.data.total} đơn</p>
-          <OrderQueue orders={data.data.items} sort={filters.query.sort} onSort={value=>filters.set('sort',value)} onOpen={(id) => void open(id)} />
+          <StoreOrderQueue
+            key={JSON.stringify(filters.query)}
+            orders={data.data.items}
+            canConfirm={access.can("order.store.read_status_cancel")}
+            sort={filters.query.sort}
+            onSort={(value) => filters.set("sort", value)}
+            onOpen={(id) => void open(id)}
+            onConfirmed={() => {
+              void data.refetch();
+              refreshCounts();
+            }}
+          />
           <Pagination
             page={filters.page}
             size={data.data.size}
@@ -133,14 +143,12 @@ export function StoreOrders() {
           close={() => {
             detailGeneration.current++;
             setSelected(undefined);
-            void pendingOrders.refetch();
-            void cache.invalidateQueries({ queryKey: ["store-orders-pending-count"] });
+            refreshCounts();
           }}
           updated={(o) => {
             setSelected(o);
             void data.refetch();
-            void pendingOrders.refetch();
-            void cache.invalidateQueries({ queryKey: ["store-orders-pending-count"] });
+            refreshCounts();
           }}
         />
       )}
@@ -190,19 +198,12 @@ function StoreOrderActions({
       try {
         let result: StoreOrder | undefined;
         if (kind === "next") {
-          result = await callOperation("transitionStoreOrder", {
-            path: { id: order.id },
-            body: {
-              to_status: next[order.status],
-              expected_version: order.version,
-            },
-          });
-          // D-41: confirming also starts preparation, so the Store goes straight to booking pickup.
-          if (result.status === "CONFIRMED")
-            result = await callOperation("transitionStoreOrder", {
-              path: { id: order.id },
-              body: { to_status: "PROCESSING", expected_version: result.version },
-            });
+          result = order.status === "PENDING"
+            ? await confirmStoreOrder(order)
+            : await callOperation("transitionStoreOrder", {
+                path: { id: order.id },
+                body: { to_status: next[order.status], expected_version: order.version },
+              });
         }
         else if (kind === "cancel") {
           if (!cancelReason || !canCancelOrder(order, true) || stale) return;
@@ -350,7 +351,7 @@ function StoreOrderActions({
       )}
       </div></div>
       <div className="ui-actions">
-        <button onClick={reload} disabled={command.busy}>
+        <button type="button" className="ui-button ui-button-secondary" onClick={reload} disabled={command.busy}>
           Làm mới
         </button>
       </div>

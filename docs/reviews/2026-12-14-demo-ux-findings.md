@@ -209,8 +209,14 @@ Còn lại:
 | D-127 | P2 | Admin | Hồ sơ mở gian hàng dùng bố cục riêng (không có menu quản trị, có "← Quay lại trang quản trị"). Danh sách tài khoản không có cột/bộ lọc vai trò, hiện "Phiên bản: 0" và "Mã đối chiếu". |
 | D-128 | P2 | Tất cả | Trong một phiên test 15/12, API lỗi chập chờn 3 lần (503 edge, "Không kết nối được API" khi đăng nhập nhanh và ở Hồ sơ giao thất bại của Admin); tải lại thì hết. Log edge-guard, gateway, tunnel không có lỗi; chưa rõ nguyên nhân. |
 
+Làm lại khu Shop (15/12, theo phản hồi "rối, nhỏ, bí bách"):
+- Một thanh đầu trang (logo, tên gian hàng, "Về trang mua sắm", tài khoản), bỏ dải tiện ích và breadcrumb. Menu 9 mục việc hằng ngày + nhóm "Cửa hàng", có số việc chờ ở Đơn hàng, Đổi trả, Tin nhắn; nút thu gọn nằm cuối menu.
+- Chữ trong khu Shop tối thiểu 13px (nội dung 14px), bỏ chữ in hoa ở nhãn và tiêu đề bảng, bảng cuộn theo trang thay vì khung 520px.
+- Trang Đơn hàng: mỗi đơn một dòng (khoảng 80px thay vì 145–225px), tab theo đúng thứ tự công việc có số đếm (D-113), nút "Xác nhận" ngay trên dòng và chọn nhiều đơn để xác nhận hàng loạt (D-114, phần xác nhận). Đơn đang giao quá lâu có nhãn đỏ "Đặt N ngày, chưa giao xong" (một phần D-112).
+- Tổng quan: thẻ bằng 0 để màu xám; thẻ "Đang chuẩn bị" đếm đơn PROCESSING; bỏ câu "Duy trì phản hồi ≥ 85%" (một phần D-117).
+
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).
-- D-112, D-113, D-114, D-123 (P1 mới từ rà soát Shop/Admin).
+- D-112 (cảnh báo ở trang Vận đơn và Admin), D-114 (in AWB, đặt lấy hàng hàng loạt), D-123 (P1 mới từ rà soát Shop/Admin).
 - D-66: trả lời AI theo dạng stream.
 - Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.

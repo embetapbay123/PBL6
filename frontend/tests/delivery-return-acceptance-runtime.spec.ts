@@ -18,7 +18,7 @@ test('failed delivery closes unpaid COD, collected COD and unknown online only a
  async function stock(){return (await f.api('/store/inventory?variant_id='+f.variant.id,f.owner.access)).items[0];}
  async function portal(view:Page,email:string){await safeLogin(view,email);await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Store Portal',exact:true}).click();}
  async function open(view:Page,id:string){
-  await view.getByRole('complementary').getByRole('link',{name:'Đơn hàng Store',exact:true}).click();await view.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(id);
+  await view.getByRole('complementary').getByRole('link',{name:'Đơn hàng',exact:true}).click();await view.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(id);
   const found=view.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1/store/orders'&&new URL(r.url()).searchParams.get('q')===id);
   await view.getByRole('button',{name:'Tìm đơn',exact:true}).click();expect((await found).status()).toBe(200);
   await view.locator('tr, .order-queue-cards article').filter({hasText:id}).getByRole('button',{name:'Xem đơn',exact:true}).click();await view.getByRole('dialog').getByRole('link',{name:'Ghi nhận giao thất bại / theo dõi hoàn về',exact:true}).click();

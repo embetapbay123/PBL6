@@ -317,7 +317,7 @@ export function StaffPage() {
                               <div>
                                 <strong>{member.email}</strong>
                                 <br />
-                                <small style={{ color: '#94a3b8', fontSize: '11px' }}>ID: {member.id.slice(0, 8)}…</small>
+                                <small style={{ color: '#94a3b8', fontSize: '13px' }}>ID: {member.id.slice(0, 8)}…</small>
                               </div>
                             </div>
                           </td>
@@ -412,7 +412,7 @@ export function StaffPage() {
                             <small style={{ color: '#64748b' }}>hết hạn {invitationTime(invitation.expires_at)}</small>
                           </td>
                           <td>
-                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '12.5px', color: '#475569' }}>
+                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#475569' }}>
                               {invitation.permissions.map((code) => (
                                 <li key={code}>
                                   {sellerPermissions.find(([p]) => p === code)?.[1] ?? code}
