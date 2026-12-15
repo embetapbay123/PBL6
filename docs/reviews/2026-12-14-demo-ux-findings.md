@@ -224,3 +224,27 @@ Còn lại:
 - D-112 (cảnh báo ở trang Vận đơn và Admin), D-114 (in AWB, đặt lấy hàng hàng loạt), D-123 (P1 mới từ rà soát Shop/Admin).
 - D-66: trả lời AI theo dạng stream.
 - Địa chỉ cũ không chuyển sang 34 tỉnh (ADR-24): chấp nhận cho demo, cần migration trước khi dùng thật.
+
+## Rà soát UX khu Shop trên desktop, vòng 4 (15/12, 1440px)
+
+Xem lại các trang Shop còn lại sau khi làm Đơn hàng, Tồn kho và trang chi tiết đơn. So với Seller Center của Shopee/Lazada. Chưa sửa.
+
+### P1: khó dùng hằng ngày
+
+- D-129 Sản phẩm: danh sách không có cột kho (tổng có thể bán), phải sang Tồn kho mới biết. Dòng phụ "1 ảnh sản phẩm" ít giá trị; nên là SKU/mã sản phẩm. Tab không có số đếm.
+- D-130 Sản phẩm: "Chi tiết" vẫn mở popup, nội dung trùng trang sửa và thiếu tồn kho, đã bán theo phân loại. Nên bỏ popup, cho mở rộng các phân loại ngay trong dòng (giá, tồn, SKU) như Shopee.
+- D-131 Sửa sản phẩm: mỗi tab có nút lưu riêng (Lưu, Lưu thuộc tính, Áp giá vào bản nháp…), form hẹp giữa trang rộng. Phân loại là các khối gập từng cái; Shopee dùng một bảng phân loại sửa trực tiếp giá/kho/SKU và một thanh "Lưu" cố định cuối trang. Khung gợi ý "Công thức đặt tên chuẩn SEO" ví dụ bằng tên thương hiệu thật.
+- D-132 Vận chuyển: lọc trạng thái là ô chọn, không phải tab có số đếm; cột "Xử lý" trống; thiếu người nhận, món, tiền thu hộ, hạn giao/lần cập nhật cuối. Mã vận đơn dài chiếm dòng. Vận đơn "Đã lấy hàng" từ 3/12 không có cảnh báo trễ. Tiêu đề "Vận đơn" khác menu "Vận chuyển". Chưa in nhiều phiếu/đặt lấy hàng loạt (D-114).
+- D-133 Đổi trả: mã đơn trong bảng và trong trang chi tiết không bấm được để mở trang đơn; chi tiết không có tên khách và "Nhắn khách"; ảnh khách gửi chỉ là ảnh nhỏ. Vẫn còn kiểu cũ (dòng chữ in hoa "HỒ SƠ CHI TIẾT & XỬ LÝ YÊU CẦU", "Chờ xét duyệt: 0" lơ lửng).
+- D-134 Giao thất bại / hoàn về: một mục menu riêng cho trang gần như luôn trống, trùng nhóm "Chuyển hoàn" ở Vận chuyển. Nên gộp vào Vận chuyển (tab Chuyển hoàn) hoặc Đổi trả.
+- D-135 Tin nhắn: khung chat chỉ cao khoảng nửa màn hình, phía dưới bỏ trống. Không có cột thông tin khách (đơn gần đây, sản phẩm đang hỏi) như chat Shopee; dữ liệu last_order_id đã có. Thẻ sản phẩm dính chữ "Áo thun Everyday cổ trònShop còn size…". Nút đỏ nổi bật nhất lại là "Lưu trữ hội thoại". Màu be của kiểu cũ.
+- D-136 Báo cáo: bộ chọn ngày chiếm nửa màn hình (ô lớn, nút đỏ cả hàng), nhãn "Đến trước ngày (không bao gồm)" khó hiểu, ngày hiện dạng 2026-11-16. Không có biểu đồ theo ngày, không có sản phẩm bán chạy. 4 thẻ số 4 màu khác nhau; bảng bên dưới lặp lại đúng các số đó.
+- D-137 Nhật ký: tab nguồn và ô "Khu vực nhật ký" là cùng một bộ lọc hiện hai lần, nhãn lại khác nhau. Bộ lọc xếp dọc chiếm cả màn hình; ô "Hành động" bắt gõ mã tiếng Anh (UPDATE, ADJUST). Bảng hiện mã thô (IMAGE_ADD) và UUID người dùng, sản phẩm.
+
+### P2: chưa gọn
+
+- D-138 Voucher: vẫn kiểu cũ (tab dạng viên, 3 nút viền mỗi dòng, "Dừng voucher" đỏ). Giờ có cả giây. Khung "Gợi ý thiết lập" luôn mở. Không có số đơn/doanh thu từ voucher.
+- D-139 Thông tin gian hàng: các nút "Sửa …" là chữ đậm nằm dưới từng dòng thay vì link bên phải; thêm nút "Chỉnh sửa gian hàng" trùng. "Return Address" tiếng Anh, "1.5 ngày" dùng dấu chấm. Không hiện điểm lấy hàng dù Tổng quan có nhắc.
+- D-140 Trang gian hàng: không có xem trước bên cạnh khi soạn; nút "Đọc lại" khó hiểu; ô "Hiển thị nội dung trên trang gian hàng" không nói rõ tắt thì sao.
+- D-141 Nhân viên: hiện email và "ID: 56226a97…" thay vì tên; nút "Thêm" không rõ là gì; có thẻ main lồng trong main.
+- D-142 Chung: còn trộn "Store", "Shop", "gian hàng" trong tiêu đề ("Sản phẩm của Store", "Quản lý nhân viên Store", "Nhật ký Store", "Voucher gian hàng"). Nhiều trang còn nút "Làm mới" ở đầu trang.
