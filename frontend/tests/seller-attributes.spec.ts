@@ -48,26 +48,9 @@ test('product taxonomy fields preserve numeric and boolean values when saved',as
   expect(writes[0]).toEqual({expected_version:7,attributes:{weight:2.75,fragile:true,color:'blue'}});
 });
 
-test('variant attribute edits retain other variants and existing typed values',async({page})=>{
-  const writes=await setup(page),section=page.getByRole('region',{name:'Chỉnh sửa biến thể'});
-  await page.getByRole('button',{name:'Biến thể & giá',exact:true}).click();
-  await section.locator('summary').first().click();
-  await section.getByLabel('Màu *').first().selectOption('blue');
-  await section.getByRole('button',{name:'Lưu biến thể'}).click();
-  await expect(section.getByRole('status')).toContainText('Đã lưu biến thể.');
-  expect(writes[0].expected_version).toBe(7);
-  expect(writes[0].variants).toHaveLength(2);
-  expect(writes[0].variants[0].variant_values).toEqual({color:'blue',legacy_code:2});
-  expect(writes[0].variants[1]).toMatchObject({sku:'BLUE',status:'STOPPED',variant_values:{color:'blue',legacy_code:3}});
-});
-
 test('a taxonomy rejection refreshes choices while preserving the unsent SKU price and typed draft',async({page})=>{
  await setup(page);let changed=false,reads=0;await page.route('**/api/v1/product-types**',r=>{reads++;return r.fulfill({json:{items:[{id:typeId,name:'Updated taxonomy',status:'ACTIVE',attribute_definitions:definitions.map(d=>d.code==='color'?{...d,allowed_values:changed?['red']:['red','blue']}:d)}],page:1,size:100,total:1}});});const posts:any[]=[];await page.route('**/api/v1/store/products/'+id+'/variants',r=>{posts.push(r.request().postDataJSON());if(posts.length===1){changed=true;return r.fulfill({status:422,json:{code:'INVALID_VARIANT_ATTRIBUTES',message:'Cấu hình đã thay đổi'}});}return r.fulfill({status:201,json:{id:'new',...r.request().postDataJSON(),status:'ACTIVE'}});});
  const section=page.getByRole('heading',{name:'Biến thể',exact:true}).locator('..');await section.getByLabel('SKU mới',{exact:true}).fill('KEEP-009264');await section.getByLabel('Giá bán (VNĐ)',{exact:true}).fill('100501');await section.getByRole('combobox',{name:'Màu *',exact:true}).selectOption('blue');await section.getByRole('button',{name:'Thêm biến thể',exact:true}).click();await expect.poll(()=>reads).toBeGreaterThan(0);await expect(section.getByRole('alert')).toContainText('không còn trong lựa chọn');await expect(section.getByLabel('SKU mới',{exact:true})).toHaveValue('KEEP-009264');await expect(section.getByLabel('Giá bán (VNĐ)',{exact:true})).toHaveValue('100501');expect(posts).toHaveLength(1);await section.getByRole('combobox',{name:'Màu *',exact:true}).selectOption('red');await section.getByRole('button',{name:'Thêm biến thể',exact:true}).click();await expect.poll(()=>posts.length).toBe(2);expect(posts[1]).toEqual({sku:'KEEP-009264',price_vnd:100501,variant_values:{color:'red'}});
-});
-
-test('an active Variant with undeclared attributes needs an explicit correction instead of silently dropping data',async({page})=>{
- const writes=await setup(page);await page.route('**/api/v1/store/products/'+id,async route=>{if(route.request().method()==='PATCH'){writes.push(route.request().postDataJSON());return route.fulfill({json:{id,version:8,attributes:{},variants:route.request().postDataJSON().variants}});}return route.fulfill({json:{id,product_type_id:typeId,title:'Legacy axes',attributes:{weight:1.5,fragile:false,color:'red'},version:7,status:'DRAFT',variants:[{id:'v1',sku:'LEGACY',price_vnd:10,variant_values:{color:'red',obsolete_axis:'Giữ cho tới khi xác nhận'},status:'ACTIVE'}],images:[]}});});await page.reload();await page.getByRole('button',{name:'Biến thể & giá',exact:true}).click();const editor=page.getByRole('region',{name:'Chỉnh sửa biến thể',exact:true});await editor.locator('summary').first().click();await expect(editor).toContainText('Giữ cho tới khi xác nhận');await expect(editor.getByRole('button',{name:'Lưu biến thể',exact:true})).toHaveCount(0);await editor.getByRole('button',{name:'Xóa thuộc tính obsolete_axis',exact:true}).click();await editor.getByRole('button',{name:'Lưu biến thể',exact:true}).click();await expect.poll(()=>writes.length).toBe(1);expect(writes[0].variants[0].variant_values).toEqual({color:'red'});
 });
 
 test('an out-of-range legacy option is identified and cannot be resubmitted unchanged',async({page})=>{
@@ -87,24 +70,6 @@ test('adding a new variant refreshes the stock checklist without reloading or dr
  await page.route('**/api/v1/store/products/'+id+'/variants',route=>{const input=route.request().postDataJSON(),variant={...input,id:'v-new',status:'ACTIVE'};product={...product,version:8,variants:[...product.variants,variant]};return route.fulfill({status:201,json:variant});});const section=page.getByRole('heading',{name:'Biến thể',exact:true}).locator('..');await section.getByLabel('SKU mới',{exact:true}).fill('NEW-BLUE');await section.getByLabel('Giá bán (VNĐ)',{exact:true}).fill('100500');await section.getByRole('combobox',{name:'Màu *',exact:true}).selectOption('blue');await section.getByRole('button',{name:'Thêm biến thể',exact:true}).click();await expect(checklist).toContainText('2 phân loại đang bán có SKU và giá hợp lệ');await expect(checklist).not.toContainText('Chưa đủ dữ liệu');await expect.poll(()=>reads).toBeGreaterThan(before);await expect(checklist).toContainText('Các phân loại đang bán chưa có tồn khả dụng');
 });
 
-test('saving another section preserves a dirty variant draft and asks for a fresh read',async({page})=>{
-  await setup(page);
-  const variants=page.getByRole('region',{name:'Chỉnh sửa biến thể'}),attributes=page.getByRole('region',{name:'Thuộc tính sản phẩm'});
-  await page.getByRole('button',{name:'Biến thể & giá',exact:true}).click();
-  await variants.locator('summary').first().click();
-  await variants.getByLabel('Giá bán (VNĐ)').first().fill('18000');
-  await page.getByRole('button',{name:'Thuộc tính',exact:true}).click();
-  await attributes.getByLabel('Khối lượng (kg) *').fill('2');
-  await attributes.getByRole('button',{name:'Lưu thuộc tính'}).click();
-  await expect(attributes.getByRole('status')).toContainText('Đã lưu thuộc tính sản phẩm.');
-  await page.getByRole('button',{name:'Biến thể & giá',exact:true}).click();
-  await expect(variants.getByLabel('Giá bán (VNĐ)').first()).toHaveValue('18000');
-  await expect(variants.getByRole('button',{name:'Lưu biến thể'})).toBeDisabled();
-  await variants.getByRole('button',{name:'Tải lại dữ liệu'}).click();
-  await expect(variants.getByLabel('Giá bán (VNĐ)').first()).toHaveValue('10000');
-  await expect(variants.getByRole('button',{name:'Lưu biến thể'})).toHaveCount(0);
-});
-
 test('attribute forms remain usable across desktop, tablet and phone widths',async({page},testInfo)=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
   await setup(page);
@@ -119,4 +84,73 @@ test('attribute forms remain usable across desktop, tablet and phone widths',asy
 
 test('missing variant taxonomy disables adding variants instead of requesting raw attribute codes',async({page})=>{
   await setup(page,false);await expect(page.getByText('Loại này không có trục phân loại. Sản phẩm dùng một phân loại tiêu chuẩn; sửa dòng hiện có thay vì tạo dòng trùng.')).toBeVisible();await expect(page.getByRole('button',{name:'Thêm biến thể',exact:true})).toBeDisabled();await expect(page.getByLabel('Tên thuộc tính biến thể',{exact:true})).toHaveCount(0);
+});
+
+test('one save sends title, attributes and every variant, keeping saved values exactly',async({page})=>{
+  const writes=await setup(page);
+  const sales=page.getByRole('region',{name:'Bán hàng'});
+  await page.getByLabel('Tên sản phẩm',{exact:true}).fill('Tên mới');
+  await page.getByRole('region',{name:'Thông tin'}).getByLabel('Khối lượng (kg) *').fill('2');
+  await sales.getByLabel('Giá red / 2',{exact:true}).fill('12000');
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+  await expect(page.getByText('Đã lưu sản phẩm.')).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({expected_version:7,title:'Tên mới',status:'DRAFT'});
+  expect(writes[0].attributes).toMatchObject({weight:2,fragile:false,color:'red'});
+  expect(writes[0].variants).toEqual([
+    {id:'v1',sku:'RED',price_vnd:12000,variant_values:{color:'red',legacy_code:2},is_default:true,status:'ACTIVE'},
+    {id:'v2',sku:'BLUE',price_vnd:20000,variant_values:{color:'blue',legacy_code:3},is_default:false,status:'STOPPED'},
+  ]);
+});
+
+test('stock typed in the table is written as one inventory change after the product save',async({page})=>{
+  const writes=await setup(page),adjustments:any[]=[];
+  await page.route('**/api/v1/store/inventory/adjustments',route=>{adjustments.push(route.request().postDataJSON());return route.fulfill({json:{variant_id:'v1',quantity:5,reserved_quantity:0,available_quantity:5,version:1}});});
+  await page.getByRole('region',{name:'Bán hàng'}).getByLabel('Kho red / 2',{exact:true}).fill('5');
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+  await expect(page.getByText('Đã lưu sản phẩm.')).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(adjustments).toHaveLength(1);
+  expect(adjustments[0]).toMatchObject({variant_id:'v1',delta_quantity:5,expected_version:0});
+});
+
+test('the save bar names what is missing and sends nothing incomplete',async({page})=>{
+  const writes=await setup(page);
+  await page.getByLabel('Tên sản phẩm',{exact:true}).fill('');
+  await expect(page.locator('.seller-save-bar')).toContainText('Còn thiếu: tên sản phẩm');
+  await expect(page.getByRole('button',{name:'Lưu thay đổi',exact:true})).toBeDisabled();
+  expect(writes).toHaveLength(0);
+});
+
+test('a new option adds rows marked new and sends them without ids and with typed values',async({page})=>{
+  const writes=await setup(page),sales=page.getByRole('region',{name:'Bán hàng'});
+  const input=sales.getByLabel('Thêm Mã phụ',{exact:true});
+  await input.fill('4');await input.press('Enter');
+  await expect(sales.getByRole('row',{name:/^red \/ 4/})).toContainText('Mới');
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+  await expect(page.getByText('Đã lưu sản phẩm.')).toBeVisible();
+  const added=writes[0].variants.filter((v:any)=>!v.id);
+  expect(added.map((v:any)=>v.variant_values)).toEqual(expect.arrayContaining([{color:'red',legacy_code:4,_display_name:'red / 4'}]));
+  expect(writes[0].variants.filter((v:any)=>v.id)).toHaveLength(2);
+});
+
+test('create sends the chosen options as variants and writes the stock typed for all of them',async({page})=>{
+  await setup(page);const created:any[]=[],adjustments:any[]=[];
+  await page.route('**/api/v1/store/products',route=>{if(route.request().method()!=='POST')return route.fallback();const body=route.request().postDataJSON();created.push(body);return route.fulfill({status:201,json:{...body,id:'new-product',version:1,variants:body.variants.map((v:any,i:number)=>({...v,id:'nv'+i,status:'ACTIVE'})),images:[]}});});
+  await page.route('**/api/v1/store/inventory/adjustments',route=>{adjustments.push(route.request().postDataJSON());return route.fulfill({json:{variant_id:'nv0',quantity:3,reserved_quantity:0,available_quantity:3,version:1}});});
+  await page.goto('/seller/products/new');
+  await page.getByRole('combobox',{name:/Ngành hàng/}).selectOption({label:'Hàng gia dụng'});
+  await page.getByLabel('Tên sản phẩm',{exact:true}).fill('Ấm đun');
+  const info=page.getByRole('region',{name:'Thông tin'}),sales=page.getByRole('region',{name:'Bán hàng'});
+  await info.getByLabel('Khối lượng (kg) *').fill('1');
+  await info.getByLabel('Dễ vỡ *').selectOption('false');
+  await sales.getByRole('button',{name:'blue',exact:true}).click();
+  await sales.getByLabel('Giá cho tất cả phân loại',{exact:true}).fill('150000');
+  await sales.getByLabel('Kho cho tất cả phân loại',{exact:true}).fill('3');
+  await sales.getByRole('button',{name:'Áp dụng',exact:true}).click();
+  await page.getByRole('button',{name:'Lưu và đăng bán',exact:true}).click();
+  await expect.poll(()=>adjustments.length).toBe(2);
+  expect(created[0]).toMatchObject({product_type_id:typeId,title:'Ấm đun',status:'ACTIVE'});
+  expect(created[0].variants.map((v:any)=>[v.variant_values.color,v.price_vnd,v.is_default])).toEqual([['red',150000,true],['blue',150000,false]]);
+  expect(adjustments.map(a=>[a.variant_id,a.delta_quantity,a.expected_version])).toEqual([['nv0',3,0],['nv1',3,0]]);
 });

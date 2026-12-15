@@ -328,31 +328,6 @@ test("address form only opens on Add or Edit, with explicit cancel", async ({
     .click();
   expect(s.writes).toEqual([]);
 });
-test("product sections preserve variant drafts while switching and rows stay collapsed until needed", async ({
-  page,
-}) => {
-  await model(page, "STORE_OWNER");
-  await page.goto("/seller/products/" + id(5) + "/edit");
-  await page
-    .getByRole("button", { name: "Biến thể & giá", exact: true })
-    .click();
-  await expect(page.locator(".variant-accordion")).toHaveCount(6);
-  await expect(
-    page.locator(".variant-accordion input").first(),
-  ).not.toBeVisible();
-  await page.locator(".variant-accordion summary").first().click();
-  await page.locator(".variant-accordion input").first().fill("SKU-DRAFT");
-  await page
-    .getByRole("button", { name: "Thông tin chung", exact: true })
-    .click();
-  await expect(page.getByLabel("Tên sản phẩm", { exact: false })).toBeVisible();
-  await page
-    .getByRole("button", { name: "Biến thể & giá", exact: true })
-    .click();
-  await expect(page.locator(".variant-accordion input").first()).toHaveValue(
-    "SKU-DRAFT",
-  );
-});
 test("product moderation opens a deliberate decision and cancelling sends no command", async ({
   page,
 }) => {
@@ -595,9 +570,7 @@ test("desktop profile and product editor screenshots show focused content withou
     path: "C:/PBL6/artifacts/ui-round3/profile-desktop.png",
   });
   await page.goto("/seller/products/" + id(5) + "/edit");
-  await page
-    .getByRole("button", { name: "Biến thể & giá", exact: true })
-    .click();
+  await expect(page.getByRole("region", { name: "Bán hàng" })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -669,26 +642,6 @@ test("attribute edit preserves identity/version and submits the actual list of c
     },
   });
   expect(s.writes[0].body.code).toBeUndefined();
-});
-test("readiness anchors reveal the corresponding hidden editor without losing a general draft", async ({
-  page,
-}) => {
-  await model(page, "STORE_OWNER");
-  await page.goto("/seller/products/" + id(5) + "/edit");
-  await page.getByLabel("Tên sản phẩm", { exact: false }).fill("Tên đang nhập");
-  await page.locator(".product-readiness-disclosure>summary").click();
-  await page
-    .getByRole("link", { name: "Kiểm tra phân loại", exact: true })
-    .click();
-  await expect(
-    page.getByRole("heading", { name: "Chỉnh sửa biến thể", exact: true }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Thông tin chung", exact: true })
-    .click();
-  await expect(page.getByLabel("Tên sản phẩm", { exact: false })).toHaveValue(
-    "Tên đang nhập",
-  );
 });
 test("Store audit source switching keeps one query and one result area", async ({
   page,

@@ -290,3 +290,13 @@ Xem trên demo với Shop An Nhiên, so với trang đăng sản phẩm của Sh
   - "Điều kiện bán" gập nằm giữa hàng tab và form.
   - Ở danh sách, tên sản phẩm không bấm được, chỉ có nút "Sửa".
 - Ghi chú: không có cân nặng hay kích thước kiện như Shopee. Phí giao ở đây cố định theo Shop nên tạm chấp nhận.
+
+### Đã sửa (15/12)
+
+Thêm và Sửa sản phẩm dùng chung `features/seller/ProductForm.tsx`: ba khối (Thông tin, Ảnh, Bán hàng) và một thanh lưu.
+- D-143: một bố cục cho cả hai trang. Trang sửa lưu bằng một lần `updateProduct` (tên, mô tả, trạng thái, thuộc tính, toàn bộ phân loại), không còn tab và nút lưu riêng.
+- D-144: bảng phân loại có cột Kho. Khi tạo, kho được ghi bằng `adjustInventory` ngay sau khi có phân loại; khi sửa, phần chênh lệch được ghi vào lịch sử kho. Bỏ tab "Tồn kho" chuyển trang.
+- D-146, D-147: phân loại chọn bằng thẻ, bảng tự sinh theo tổ hợp; tên hiển thị tự lấy từ Màu/Size; phân loại đã lưu không bị xoá mà bỏ chọn ô "Bán".
+- D-149: thanh lưu ghi "Còn thiếu: …".
+- D-150, D-151: bỏ huy hiệu, câu giới thiệu, khung SEO và khối lưu ý; ảnh mẫu thu vào "Ảnh mẫu"; đầu trang dùng khung chung.
+- Còn lại: D-145 tải ảnh từ máy (cần backend), D-148 danh sách ngành hàng (dữ liệu taxonomy), ngành hàng vẫn không đổi được sau khi tạo.

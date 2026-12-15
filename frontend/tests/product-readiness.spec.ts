@@ -23,29 +23,6 @@ async function model(page:Page,{productOnly=false,stockError=false,soldOutDraft=
  });
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();return {product,variants,reads,recover:()=>{failed=false;}};
 }
-test('sold-out draft warns next to the sale status while publish remains available',async({page},info)=>{
- const m=await model(page,{soldOutDraft:true});
- await page.goto('/seller/products/'+m.product.id+'/edit');
- const status=page.getByRole('combobox',{name:'Trạng thái bán',exact:true}),note=page.locator('#product-sale-stock');
- await expect(status).toHaveValue('DRAFT');
- await expect(note).toHaveCount(0);
- await status.selectOption('ACTIVE');
- await expect(page.locator('.product-readiness-disclosure')).not.toHaveAttribute('open','');
- await expect(note).toBeVisible();
- await expect(note).toContainText('Chưa có tồn khả dụng');
- await expect(note).toContainText('Tạm hết hàng');
- await expect(note.getByRole('link',{name:'Nhập kho sản phẩm này'})).toHaveAttribute('href','/seller/inventory?product_id='+m.product.id);
- await expect(page.getByRole('button',{name:'Lưu',exact:true})).toBeEnabled();
- for(const width of [1280,390]){
-  await page.setViewportSize({width,height:800});
-  await note.scrollIntoViewIfNeeded();
-  await expect(note).toBeInViewport({ratio:1});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-  await page.screenshot({path:info.outputPath('sale-status-'+width+'.png')});
- }
- await status.selectOption('DRAFT');
- await expect(note).toHaveCount(0);
-});
 test('Owner finds the 300th product by its 12th SKU and follows the checklist to precisely that inventory variant',async({page},info)=>{
  const m=await model(page);await page.goto('/seller/products');await expect(page.locator('tbody')).not.toContainText(m.product.title);await page.getByRole('searchbox',{name:'Tìm tên hoặc SKU trong Store',exact:true}).fill('OPAQUE-299-11');await page.locator('tbody tr').filter({hasText:m.product.title}).getByRole('link',{name:'Sửa sản phẩm',exact:true}).click();const checklist=page.getByRole('region',{name:'Hoàn thiện sản phẩm để bán',exact:true});await expect(checklist).toContainText('11/12 phân loại đang bán còn tồn khả dụng');await checklist.getByText('Đối chiếu 12 phân loại theo món / SKU',{exact:true}).click();
  for(const width of process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440]:[1440,1024,768,390]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('product-readiness-'+width+'.png'),fullPage:true});}
