@@ -176,7 +176,7 @@ Nguồn tham khảo:
   - Đơn hoàn một phần hiện "Đã hoàn tiền" như hoàn đủ. Order có thêm `refunded_vnd`; nhãn ghi "Hoàn tất · Đã hoàn 291.470 ₫".
   - Sau khi khách yêu cầu Admin, trang khách vẫn ghi "Chờ cửa hàng xét duyệt"; nay ghi Admin đang xem xét.
   - Shop ghi hàng hỏng nhưng thấy "Đã cộng tồn theo kiểm hàng" (kho thực tế không cộng); nhãn nay theo biên bản kiểm hàng.
-  - Còn lại: Admin chỉ thấy lý do khách khiếu nại trong "Lịch sử đổi trả" (đang thu gọn), chưa hiện cạnh ô phán quyết.
+  - Admin chỉ thấy lý do khách khiếu nại trong "Lịch sử đổi trả" (đang thu gọn); nay hiện "Khách khiếu nại" ngay trên ô phán quyết.
 
 Còn lại:
 - Toàn bộ P2, D-109 (chặn COD với khách hay bom hàng), D-110 (số dư Shop).

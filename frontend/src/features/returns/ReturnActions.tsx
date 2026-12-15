@@ -574,6 +574,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
             {optionalDispute
               ? <summary>Xem lại phí</summary>
               : <h3>Thống nhất cách xử lý</h3>}
+            {scope === "ADMIN" && <DisputeComplaint orderId={request.order_id} />}
             <label htmlFor={fieldId + "-resolution"}>
               Nội dung trao đổi / căn cứ
             </label>
@@ -681,4 +682,24 @@ function expectedRefund(
   return fault === "CUSTOMER" && request.amount_vnd > shipping
     ? request.amount_vnd - shipping
     : request.amount_vnd;
+}
+
+/** The customer's latest "Yêu cầu Admin xem xét" note, shown where Admin decides. */
+function DisputeComplaint({ orderId }: { orderId: string }) {
+  const history = useQuery({
+    queryKey: ["dispute-complaint", orderId],
+    queryFn: ({ signal }) =>
+      callOperation("listAdminAfterSaleHistory", { path: { id: orderId }, query: { size: 50 } }, { signal }),
+  });
+  const complaint = history.data?.items
+    .filter((event) => event.action === "DISPUTE" && event.note)
+    .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))[0];
+  if (history.isError) return <p role="status">Chưa tải được lý do khách khiếu nại. Xem trong Lịch sử đổi trả.</p>;
+  if (!complaint) return null;
+  return (
+    <blockquote className="return-dispute-complaint">
+      <strong>Khách khiếu nại</strong>
+      <p>{complaint.note}</p>
+    </blockquote>
+  );
 }

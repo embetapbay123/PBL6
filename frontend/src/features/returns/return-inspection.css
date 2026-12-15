@@ -38,3 +38,6 @@
   .live-market .return-inspection-actions { padding: 12px; }
   .live-market .return-inspection-actions > button { width: 100%; }
 }
+
+.return-dispute-complaint{margin:0 0 12px;padding:10px 12px;border-left:3px solid #d97706;background:#fffbeb;border-radius:6px}
+.return-dispute-complaint p{margin:4px 0 0;white-space:pre-wrap}
