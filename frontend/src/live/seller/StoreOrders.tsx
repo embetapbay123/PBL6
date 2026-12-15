@@ -170,7 +170,10 @@ function StoreOrderActions({
   const decide = (accept: boolean) =>
     void command.run(async () => {
       if (!accept && !rejectNote.trim()) return;
-      if (accept && !window.confirm("Đồng ý hủy đơn? Khách được hoàn tiền vào ví và đơn không thể mở lại.")) return;
+      const paid = ["SUCCEEDED", "UNKNOWN"].includes(order.payment_status ?? "");
+      if (accept && !window.confirm(paid
+        ? "Đồng ý hủy đơn? Khách được hoàn tiền vào ví và đơn không thể mở lại."
+        : "Đồng ý hủy đơn? Đơn không thể mở lại.")) return;
       try {
         updated(await callOperation("decideStoreOrderCancellation", {
           path: { id: order.id },
@@ -264,7 +267,7 @@ function StoreOrderActions({
           · {refundStatusLabel(order.refund_status)}
         </p>
       )}
-      <div className="seller-order-layout"><div className="seller-order-information"><OrderPackingSheet order={order} showPayment={false} /><OrderTimeline order={order} /></div><div className="seller-order-commands">
+      <div className="seller-order-layout"><div className="seller-order-information"><OrderPackingSheet order={order} showPayment={false} awb /><OrderTimeline order={order} /></div><div className="seller-order-commands">
       {command.error != null && <ErrorView error={command.error} />}{" "}
       {command.notice && <p role="status">{command.notice}</p>}
       {stale && (

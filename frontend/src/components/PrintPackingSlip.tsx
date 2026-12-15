@@ -49,8 +49,11 @@ function generateBarcodeSvg(seed: string): string {
 
 export function PrintPackingSlip({
   order,
+  trackingCode,
 }: {
   order: OperationOutputs["getOwnOrder"];
+  /** The carrier's tracking code; the AWB is only offered once a parcel is booked. */
+  trackingCode: string;
 }) {
   const frame = useRef<HTMLIFrameElement | null>(null),
     [error, setError] = useState("");
@@ -80,8 +83,6 @@ export function PrintPackingSlip({
       return;
     }
 
-    const shortId = order.id.slice(-8).toUpperCase();
-    const trackingCode = `VN-PBL6-${shortId}`;
     const cod = codToCollect(order);
     const address = record(order.address_snapshot);
     const parts = ["line1", "ward", "district", "city"]
@@ -107,7 +108,7 @@ export function PrintPackingSlip({
       </tr>`;
     }).join("");
 
-    const barcodeSvg = generateBarcodeSvg(order.id);
+    const barcodeSvg = generateBarcodeSvg(trackingCode);
 
     const isClosedOrder = order.status === "CANCELLED" || order.status === "EXPIRED";
     const isPrepaidConfirmed =

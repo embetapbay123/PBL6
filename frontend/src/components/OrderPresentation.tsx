@@ -3,6 +3,8 @@ import { returnDeadlineMs } from "./order-actions";
 import { variantLabel } from "./variant-identity";
 import { orderNextStep } from "./order-actions";
 import { PrintPackingSlip } from "./PrintPackingSlip";
+import { useQuery } from "@tanstack/react-query";
+import { callOperation } from "../api/operations";
 import {useCurrentOrderImages} from './useCurrentOrderImages';
 import {ProductImage} from './ProductImage';
 import { ProgressSteps } from "./ui/ProgressSteps";
@@ -212,14 +214,22 @@ export function OrderDeliveryAddress({
     </section>
   );
 }
-export function OrderPackingSheet({ order, showPayment = true }: { order: Order; showPayment?: boolean }) {
+export function OrderPackingSheet({ order, showPayment = true, awb = false }: { order: Order; showPayment?: boolean; awb?: boolean }) {
   const images=useCurrentOrderImages(order.items??[]);
+  // D-89: the AWB needs the carrier's code, so it appears only once a parcel is booked.
+  const shipping = useQuery({
+    queryKey: ['store-shipping-awb', order.id, order.version],
+    enabled: awb && ['PROCESSING', 'SHIPPED'].includes(order.status) && ['GHN', 'PLATFORM'].includes(order.shipping_mode ?? ''),
+    refetchInterval: 15000,
+    queryFn: ({ signal }) => callOperation('getStoreShipping', { path: { id: order.id } }, { signal }),
+  });
+  const trackingCode = shipping.data?.items.find(s => s.leg === 'OUTBOUND' && s.status !== 'CANCELLED' && s.tracking_code)?.tracking_code;
   return (
     <section aria-label="Thông tin lấy hàng và giao hàng">
       <OrderDeliveryAddress order={order} scope="STORE" />
       <div className="packing-list-heading">
         <h3>Danh sách lấy hàng</h3>
-        {["PROCESSING", "SHIPPED"].includes(order.status) && <PrintPackingSlip order={order} />}
+        {awb && trackingCode && ["PROCESSING", "SHIPPED"].includes(order.status) && <PrintPackingSlip order={order} trackingCode={trackingCode} />}
       </div>
       {order.items?.length ? (
         order.items.map((item, index) => (
