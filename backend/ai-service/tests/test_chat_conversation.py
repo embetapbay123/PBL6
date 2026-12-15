@@ -85,3 +85,10 @@ def test_followup_keeps_the_products_just_shown():
     assert previous_product_ids(history)==['a','b']
     assert previous_product_ids([{'role':'ASSISTANT','product_refs':'[{"product_id": "c"}]'}])==['c']
     assert vnd(559000)=='559.000 ₫'
+
+def test_a_comparison_may_state_the_price_difference():
+    from app.chat.conversation import grounded_numbers
+    v=lambda n:[{'status':'ACTIVE','price_vnd':n}]
+    products=[{'id':'a','title':'Áo A','variants':v(169000)},{'id':'b','title':'Áo B','variants':v(149000)}]
+    assert grounded_numbers('Áo B rẻ hơn 20.000 ₫ so với Áo A.','so sánh 2 cái đó',products,[],['a','b'])
+    assert not grounded_numbers('Áo B giá 99.000 ₫.','so sánh 2 cái đó',products,[],['a','b'])

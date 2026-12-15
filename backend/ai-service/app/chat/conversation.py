@@ -69,6 +69,9 @@ def grounded_numbers(prose,question,products,history,ids):
     maximum=turn_budget(question)
     if maximum is not None:money.add(maximum)
     money.discard(None)
+    # A comparison may state how much cheaper one shown product is, or what two cost together.
+    prices=sorted({price(p) for p in products if price(p) is not None})
+    money|={abs(a-b) for a in prices for b in prices if a!=b}|{a+b for a in prices for b in prices if a!=b}
     valid=True
     def remove_money(match):
         nonlocal valid

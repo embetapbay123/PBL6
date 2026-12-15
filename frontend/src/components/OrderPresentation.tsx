@@ -42,6 +42,9 @@ const closureReasons: Record<string, string> = {
   RESERVATION_EXPIRED: 'Thời gian giữ hàng đã hết.',
   DELIVERY_RETURN_CLOSED: 'Đơn giao không thành công và đã xử lý hoàn hàng.',
   HANDOVER_TIMEOUT: 'Shop không bàn giao cho đơn vị giao hàng đúng hạn.',
+  CONFIRM_TIMEOUT: 'Shop không xác nhận đơn trong 48 giờ.',
+  CHECKOUT_ABORTED: 'Đặt hàng không hoàn tất.',
+  DELIVERY_RETURN: 'Đơn giao không thành công và đã xử lý hoàn hàng.',
 };
 const formatOrderTime = (value: string) =>
   new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
@@ -65,7 +68,10 @@ export function orderStatusWithCancellation(order: Order) {
 }
 
 function closureReason(reason?: string) {
-  return reason ? (Object.hasOwn(closureReasons, reason) ? closureReasons[reason] : reason) : 'Chưa ghi nhận lý do.';
+  if (!reason) return 'Chưa ghi nhận lý do.';
+  if (Object.hasOwn(closureReasons, reason)) return closureReasons[reason];
+  // A system code without a label is never shown raw; written reasons are.
+  return /^[A-Z][A-Z0-9_]+$/.test(reason) ? 'Hệ thống đóng đơn.' : reason;
 }
 
 export function orderClosureReason(order: Order) {
