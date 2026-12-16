@@ -86,14 +86,20 @@ export function WalletPage() {
     return tx.type === activeFilter;
   });
 
+  // D-194: whole đồng only, digits only. "50000.00", "50.000", "-50000" or "1e5" stop at the field.
+  const customAmountTrimmed = customAmountText.trim();
+  const customAmount = /^\d{1,12}$/.test(customAmountTrimmed) ? Number(customAmountTrimmed) : null;
+  const customAmountInvalid = customAmountTrimmed !== "" && customAmount === null;
+  const finalAmount = customAmountTrimmed ? customAmount : topupAmount;
+
   // Handle SePay QR creation
   const handleGenerateTopupQr = async () => {
     setTopupError("");
-    const finalAmount = customAmountText
-      ? parseInt(customAmountText.replace(/\D/g, ""), 10)
-      : topupAmount;
-
-    if (!finalAmount || finalAmount < 10000) {
+    if (customAmountInvalid || finalAmount === null) {
+      setTopupError("Nhập số tiền nguyên đồng, chỉ gồm chữ số. Ví dụ: 50000.");
+      return;
+    }
+    if (finalAmount < 10000) {
       setTopupError("Vui lòng chọn hoặc nhập số tiền tối thiểu 10.000 ₫.");
       return;
     }
@@ -244,6 +250,7 @@ export function WalletPage() {
                   onClick={() => {
                     setTopupQrData(null);
                     setTopupError("");
+                    setCustomAmountText("");
                     setShowTopupModal(true);
                   }}
                   className="flex-1 flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 text-white cursor-pointer transition shadow-md border-0"
@@ -545,7 +552,7 @@ export function WalletPage() {
               </h3>
               <button
                 type="button"
-                onClick={() => setShowTopupModal(false)}
+                onClick={() => { setShowTopupModal(false); setCustomAmountText(""); }}
                 className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
               >
                 ✕
@@ -587,40 +594,52 @@ export function WalletPage() {
                 </div>
 
                 <label className="block text-xs font-semibold text-slate-700">
-                  Hoặc nhập số tiền tùy ý:
+                  Hoặc nhập số tiền tùy ý (đồng, chỉ gồm chữ số):
                   <input
-                    type="number"
-                    min="10000"
-                    step="10000"
+                    type="text"
+                    inputMode="numeric"
                     placeholder="Ví dụ: 350000"
                     value={customAmountText}
+                    aria-invalid={customAmountInvalid}
+                    aria-describedby="topup-amount-hint"
                     onChange={(e) => setCustomAmountText(e.target.value)}
                     className="mt-1 w-full text-xs py-2 px-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-purple-600"
                   />
                 </label>
+                <p id="topup-amount-hint" className={"text-xs m-0 " + (customAmountInvalid ? "text-red-700" : "text-slate-600")}>
+                  {customAmountInvalid
+                    ? "Chỉ nhập chữ số, không dấu chấm, phẩy hay dấu âm. Ví dụ: 50000."
+                    : finalAmount !== null && finalAmount >= 10000
+                      ? `Sẽ tạo mã nạp ${finalAmount.toLocaleString("vi-VN")} ₫.`
+                      : "Tối thiểu 10.000 ₫."}
+                </p>
 
-                <div className="p-3 bg-purple-50 rounded-lg text-[11px] text-purple-900 space-y-1">
-                  <strong>ℹ️ Cơ chế SePay tự động:</strong>
-                  <p className="m-0 text-slate-600 leading-relaxed">
-                    Sau khi tạo mã, bạn mở app ngân hàng (VCB, MB, Techcombank, MoMo...) quét mã QR để chuyển khoản. Webhook SePay sẽ ghi có tự động vào ví của bạn ngay lập tức.
+                <details className="text-[11px] text-slate-600">
+                  <summary>Cách nạp qua SePay</summary>
+                  <p className="m-0 leading-relaxed">
+                    Mở app ngân hàng, quét mã QR và chuyển đúng số tiền, đúng nội dung. Ví được cộng sau khi SePay báo đã nhận tiền.
                   </p>
-                </div>
+                </details>
 
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowTopupModal(false)}
+                    onClick={() => { setShowTopupModal(false); setCustomAmountText(""); }}
                     className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 cursor-pointer"
                   >
                     Hủy
                   </button>
                   <button
                     type="button"
-                    disabled={topupLoading}
+                    disabled={topupLoading || customAmountInvalid || finalAmount === null || finalAmount < 10000}
                     onClick={handleGenerateTopupQr}
                     className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer transition border-0 disabled:opacity-50"
                   >
-                    {topupLoading ? "Đang tạo mã VietQR..." : "Tạo mã VietQR SePay"}
+                    {topupLoading
+                      ? "Đang tạo mã VietQR..."
+                      : finalAmount !== null && finalAmount >= 10000 && !customAmountInvalid
+                        ? `Tạo QR nạp ${finalAmount.toLocaleString("vi-VN")} ₫`
+                        : "Tạo mã VietQR SePay"}
                   </button>
                 </div>
               </div>

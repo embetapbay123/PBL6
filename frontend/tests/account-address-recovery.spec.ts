@@ -16,7 +16,7 @@ async function model(page:Page){
   if(path==='/products/'+id(4))return route.fulfill({json:product});
   // The cart reads its products in one batch request.
   if(path==='/products'&&new URL(req.url()).searchParams.get('ids')===id(4))return route.fulfill({json:{items:[product],total:1,page:1,size:100}});
-  if(path==='/me/wallet')return route.fulfill({json:{user_id:id(9),balance_vnd:0,status:'ACTIVE',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z',bank_links:[],transactions:[]}});
+  if(path==='/me/wallet')return route.fulfill({json:{user_id:id(9),balance_vnd:900000,status:'ACTIVE',created_at:'2026-01-01T00:00:00Z',updated_at:'2026-01-01T00:00:00Z',bank_links:[],transactions:[]}});
   if(path==='/stores/'+id(6))return route.fulfill({json:{id:id(6),name:'Store địa chỉ',shipping_fee_vnd:20000}});
   if(path==='/checkout/quotes'){s.quotes.push(body);return route.fulfill({json:{quote_id:id(30+s.quotes.length),stores:[{store_id:id(6),items:[{product_id:id(4),variant_id:id(5),product_title:'Áo giữ lựa chọn',variant_values:{size:'L'},sku:'OPAQUE',quantity:2,unit_price_vnd:100000,line_total_vnd:200000}],amounts:{goods_vnd:200000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:220000}}],payable_total_vnd:220000,expires_at:new Date(Date.now()+600000).toISOString()}});}
   return route.fulfill({json:{items:[],page:1,size:100,total:0}});
@@ -79,3 +79,126 @@ test('missing address identity and an incomplete page are errors, never selectab
 for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390]))test('long address can be read and selected without clipped actions at '+width+'px',async({page},info)=>{
  await page.setViewportSize({width,height:900});const s=await model(page);s.addresses[0].recipient_name='Người nhận có tên dài '.repeat(5);s.addresses[0].line1='Ngõ nhận hàng, tòa nhà, tầng cao, cổng nhận khác '.repeat(3)+'ĐIỂM CUỐI';await page.goto('/customer/addresses?returnTo=%2Fcheckout');const card=page.getByRole('article');await expect(card).toContainText('ĐIỂM CUỐI');expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);const link=card.getByRole('link',{name:'Giao đến địa chỉ này',exact:true});await link.focus();await expect(link).toBeFocused();await link.scrollIntoViewIfNeeded();expect(await link.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e===top||e.contains(top);})).toBe(true);await page.screenshot({path:info.outputPath('address-long-'+width+'.png')});
 });
+
+const btn=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
+test('D-291 hides payment actions on read failure',async({page})=>{
+ await model(page)
+ const order={id:id(51),purchase_group_id:id(52),store_id:id(6),payment_method:'SANDBOX',status:'AWAITING_PAYMENT',amounts:{goods_vnd:200000,shipping_vnd:20000,payable_vnd:220000,platform_discount_vnd:0,store_discount_vnd:0},version:0}
+ await page.route('**/api/v1/orders/batches',r=>r.fulfill({json:{orders:[order],purchase_group_id:id(52),order_ids:[id(51)],payable_total_vnd:220000}}))
+ await page.route('**/api/v1/me/orders/'+id(51),r=>r.fulfill({status:503,json:{code:'TEMPORARY',message:'busy'}}))
+ await page.goto('/cart');await btn(page,'Thanh toán').click();await btn(page,'Chuyển khoản qua SePay').click();await btn(page,'Đặt hàng').click()
+ await expect(page.getByRole('heading',{name:'Đặt hàng thành công'})).toBeVisible()
+ await expect(page.getByText(/Đang kiểm tra trạng thái/)).toHaveCount(0)
+ await expect(btn(page,'Kiểm tra lại')).toBeVisible();await expect(page.getByRole('button',{name:/bằng ví/})).toHaveCount(0)
+ expect(await page.locator('a[href$="/pay"]').count()).toBe(0)
+})
+test('D-156 cart voucher opt-out overrides an earlier draft',async({page})=>{
+ const s=await model(page)
+ await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:(r.request().postDataJSON().mode==='AUTO'||r.request().postDataJSON().platform_voucher_code)?{platform_voucher_code:'TEST30'}:{},discount_total_vnd:0,net_goods_total_vnd:200000}}))
+ await page.goto('/cart');await page.locator('.cart-voucher-trigger').click();await btn(page,'Áp dụng').click()
+ await btn(page,'Thanh toán').click();await expect(btn(page,'Đặt hàng')).toBeEnabled()
+ expect(s.quotes.at(-1).platform_voucher_code).toBe('TEST30')
+ await page.goBack();await page.locator('.cart-voucher-trigger').click();await btn(page,'Bỏ tất cả').click();await btn(page,'Áp dụng').click()
+ await btn(page,'Thanh toán').click();await expect(btn(page,'Đặt hàng')).toBeEnabled()
+ expect(s.quotes.at(-1).platform_voucher_code).toBeUndefined()
+})
+test('D-171 repeated purple',async({page})=>{
+ await model(page)
+ const variants=['Red','Purple'].map((v,i)=>({id:id(i+5),status:'ACTIVE',available_quantity:3,is_default:i===0,price_vnd:100000,sku:'SKU'+i,variant_values:{color:v,size:i===0?'L':'S'}}))
+ await page.route('**/api/v1/products/'+id(4),r=>r.fulfill({json:{...f.getProduct.response,id:id(4),store_id:id(6),title:'Áo giữ lựa chọn',status:'ACTIVE',moderation_status:'VISIBLE',variants,variant_axes:[{code:'color',name:'Màu'},{code:'size',name:'Size'}]}}))
+ await page.goto('/products/'+id(4));await btn(page,'Màu Purple').click()
+ await expect(btn(page,'Mua ngay')).toBeDisabled()
+ await btn(page,'Màu Purple').click()
+ await expect(btn(page,'Mua ngay')).toBeDisabled();await btn(page,'Size S').click();await expect(btn(page,'Mua ngay')).toBeEnabled()
+})
+test('D-290 interrupted before create, recovery',async({page})=>{
+ await model(page)
+ const order={id:id(51),purchase_group_id:id(52),store_id:id(6),payment_method:'SANDBOX',status:'AWAITING_PAYMENT',amounts:{goods_vnd:200000,shipping_vnd:20000,payable_vnd:220000,platform_discount_vnd:0,store_discount_vnd:0},version:0}
+ let count=0,pay=0,read=0
+ await page.route('**/api/v1/orders/batches',r=>r.request().method()==='POST'?(count++,r.abort()):r.fulfill({json:{orders:[order],purchase_group_id:id(52),order_ids:[id(51)],payable_total_vnd:220000}}))
+ await page.route('**/api/v1/me/orders/'+id(51),r=>{read++;return r.fulfill({json:{...order,status:'CANCELLED'}})})
+ await page.route('**/api/v1/me/wallet/pay-order',r=>{pay++;return r.abort()})
+ await page.goto('/cart');await btn(page,'Thanh toán').click();await page.getByRole('button',{name:/Ví số dư/}).click();await btn(page,'Đặt hàng').click()
+ await btn(page,'Kiểm tra đơn đã gửi').click()
+ await expect(page.locator('.checkout-page')).toContainText(/Đã hủy/)
+ expect(read).toBe(1)
+ expect(pay).toBe(0);expect(count).toBe(1)
+})
+async function twoStoreCheckout(page:Page){
+ await model(page)
+ const orderLines=[0,1].map(i=>({id:id(3+10*i),product_id:id(4+10*i),variant_id:id(5+10*i),store_id:id(6+10*i),quantity:1}))
+ const stores=orderLines.map(x=>({store_id:x.store_id,items:[{...x,product_title:'Áo',variant_values:{size:'L'},sku:'SKU',unit_price_vnd:100000,line_total_vnd:100000}],amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000}}))
+ await page.route('**/api/v1/cart/items**',r=>r.fulfill({json:{items:orderLines,total:2,page:1,size:100}}))
+ await page.route('**/api/v1/checkout/quotes',r=>r.fulfill({json:{quote_id:id(77),stores,payable_total_vnd:240000,expires_at:new Date(Date.now()+600000).toISOString()}}))
+ await page.evaluate(({items,uid})=>sessionStorage.setItem('pbl6_checkout_selection_'+uid,JSON.stringify(items.map(x=>x.id))),{items:orderLines,uid:id(9)})
+ await page.goto('/checkout')
+ await page.getByRole('button',{name:/Ví số dư/}).click()
+ await expect(btn(page,'Đặt hàng')).toBeEnabled()
+ const orders=stores.map((s,i)=>({id:id(51+i),store_id:s.store_id,purchase_group_id:id(61),status:'AWAITING_PAYMENT',payment_method:'SANDBOX',amounts:s.amounts,version:0}))
+ const pays:string[]=[]
+ await page.route('**/api/v1/orders/batches',r=>r.fulfill({json:{orders,purchase_group_id:id(61),order_ids:orders.map(x=>x.id),payable_total_vnd:240000}}))
+ await page.route('**/api/v1/me/orders/*',r=>r.fulfill({json:{...orders.find(x=>r.request().url().endsWith(x.id)),status:'AWAITING_PAYMENT',payment_status:'PENDING'}}))
+ await page.route('**/api/v1/me/wallet/pay-order',r=>{pays.push(r.request().postDataJSON().order_id);return r.fulfill({json:{success:true,amount_paid_vnd:120000,new_wallet_balance_vnd:600000}})})
+ return {orders,pays}
+}
+test('D-197 two stores',async({page})=>{
+ const {pays}=await twoStoreCheckout(page)
+ await page.getByText(/Tùy chỉnh riêng/).click()
+ await page.getByText(/Xem chi tiết theo từng shop/).click()
+ const choices=page.locator('select[aria-label^="Thanh toán cửa hàng"]')
+ await choices.first().selectOption('COD')
+ await expect(btn(page,'Đặt hàng')).toBeEnabled()
+ await choices.first().selectOption('SANDBOX')
+ await expect(btn(page,'Đặt hàng')).toBeEnabled()
+ await page.locator('.checkout-store-breakdown summary').click()
+ await expect(choices.first().locator('option:checked')).toHaveText('SePay');await expect(page.getByText(/Trừ ví/)).toHaveCount(0)
+ await btn(page,'Đặt hàng').click()
+ await expect(page.getByText(/Đã đặt 2 đơn hàng/)).toBeVisible()
+ await expect(page.getByText(/Đang kiểm tra trạng thái/)).toHaveCount(0)
+ await expect(page.locator('a[href$="/pay"]')).toHaveCount(2);expect(pays.length).toBe(0)
+})
+test('D-293 revoked voucher at confirm',async({page})=>{
+ await model(page)
+ await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:{platform_voucher_code:'SALE30'},discount_total_vnd:30000,net_goods_total_vnd:170000}}))
+ await page.route('**/api/v1/checkout/quotes',r=>{
+ const won=!!r.request().postDataJSON().platform_voucher_code,payable=won?190000:220000
+ return r.fulfill({json:{quote_id:id(77),stores:[{store_id:id(6),items:[{product_id:id(4),variant_id:id(5),product_title:'Áo',quantity:2,unit_price_vnd:100000,line_total_vnd:200000}],amounts:{goods_vnd:200000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:won?30000:0,payable_vnd:payable}}],payable_total_vnd:payable,expires_at:new Date(Date.now()+600000).toISOString()}})})
+ await page.route('**/api/v1/orders/batches',r=>r.fulfill({status:422,json:{code:'VOUCHER_INACTIVE',message:'inactive'}}))
+ await page.goto('/cart');await page.locator('.cart-voucher-trigger').click();await btn(page,'Áp dụng').click()
+ await btn(page,'Thanh toán').click();await btn(page,'Đặt hàng').click()
+ await expect(page.getByRole('button',{name:/Đặt với giá 220.000/})).toBeEnabled()
+ await expect(page.getByText(/Tổng tăng từ 190.000/)).toBeVisible()
+})
+
+test('D-217 two wallet receipts while orders lag, including reload',async({page})=>{
+ const {orders,pays}=await twoStoreCheckout(page)
+ await page.route('**/api/v1/orders/batches/'+id(61),r=>r.fulfill({json:{orders:orders.map(o=>({...o,payment_status:'PENDING'})),purchase_group_id:id(61),order_ids:orders.map(x=>x.id),payable_total_vnd:240000}}))
+ await btn(page,'Đặt hàng').click()
+ await expect(page.getByText(/Đã nhận tiền, đang cập nhật đơn/)).toHaveCount(2,{timeout:11000})
+ expect(pays).toEqual(orders.map(x=>x.id))
+ await page.reload()
+ await expect(page.getByText(/Đã nhận tiền, đang cập nhật đơn/)).toHaveCount(2)
+ await expect(page.locator('a[href$="/pay"]')).toHaveCount(0)
+ expect(pays).toHaveLength(2)
+})
+
+test('D-290 missing attempt requires separate explicit resend with the same key',async({page})=>{
+ await model(page)
+ const calls:{method:string,key:string}[]=[]
+ await page.route('**/api/v1/orders/batches',r=>{
+   const req=r.request()
+   calls.push({method:req.method(),key:req.headers()['idempotency-key']})
+   return req.method()==='POST'?r.abort():r.fulfill({status:404,json:{code:'CHECKOUT_NOT_FOUND',message:'Chưa có đơn'}})
+ })
+ await page.goto('/cart')
+ await btn(page,'Thanh toán').click()
+ await btn(page,'Đặt hàng').click()
+ await btn(page,'Kiểm tra đơn đã gửi').click()
+ await expect(btn(page,'Gửi lại yêu cầu đặt hàng')).toBeVisible()
+ expect(calls.map(c=>c.method)).toEqual(['POST','GET'])
+ await btn(page,'Gửi lại yêu cầu đặt hàng').click()
+ await expect.poll(()=>calls.length).toBe(3)
+ expect(calls[2].method).toBe('POST')
+ expect(calls[0].key).toBeTruthy()
+ expect(new Set(calls.map(c=>c.key)).size).toBe(1)
+})

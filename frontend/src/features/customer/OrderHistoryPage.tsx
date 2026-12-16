@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, X, Store } from "lucide-react";
 import { callOperation } from "../../api/operations";
+import { useAuth } from "../../api/auth-context";
 import { Empty, ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import {
   paymentStatusLabel,
@@ -26,6 +27,8 @@ export function OrderHistoryPage() {
     location = useLocation(),
     navigate = useNavigate(),
     cache = useQueryClient();
+  const { session } = useAuth();
+  const userId = session?.context?.user_id;
   const [repurchasingId, setRepurchasingId] = useState<string | null>(null);
   const [repurchaseNotice, setRepurchaseNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(filters.query.q ?? "");
@@ -39,10 +42,21 @@ export function OrderHistoryPage() {
     setRepurchasingId(order.id);
     setRepurchaseNotice(null);
     let addedCount = 0;
+    const addedIds: string[] = [];
+    // D-07: checkout from this re-buy selects only the lines just added, not everything already in the cart.
+    const selectOnlyAdded = () => {
+      if (!userId || !addedIds.length) return;
+      try {
+        sessionStorage.setItem("pbl6_checkout_selection_" + userId, JSON.stringify(addedIds));
+        sessionStorage.removeItem("pbl6_cart_seen_" + userId);
+      } catch {
+        /* The cart still opens; the buyer can choose lines by hand. */
+      }
+    };
     try {
       for (const item of order.items) {
         if (item.product_id && item.variant_id) {
-          await callOperation("addCartItem", {
+          const line = await callOperation("addCartItem", {
             body: {
               product_id: String(item.product_id),
               variant_id: String(item.variant_id),
@@ -50,12 +64,15 @@ export function OrderHistoryPage() {
             },
           });
           addedCount++;
+          if (line?.id) addedIds.push(String(line.id));
         }
       }
+      selectOnlyAdded();
       await cache.invalidateQueries({ queryKey: ["cart-summary"] });
       navigate("/cart");
     } catch {
       if (addedCount > 0) {
+        selectOnlyAdded();
         await cache.invalidateQueries({ queryKey: ["cart-summary"] });
         navigate("/cart");
       } else {
@@ -210,7 +227,7 @@ export function OrderHistoryPage() {
                       </span>
                       {order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 && order.status === "AWAITING_PAYMENT" && (
                         <p className="order-microcopy-hint">
-                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method)}
+                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd)}
                         </p>
                       )}
                       {order.status === "SHIPPED" ? (

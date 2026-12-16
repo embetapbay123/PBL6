@@ -4,6 +4,7 @@ import { MessageCircle, Package } from "lucide-react";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { callOperation } from "../../api/operations";
 import { paymentMethodLabel, paymentStatusLabel } from "../../components/OrderListTools";
+import { beforeHandover } from "../../components/order-actions";
 import { orderClosureReason, orderStatusWithCancellation } from "../../components/OrderPresentation";
 import { SortHeader } from "../../components/SortHeader";
 import { ProductImage } from "../../components/ProductImage";
@@ -149,8 +150,9 @@ function Items({ order, images }: { order: Order; images: Map<string, string> })
 
 /** What the Store does next, with the deadline when the list can tell it (BR-42: 48 hours to confirm). */
 function nextStep(order: Order, now = Date.now()): { text: string; urgent?: boolean } | undefined {
-  if (order.cancel_request?.status === "REQUESTED")
+  if (beforeHandover(order) && order.cancel_request?.status === "REQUESTED")
     return { text: "Trả lời yêu cầu hủy trước " + shortTime(order.cancel_request.respond_by), urgent: true };
+  if (beforeHandover(order) && order.cancel_request?.status === "CANCELLING") return { text: "Chờ hãng xác nhận hủy · không bàn giao kiện" };
   if (order.status === "PENDING") {
     const placed = Date.parse(order.created_at ?? "");
     if (!Number.isFinite(placed)) return { text: "Cần xác nhận đơn" };
@@ -170,7 +172,7 @@ function Status({ order }: { order: Order }) {
   const stale = staleShipping(order);
   const step = nextStep(order);
   const tone =
-    order.status === "PENDING" || order.cancel_request?.status === "REQUESTED"
+    order.status === "PENDING" || (beforeHandover(order) && order.cancel_request?.status === "REQUESTED")
       ? " is-warning"
       : order.status === "CANCELLED" || order.status === "EXPIRED"
         ? " is-muted"
@@ -215,7 +217,7 @@ function Paid({ order }: { order: Order }) {
       <strong className="store-order-money" title={breakdown}>
         {money(a.payable_vnd)}
       </strong>
-      <span className="store-order-muted">{order.payment_method === "COD" ? "COD" : paymentMethodLabel(order.payment_method)}</span>
+      <span className="store-order-muted">{order.payment_method === "COD" ? "COD" : paymentMethodLabel(order.payment_method, order.paid_via)}</span>
       <span className="store-order-muted">
         {paymentStatusLabel(order.payment_status, a.payable_vnd, order.payment_method, order.refunded_vnd)}
       </span>

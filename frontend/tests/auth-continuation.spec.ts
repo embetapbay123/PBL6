@@ -31,8 +31,11 @@ test('a choice that expires while continuation is visible must be reviewed rathe
 test('registration fields stay frozen while the submitted identity is pending',async({page,context})=>{
  const s=await model(page,context);await page.locator('form').getByRole('link',{name:'Đăng ký tài khoản',exact:true}).click();await expect(page.getByRole('heading',{name:'Đăng ký tài khoản',exact:true})).toBeVisible();await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');s.hold=true;await page.getByRole('button',{name:'Đăng ký',exact:true}).click();await expect(page.getByLabel('Email',{exact:true})).toBeDisabled();await expect(page.getByLabel('Mật khẩu',{exact:true})).toBeDisabled();await expect.poll(()=>!!s.held).toBe(true);await s.held!.fulfill({status:201,json:{status:'OK',message:'Kiểm tra email'}});await expect(page.getByRole('status')).toContainText('Kiểm tra email');expect(s.writes).toEqual(['/auth/register']);
 });
-test('Guest catalog purchase returns to that product for review and never auto-adds a variant',async({page,context})=>{
- const s=await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));await page.route('**/api/v1/products?*',route=>route.fulfill({json:{items:[{...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo tiếp tục sau xác thực',status:'ACTIVE',variants:[{id:id(3),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'},available_quantity:3}]}],page:1,size:20,total:1}}));await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await logIn(page);await expect(page).toHaveURL(new RegExp('/products/'+id(1)+'(\\?variant='+id(3)+')?$'));await expect(page.getByRole('spinbutton',{name:'Số lượng',exact:true})).toHaveValue('1');expect(s.writes).toEqual([]);
+test('D-12: signing in finishes a guest cart addition only once',async({page,context})=>{
+ const s=await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));await page.route('**/api/v1/products?*',route=>route.fulfill({json:{items:[{...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo tiếp tục sau xác thực',status:'ACTIVE',variants:[{id:id(3),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'},available_quantity:3}]}],page:1,size:20,total:1}}));await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await logIn(page);await expect(page).toHaveURL(new RegExp('/products/'+id(1)+'(\\?variant='+id(3)+')?$'));await expect.poll(()=>s.writes).toEqual(['/cart/items']);
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Áo tiếp tục sau xác thực'})).toBeVisible();
+ expect(s.writes).toEqual(['/cart/items']);
 });
 test('Guest cart login returns to the current account cart without restoring foreign cart IDs',async({page,context})=>{
  const s=await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));await page.goto('/cart');await page.getByRole('link',{name:'Đăng nhập',exact:true}).click();await logIn(page);await expect(page).toHaveURL(/\/cart$/);await expect(page.getByText('Giỏ hàng của bạn đang trống.',{exact:true})).toBeVisible();expect(s.writes).toEqual([]);
@@ -40,3 +43,23 @@ test('Guest cart login returns to the current account cart without restoring for
 for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390]))test('auth continuation is readable and keyboard-operable at '+width+'px',async({page,context},info)=>{
  await page.setViewportSize({width,height:900});const s=await model(page,context);await page.locator('form').getByRole('link',{name:'Đăng ký tài khoản',exact:true}).click();const other=await context.newPage();await other.goto('/login');await logIn(other);const button=page.getByRole('button',{name:'Mua tiếp',exact:true});await expect(button).toBeEnabled();await button.scrollIntoViewIfNeeded();await button.focus();await expect(button).toBeFocused();expect(await button.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===e||e.contains(top);})).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('auth-continuation-'+width+'.png')});await page.keyboard.press('Enter');await expect(page).toHaveURL(new RegExp('/products/'+id(1)+'$'));await expect(page.getByRole('spinbutton',{name:'Số lượng',exact:true})).toHaveValue('2');expect(s.writes).toEqual([]);
 });
+
+test('D-12 guest chooses the second variant on a card and login adds exactly that one once',async({page,context})=>{
+ await model(page,context)
+ await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'))
+ const product={...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo chọn cỡ',images:[],status:'ACTIVE',moderation_status:'VISIBLE',variant_axes:[{code:'size',name:'Cỡ'}],variants:['L','XL'].map((size,i)=>({id:id(3+i),sku:size,price_vnd:100000,status:'ACTIVE',is_default:i===0,variant_values:{size},available_quantity:3}))}
+ const writes:any[]=[]
+ await page.route('**/api/v1/products?*',r=>r.fulfill({json:{items:[product],page:1,size:20,total:1}}))
+ await page.route('**/api/v1/products/'+product.id,r=>r.fulfill({json:product}))
+ await page.route('**/api/v1/cart/items',r=>{if(r.request().method()==='POST')writes.push(r.request().postDataJSON());return r.fulfill({json:{id:id(22)}})})
+ await page.goto('/')
+ await page.locator('.product-card').getByRole('button',{name:'Chọn phân loại',exact:true}).click()
+ const dialog=page.getByRole('dialog')
+ await dialog.getByText('XL',{exact:true}).click()
+ await dialog.getByRole('button',{name:'Thêm vào giỏ'}).click()
+ await logIn(page)
+ await expect.poll(()=>writes).toEqual([{product_id:id(1),variant_id:id(4),quantity:1}])
+ await page.reload()
+ await expect(page.getByRole('heading',{name:'Áo chọn cỡ'})).toBeVisible()
+ expect(writes).toHaveLength(1)
+})

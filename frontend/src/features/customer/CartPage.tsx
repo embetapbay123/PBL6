@@ -307,6 +307,10 @@ export const CartPage: React.FC = () => {
     if (userId) {
       try {
         sessionStorage.setItem("pbl6_cart_vouchers_" + userId, JSON.stringify(v));
+        // D-156: an explicit "Bỏ tất cả" must reach checkout as "no voucher", not as "pick for me".
+        if (!v.platform_voucher_code && !Object.keys(v.store_vouchers ?? {}).length)
+          sessionStorage.setItem("pbl6_cart_vouchers_none_" + userId, "1");
+        else sessionStorage.removeItem("pbl6_cart_vouchers_none_" + userId);
       } catch {
         /* storage optional */
       }
@@ -394,7 +398,7 @@ export const CartPage: React.FC = () => {
     try {
       await callOperation("updateCartItem", {
         path: { id: item.id },
-        body: { quantity },
+        body: { quantity, expected_quantity: item.quantity },
       });
       setItems(
         (prev) =>
@@ -426,7 +430,7 @@ export const CartPage: React.FC = () => {
     try {
       await callOperation("updateCartItem", {
         path: { id: item.id },
-        body: { quantity },
+        body: { quantity, expected_quantity: item.quantity },
       });
       setItems(
         (prev) =>
@@ -501,7 +505,7 @@ export const CartPage: React.FC = () => {
     try {
       for (const item of targets) {
         try {
-          await callOperation("removeCartItem", { path: { id: item.id } });
+          await callOperation("removeCartItem", { path: { id: item.id }, query: { expected_quantity: item.quantity } });
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 404)) throw error;
         }
@@ -510,7 +514,7 @@ export const CartPage: React.FC = () => {
       setNotice(targets.length === 1 ? `Đã xóa ${itemLabel(targets[0])} khỏi giỏ.` : `Đã xóa ${removed.size} dòng khỏi giỏ.`);
     } catch (error) {
       setActionError(`${removed.size ? `Đã xóa ${removed.size}/${targets.length} dòng. ` : ''}${describe(error)}`);
-      if (isUncertainMutation(error)) setNeedsReconcile(true);
+      if (isUncertainMutation(error) || (error instanceof ApiError && error.code === "CART_ITEM_CHANGED")) setNeedsReconcile(true);
     } finally {
       if (removed.size) {
         const remaining = (items ?? []).filter(item => !removed.has(item.id));
@@ -587,6 +591,13 @@ export const CartPage: React.FC = () => {
       state: {
         ...checkoutState(userId, { cartItemIds }),
         vouchers: pickedVouchers,
+        vouchersNone: (() => {
+          try {
+            return !!userId && sessionStorage.getItem("pbl6_cart_vouchers_none_" + userId) === "1";
+          } catch {
+            return false;
+          }
+        })(),
       },
     });
   };

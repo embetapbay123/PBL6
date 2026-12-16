@@ -1,3 +1,4 @@
+import { isOpenDispute } from "./dispute";
 import { OrderListIdentity, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts } from "../../components/OrderListTools";
 import {Link,useLocation,useNavigate,useSearchParams,useParams} from "react-router-dom";
 import { ReturnActions } from "./ReturnActions";
@@ -179,6 +180,8 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             if (lookupPage * result.size >= result.total || result.items.length === 0) break;
           }
 
+          // D-182: a failed name lookup must not look like "no matching request".
+          let lookupFailed = false;
           let storeNameById = new Map<string, string>();
           let userTextById = new Map<string, string>();
           if (adminSearch) {
@@ -189,14 +192,14 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             for (let i = 0; i < uniqueStoreIds.length; i += 100) {
               const chunk = uniqueStoreIds.slice(i, i + 100);
               storePromises.push(
-                callOperation("listStores", { query: { page: 1, size: 100, ids: chunk.join(",") } }, { signal }).catch(() => ({ items: [] }))
+                callOperation("listStores", { query: { page: 1, size: 100, ids: chunk.join(",") } }, { signal }).catch(() => { lookupFailed = true; return { items: [] }; })
               );
             }
             const userPromises: Promise<any>[] = [];
             for (let i = 0; i < uniqueUserIds.length; i += 100) {
               const chunk = uniqueUserIds.slice(i, i + 100);
               userPromises.push(
-                callOperation("listUsers", { query: { page: 1, size: 100, ids: chunk.join(",") } }, { signal }).catch(() => ({ items: [] }))
+                callOperation("listUsers", { query: { page: 1, size: 100, ids: chunk.join(",") } }, { signal }).catch(() => { lookupFailed = true; return { items: [] }; })
               );
             }
 
@@ -231,7 +234,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           const filtered = allItems.filter((r) => {
             if (adminOrderId && r.order_id !== adminOrderId) return false;
             if (statusFilter && r.status !== statusFilter) return false;
-            if (disputeFilter && (r.fault_party !== "DISPUTED" || ["COMPLETED", "REJECTED"].includes(r.status))) return false;
+            if (disputeFilter && !isOpenDispute(r)) return false;
             if (adminSearch) {
               const rId = r.id.toLowerCase();
               const rIdShort = r.id.slice(0, 8).toLowerCase();
@@ -286,6 +289,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             total: filtered.length,
             page,
             size: pageSize,
+            lookup_incomplete: lookupFailed,
           };
         }
         return callOperation("listAdminReturnRequests", { query: { page, size: 20 } }, { signal });
@@ -574,6 +578,12 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
       )}
       {query.data && !query.error && (
         <>
+          {"lookup_incomplete" in query.data && query.data.lookup_incomplete && (
+            <div className="ui-alert" role="alert">
+              <p>Chưa tra được tên gian hàng hoặc khách hàng. Kết quả dưới đây chỉ khớp theo mã và có thể thiếu.</p>
+              <button type="button" className="ui-button ui-button-secondary" onClick={() => void query.refetch()}>Thử tra lại</button>
+            </div>
+          )}
           {customerDetail && !activeCustomerRequest && <Empty>Không tìm thấy yêu cầu đổi trả này.</Empty>}
           {!customerDetail && !query.data.items.length && (
             <Empty>
@@ -584,7 +594,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                     Xem đơn đã hoàn tất
                   </Link>
                 </>
-              ) : scope === "ADMIN" && (statusFilter || adminSearch || adminOrderId) ? "Không có yêu cầu đổi trả nào phù hợp với bộ lọc." : "Chưa có yêu cầu đổi trả ở trang này."}
+              ) : scope === "ADMIN" && "lookup_incomplete" in query.data && query.data.lookup_incomplete ? "Chưa đủ dữ liệu để kết luận. Thử tra lại tên gian hàng." : scope === "ADMIN" && (statusFilter || adminSearch || adminOrderId) ? "Không có yêu cầu đổi trả nào phù hợp với bộ lọc." : "Chưa có yêu cầu đổi trả ở trang này."}
             </Empty>
           )}
           {scope === "STORE" && query.data.items.length > 0 && (

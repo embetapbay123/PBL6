@@ -12,6 +12,7 @@ export interface OrderAdminRow {
   payment_method: string;
   payment_status: string | null;
   refunded_vnd: string | null;
+  paid_via?: string | null;
   refund_status?:string|null;
   payment_expires_at: Date | string | null;
   goods_vnd: string;
@@ -81,6 +82,7 @@ export class ReportRepository extends OwnedRepository {
          (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
          p.status AS payment_status,
          p.refunded_vnd,
+         (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
          (SELECT latest_refund.status FROM refund latest_refund WHERE latest_refund.order_id=o.id ORDER BY latest_refund.created_at DESC,latest_refund.id DESC LIMIT 1) AS refund_status
        FROM "order" o
        LEFT JOIN "payment" p ON p.order_id = o.id

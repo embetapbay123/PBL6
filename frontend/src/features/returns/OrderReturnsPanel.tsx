@@ -204,7 +204,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
               ))}
             </fieldset>
             <fieldset disabled={busy || !!pending} className="return-lines">
-              <legend>Sản phẩm trả</legend>
+              <legend>{type === "EXCHANGE" ? "Sản phẩm cần đổi" : "Sản phẩm trả"}</legend>
               {(order.items ?? []).filter((item) => item.id).map((item) => {
                 const key = String(item.id), max = Number(item.quantity ?? 1), value = quantities[key] ?? 0;
                 return (
@@ -221,7 +221,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
                         min={1}
                         max={max}
                         value={value}
-                        aria-label={"Số lượng trả: " + itemTitle(item)}
+                        aria-label={(type === "EXCHANGE" ? "Số lượng đổi: " : "Số lượng trả: ") + itemTitle(item)}
                         className="w-16"
                         onChange={(event) => {
                           const next = Math.min(max, Math.max(1, Number.parseInt(event.target.value, 10) || 1));
@@ -234,9 +234,12 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
                 );
               })}
               {!chosenLines.length && <p role="alert">Chọn ít nhất một sản phẩm.</p>}
-              {chosenLines.length > 0 && !wholeOrder && (
+              {/* D-198: the hint follows the chosen request type; an exchange never promises money. */}
+              {chosenLines.length > 0 && (type === "EXCHANGE" ? (
+                <p className="text-xs text-slate-600">Đổi hàng: Shop gửi hàng thay thế cho phần đã chọn, không hoàn tiền.</p>
+              ) : !wholeOrder ? (
                 <p className="text-xs text-slate-600">Trả một phần: hoàn tiền phần hàng đã chọn, không hoàn phí giao.</p>
-              )}
+              ) : null)}
             </fieldset>
             <label htmlFor={fieldId + "-reason"}>Mô tả chi tiết</label>
             <textarea
@@ -286,7 +289,12 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
                   ? "Đang gửi…"
                   : pending
                     ? "Gửi lại yêu cầu"
-                    : "Gửi"}
+                    : (() => {
+                        const count = chosenLines.reduce((sum, line) => sum + line.quantity, 0);
+                        return type === "EXCHANGE"
+                          ? `Yêu cầu đổi ${count} sản phẩm`
+                          : `Yêu cầu hoàn tiền ${count} sản phẩm`;
+                      })()}
               </button>
               {pending && (
                 <button

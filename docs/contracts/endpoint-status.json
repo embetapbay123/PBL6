@@ -585,6 +585,18 @@
   },
   {
     "method": "GET",
+    "path": "/orders/batches",
+    "operation_id": "getCheckoutByKey",
+    "service": "M2",
+    "module": "order",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "GET",
     "path": "/orders/batches/{id}",
     "operation_id": "getPurchaseGroupOrders",
     "service": "M2",

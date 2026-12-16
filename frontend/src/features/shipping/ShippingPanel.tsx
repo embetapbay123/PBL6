@@ -39,7 +39,10 @@ export function ShipmentControls({shipment,admin=false,refresh}:{shipment:Shipme
   const canReturn=shipment.provider==='PLATFORM'?shipment.status==='DELIVERY_ATTEMPT_FAILED':shipment.provider==='GHN'&&['delivery_fail','storing','waiting_to_return'].includes(shipment.provider_status??'');
   return <div className="shipping-controls">
     {shipment.provider==='PLATFORM'&&admin&&<p><a href="/delivery/ops" target="_blank" rel="noopener noreferrer">Mở cổng điều phối Delivery ↗</a></p>}
-    {shipment.last_error&&<p role="status">{shipment.status==='CREATE_FAILED'?'Chưa tạo được kiện. Hủy yêu cầu lỗi để sửa và đặt lại.':shipment.last_error==='EXCHANGE_RETURN_RECONCILIATION_REQUIRED'?'Cần kiểm tra kiện đổi đã hoàn về.':'Đang kiểm tra vận đơn với hãng.'}</p>}
+    {shipment.last_error&&<p role="status">{shipment.status==='CREATE_FAILED'?'Chưa tạo được kiện. Hủy yêu cầu lỗi để sửa và đặt lại.'
+      :shipment.last_error==='EXCHANGE_RETURN_RECONCILIATION_REQUIRED'?'Cần kiểm tra kiện đổi đã hoàn về.'
+      :shipment.last_error==='COD_ON_CLOSED_ORDER'?`Hãng đã thu ${money(shipment.cod_vnd)} cho đơn đã đóng. Cần đối soát với hãng trước khi hoàn hoặc ghi thu.`
+      :`Đang kiểm tra vận đơn với hãng${shipment.cod_vnd>0?` · thu hộ ${money(shipment.cod_vnd)}`:''}.`}</p>}
     {pending&&<p role="status">{shipment.pending_command_status==='UNKNOWN'?'Đang xác minh kết quả với hãng.':'Đang gửi yêu cầu tới hãng.'}</p>}
     {shipment.status==='DELIVERED'&&shipment.cod_vnd>0&&!shipment.cod_collected_at&&<p role="status">Đã giao · Chờ nền tảng xác nhận thu hộ {money(shipment.cod_vnd)}</p>}
     <div className="ui-actions">
@@ -119,16 +122,17 @@ export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeRead
   if(query.error)return <ErrorView error={query.error} onRetry={()=>void query.refetch()}/>;
   if(!query.data)return <Loading/>;
   const relevant=query.data.items.filter(s=>returnRequestId?s.return_request_id===returnRequestId:s.leg==='OUTBOUND');
+  const cancelling=!returnRequestId && ['REQUESTED','CANCELLING'].includes(order.cancel_request?.status??'');
   const active=relevant.some(s=>s.status!=='CANCELLED'&&s.leg===(returnRequestId?'EXCHANGE_OUTBOUND':'OUTBOUND'));
   const refresh=async()=>{await query.refetch();await onChanged();};
   return <section className="shipping-panel" aria-label="Giao hàng qua nền tảng">
     <h3>Giao hàng qua nền tảng</h3>
-    {!returnRequestId&&order.shipping_mode==='PLATFORM'&&<>
+    {!cancelling&&!returnRequestId&&order.shipping_mode==='PLATFORM'&&<>
       {['PENDING','CONFIRMED'].includes(order.status)&&<p className="shipping-muted">Xác nhận đơn, đóng gói rồi gọi Delivery lấy kiện.</p>}
       {relevant.some(s=>s.status==='READY_FOR_PICKUP')&&<p role="status">Chờ Delivery lấy hàng.</p>}
     </>}
     {relevant.map(s=><div key={s.id}><ShippingTimeline shipment={s}/><ShipmentControls shipment={s} refresh={refresh}/></div>)}
-    {!active&&(returnRequestId?exchangeReady:order.status==='PROCESSING')&&(query.data.booking_enabled&&query.data.locations.length>0?<BookingForm key={order.version} order={order} locations={query.data.locations} returnRequestId={returnRequestId} onBooked={refresh}/>:<p role="status">Chưa thể đặt lịch. Nhờ quản trị bật kho và kết nối vận chuyển.</p>)}
+    {!cancelling&&!active&&(returnRequestId?exchangeReady:order.status==='PROCESSING')&&(query.data.booking_enabled&&query.data.locations.length>0?<BookingForm key={order.version} order={order} locations={query.data.locations} returnRequestId={returnRequestId} onBooked={refresh}/>:<p role="status">Chưa thể đặt lịch. Nhờ quản trị bật kho và kết nối vận chuyển.</p>)}
   </section>;
 }
 export function CustomerShippingPanel({orderId,closed=false}:{orderId:string;closed?:boolean}){

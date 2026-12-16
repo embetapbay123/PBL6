@@ -11,7 +11,7 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE=os.getenv('PBL6_DEPLOY_SCRIPT_TEST_IMAGE')
-COHORT={'m1','m2','m3','worker-m1','worker-m2','worker-m3','worker-refund'}
+COHORT={'m1','m2','m3','delivery','worker-m1','worker-m2','worker-m3','worker-refund'}
 
 @unittest.skipUnless(IMAGE,'Set PBL6_DEPLOY_SCRIPT_TEST_IMAGE to a built Node tools image')
 class BackendDeployment(unittest.TestCase):
@@ -52,6 +52,8 @@ const fs=require('fs'),[file,image,...services]=process.argv.slice(3);fs.writeFi
         self.assertLess(stopped,migrated);self.assertLess(migrated,started)
         self.assertTrue(COHORT.issubset(calls[stopped]));self.assertTrue(COHORT.issubset(calls[started]))
         self.assertEqual({c[-1].removeprefix('container-') for c in calls if c[:3]==['inspect','--format','{{.Image}}']},COHORT)
+        self.assertTrue(any('delivery' in c and '3110/health' in c[-1] for c in calls))
+        self.assertTrue(any('delivery-postgres' in c and 'pg_dump' in c for c in calls))
         self.assertEqual(calls[-1][-2:],['start','gateway']);self.assertIn('BACKEND_DEPLOY_OK',result.stdout)
 
     def test_migration_failure_never_starts_the_new_cohort_or_ingress(self):

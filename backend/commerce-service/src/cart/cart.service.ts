@@ -152,6 +152,8 @@ export class CartService {
 
       if (item.variant_id !== source.variant_id || (switching && item.quantity !== quantity))
         throw new ApiError(409, 'CART_ITEM_CHANGED', 'Giỏ hàng vừa thay đổi. Hãy tải lại giỏ.');
+      if (input.expected_quantity !== undefined && item.quantity !== input.expected_quantity)
+        throw new ApiError(409, 'CART_ITEM_CHANGED', `Số lượng vừa được đổi ở nơi khác thành ${item.quantity}. Kiểm tra lại rồi sửa tiếp.`);
       const target = switching ? await repo.lockItemByVariant(item.cart_id, targetVariant) : undefined;
       const total = quantity + (target?.quantity ?? 0);
       if (total > MAX_PURCHASE_QUANTITY || total > quote.available_quantity)
@@ -172,7 +174,8 @@ export class CartService {
   async remove(
     id: string,
     auth: any,
-    correlation: string
+    correlation: string,
+    expectedQuantity?: number,
   ): Promise<OperationOutputs['removeCartItem']> {
     const userId = auth?.user_id;
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
@@ -185,6 +188,10 @@ export class CartService {
       }
 
       await repo.lockCart(item.cart_id);
+      const current = await repo.lockItemWithOwnership(id, userId);
+      if (!current) throw new ApiError(404, 'NOT_FOUND', 'Sản phẩm đã được xóa khỏi giỏ.');
+      if (expectedQuantity !== undefined && current.quantity !== expectedQuantity)
+        throw new ApiError(409, 'CART_ITEM_CHANGED', 'Số lượng đã thay đổi. Tải lại giỏ trước khi xóa.');
       await repo.removeItem(id, item.cart_id);
       return {
         status: 'SUCCESS',

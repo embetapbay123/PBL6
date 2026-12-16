@@ -43,3 +43,66 @@ test('readiness identifies invalid saved axes instead of claiming the active var
 test('readiness identifies a variant consistently when response object keys arrive in a different order',async({page})=>{
  const m=await model(page);m.variants[11].variant_values={size:'XL',color:'Đen'};await page.goto('/seller/products/'+m.product.id+'/edit');const checklist=page.getByRole('region',{name:'Hoàn thiện sản phẩm để bán',exact:true});await checklist.getByText('Đối chiếu 12 phân loại theo món / SKU',{exact:true}).click();await expect(checklist.locator('li').filter({hasText:'SKU OPAQUE-299-11'}).locator('strong')).toHaveText('Đen / XL');
 });
+
+test('D-152 D-153 D-232 and concurrent price',async({page})=>{
+ const {product,variants}=await model(page)
+ const patches:any[]=[]
+ const stockWrites:any[]=[]
+ await page.route('**/api/v1/store/products/'+product.id,async r=>{patches.push(r.request().postDataJSON());return r.fulfill({json:product})})
+ page.on('request',req=>{if(req.url().includes('/store/inventory')&&req.method()!=='GET')stockWrites.push(req.postData())})
+ await page.route('**/api/v1/store/products?*',route=>route.fulfill({json:{items:[product],total:1,page:1,size:20}}))
+ await page.goto('/seller/products')
+ await page.locator('.pl-toggle').first().click()
+ const prices=page.locator('input[aria-label^="Giá "]'),stock=page.locator('input[aria-label^="Kho "]')
+ await expect(stock.nth(1)).toHaveValue('5')
+ await prices.first().fill('389.000,00')
+ await expect(prices.first()).toHaveValue('389.000,00');await expect(page.getByRole('button',{name:'Lưu',exact:true})).toBeDisabled()
+ await prices.first().fill('200000')
+ variants[1].price_vnd=300000
+ product.version=4
+ await page.route('**/api/v1/store/inventory?*',r=>r.fulfill({json:{items:variants.map(v=>({variant_id:v.id,product_id:product.id,quantity:8,available_quantity:8,reserved_quantity:0,version:1})),page:1,size:100,total:12}}))
+ await page.locator('.seller-refresh-button').first().click()
+ await expect(stock.nth(1)).toHaveValue('8')
+ await page.getByRole('button',{name:'Lưu',exact:true}).click()
+ await expect.poll(()=>patches.length).toBe(1)
+ expect(patches[0].expected_version).toBe(4)
+ expect(stockWrites).toHaveLength(0)
+ expect(patches[0].variants[1].price_vnd).toBe(300000)
+})
+
+test('D-154 D-155 existing stock needs an explicit zero and default can move',async({page})=>{
+ const m=await model(page), writes:any[]=[]
+ await page.route('**/api/v1/store/products/'+m.product.id,r=>{
+   if(r.request().method()==='GET')return r.fallback()
+   writes.push(r.request().postDataJSON())
+   return r.fulfill({json:{...m.product,version:4}})
+ })
+ await page.goto('/seller/products/'+m.product.id+'/edit')
+ const stock=page.locator('tbody input[aria-label^="Kho "]').first()
+ const submit=page.getByRole('button',{name:'Lưu thay đổi'})
+ await expect(stock).toHaveValue('0')
+ await stock.fill('')
+ await expect(page.getByText(/nhập 0 nếu hết hàng/)).toBeVisible()
+ await stock.fill('0')
+ await page.locator('input[name=pf-default-variant]').nth(1).check()
+ await page.locator('input[aria-label^="Đang bán "]').first().uncheck()
+ await submit.click()
+ await expect.poll(()=>writes.length).toBe(1)
+ expect(writes[0].variants.filter((v:any)=>v.is_default)).toHaveLength(1)
+ expect(writes[0].variants[0]).toMatchObject({status:'STOPPED',is_default:false})
+ expect(writes[0].variants[1].is_default).toBe(true)
+})
+
+test('D-227 reselect restores typed price, stock and SKU',async({page})=>{
+ await model(page)
+ await page.goto('/seller/products/new')
+ await page.getByRole('combobox',{name:/Ngành hàng/}).selectOption(id(3))
+ const toggle=(name:string)=>page.getByRole('button',{name,exact:true}).click()
+ await toggle('Xanh')
+ const red=page.locator('tbody tr').filter({hasText:'Đỏ'}).first()
+ for(const [name,value] of [['Giá','177000'],['Kho','8'],['SKU','RED-52']])await red.getByLabel(new RegExp('^'+name+' ')).fill(value)
+ await toggle('Đỏ')
+ await expect(red).toHaveCount(0)
+ await toggle('Đỏ')
+ for(const [name,value] of [['Giá','177000'],['Kho','8'],['SKU','RED-52']])await expect(red.getByLabel(new RegExp('^'+name+' '))).toHaveValue(value)
+})

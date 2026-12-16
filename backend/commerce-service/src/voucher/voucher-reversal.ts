@@ -6,6 +6,10 @@ import type {EntityManager} from 'typeorm';
  * keeps its use and that order keeps its allocated discount (BR-29). Caller holds the closing order lock.
  */
 export async function reverseClosedVoucherUses(manager:EntityManager,purchaseGroupId:string,reason:string):Promise<string[]> {
+  // D-289: two orders of one group may close in parallel. Take the group lock (same key and order as
+  // reserve/commit) before reading which orders are still open, so the later transaction sees the
+  // earlier one's committed CANCELLED status and gives the use back exactly once.
+  await manager.query("SELECT pg_advisory_xact_lock(hashtextextended('Voucher.Group:' || $1,0))",[purchaseGroupId]);
   const rows:Array<{voucher_id:string}>=await manager.query(
     `SELECT DISTINCT r.voucher_id FROM voucher_redemption r
      WHERE r.purchase_group_id=$1

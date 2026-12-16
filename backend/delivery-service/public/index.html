@@ -29,6 +29,9 @@
     .login{max-width:390px;margin:60px auto;padding:28px}.login h2{font-size:23px}label{display:grid;gap:8px;margin:20px 0;font-size:14px}input[type=password]{width:100%;padding:11px;border:1px solid #b8cabc;border-radius:7px}.login button{width:100%}
     dialog{width:min(430px,calc(100vw - 32px));max-height:90dvh;border:1px solid #dce4de;border-radius:12px;padding:28px;color:#20372f}dialog::backdrop{background:#18342a70}dialog h2{font-size:22px}.amount{font-size:30px;font-weight:700;letter-spacing:-.6px;margin:20px 0 8px}
     .check{display:flex;align-items:flex-start;gap:10px;background:#f2f6f2;padding:14px;border-radius:8px;line-height:1.5}.check input{margin-top:3px;accent-color:#245e49;width:18px;height:18px;flex-shrink:0}dialog .actions{justify-content:flex-end;margin-top:24px}
+    .facts{margin:16px 0 0;font-size:14px;line-height:1.5}.facts div{display:grid;grid-template-columns:110px 1fr;gap:8px;padding:6px 0;border-top:1px solid #edf0ec}.facts dt{color:#68796f;font-size:13px}.facts dd{margin:0;overflow-wrap:anywhere}
+    .warn{color:#925509;font-weight:650}.reasons{display:grid;gap:6px;margin:16px 0 0;border:0;padding:0}.reasons legend{font-size:14px;margin-bottom:6px}.reasons label{display:flex;gap:8px;margin:0;align-items:center}
+    .field{margin:16px 0 0}.field input{width:100%;padding:10px;border:1px solid #b8cabc;border-radius:7px}tr.is-selected td{background:#f2f8f3}
     @media(max-width:700px){.header-inner{padding:16px}.header-actions a{display:none}main{margin:24px auto;padding:0 16px}h2{font-size:24px}.flow{padding:12px;gap:12px;font-size:12px}.flow i{display:none}.flow span{width:calc(50% - 6px)}.toolbar{padding:16px}.toolbar small{display:block;margin:4px 0 0}thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{padding:16px;border-top:1px solid #e4ebe5}td,td:first-child,td:last-child{width:100%;padding:0;border:0}td+td{margin-top:14px}td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:#718077;margin-bottom:6px}td:last-child .actions button.primary{flex:1}.login{margin:32px auto;padding:24px}}
   </style>
 </head>
@@ -56,11 +59,15 @@
       </div>
     </section>
     <dialog id="confirm" aria-labelledby="confirm-heading">
-      <h2 id="confirm-heading">Xác nhận giao thành công</h2><p id="confirm-recipient" class="muted"></p>
-      <p id="confirm-amount" class="amount"></p>
-      <label id="cod-label" class="check"><input id="cod" type="checkbox"><span>Đã nhận đủ tiền COD trong luồng demo.</span></label>
+      <h2 id="confirm-heading">Xác nhận</h2>
+      <dl id="confirm-facts" class="facts"></dl>
+      <p id="confirm-amount" class="amount" hidden></p>
+      <p id="confirm-consequence" class="muted" hidden></p>
+      <fieldset id="fail-reasons" class="reasons" hidden><legend>Lý do không giao được</legend></fieldset>
+      <label id="confirm-field" class="field" hidden><span id="confirm-field-label"></span><input id="confirm-input" maxLength="300" autocomplete="off"></label>
+      <label id="cod-label" class="check"><input id="cod" type="checkbox"><span id="cod-text"></span></label>
       <p id="confirm-error" class="message error" role="alert" hidden></p>
-      <div class="actions"><button id="close-confirm">Quay lại</button><button id="confirm-delivery" class="primary">Xác nhận</button></div>
+      <div class="actions"><button id="close-confirm" type="button">Quay lại</button><button id="confirm-delivery" class="primary" type="button">Xác nhận</button></div>
     </dialog>
   </main>
   <script>
@@ -72,9 +79,13 @@
       IN_TRANSIT:[['OUT_FOR_DELIVERY','Đi giao']], OUT_FOR_DELIVERY:[['DELIVER','Đã giao'],['FAIL','Giao hụt']],
       DELIVERY_ATTEMPT_FAILED:[['REDELIVER','Giao lại'],['RETURN','Chuyển hoàn']], RETURNING:[['RECEIVE_RETURN','Đã hoàn']]
     };
-    const notes = {DELIVER:'Demo xác nhận người nhận đã nhận đủ kiện hàng.',FAIL:'Khách vắng mặt trong lần giao demo.',RETURN:'Demo chuyển hoàn sau khi giao không thành công.',RECEIVE_RETURN:'Demo xác nhận đã bàn giao kiện hoàn về nơi gửi.',REMIT_COD:'Demo xác nhận đã bàn giao đủ tiền COD.'};
-    let page = 1, total = 0, busy = false, loading = false;
-    let selected, pending, lastOpener;
+    // D-261..D-266: actions that end a leg, move money or change direction always open a confirmation
+    // naming the parcel, its destination and amount. Only routine steps run on one click.
+    const confirmed = ['DELIVER','FAIL','RETURN','RECEIVE_RETURN','REMIT_COD'];
+    const failReasons = ['Người nhận vắng mặt','Người nhận từ chối nhận hàng','Sai hoặc thiếu địa chỉ','Điểm nhận đóng cửa'];
+    const returning = status => ['RETURNING','RETURNED'].includes(status);
+    let page = 1, total = 0, busy = false, loading = false, quietUntil = 0;
+    let selected, selectedAction, pending, lastOpener;
     function node(tag, text, className) {
       const element = document.createElement(tag);
       if (text !== undefined) element.textContent = text;
@@ -119,21 +130,35 @@
       paragraph.append(node('strong', label), document.createTextNode(text));
       details.append(paragraph);
     }
+    const shortCode = parcel => '#' + parcel.tracking_code.slice(-8);
+    const place = address => [address.name,address.phone,address.address].join(' · ');
     function actionButton(parcel, action, label, primary) {
       const button = node('button', label, primary ? 'primary' : 'secondary');
       button.disabled = busy || !!pending;
-      button.onclick = () => action === 'DELIVER' ? openConfirmation(parcel, button) : begin(parcel, action);
+      button.onclick = event => {
+        // D-261: the second click of a double click, or a click right after the table redraws,
+        // must not trigger the next step that now sits under the pointer.
+        if (event.detail > 1 || Date.now() < quietUntil) return;
+        if (confirmed.includes(action)) openConfirmation(parcel, action, button); else begin(parcel, action);
+      };
       return button;
     }
     function renderParcel(parcel) {
       const row = node('tr'), identity = node('td');
-      identity.append(node('span', '#' + parcel.tracking_code.slice(-8), 'parcel-code'), node('span', parcel.destination.name, 'recipient'));
+      identity.append(node('span', shortCode(parcel), 'parcel-code'),
+        node('span', returning(parcel.status) ? 'Trả về ' + parcel.pickup.name : parcel.destination.name, 'recipient'));
       if (parcel.handling_note) identity.append(node('p', parcel.handling_note, 'handling-note'));
       const details = node('details'); details.append(node('summary', 'Xem thông tin'));
       const content = node('div', undefined, 'details');
       addInfo(content, 'Mã vận đơn', parcel.tracking_code);
-      addInfo(content, 'Lấy tại', [parcel.pickup.name,parcel.pickup.phone,parcel.pickup.address].join(' · '));
-      addInfo(content, 'Giao tới', [parcel.destination.name,parcel.destination.phone,parcel.destination.address].join(' · '));
+      if (returning(parcel.status)) {
+        // D-264: a returning parcel travels back to where it was picked up.
+        addInfo(content, 'Trả về', place(parcel.pickup));
+        addInfo(content, 'Nơi giao không thành', place(parcel.destination));
+      } else {
+        addInfo(content, 'Lấy tại', place(parcel.pickup));
+        addInfo(content, 'Giao tới', place(parcel.destination));
+      }
       addInfo(content, 'Hàng hóa', parcel.contents);
       addInfo(content, 'Người giao', parcel.courier_name || 'Shipper demo');
       if (parcel.note) addInfo(content, 'Ghi nhận gần nhất', parcel.note);
@@ -143,7 +168,11 @@
       status.append(node('span', labels[parcel.status] || parcel.status, 'status' + tone));
       const cod = node('td'); cod.dataset.label = 'Thu hộ';
       cod.append(node('div', parcel.cod_amount ? money(parcel.cod_amount) : 'Không thu hộ', 'cod'));
-      if (parcel.cod_amount) cod.append(node('div', parcel.remitted_at ? 'Đã nộp tiền' : parcel.collected_vnd ? 'Đã thu tiền' : 'Thu khi giao hàng', 'cod-note'));
+      // D-265: a cancelled or returned parcel has nothing left to collect.
+      if (parcel.cod_amount) cod.append(node('div', parcel.remitted_at ? 'Đã nộp tiền'
+        : parcel.collected_vnd ? 'Đã thu tiền, chưa nộp'
+        : ['CANCELLED','RETURNING','RETURNED'].includes(parcel.status) ? 'Không thu COD'
+        : 'Thu khi giao hàng', 'cod-note'));
       const actionCell = node('td'), actions = node('div', undefined, 'actions');
       (nextSteps[parcel.status] || []).forEach(([action,label], index) => actions.append(actionButton(parcel, action, label, index === 0)));
       if (parcel.collected_vnd > 0 && !parcel.remitted_at) actions.append(actionButton(parcel, 'REMIT_COD', 'Nộp COD', true));
@@ -170,22 +199,75 @@
       } catch (error) { errorMessage(error.status === 401 ? '' : error.message); }
       finally { loading = false; }
     }
-    function openConfirmation(parcel, opener) {
-      selected = parcel; lastOpener = opener;
-      byId('confirm-recipient').textContent = 'Người nhận · ' + parcel.destination.name;
-      byId('confirm-amount').textContent = parcel.cod_amount ? money(parcel.cod_amount) : 'Không thu hộ';
-      byId('cod-label').hidden = !parcel.cod_amount; byId('cod').checked = false;
+    function fact(label, text) {
+      const row = node('div'); row.append(node('dt', label), node('dd', text)); return row;
+    }
+    function openConfirmation(parcel, action, opener) {
+      selected = parcel; selectedAction = action; lastOpener = opener;
+      document.querySelectorAll('tr.is-selected').forEach(row => row.classList.remove('is-selected'));
+      opener?.closest('tr')?.classList.add('is-selected');
+      const code = shortCode(parcel), amount = action === 'REMIT_COD' ? parcel.collected_vnd : parcel.cod_amount;
+      const facts = [fact('Mã vận đơn', parcel.tracking_code)];
+      if (action === 'RECEIVE_RETURN') facts.push(fact('Trả về', place(parcel.pickup)));
+      else if (action === 'RETURN') facts.push(fact('Trả về', place(parcel.pickup)), fact('Không giao tới', place(parcel.destination)));
+      else if (action !== 'REMIT_COD') facts.push(fact('Giao tới', place(parcel.destination)));
+      facts.push(fact('Hàng hóa', parcel.contents));
+      if (parcel.handling_note) { const note = fact('Lưu ý', parcel.handling_note); note.querySelector('dd').className = 'warn'; facts.push(note); }
+      byId('confirm-facts').replaceChildren(...facts);
+      const config = {
+        DELIVER: {heading:'Xác nhận giao ' + code, button:parcel.cod_amount ? 'Đã giao ' + code + ' và thu ' + money(parcel.cod_amount) : 'Đã giao ' + code,
+          check:parcel.cod_amount ? 'Đã thu đủ ' + money(parcel.cod_amount) + ' từ người nhận của ' + code + '.' : ''},
+        FAIL: {heading:'Ghi giao hụt ' + code, button:'Ghi giao hụt', consequence:'Kiện chờ chọn giao lại hoặc chuyển hoàn. Chưa trả về nơi gửi ở bước này.'},
+        RETURN: {heading:'Chuyển hoàn ' + code, button:'Chuyển hoàn ' + code, consequence:'Kiện sẽ quay về nơi gửi và không giao lại cho người nhận này.'},
+        RECEIVE_RETURN: {heading:'Xác nhận trả kiện ' + code, button:'Xác nhận trả kiện', field:'Người nhận kiện hoặc số chứng từ',
+          consequence:'Chỉ xác nhận khi bên nhận đã kiểm và ký nhận kiện.'},
+        REMIT_COD: {heading:'Nộp COD của ' + code, button:'Nộp ' + money(amount), field:'Tham chiếu bàn giao tiền',
+          check:'Đã bàn giao đủ ' + money(amount) + ' của ' + code + '.'},
+      }[action];
+      byId('confirm-heading').textContent = config.heading;
+      byId('confirm-amount').hidden = !(['DELIVER','REMIT_COD'].includes(action) && amount);
+      byId('confirm-amount').textContent = amount ? money(amount) : '';
+      byId('confirm-consequence').hidden = !config.consequence; byId('confirm-consequence').textContent = config.consequence || '';
+      const reasons = byId('fail-reasons');
+      reasons.hidden = action !== 'FAIL';
+      reasons.replaceChildren(node('legend', 'Lý do không giao được'), ...[...failReasons, 'Lý do khác'].map((reason, index) => {
+        const label = node('label'), input = node('input');
+        input.type = 'radio'; input.name = 'fail-reason'; input.value = index < failReasons.length ? reason : '';
+        input.onchange = () => {
+          byId('confirm-field').hidden = input.value !== '';
+          byId('confirm-field-label').textContent = 'Ghi lý do';
+          updateConfirmation();
+        };
+        label.append(input, document.createTextNode(reason)); return label;
+      }));
+      byId('confirm-field').hidden = !config.field; byId('confirm-field-label').textContent = config.field || '';
+      byId('confirm-input').value = '';
+      byId('cod-label').hidden = !config.check; byId('cod-text').textContent = config.check || ''; byId('cod').checked = false;
+      byId('confirm-delivery').textContent = config.button;
       byId('confirm-error').hidden = true; updateConfirmation(); byId('confirm').showModal();
     }
+    function confirmationNote() {
+      const input = byId('confirm-input').value.trim(), amount = selected.collected_vnd || selected.cod_amount;
+      if (selectedAction === 'FAIL') {
+        const chosen = document.querySelector('input[name=fail-reason]:checked');
+        return chosen ? (chosen.value || input) : '';
+      }
+      if (selectedAction === 'DELIVER') return 'Đã giao cho người nhận tại ' + selected.destination.address + (selected.cod_amount ? '; đã thu ' + money(selected.cod_amount) : '') + '.';
+      if (selectedAction === 'RETURN') return 'Chuyển hoàn về ' + selected.pickup.name + ' sau khi giao không thành công.';
+      if (selectedAction === 'RECEIVE_RETURN') return input && 'Đã trả kiện về ' + selected.pickup.name + '. Người nhận/chứng từ: ' + input;
+      if (selectedAction === 'REMIT_COD') return input && 'Đã nộp ' + money(amount) + '. Tham chiếu: ' + input;
+      return '';
+    }
     function updateConfirmation() {
-      byId('confirm-delivery').disabled = busy || !!selected?.cod_amount && !byId('cod').checked;
+      byId('confirm-delivery').disabled = busy || !selected || !byId('cod-label').hidden && !byId('cod').checked || !confirmationNote();
     }
     async function begin(parcel, action) {
       if (busy || pending) return;
       notice(''); errorMessage('');
       const steps = [];
       if (action === 'PICK_UP' && !parcel.courier_name) steps.push({action:'ASSIGN',courier_name:'Shipper demo'});
-      steps.push({action,...(notes[action] ? {note:notes[action]} : {}),...(action === 'DELIVER' ? {collected_vnd:parcel.cod_amount} : {})});
+      const note = confirmed.includes(action) ? confirmationNote() : undefined;
+      steps.push({action,...(note ? {note:note.slice(0,1000)} : {}),...(action === 'DELIVER' ? {collected_vnd:parcel.cod_amount} : {})});
       pending = {parcel,steps,index:0,command:undefined};
       await runPending();
     }
@@ -199,26 +281,34 @@
           pending.parcel = await api('parcels/' + encodeURIComponent(pending.parcel.client_reference) + '/actions', pending.command);
           pending.index++; pending.command = undefined;
         }
-        const status = labels[pending.parcel.status] || pending.parcel.status;
+        const done = pending.parcel, last = pending.steps[pending.steps.length - 1].action, code = shortCode(done);
         pending = undefined; byId('confirm').close();
-        notice('Đã cập nhật: ' + status + '.');
+        notice({
+          DELIVER:'Đã giao ' + code + (done.collected_vnd ? ' và thu ' + money(done.collected_vnd) : '') + '.',
+          REMIT_COD:'Đã nộp ' + money(done.collected_vnd) + ' cho ' + code + '.',
+          FAIL:'Đã ghi giao hụt ' + code + '.', RETURN:'Đã chuyển hoàn ' + code + '.', RECEIVE_RETURN:'Đã xác nhận trả kiện ' + code + '.',
+        }[last] || code + ': ' + (labels[done.status] || done.status) + '.');
       } catch (error) {
         failure = error.message;
         if ([401,403,409,422].includes(error.status)) { pending = undefined; byId('confirm').close(); }
         byId('confirm-error').textContent = failure; byId('confirm-error').hidden = false;
       } finally {
-        lock(false); await load();
+        lock(false); quietUntil = Date.now() + 700; await load();
         if (failure) errorMessage(pending ? 'Chưa xác nhận được kết quả. Bấm thử lại để tiếp tục đúng bước đang chờ.' : failure);
       }
     }
     byId('cod').onchange = updateConfirmation;
+    byId('confirm-input').oninput = updateConfirmation;
     byId('confirm-delivery').onclick = () => {
-      if (!selected || busy || selected.cod_amount && !byId('cod').checked) return;
-      if (pending) runPending(); else begin(selected, 'DELIVER');
+      if (!selected || busy || byId('confirm-delivery').disabled) return;
+      if (pending) runPending(); else begin(selected, selectedAction);
     };
     byId('close-confirm').onclick = () => { if (!busy) byId('confirm').close(); };
     byId('confirm').oncancel = event => { if (busy) event.preventDefault(); };
-    byId('confirm').onclose = () => { if (lastOpener?.isConnected) lastOpener.focus(); };
+    byId('confirm').onclose = () => {
+      document.querySelectorAll('tr.is-selected').forEach(row => row.classList.remove('is-selected'));
+      if (lastOpener?.isConnected) lastOpener.focus();
+    };
     byId('retry').onclick = runPending; byId('reload-error').onclick = load;
     byId('refresh').onclick = () => { if (!busy) load(); };
     byId('previous').onclick = () => { if (!busy && page > 1) { page--; load(); } };

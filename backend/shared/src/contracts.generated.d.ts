@@ -771,7 +771,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Tra cứu đơn theo mã lần đặt hàng
+         * @description Chỉ đọc kết quả đặt hàng của khách hiện tại, không tạo đơn hay thu tiền.
+         */
+        get: operations["getCheckoutByKey"];
         put?: never;
         /**
          * Tạo một Order cho mỗi Store
@@ -4066,6 +4070,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/orders/{id}/cancel-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer gửi yêu cầu hủy Order đã được xác nhận
+         * @description Customer gửi yêu cầu hủy khi Store đã xác nhận nhưng chưa bàn giao cho đơn vị giao hàng. Store trả lời trong CANCEL_REQUEST_RESPONSE_HOURS; quá hạn hệ thống chấp nhận (BR-49). Phạm vi dữ liệu: OWN_USER; quyền: CUSTOMER.
+         */
+        post: operations["requestOwnOrderCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/orders/{id}/cancel-request/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store chấp nhận hoặc từ chối yêu cầu hủy
+         * @description Store chấp nhận (hủy đơn, hoàn tiền, trả tồn và voucher) hoặc từ chối kèm lý do yêu cầu hủy của Customer (BR-49). Phạm vi dữ liệu: ACTIVE_STORE_MEMBERSHIP; quyền: SELLER, STORE_OWNER.
+         */
+        post: operations["decideStoreOrderCancellation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/orders/{id}/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Customer đổi địa chỉ giao của Order chưa xác nhận
+         * @description Customer đổi sang một địa chỉ đã lưu khi Order còn AWAITING_PAYMENT/PENDING. Chỉ cho phép khi phí giao không đổi (BR-50); nếu khác trả 409 SHIPPING_FEE_CHANGED. Phạm vi dữ liệu: OWN_USER; quyền: CUSTOMER.
+         */
+        post: operations["changeOwnOrderAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/returns/{id}/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem ảnh bằng chứng đổi trả của mình
+         * @description Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.
+         */
+        get: operations["getOwnReturnEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/returns/{id}/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Store xem ảnh bằng chứng đổi trả
+         * @description Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.
+         */
+        get: operations["getStoreReturnEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/returns/{id}/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin xem ảnh bằng chứng đổi trả
+         * @description Versioned resolution, fault dispute or explicit exchange-to-refund consent. Never records refund success.
+         */
+        get: operations["getAdminReturnEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4132,6 +4256,11 @@ export interface components {
             payment_method: "SANDBOX" | "COD";
             payment_status?: string;
             refund_status?: string;
+            /**
+             * Format: int64
+             * @description Tổng tiền đã hoàn cho đơn. Không có khi chưa hoàn. Nhỏ hơn payable_vnd nghĩa là hoàn một phần.
+             */
+            refunded_vnd?: number;
             /** Format: date-time */
             payment_expires_at?: string;
             amounts: components["schemas"]["MoneyBreakdown"];
@@ -4161,6 +4290,16 @@ export interface components {
             shipping_mode?: "LEGACY_MANUAL" | "GHN" | "PLATFORM";
             /** Format: date-time */
             shipping_delivered_at?: string;
+            /**
+             * @description Yêu cầu hủy gần nhất; null khi chưa có.
+             * @default null
+             */
+            cancel_request: components["schemas"]["OrderCancelRequest"] | null;
+            /**
+             * @description D-252: kênh thực thu sau khi thanh toán thành công; khác payment_method là phương thức chọn lúc đặt.
+             * @enum {string}
+             */
+            paid_via?: "WALLET" | "BANK_TRANSFER";
         };
         Payment: {
             /** Format: uuid */
@@ -4333,7 +4472,8 @@ export interface components {
             phone: string;
             line1: string;
             ward: string;
-            district: string;
+            /** @description Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ. */
+            district?: string;
             city: string;
             is_default?: boolean;
         };
@@ -4914,7 +5054,8 @@ export interface components {
             phone: string;
             line1: string;
             ward: string;
-            district: string;
+            /** @description Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ. */
+            district?: string;
             city: string;
             is_default?: boolean;
         };
@@ -4983,6 +5124,8 @@ export interface components {
              * @description Replace this cart line with another variant of the same product. Quantities are merged if the target already exists.
              */
             variant_id?: string;
+            /** @description D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it. */
+            expected_quantity?: number;
         };
         ReviewCreate: {
             /** Format: uuid */
@@ -5153,7 +5296,7 @@ export interface components {
             last_message?: string;
             /** Format: date-time */
             updated_at: string;
-            /** @description Unread customer messages in the shared Store inbox. */
+            /** @description Unread messages from the other side: customer messages in the Store inbox, or Store replies for the customer. */
             unread_count?: number;
             archived?: boolean;
             /**
@@ -5183,7 +5326,7 @@ export interface components {
             total: number;
             page: number;
             size: number;
-            /** @description Unread customer messages across non-archived Store conversations. */
+            /** @description Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer). */
             unread_total?: number;
         };
         PageStoreMessages: {
@@ -5257,6 +5400,10 @@ export interface components {
             payment_method: "COD" | "SANDBOX";
             refund_status?: string;
             amount_vnd: number;
+            /** @description Phí giao ban đầu của đơn; không hoàn khi khách đổi ý (BR-46). */
+            shipping_vnd?: number;
+            /** @description Số tiền đã hoàn vào ví. */
+            refunded_vnd?: number;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -5310,6 +5457,27 @@ export interface components {
             };
             /** @enum {string} */
             shipping_mode?: "LEGACY_MANUAL" | "GHN" | "PLATFORM";
+            /**
+             * @description Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46).
+             * @enum {string}
+             */
+            reason_code?: "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "NOT_AS_DESCRIBED" | "CHANGE_OF_MIND";
+            /** @description Có khi chỉ trả một phần đơn. */
+            requested_lines?: components["schemas"]["ReturnLine"][];
+            evidence?: components["schemas"]["ReturnEvidence"][];
+            /** @description D-212: Admin đã chốt phán quyết cuối cùng; khách không gửi tranh chấp lại. */
+            admin_ruled?: boolean;
+            /** @description D-284: kiện hàng đổi đã hoàn về; không gửi đổi lần hai. */
+            exchange_returned?: boolean;
+            /** @description D-86: trạng thái chặng gửi trả gần nhất (CUSTOMER_RETURN), nếu có. */
+            return_shipment_status?: string;
+            /** @description D-195: bút toán hoàn vào ví của đơn, nếu có. Không có nghĩa là khoản hoàn đã xác nhận nhưng chưa liên kết được bút toán ví. */
+            wallet_refund?: {
+                reference_code: string;
+                amount_vnd: number;
+                /** Format: date-time */
+                created_at: string;
+            };
         };
         PageOrderReturnRequests: {
             items: components["schemas"]["OrderReturnRequest"][];
@@ -5322,6 +5490,14 @@ export interface components {
             type: "REFUND" | "EXCHANGE";
             reason: string;
             expected_order_version: number;
+            /**
+             * @description Nhóm lý do; CHANGE_OF_MIND gợi ý khách chịu phí (BR-46).
+             * @enum {string}
+             */
+            reason_code?: "MISSING_ITEMS" | "WRONG_ITEM" | "DAMAGED" | "NOT_AS_DESCRIBED" | "CHANGE_OF_MIND";
+            /** @description Các món trả (D-85); bỏ trống là trả cả đơn. Trả một phần không hoàn phí giao. */
+            lines?: components["schemas"]["ReturnLine"][];
+            evidence?: components["schemas"]["ReturnEvidenceUpload"][];
         };
         UpdateOrderReturnRequest: {
             /** @enum {string} */
@@ -5533,7 +5709,8 @@ export interface components {
             phone: string;
             line1: string;
             ward: string;
-            district: string;
+            /** @description Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ. */
+            district?: string;
             city: string;
         };
         ReturnPolicySnapshot: {
@@ -5637,7 +5814,7 @@ export interface components {
             operation_id: string;
             expected_version: number;
             /** @enum {string} */
-            action: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE";
+            action: "PROPOSE_REFUND" | "ACCEPT_REFUND" | "DECLINE_REFUND" | "DISPUTE" | "RESOLVE" | "WITHDRAW";
             note: string;
             /** @enum {string} */
             fault_party?: "STORE" | "CUSTOMER";
@@ -5832,6 +6009,10 @@ export interface components {
                 command_kind?: string;
                 /** @enum {string} */
                 reconciliation: "CONSUMED_NOT_HANDED_OVER" | "PENDING_RECONCILIATION";
+                /** @enum {string} */
+                source?: "ORDER" | "EXCHANGE";
+                /** Format: uuid */
+                return_request_id?: string;
             }[];
             page: number;
             size: number;
@@ -6338,6 +6519,58 @@ export interface components {
             amount_paid_vnd: number;
             new_wallet_balance_vnd: number;
             message: string;
+        };
+        /** @description Yêu cầu hủy của Customer sau khi Store đã xác nhận (BR-49). */
+        OrderCancelRequest: {
+            /** @enum {string} */
+            status: "REQUESTED" | "CANCELLING" | "ACCEPTED" | "REJECTED";
+            reason: string;
+            /** Format: date-time */
+            requested_at: string;
+            /**
+             * Format: date-time
+             * @description Quá hạn mà Store chưa trả lời thì hệ thống chấp nhận.
+             */
+            respond_by: string;
+            decision_note?: string;
+            /** Format: date-time */
+            decided_at?: string;
+        };
+        DecideOrderCancellation: {
+            expected_version: number;
+            accept: boolean;
+            note?: string;
+        };
+        ChangeOrderAddress: {
+            expected_version: number;
+            /** Format: uuid */
+            address_id: string;
+        };
+        ReturnLine: {
+            /** Format: uuid */
+            order_item_id: string;
+            quantity: number;
+        };
+        /** @description Ảnh bằng chứng, tối đa 1 MB sau khi giải mã. */
+        ReturnEvidenceUpload: {
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp";
+            data_base64: string;
+        };
+        ReturnEvidence: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp";
+            /** Format: date-time */
+            created_at: string;
+        };
+        ReturnEvidenceContent: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png" | "image/webp";
+            data_base64: string;
         };
     };
     responses: never;
@@ -10565,7 +10798,9 @@ export interface operations {
     };
     removeCartItem: {
         parameters: {
-            query?: never;
+            query?: {
+                expected_quantity?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -10792,6 +11027,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckoutQuote"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCheckoutByKey: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thành công: xem các order của cùng lần mua */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderBatch"];
                 };
             };
             /** @description Malformed request */
@@ -28047,6 +28376,580 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    requestOwnOrderCancellation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expected_version": 4,
+                 *       "reason": "Đặt nhầm size"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CancelOrder"];
+            };
+        };
+        responses: {
+            /** @description Thành công: đã ghi yêu cầu hủy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    decideStoreOrderCancellation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics. */
+                "X-Store-Context"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expected_version": 5,
+                 *       "accept": false,
+                 *       "note": "Đơn đã đóng gói xong"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DecideOrderCancellation"];
+            };
+        };
+        responses: {
+            /** @description Thành công: đã trả lời yêu cầu hủy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeOwnOrderAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expected_version": 2,
+                 *       "address_id": "33333333-3333-4333-8333-333333333333"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ChangeOrderAddress"];
+            };
+        };
+        responses: {
+            /** @description Thành công: đã đổi địa chỉ giao */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getOwnReturnEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ảnh bằng chứng của yêu cầu đổi trả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnEvidenceContent"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStoreReturnEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ảnh bằng chứng của yêu cầu đổi trả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnEvidenceContent"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAdminReturnEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ảnh bằng chứng của yêu cầu đổi trả */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReturnEvidenceContent"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
         };
     };

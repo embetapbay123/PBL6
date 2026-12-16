@@ -689,6 +689,8 @@ export class UpdateCartItemBodyDto {
   "quantity"!: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid", "description": "Replace this cart line with another variant of the same product. Quantities are merged if the target already exists."},false),defaultMessage:()=> 'Invalid contract field'}})
   "variant_id"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647, "description": "D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it."},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_quantity"?: number;
 }
 export class UpdateCartItemPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -705,6 +707,9 @@ export class RemoveCartItemPathDto {
   "id"!: string;
 }
 export class RemoveCartItemQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 2147483647}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_quantity"?: number;
 }
 export class RemoveCartItemHeadersDto {
 }
@@ -723,6 +728,15 @@ export class ConfirmCheckoutPathDto {
 export class ConfirmCheckoutQueryDto {
 }
 export class ConfirmCheckoutHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "minLength": 1}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1},true),defaultMessage:()=> 'Invalid contract field'}})
+  "idempotency-key"!: string;
+}
+export class GetCheckoutByKeyPathDto {
+}
+export class GetCheckoutByKeyQueryDto {
+}
+export class GetCheckoutByKeyHeadersDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "minLength": 1}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1},true),defaultMessage:()=> 'Invalid contract field'}})
   "idempotency-key"!: string;
@@ -4282,6 +4296,7 @@ export const runtimeDtos = {
   removeCartItem: {body: undefined, path: RemoveCartItemPathDto, query: RemoveCartItemQueryDto, headers: RemoveCartItemHeadersDto},
   quoteCheckout: {body: QuoteCheckoutBodyDto, path: QuoteCheckoutPathDto, query: QuoteCheckoutQueryDto, headers: QuoteCheckoutHeadersDto},
   confirmCheckout: {body: ConfirmCheckoutBodyDto, path: ConfirmCheckoutPathDto, query: ConfirmCheckoutQueryDto, headers: ConfirmCheckoutHeadersDto},
+  getCheckoutByKey: {body: undefined, path: GetCheckoutByKeyPathDto, query: GetCheckoutByKeyQueryDto, headers: GetCheckoutByKeyHeadersDto},
   getPurchaseGroupOrders: {body: undefined, path: GetPurchaseGroupOrdersPathDto, query: GetPurchaseGroupOrdersQueryDto, headers: GetPurchaseGroupOrdersHeadersDto},
   createPaymentAttempt: {body: CreatePaymentAttemptBodyDto, path: CreatePaymentAttemptPathDto, query: CreatePaymentAttemptQueryDto, headers: CreatePaymentAttemptHeadersDto},
   getPayment: {body: undefined, path: GetPaymentPathDto, query: GetPaymentQueryDto, headers: GetPaymentHeadersDto},

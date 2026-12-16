@@ -119,6 +119,8 @@ export class ShippingService {
           leg='EXCHANGE_OUTBOUND';items=request.exchange_dispatch_snapshot.items.map((i:any)=>({name:i.product_snapshot?.title??i.product_title??i.sku??'Hàng đổi',code:i.sku??i.variant_id,quantity:i.quantity,price:i.unit_price_vnd}));
         }else{
           if(order.status!=='PROCESSING')fail('ORDER_NOT_READY','Cần bắt đầu chuẩn bị đơn trước khi đặt lịch.');
+          const [openCancel]=await m.query("SELECT id FROM order_cancel_request WHERE order_id=$1 AND status IN ('REQUESTED','CANCELLING')",[orderId]);
+          if(openCancel)fail('CANCEL_REQUEST_OPEN','Cần xử lý yêu cầu hủy đơn trước khi đặt lịch lấy hàng.');
           items=(await m.query('SELECT * FROM order_item WHERE order_id=$1 ORDER BY id',[orderId])).map((i:any)=>({name:String(i.product_snapshot?.title??i.product_snapshot?.name??i.sku_snapshot).slice(0,512),code:i.sku_snapshot,quantity:i.quantity,price:Number(i.unit_price_vnd)}));
         }
         const [existing]=await m.query("SELECT id FROM shipping_shipment WHERE order_id=$1 AND leg=$2 AND status<>'CANCELLED' AND ($3::uuid IS NULL OR return_request_id=$3)",[orderId,leg,input.return_request_id??null]);

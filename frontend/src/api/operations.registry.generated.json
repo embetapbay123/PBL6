@@ -234,6 +234,11 @@
     "path": "/orders/batches",
     "internal": false
   },
+  "getCheckoutByKey": {
+    "method": "GET",
+    "path": "/orders/batches",
+    "internal": false
+  },
   "getPurchaseGroupOrders": {
     "method": "GET",
     "path": "/orders/batches/{id}",

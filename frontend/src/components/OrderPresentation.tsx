@@ -1,5 +1,5 @@
 import type { OperationOutputs } from "../api/operations.generated";
-import { returnDeadlineMs } from "./order-actions";
+import { beforeHandover, returnDeadlineMs } from "./order-actions";
 import { variantLabel } from "./variant-identity";
 import { orderNextStep } from "./order-actions";
 import { PrintPackingSlip } from "./PrintPackingSlip";
@@ -67,7 +67,8 @@ export function refundLabel(order: Pick<Order, "refunded_vnd" | "amounts">) {
 export function orderStatusWithCancellation(order: Order) {
   const event = order.status === 'CANCELLED' ? closureEvent(order) : undefined;
   if (event) return cancellationLabels[event.actor_kind];
-  if (order.cancel_request?.status === 'REQUESTED') return orderStatusLabel(order.status) + ' · Khách yêu cầu hủy';
+  if (beforeHandover(order) && order.cancel_request?.status === 'REQUESTED') return orderStatusLabel(order.status) + ' · Khách yêu cầu hủy';
+  if (beforeHandover(order) && order.cancel_request?.status === 'CANCELLING') return orderStatusLabel(order.status) + ' · Chờ hãng xác nhận hủy';
   // D-95/D-111: one wording for customer, Store and Admin.
   if (order.refund_status === 'SUCCEEDED' && ['SHIPPED', 'COMPLETED'].includes(order.status)) {
     const label = refundLabel(order);

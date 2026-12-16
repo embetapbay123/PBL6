@@ -35,3 +35,15 @@ test('missing version never manufactures expected_version0 for an approval',asyn
 test('late old query cannot overwrite current results, and empty results keep filters reachable without pagination',async({page})=>{
  await model(page);const search=page.getByRole('searchbox',{name:'Tìm hồ sơ theo Store, người nộp hoặc mã hồ sơ',exact:true});await search.fill('Gian hàng 1');await search.fill('Gian hàng 24');await expect(page.locator('tbody tr')).toHaveCount(1);await expect(page.locator('tbody')).toContainText('Gian hàng 24');await expect(page.locator('.boot-pagination')).toHaveCount(0);await search.fill('Không có');await expect(page.getByText('Không có hồ sơ phù hợp',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:/Chờ duyệt/})).toBeEnabled();await expect(page.locator('.boot-pagination')).toHaveCount(0);await search.fill('');await page.getByRole('button',{name:/Chờ duyệt/}).click();await expect(page.locator('tbody tr')).toHaveCount(5);
 });
+
+test('D-243 rejection only suggests fields the applicant can edit',async({page})=>{
+ await model(page)
+ await page.getByRole('button',{name:/Chờ duyệt/}).click()
+ await page.locator('tbody tr').filter({hasText:'Gian hàng 24'}).getByRole('button',{name:'Từ chối'}).click()
+ const d=page.getByRole('dialog')
+ for(const name of ['Tên cửa hàng','Thông tin liên hệ']){
+   await d.getByRole('button',{name}).click()
+   await expect(d.locator('textarea')).toHaveValue(new RegExp(name,'i'))
+ }
+ await expect(d).not.toContainText(/giấy phép|căn cước|địa chỉ/i)
+})

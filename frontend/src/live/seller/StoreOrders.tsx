@@ -1,6 +1,6 @@
 import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
 import { StoreOrderQueue, confirmStoreOrder } from "./StoreOrderQueue";
-import { canCancelOrder, codToCollect } from "../../components/order-actions";
+import { beforeHandover, canCancelOrder, codToCollect } from "../../components/order-actions";
 import { OrderListFilters, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
 import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderProgressTracker, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
 import { useEffect, useState } from "react";
@@ -226,7 +226,7 @@ function StoreOrderActions({
   const closed = ["CANCELLED", "EXPIRED"].includes(order.status);
   const codSettled = isCod && (total === 0 || closed ||
     ["SUCCEEDED", "REFUNDED", "CANCELLED"].includes(order.payment_status ?? ""));
-  const paymentStatus = paymentStatusLabel(order.payment_status, total);
+  const paymentStatus = paymentStatusLabel(order.payment_status, total, order.payment_method, order.refunded_vnd);
   return (
     <div className="seller-order-detail" role="region" aria-label="Xử lý đơn Store">
       <header className="seller-order-page-header">
@@ -249,7 +249,7 @@ function StoreOrderActions({
               <span><strong>COD {formatMoney(codDue)}</strong> · Đơn vị giao thu hộ khi giao hàng</span>
             ) : (
               <span>
-                {isCod ? "COD" : paymentMethodLabel(order.payment_method)}
+                {isCod ? "COD" : paymentMethodLabel(order.payment_method, order.paid_via)}
                 {" · "}{total === 0 ? "Không cần thu tiền" : closed && isCod ? "Đơn đã đóng, không thu tiền" : paymentStatus}
               </span>
             )}
@@ -282,6 +282,27 @@ function StoreOrderActions({
           <button type="button" className="ui-button ui-button-secondary" onClick={reload}>Làm mới</button>
         </div>
       )}
+      {beforeHandover(order) && order.cancel_request?.status === "REQUESTED" && (
+        <div className="seller-order-cancel-box" role="status" style={{ marginBottom: '12px', padding: '12px', border: '1px solid #fecaca', borderRadius: '8px', background: '#fff1f2' }}>
+          <p style={{ margin: 0 }}><strong>Khách yêu cầu hủy:</strong> {order.cancel_request.reason}</p>
+          <p className="text-xs">
+            Trả lời trước {new Date(order.cancel_request.respond_by).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}. Quá hạn, hệ thống sẽ yêu cầu hủy nếu hãng chưa lấy hàng. Chỉ hoàn khoản đã thanh toán sau khi hủy thành công.
+          </p>
+          <label className="text-xs">
+            Lý do từ chối (bắt buộc khi từ chối)
+            <input maxLength={200} value={rejectNote} disabled={command.busy || stale} onChange={(e) => setRejectNote(e.target.value)} />
+          </label>
+          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
+            <button type="button" className="ui-button ui-button-primary" disabled={command.busy || stale} onClick={() => decide(true)}>Đồng ý hủy</button>
+            <button type="button" className="ui-button ui-button-secondary" disabled={command.busy || stale || !rejectNote.trim()} onClick={() => decide(false)}>Từ chối</button>
+          </div>
+        </div>
+      )}
+      {beforeHandover(order) && order.cancel_request?.status === "CANCELLING" && (
+        <p className="seller-order-cancel-box" role="status" style={{ marginBottom: '12px' }}>
+          Đang chờ hãng xác nhận hủy lịch lấy hàng. Không bàn giao kiện cho tài xế.
+        </p>
+      )}
       {/* BR-43: every order ships through the platform; the Store never marks shipped/completed or collects COD. */}
       {['GHN','PLATFORM'].includes(order.shipping_mode??'')?<StoreShippingPanel order={order} onChanged={async()=>{updated(await callOperation('getStoreOrder',{path:{id:order.id}}));}}/>:<OrderNextStep order={order} store />}
       {next[order.status] && ['PENDING','CONFIRMED'].includes(order.status) && (
@@ -293,22 +314,6 @@ function StoreOrderActions({
         >
           {{ CONFIRMED: "Xác nhận đơn", PROCESSING: "Bắt đầu chuẩn bị hàng" }[next[order.status]]}
         </button>
-      )}
-      {order.cancel_request?.status === "REQUESTED" && (
-        <div className="seller-order-cancel-box" role="status" style={{ marginBottom: '12px', padding: '12px', border: '1px solid #fecaca', borderRadius: '8px', background: '#fff1f2' }}>
-          <p style={{ margin: 0 }}><strong>Khách yêu cầu hủy:</strong> {order.cancel_request.reason}</p>
-          <p className="text-xs">
-            Trả lời trước {new Date(order.cancel_request.respond_by).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}. Quá hạn, đơn tự hủy và khách được hoàn tiền.
-          </p>
-          <label className="text-xs">
-            Lý do từ chối (bắt buộc khi từ chối)
-            <input maxLength={200} value={rejectNote} disabled={command.busy || stale} onChange={(e) => setRejectNote(e.target.value)} />
-          </label>
-          <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
-            <button type="button" className="ui-button ui-button-primary" disabled={command.busy || stale} onClick={() => decide(true)}>Đồng ý hủy</button>
-            <button type="button" className="ui-button ui-button-secondary" disabled={command.busy || stale || !rejectNote.trim()} onClick={() => decide(false)}>Từ chối</button>
-          </div>
-        </div>
       )}
       {canCancelOrder(order, true) && (
         <div className="seller-order-cancel-box" style={{ marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>

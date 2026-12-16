@@ -29,3 +29,15 @@ test('an initial failure shows an unknown balance instead of an empty active wal
   await setup(page,true);await expect(page.getByRole('alert')).toContainText('Không thể tải ví');
   await expect(page.getByText('Chưa tải được số dư',{exact:true})).toBeVisible();await expect(page.getByText('0 ₫',{exact:true})).toHaveCount(0);
 });
+
+test('D-194 top-up accepts only decimal digits',async({page})=>{
+ await setup(page)
+ await page.getByRole('button',{name:/Nạp tiền qua SePay/}).click()
+ const input=page.getByPlaceholder('Ví dụ: 350000'),create=page.getByRole('button',{name:/Tạo mã VietQR|Tạo QR nạp/})
+ for(const value of ['50000.00','5e5','-50000','50,000','50 000']){
+   await input.fill(value)
+   await expect(create).toBeDisabled()
+ }
+ await input.fill('50000')
+ await expect(create).toBeEnabled()
+})

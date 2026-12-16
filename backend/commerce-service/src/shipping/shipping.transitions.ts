@@ -6,6 +6,7 @@ import {returnedRow} from '../../../shared/src/postgres-returning';
 import {PaymentService} from '../payment/payment.service';
 import {commandId} from '../order/checkout.runner';
 import {changeOrderStatus} from '../order/order-inventory.runner';
+import {settlePendingCancellation} from '../order/order-cancellation';
 import {acceptsStatus,carrierStatus,hasPickup,isReturning,SYSTEM_ACTOR,validTime} from './shipping-state';
 
 export async function completeDeliveredOrder(m:EntityManager,shipment:any,trace:string){
@@ -60,6 +61,14 @@ export async function applyCarrierStatus(m:EntityManager,row:any,raw:string,time
         await m.query("INSERT INTO delivery_return_history(case_id,actor_user_id,action,after_json) VALUES($1,$2,'CARRIER_RETURNING',$3)",[opened.id,SYSTEM_ACTOR,{status:'OPEN',shipment_id:row.id}]);
         await m.query('UPDATE "order" SET version=version+1 WHERE id=$1',[row.order_id]);
       }
+    }
+    // D-279: a parked cancellation closes only on the carrier's CANCELLED; a pickup means the carrier won.
+    if(next==='CANCELLED')await settlePendingCancellation(m,row.order_id,'CARRIER_CANCELLED');
+    else if(hasPickup(next)){
+      await settlePendingCancellation(m,row.order_id,'CARRIER_REFUSED');
+      // D-216: once the carrier holds the parcel, an unanswered cancel request can no longer auto-cancel.
+      const closed=await m.query("UPDATE order_cancel_request SET status='REJECTED',decision_note='Đơn đã giao cho đơn vị vận chuyển, không thể hủy.',decided_at=now() WHERE order_id=$1 AND status='REQUESTED' RETURNING id",[row.order_id]);
+      if((Array.isArray(closed[0])?closed[0]:closed).length)await m.query('UPDATE "order" SET version=version+1 WHERE id=$1',[row.order_id]);
     }
     await completeDeliveredOrder(m,updated,trace);
   }else if(row.leg==='EXCHANGE_OUTBOUND'){

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const f=JSON.parse(readFileSync(new URL('../src/api/fixtures.generated.json',import.meta.url),'utf8'));
 const id='45000000-0000-4000-8000-000000000001';
 async function setup(page:Page,{status='CONFIRMED',conflict=false,missing=false,unavailable=false,lostAck=false}={}){
- let current={...f.getOwnOrder.response,id,status,version:7,payment_method:'SANDBOX',payment_status:'SUCCEEDED',items:[{id,product_id:id,product_snapshot:{title:'Actual purchased product'},quantity:2,unit_price_vnd:100000}],amounts:{goods_vnd:200000,shipping_vnd:15000,store_discount_vnd:10000,platform_discount_vnd:5000,payable_vnd:200000}};
+ let current={...f.getOwnOrder.response,id,status,completed_at:new Date().toISOString(),shipping_delivered_at:new Date().toISOString(),version:7,payment_method:'SANDBOX',payment_status:'SUCCEEDED',items:[{id,product_id:id,variant_id:id,product_snapshot:{title:'Actual purchased product'},quantity:2,unit_price_vnd:100000}],amounts:{goods_vnd:200000,shipping_vnd:15000,store_discount_vnd:10000,platform_discount_vnd:5000,payable_vnd:200000}};
  const writes:any[]=[],pages:string[]=[];
  await page.route('**/api/v1/**',route=>{const req=route.request(),url=new URL(req.url()),path=url.pathname;
   if(path.endsWith('/auth/login')||path.endsWith('/auth/refresh'))return route.fulfill({json:{...f.login.response,context:{user_id:id,roles:['CUSTOMER'],role_permissions:[],token_version:0}},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});
@@ -82,3 +82,49 @@ test('a shop cancellation is visible on the customer detail without opening hist
 test('Customer can reload an order after Store completion',async({page})=>{
  const t=await setup(page,{status:'PENDING'});await page.goto('/customer/orders/'+id);await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toBeVisible();t.serverStatus('COMPLETED');await page.reload();await expect(page.locator('.order-detail-topbar').getByText('ĐÃ GIAO / HOÀN TẤT',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Viết đánh giá',exact:true})).toBeVisible();expect(t.writes).toHaveLength(0);
 });
+
+test('D-322 cancel requires an explicit click and resets on reopen', async({page})=>{
+ const {writes}=await setup(page,{status:'PENDING'})
+ await page.goto('/customer/orders/'+id)
+ const cancel=page.getByRole('button',{name:'Hủy đơn hàng',exact:true}), modal=page.getByRole('dialog')
+ await cancel.click()
+ const other=modal.getByRole('radio',{name:'Khác',exact:true})
+ await other.check()
+ const detail=modal.getByLabel('Chi tiết lý do')
+ await detail.fill('Tôi muốn thay đổi đơn')
+ await detail.press('Enter')
+ await expect(modal).toBeVisible()
+ await page.keyboard.press('Escape')
+ await cancel.click()
+ await expect(other).not.toBeChecked()
+ await expect(modal.getByRole('button',{name:'Xác nhận hủy đơn'})).toBeDisabled()
+ await other.check()
+ await expect(detail).toHaveValue('')
+ expect(writes).toHaveLength(0)
+})
+test('D-198 partial exchange offers replacement only',async({page})=>{
+ await setup(page,{status:'COMPLETED'})
+ await page.route('**/api/v1/me/returns**',r=>r.fulfill({json:{items:[],total:0,page:1,size:20}}))
+ await page.goto('/customer/orders/'+id)
+ await page.getByLabel('Loại yêu cầu').selectOption('EXCHANGE')
+ await page.getByLabel(/Số lượng đổi/).fill('1')
+ await expect(page.getByText(/Shop gửi hàng thay thế/)).toBeVisible()
+ await expect(page.getByText(/Trả một phần:/)).toHaveCount(0)
+})
+
+test('D-07 repurchase selects only the merged cart line', async({page})=>{
+ await setup(page,{status:'COMPLETED'})
+ const old='45000000-0000-4000-8000-000000000002',item={id,product_id:id,variant_id:id,store_id:id,quantity:5}
+ const writes:any[]=[]
+ await page.route('**/api/v1/cart/items**',r=>{
+   if(r.request().method()==='POST'){writes.push(r.request().postDataJSON());return r.fulfill({json:item})}
+   return r.fulfill({json:{items:[item,{...item,id:old,variant_id:old}],total:2,page:1,size:100}})
+ })
+ await page.goto('/customer/orders')
+ await page.evaluate(({old,id})=>sessionStorage.setItem('pbl6_checkout_selection_'+id,JSON.stringify([old])),{old,id})
+ await page.getByRole('button',{name:'Mua lại'}).first().click()
+ await expect(page).toHaveURL(/\/cart$/)
+ await expect.poll(()=>page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_cart_seen_'+id)??'[]'),id)).toContain(old)
+ expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_checkout_selection_'+id)!),id)).toEqual([id])
+ expect(writes).toEqual([{product_id:id,variant_id:id,quantity:2}])
+})

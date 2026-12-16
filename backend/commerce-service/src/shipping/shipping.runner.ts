@@ -3,6 +3,7 @@ import type {DataSource,EntityManager} from 'typeorm';
 import {CarrierAdapter,CarrierError,ShippingConfig} from './ghn.adapter';
 import {applyCarrierStatus,applyCodEvidence,completeDeliveredOrder} from './shipping.transitions';
 import {SYSTEM_ACTOR,validTime} from './shipping-state';
+import {settlePendingCancellation} from '../order/order-cancellation';
 import {InternalClients} from '../../../shared/src/internal-clients';
 import {config} from '../../../shared/src/config';
 import type {OperationInputs,OperationOutputs} from '../../../shared/src/operations.generated';
@@ -60,7 +61,9 @@ export class ShippingRunner {
         await m.query(`UPDATE shipping_command SET status=$2,last_error=$3,lease_token=NULL,lease_until=NULL,next_attempt_at=now()+$4*interval '1 second',updated_at=now() WHERE id=$1`,
           [id,definitive?'FAILED':'UNKNOWN',error.code,Math.min(600,5*2**Math.min(cmd.attempts,7))]);
         await m.query(`UPDATE shipping_shipment SET status=CASE WHEN $2 AND status IN ('CREATING','CREATE_UNKNOWN') THEN $3 ELSE status END,last_error=$4,version=version+1,updated_at=now() WHERE id=$1`,
-          [row.id,cmd.kind==='CREATE',definitive?'CREATE_FAILED':'CREATE_UNKNOWN',error.code]);return;
+          [row.id,cmd.kind==='CREATE',definitive?'CREATE_FAILED':'CREATE_UNKNOWN',error.code]);
+        if(definitive&&cmd.kind==='CANCEL')await settlePendingCancellation(m,row.order_id,'CARRIER_REFUSED');
+        return;
       }
       if(cmd.kind==='CREATE'){
         const code=detail?.order_code??created.order_code;

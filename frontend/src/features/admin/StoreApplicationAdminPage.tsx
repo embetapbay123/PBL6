@@ -143,7 +143,7 @@ function ReviewDialog({
                 {[
                   "Tên cửa hàng cần điều chỉnh để phân biệt rõ với gian hàng khác. Vui lòng cập nhật và gửi lại.",
                   "Thông tin liên hệ chưa đầy đủ hoặc chưa rõ. Vui lòng bổ sung để có thể xác minh hồ sơ.",
-                  "Mô tả cửa hàng chưa đủ thông tin. Vui lòng bổ sung mặt hàng dự kiến kinh doanh và gửi lại.",
+                  // D-243: only ask for what the application form lets the applicant change (name and contact).
                 ].map((value, index) => (
                   <UiButton
                     key={value}
@@ -153,7 +153,7 @@ function ReviewDialog({
                     onClick={() => setReason(value)}
                   >
                     {
-                      ["Tên cửa hàng", "Thông tin liên hệ", "Mô tả kinh doanh"][
+                      ["Tên cửa hàng", "Thông tin liên hệ"][
                         index
                       ]
                     }
@@ -172,6 +172,7 @@ function ReviewDialog({
                   placeholder="Nêu rõ thông tin cần bổ sung…"
                 />
               </label>
+              <p className="form-hint">Người nộp chỉ sửa được tên cửa hàng và thông tin liên hệ.</p>
             </>
           )}
           <div className="store-app-dialog-actions">

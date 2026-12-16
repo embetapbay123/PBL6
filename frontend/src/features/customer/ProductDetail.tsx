@@ -455,7 +455,7 @@ export function ProductDetail() {
               )}
             </div>
           </div>
-          {!available && stock !== 0 && (
+          {!available && stock !== 0 && (variantId || (product?.variants?.length ?? 0) <= 1) && (
             <p>Sản phẩm hoặc phân loại này hiện không được bán.</p>
           )}
           {stockError !== undefined && <ErrorView error={stockError} />}

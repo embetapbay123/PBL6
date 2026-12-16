@@ -157,6 +157,8 @@ export class ProfileRepository {
       if (input.city !== undefined || input.ward !== undefined) {
         const place = checkProvinceWard(input.city ?? current.city, input.ward ?? current.ward);
         input = { ...input, city: place.city, ward: place.ward };
+        // D-196 / BR-51: a new province or ward replaces the old three-level place; never keep its district.
+        if (place.city !== current.city || place.ward !== current.ward) input = { ...input, district: '' };
       }
       if (input.phone !== undefined) input = { ...input, phone: normalizePhone(input.phone) };
       const updates = addressFields

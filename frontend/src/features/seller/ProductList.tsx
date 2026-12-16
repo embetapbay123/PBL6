@@ -169,7 +169,7 @@ export function SellerProductList() {
         title="Sản phẩm"
         actions={
           <>
-            <SellerRefreshButton onClick={() => { void refetch(); void counts.refetch(); }} busy={isFetching} />
+            <SellerRefreshButton onClick={() => { void refetch(); void counts.refetch(); stock.forEach((query) => void query.refetch()); }} busy={isFetching || stock.some((query) => query.isFetching)} />
             {access.id && (
               <Link className="ui-button ui-button-secondary" to={"/stores/" + access.id}>
                 <Store size={15} />
@@ -481,42 +481,70 @@ function QuickEdit({
   onSaved: () => Promise<unknown>;
 }) {
   const variants = product.variants ?? [];
-  const initial = () =>
+  type Cell = { price: string; basePrice: number; stock: string; priceTouched?: boolean; stockTouched?: boolean; base?: { quantity: number; version: number } };
+  const fromInventory = (variantId: string) => {
+    const row = inventory?.find((item) => item.variant_id === variantId);
+    return row ? { quantity: row.quantity, version: row.version ?? 0 } : undefined;
+  };
+  const initial = (): Record<string, Cell> =>
     Object.fromEntries(
-      variants.map((variant) => [
-        variant.id!,
-        {
-          price: String(variant.price_vnd),
-          stock: String(inventory?.find((item) => item.variant_id === variant.id)?.quantity ?? ""),
-        },
-      ]),
+      variants.map((variant) => {
+        const base = fromInventory(variant.id!);
+        return [variant.id!, { price: String(variant.price_vnd), basePrice: variant.price_vnd, stock: base ? String(base.quantity) : "", base }];
+      }),
     );
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState<{ ok: boolean; text: string }>();
-  // Stock arrives after the row opens; fill it in until the Shop starts typing.
-  const loaded = !!inventory;
+  // D-232: every read of stock refreshes cells the Shop has not touched. A touched cell keeps its text and the
+  // quantity it was based on, so the change is sent as typed − seen, guarded by the version that was seen (D-152).
   useEffect(() => {
-    if (loaded) setDraft((current) => Object.fromEntries(Object.entries(initial()).map(([key, value]) => [key, { price: current[key]?.price ?? value.price, stock: current[key]?.stock || value.stock }])));
+    setDraft((current) =>
+      Object.fromEntries(
+        variants.map((variant) => {
+          const cell = current[variant.id!] ?? { price: String(variant.price_vnd), basePrice: variant.price_vnd, stock: "" };
+          const base = fromInventory(variant.id!);
+          return [variant.id!, {
+            ...cell,
+            ...(!cell.priceTouched && { price: String(variant.price_vnd), basePrice: variant.price_vnd }),
+            ...(!cell.stockTouched && { stock: base ? String(base.quantity) : "", base }),
+          }];
+        }),
+      ),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded]);
-  const priceChanged = variants.filter((variant) => Number(draft[variant.id!]?.price) !== variant.price_vnd);
+  }, [inventory, product.variants]);
+  const priceConflict = variants.some(v => {
+    const cell = draft[v.id!];
+    return cell?.priceTouched && cell.basePrice !== v.price_vnd && Number(cell.price) !== v.price_vnd;
+  });
+  const priceChanged = variants.filter((variant) => draft[variant.id!]?.priceTouched && Number(draft[variant.id!]?.price) !== variant.price_vnd);
   const stockChanges = canStock && inventory
     ? variants.flatMap((variant) => {
-        const current = inventory.find((item) => item.variant_id === variant.id);
-        const value = draft[variant.id!]?.stock ?? "";
-        const delta = Number(value) - (current?.quantity ?? 0);
-        return value !== "" && delta ? [{ variantId: variant.id!, delta, version: current?.version ?? 0 }] : [];
+        const cell = draft[variant.id!];
+        if (!cell?.stockTouched || cell.stock === "" || !cell.base) return [];
+        const delta = Number(cell.stock) - cell.base.quantity;
+        return delta ? [{ variantId: variant.id!, delta, version: cell.base.version }] : [];
       })
     : [];
-  const invalid = variants.some((variant) => {
-    const row = draft[variant.id!];
-    return !/^\d+$/.test(row?.price ?? "") || Number(row?.price) <= 0 || (canStock && row?.stock !== "" && !/^\d+$/.test(row?.stock ?? ""));
+  const movedElsewhere = variants.filter((variant) => {
+    const cell = draft[variant.id!], now = fromInventory(variant.id!);
+    return cell?.stockTouched && cell.base && now && now.quantity !== cell.base.quantity;
   });
+  // D-153: text is kept as typed; anything but plain digits is an error at the field, never silently rewritten.
+  const badPrice = (variant: (typeof variants)[number]) => {
+    const value = draft[variant.id!]?.price ?? "";
+    return !/^\d{1,12}$/.test(value) || Number(value) <= 0;
+  };
+  const badStock = (variant: (typeof variants)[number]) => {
+    const value = draft[variant.id!]?.stock ?? "";
+    return canStock && (value === "" ? !!draft[variant.id!]?.base : !/^\d{1,9}$/.test(value));
+  };
+  const invalid = variants.some((variant) => badPrice(variant) || badStock(variant));
   const changed = priceChanged.length + stockChanges.length;
 
   async function save() {
-    if (busy || !changed || invalid) return;
+    if (busy || !changed || invalid || priceConflict || movedElsewhere.length) return;
     setBusy(true);
     setMessage(undefined);
     try {
@@ -528,7 +556,7 @@ function QuickEdit({
             variants: variants.map((variant) => ({
               id: variant.id,
               sku: variant.sku,
-              price_vnd: Number(draft[variant.id!].price),
+              price_vnd: draft[variant.id!]?.priceTouched ? Number(draft[variant.id!].price) : variant.price_vnd,
               variant_values: variant.variant_values,
               is_default: !!variant.is_default,
               status: variant.status,
@@ -537,6 +565,8 @@ function QuickEdit({
         });
       }
       const failed = await writeStock(stockChanges);
+      // Release the cells first so the stock read that follows fills in the saved numbers.
+      setDraft((all) => Object.fromEntries(Object.entries(all).map(([key, cell]) => [key, { ...cell, priceTouched: false, stockTouched: false }])));
       await onSaved();
       setMessage(failed ? { ok: false, text: `Đã lưu giá; kho của ${failed} phân loại chưa lưu được, tải lại rồi thử lại.` } : { ok: true, text: "Đã lưu." });
     } catch (error) {
@@ -574,17 +604,17 @@ function QuickEdit({
               const label = variantLabel(variant.variant_values, "Tiêu chuẩn"),
                 current = inventory?.find((item) => item.variant_id === variant.id);
               const set = (key: "price" | "stock", value: string) =>
-                setDraft((all) => ({ ...all, [variant.id!]: { ...all[variant.id!], [key]: value.replace(/\D/g, "") } }));
+                setDraft((all) => ({ ...all, [variant.id!]: { ...all[variant.id!], [key]: value.trim(), [key + "Touched"]: true } }));
               return (
                 <tr key={variant.id}>
                   <td>{label}</td>
                   <td><code>{variant.sku || "—"}</code></td>
                   <td>
-                    <input inputMode="numeric" aria-label={"Giá " + label} disabled={!editable || busy} value={draft[variant.id!]?.price ?? ""} onChange={(event) => set("price", event.target.value)} />
+                    <input inputMode="numeric" aria-label={"Giá " + label} aria-invalid={badPrice(variant)} disabled={!editable || busy} value={draft[variant.id!]?.price ?? ""} onChange={(event) => set("price", event.target.value)} />
                   </td>
                   {canStock && (
                     <td>
-                      <input inputMode="numeric" aria-label={"Kho " + label} disabled={!inventory || busy} value={draft[variant.id!]?.stock ?? ""} onChange={(event) => set("stock", event.target.value)} />
+                      <input inputMode="numeric" aria-label={"Kho " + label} aria-invalid={badStock(variant)} disabled={!current || busy} value={draft[variant.id!]?.stock ?? ""} onChange={(event) => set("stock", event.target.value)} />
                     </td>
                   )}
                   {canStock && <td>{current ? current.available_quantity.toLocaleString("vi-VN") : "…"}{current?.reserved_quantity ? <small> · {current.reserved_quantity} đang giữ</small> : null}</td>}
@@ -596,12 +626,16 @@ function QuickEdit({
         </table>
         <div className="pl-quick-bar" role="status">
           <span className={message && !message.ok ? "pl-error" : undefined}>
-            {message?.text ?? (invalid ? "Giá phải lớn hơn 0; kho là số nguyên." : changed ? `${changed} thay đổi chưa lưu` : "Sửa giá hoặc kho rồi bấm Lưu.")}
+            {priceConflict ? "Giá đang sửa vừa thay đổi ở nơi khác. Bấm Bỏ để xem giá mới." : message?.text ?? (invalid
+              ? "Chỉ nhập chữ số. Giá phải lớn hơn 0. Nhập 0 nếu hết hàng."
+              : movedElsewhere.length
+                ? `Kho ${movedElsewhere.map((variant) => variantLabel(variant.variant_values, "Tiêu chuẩn")).join(", ")} vừa đổi ở nơi khác. Bấm Bỏ để xem số mới rồi nhập lại.`
+                : changed ? `${changed} thay đổi chưa lưu` : "Sửa giá hoặc kho rồi bấm Lưu.")}
           </span>
-          <UiButton variant="secondary" size="sm" disabled={busy || !changed} onClick={() => { setDraft(initial()); setMessage(undefined); }}>
+          <UiButton variant="secondary" size="sm" disabled={busy || (!changed && !movedElsewhere.length)} onClick={() => { setDraft(initial()); setMessage(undefined); }}>
             Bỏ
           </UiButton>
-          <UiButton variant="primary" size="sm" disabled={busy || !changed || invalid} onClick={() => void save()}>
+          <UiButton variant="primary" size="sm" disabled={busy || !changed || invalid || priceConflict || movedElsewhere.length > 0} onClick={() => void save()}>
             {busy ? "Đang lưu…" : "Lưu"}
           </UiButton>
         </div>

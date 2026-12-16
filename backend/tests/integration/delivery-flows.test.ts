@@ -1,3 +1,5 @@
+import {StockCommitmentsService} from '../../commerce-service/src/order/stock-commitments.service';
+import {OrderService} from '../../commerce-service/src/order/order.service';
 import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
@@ -188,5 +190,108 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
     await returns.transition(request,inspection,owner,'STORE','test');
     expect((await local(external.id)).status).toBe('MANUAL_RECEIVED');
     expect(await db.query("SELECT id FROM shipping_event WHERE shipment_id=$1 AND status='MANUAL_RECEIVED'",[external.id])).toHaveLength(1);
+  });
+  it('D211 D212 D215 D283: ruling, pickup and replacement stock',async()=>{
+    const {id,item}=await orderFixture(),request=randomUUID(),returns=new ReturnsService(db);
+    await db.query("UPDATE \"order\" SET status='COMPLETED',return_policy_snapshot=$2 WHERE id=$1",[id,{version:'PLATFORM_2026_10_30',window_hours:168,full_refund_includes_original_shipping:true,fault_fee_rule:'STORE_IF_STORE_FAULT_CUSTOMER_IF_CHANGE_OF_MIND_ADMIN_IF_DISPUTED',return_address:warehouse}]);
+    await db.query("INSERT INTO order_return_request(id,order_id,type,reason,status) VALUES($1,$2,'EXCHANGE','Đổi phân loại','REQUESTED')",[request,id]);
+    const approved=await returns.transition(request,{operation_id:randomUUID(),expected_version:0,status:'APPROVED',fault_party:'DISPUTED',decision_note:'Test',return_instructions:'Đóng gói'},owner,'STORE','test')
+    expect(approved.return_shipment_status).toBeUndefined();
+    const resolved=await returns.resolve(request,{operation_id:randomUUID(),expected_version:approved.version,action:'RESOLVE',fault_party:'STORE',note:'test'},admin,'ADMIN','test')
+    expect(resolved.admin_ruled).toBe(true);expect(resolved.return_shipment_status).toBe('CREATING')
+    await expect(returns.resolve(request,{operation_id:randomUUID(),expected_version:resolved.version,action:'DISPUTE',note:'test'} as any,buyer,'CUSTOMER','test')).rejects.toMatchObject({response:{code:'RETURN_RULING_FINAL'}})
+    const rows=await db.query("SELECT request_json FROM shipping_shipment WHERE return_request_id=$1",[request]);expect(rows).toHaveLength(1);expect(rows[0].request_json.to.line1).toBe(warehouse.line1)
+    const replacement=randomUUID(),items=[{variant_id:replacement,product_id:item.product_id,quantity:1,sku_snapshot:'SKU',product_snapshot:{title:'Hàng đổi'}}];
+    await db.query("UPDATE order_return_request SET status='RECEIVED',inventory_status='APPLIED',exchange_status='APPLIED',exchange_dispatch_snapshot=$2 WHERE id=$1",[request,{items}]);
+    const stock=new StockCommitmentsService(db)
+    expect((await stock.list({variant_id:replacement},owner)).consumed_quantity).toBe(1)
+    const outgoing=await book(id,request);await worker.processCommand(outgoing.operation);const ship=await local(outgoing.result.id);await dispatch(ship.client_order_code);await worker.apply(await api.lookup(ship.client_order_code));
+    expect((await stock.list({variant_id:replacement},owner)).consumed_quantity).toBe(0)
+  });
+  for(const scenario of ['carrierCancel','pickupFirst','lateCOD','unanswered']){
+    it('D279 D216 D280 '+scenario,async()=>{
+      const {id}=await orderFixture(),{result,operation}=await book(id);await worker.processCommand(operation);
+      const row=await local(result.id),orders=new OrderService(undefined,{source:db});
+      await db.query("INSERT INTO order_inventory_state(order_id,reservation_ids,items_json,state,correlation_id) VALUES($1,$2,'[]','CONSUMED','test')",[id,[randomUUID()]]);
+      if(scenario==='lateCOD'){
+        await db.query("UPDATE \"order\" SET status='CANCELLED' WHERE id=$1",[id])
+        await db.query("UPDATE payment SET status='CANCELLED' WHERE order_id=$1",[id])
+        await dispatch(row.client_order_code);const delivery=await act(row.client_order_code,'DELIVER',{note:'ok',collected_vnd:120000});const remit=await act(row.client_order_code,'REMIT_COD',{note:'test'})
+        for(const event of [remit,delivery,remit])await worker.apply(event)
+        expect((await local(row.id)).last_error).toBe('COD_ON_CLOSED_ORDER')
+        expect((await local(row.id)).cod_remitted_at).toBeTruthy()
+        expect(await db.query('SELECT * FROM shipping_cod_evidence WHERE shipment_id=$1 AND amount_vnd=120000',[row.id])).toHaveLength(1)
+        return
+      }
+      const [current]=await db.query('SELECT version FROM "order" WHERE id=$1',[id]);
+      const requested=await orders.requestOwnOrderCancellation(id,{reason:'test',expected_version:current.version},buyer,'test')
+      if(scenario!=='unanswered'){
+        const accepted=await orders.decideStoreOrderCancellation(id,{expected_version:requested.version,accept:true},owner,'test')
+        expect(accepted.cancel_request?.status).toBe('CANCELLING')
+      }
+      if(scenario!=='carrierCancel')await dispatch(row.client_order_code)
+      const [command]=await db.query("SELECT id FROM shipping_command WHERE shipment_id=$1 AND kind='CANCEL'",[row.id])
+      if(command)await worker.processCommand(command.id)
+      const snapshot=await api.lookup(row.client_order_code);await worker.apply(snapshot);await worker.apply(snapshot)
+      const [actual]=await db.query('SELECT o.status,c.status AS request,i.command_kind FROM "order" o JOIN order_cancel_request c ON o.id=c.order_id JOIN order_inventory_state i ON i.order_id=o.id WHERE o.id=$1',[id])
+      expect(actual).toEqual(scenario==='carrierCancel'?{status:'CANCELLED',request:'ACCEPTED',command_kind:'RESTOCK'}:{status:'SHIPPED',request:'REJECTED',command_kind:null})
+    })
+  }
+
+ it.each([false,true])('D216 overlapping deadlines with an open buyer request, pickup first = %s',async(pickupFirst)=>{
+   const {id}=await orderFixture(),{result,operation}=await book(id);await worker.processCommand(operation);
+   const orders=new OrderService(undefined,{source:db});
+   await db.query("INSERT INTO order_inventory_state(order_id,reservation_ids,items_json,state,correlation_id) VALUES($1,$2,'[]','CONSUMED','test')",[id,[randomUUID()]]);
+   await db.query("UPDATE \"order\" SET created_at=now()-interval '4 days' WHERE id=$1",[id])
+   const [current]=await db.query('SELECT version FROM "order" WHERE id=$1',[id]);
+   await orders.requestOwnOrderCancellation(id,{reason:'test',expected_version:current.version},buyer,'test')
+   await orders.runHandoverDeadlines()
+   const [command]=await db.query("SELECT id FROM shipping_command WHERE shipment_id=$1 AND kind='CANCEL'",[result.id])
+   const status=async()=> (await db.query('SELECT o.status,c.status AS request,c.decision_note FROM "order" o JOIN order_cancel_request c ON o.id=c.order_id WHERE o.id=$1',[id]))[0]
+   await db.query("UPDATE order_cancel_request SET respond_by=now()-interval '1 second' WHERE order_id=$1",[id])
+   await orders.runCancelRequestDeadlines()
+   expect(await status()).toMatchObject({status:'PROCESSING',request:'CANCELLING'})
+   const parcel=await local(result.id)
+   if(pickupFirst)await dispatch(parcel.client_order_code)
+   await worker.processCommand(command.id)
+   await worker.apply(await api.lookup(parcel.client_order_code))
+   await orders.runCancelRequestDeadlines()
+   expect(await status()).toMatchObject(pickupFirst
+     ? {status:'SHIPPED',request:'REJECTED',decision_note:expect.stringContaining('lấy hàng')}
+     : {status:'CANCELLED',request:'ACCEPTED'})
+ })
+
+  it('D216: a new booking waits for the seller to answer the cancellation',async()=>{
+    const {id}=await orderFixture(),orders=new OrderService(undefined,{source:db});
+    const [current]=await db.query('SELECT version FROM "order" WHERE id=$1',[id]);
+    const requested=await orders.requestOwnOrderCancellation(id,{reason:'test',expected_version:current.version},buyer,'test');
+    await expect(book(id)).rejects.toMatchObject({response:{code:'CANCEL_REQUEST_OPEN'}});
+    expect(await db.query('SELECT id FROM shipping_shipment WHERE order_id=$1',[id])).toHaveLength(0);
+    await orders.decideStoreOrderCancellation(id,{expected_version:requested.version,accept:false,note:'Đã thống nhất giao'},owner,'test');
+    expect((await book(id)).result.status).toBe('CREATING');
+  });
+
+  it('D216: a failed close rolls back and retries without inventing a pickup', async()=>{
+    const {id}=await orderFixture(),orders=new OrderService(undefined,{source:db});
+    const [current]=await db.query('SELECT version FROM "order" WHERE id=$1',[id]);
+    await orders.requestOwnOrderCancellation(id,{reason:'test',expected_version:current.version},buyer,'test');
+    await db.query("UPDATE order_cancel_request SET respond_by=now()-interval '1 second' WHERE order_id=$1",[id]);
+    const status=async()=> (await db.query('SELECT status FROM order_cancel_request WHERE order_id=$1',[id]))[0].status;
+    await orders.runCancelRequestDeadlines();
+    expect(await status()).toBe('REQUESTED');
+    await db.query("INSERT INTO order_inventory_state(order_id,reservation_ids,items_json,state,correlation_id) VALUES($1,$2,'[]','CONSUMED','test')",[id,[randomUUID()]]);
+    await orders.runCancelRequestDeadlines();
+    expect(await status()).toBe('ACCEPTED');
+  });
+
+  it('D290: checkout lookup is read only, scoped by buyer and reads the current order', async()=>{
+    const {id}=await orderFixture(),key=randomUUID(),orders=new OrderService(undefined,{source:db});
+    const lookup=(auth=buyer)=>orders.getCheckoutByKey(key,auth,'test');
+    await expect(lookup()).rejects.toMatchObject({response:{code:'CHECKOUT_NOT_FOUND'}});
+    await db.query("INSERT INTO checkout_attempt(customer_user_id,key,payload_hash,phase,plan_json,correlation_id) VALUES($1,$2,'abc','READY','{}','test')",[customer,key]);
+    await expect(lookup()).rejects.toMatchObject({response:{code:'ORDER_RECOVERY_PENDING'}});
+    await db.query("UPDATE checkout_attempt SET phase='COMMITTED',response_json=$2 WHERE key=$1",[key,{purchase_group_id:id}]);
+    await expect(lookup({user_id:randomUUID()})).rejects.toMatchObject({response:{code:'CHECKOUT_NOT_FOUND'}});
+    expect((await lookup()).orders).toMatchObject([{id,status:'PROCESSING'}]);
   });
 });

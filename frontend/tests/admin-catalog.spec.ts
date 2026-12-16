@@ -30,3 +30,41 @@ test('Admin moderates a listed review without entering its ID or version',async(
 test('restoring a selected hidden Product sends its version and leaves sale status DRAFT',async({page})=>{
   const writes=await setup(page);await page.getByRole('link',{name:'Kiểm duyệt sản phẩm',exact:true}).click();const section=page.getByRole('region',{name:'Kiểm duyệt sản phẩm'});await expect(section.getByRole('heading',{name:'Áo đang chờ kiểm tra'})).toBeVisible();await section.getByText('Bỏ ẩn sản phẩm…',{exact:true}).click();await section.getByLabel('Lý do kiểm duyệt sản phẩm').fill('Đã xem xét nội dung');await section.getByRole('button',{name:'Xác nhận bỏ ẩn',exact:true}).click();await expect(section.getByText('Ẩn sản phẩm…',{exact:true})).toBeVisible();await expect(section.locator('article')).toContainText('Trạng thái bán: Bản nháp');await expect(section.locator('article')).toContainText('Được hiển thị');expect(writes).toEqual([{path:'/admin/products/'+product+'/restore',body:{expected_version:9,reason:'Đã xem xét nội dung'}}]);await expect(page.getByLabel('Product ID',{exact:true})).toHaveCount(0);
 });
+
+test('D-246 Enter edits the selected category',async({page})=>{
+ await setup(page)
+ const category={id:id(8),name:'Áo khoác',version:8,status:'ACTIVE'},writes:any[]=[]
+ await page.route('**/api/v1/categories**',r=>r.fulfill({json:{items:[category],page:1,total:1,size:100}}))
+ await page.route('**/api/v1/admin/categories**',r=>{
+   const req=r.request()
+   writes.push({path:new URL(req.url()).pathname,body:req.postDataJSON()})
+   return r.fulfill({json:category})
+ })
+ await page.reload()
+ await page.getByLabel(/Sửa danh mục có sẵn/).selectOption(category.id)
+ const input=page.getByLabel('Tên mới')
+ await input.fill('Áo mùa đông')
+ await input.press('Enter')
+ await expect.poll(()=>writes.length).toBe(1)
+ expect(writes[0]).toMatchObject({path:'/api/v1/admin/categories/'+category.id,body:{name:'Áo mùa đông',expected_version:8}})
+})
+
+test('D-246 Enter updates the selected product type without creating a second type',async({page})=>{
+ await setup(page)
+ const category={id:id(8),name:'Áo khoác',version:8,status:'ACTIVE'},writes:any[]=[]
+ await page.route('**/api/v1/categories**',r=>r.fulfill({json:{items:[category],page:1,total:1,size:100}}))
+ await page.route('**/api/v1/admin/product-types**',r=>{
+   const req=r.request()
+   writes.push({method:req.method(),path:new URL(req.url()).pathname,body:req.postDataJSON()})
+   return r.fulfill({json:{id:type,version:1,name:'Áo gió'}})
+ })
+ await page.reload()
+ await page.getByLabel(/Sửa loại có sẵn/).selectOption(type)
+ const form=page.locator('form').filter({has:page.getByLabel(/Sửa loại có sẵn/)})
+ await form.getByRole('combobox',{name:/Danh mục/}).selectOption(category.id)
+ const input=form.getByLabel('Tên mới')
+ await input.fill('Áo gió')
+ await input.press('Enter')
+ await expect.poll(()=>writes.length).toBe(1)
+ expect(writes[0]).toMatchObject({method:'PATCH',path:'/api/v1/admin/product-types/'+type,body:{name:'Áo gió',expected_version:0,category_id:category.id}})
+})

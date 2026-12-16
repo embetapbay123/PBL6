@@ -35,6 +35,8 @@ type Row = {
   stock: string;
   status: "ACTIVE" | "STOPPED";
   isDefault: boolean;
+  /** D-152/D-154: the stock this row was loaded with; a change is sent as typed − seen, guarded by its version. */
+  stockSeen?: { quantity: number; version: number };
 };
 
 type Inventory = OperationOutputs["listStoreInventory"]["items"][number];
@@ -62,6 +64,8 @@ function syncRows(
   options: Record<string, string[]>,
   rows: Row[],
   title: string,
+  /** D-227: unsaved rows taken out by unticking an option, kept by combination until the form is saved or left. */
+  stash?: Map<string, Row>,
 ): Row[] {
   let combos: Record<string, string>[] = [{}];
   for (const axis of axes) {
@@ -74,7 +78,7 @@ function syncRows(
   const price = rows.find((row) => row.price)?.price ?? "";
   const next: Row[] = combos.map(
     (combo) =>
-      bySignature.get(signature(axes, combo)) ?? {
+      bySignature.get(signature(axes, combo)) ?? stash?.get(signature(axes, combo)) ?? {
         key: crypto.randomUUID(),
         values: combo,
         sku: generateCleanSku(title || "SP", ...axes.map((axis) => combo[axis.code] ?? "")),
@@ -87,8 +91,13 @@ function syncRows(
   );
   // Saved rows never disappear here: a seller stops selling them instead.
   for (const row of rows) if (row.id && !next.includes(row)) next.push(row);
-  if (!next.some((row) => row.isDefault) && next[0]) next[0] = { ...next[0], isDefault: true };
-  return next;
+  if (stash) {
+    for (const row of next) stash.delete(signature(axes, row.values));
+    for (const row of rows) if (!row.id && !next.includes(row)) stash.set(signature(axes, row.values), row);
+  }
+  // Restoring a stashed row must not reintroduce a second default.
+  const preferred = next.find(row => row.isDefault && rows.includes(row)) ?? next.find(row => row.isDefault) ?? next[0];
+  return next.map(row => row.isDefault === (row === preferred) ? row : { ...row, isDefault: row === preferred });
 }
 
 function rowsFromProduct(axes: AttributeDefinition[], product: Product, inventory: Inventory[] | undefined): Row[] {
@@ -107,6 +116,7 @@ function rowsFromProduct(axes: AttributeDefinition[], product: Product, inventor
       skuAuto: false,
       price: Number.isFinite(variant.price_vnd) ? String(variant.price_vnd) : "",
       stock: stock ? String(stock.quantity) : "",
+      ...(stock ? { stockSeen: { quantity: stock.quantity, version: stock.version ?? 0 } } : {}),
       status: variant.status === "STOPPED" ? "STOPPED" : "ACTIVE",
       isDefault: !!variant.is_default,
     };
@@ -131,6 +141,7 @@ function missingParts(input: {
   axes: AttributeDefinition[];
   options: Record<string, string[]>;
   rows: Row[];
+  status?: string;
 }) {
   const missing: string[] = [];
   if (!input.typeId) missing.push("ngành hàng");
@@ -147,6 +158,13 @@ function missingParts(input: {
   const skus = input.rows.map((row) => row.sku.trim().toUpperCase()).filter(Boolean);
   if (new Set(skus).size !== skus.length) missing.push("SKU không được trùng");
   if (input.rows.some((row) => !isStock(row.stock))) missing.push("số lượng kho");
+  // D-154: clearing the stock of an existing SKU is not "0"; the Shop types 0 to empty it.
+  if (input.rows.some((row) => row.stockSeen && row.stock.trim() === "")) missing.push("kho của phân loại đã có (nhập 0 nếu hết hàng)");
+  // D-155: a product on sale needs a default classification that is itself on sale.
+  if (input.status === "ACTIVE") {
+    if (!input.rows.some((row) => row.status === "ACTIVE")) missing.push("ít nhất một phân loại đang bán");
+    else if (input.rows.some((row) => row.isDefault && row.status !== "ACTIVE")) missing.push("chọn phân loại mặc định đang bán");
+  }
   return missing;
 }
 
@@ -448,6 +466,8 @@ function SalesCard(props: {
   canStock: boolean;
   stockNote: string;
   showStatus: boolean;
+  onDefault?: (key: string) => void;
+  stashed?: number;
   inventory?: Inventory[];
   disabled: boolean;
   typeChosen: boolean;
@@ -509,6 +529,7 @@ function SalesCard(props: {
               <th>Kho</th>
               <th>SKU *</th>
               {props.showStatus && <th>Bán</th>}
+              {props.showStatus && props.rows.length > 1 && <th>Mặc định</th>}
             </tr>
           </thead>
           <tbody>
@@ -547,12 +568,22 @@ function SalesCard(props: {
                         onChange={(event) => props.onRow(row.key, { status: event.target.checked ? "ACTIVE" : "STOPPED" })} />
                     </td>
                   )}
+                  {props.showStatus && props.rows.length > 1 && (
+                    <td>
+                      <input type="radio" name="pf-default-variant" aria-label={`Mặc định ${label}`} checked={row.isDefault}
+                        disabled={props.disabled || row.status !== "ACTIVE"}
+                        onChange={() => props.onDefault?.(row.key)} />
+                    </td>
+                  )}
                 </tr>
               );
             })}
           </tbody>
         </table>
       </div>
+      {!!props.stashed && (
+        <p className="pf-note">{props.stashed} dòng tạm bỏ. Chọn lại tùy chọn để khôi phục giá, kho và SKU đã nhập.</p>
+      )}
       {props.stockNote && <p className="pf-note">{props.stockNote}</p>}
     </section>
   );
@@ -574,7 +605,8 @@ export async function writeStock(
         body: {
           variant_id: change.variantId,
           delta_quantity: change.delta,
-          reason: "Nhập kho từ trang sản phẩm",
+          // D-152: the reason follows the direction of the change.
+          reason: change.delta > 0 ? "Nhập kho từ trang sản phẩm" : "Giảm kho từ trang sản phẩm",
           operation_id: crypto.randomUUID(),
           expected_version: change.version,
         },
@@ -605,6 +637,7 @@ export function ProductCreatePage() {
   const latestOptions = useRef(options);
   latestOptions.current = options;
   const [rows, setRows] = useState<Row[]>([]);
+  const stash = useRef(new Map<string, Row>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const [uncertain, setUncertain] = useState(false);
@@ -624,6 +657,7 @@ export function ProductCreatePage() {
       nextAxes.map((axis) => [axis.code, axis.allowed_values?.length ? [axis.allowed_values[0]] : []]),
     );
     setOptions(nextOptions);
+    stash.current.clear();
     setRows(next ? syncRows(nextAxes, nextOptions, [], title) : []);
   }
   // SKUs the seller has not typed follow the product name.
@@ -753,10 +787,11 @@ export function ProductCreatePage() {
             const next = { ...latestOptions.current, [code]: values };
             latestOptions.current = next;
             setOptions(next);
-            setRows((current) => syncRows(axes, next, current, title));
+            setRows(syncRows(axes, next, rows, title, stash.current));
           }}
           rows={rows}
           onRow={(key, patch) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))}
+          stashed={stash.current.size}
           onApplyAll={(price, stock) =>
             setRows((current) => current.map((row) => ({ ...row, ...(price ? { price } : {}), ...(stock ? { stock } : {}) })))
           }
@@ -826,6 +861,7 @@ export function ProductEditPage() {
   const latestOptions = useRef(options);
   latestOptions.current = options;
   const [rows, setRows] = useState<Row[]>([]);
+  const stash = useRef(new Map<string, Row>());
   const [baseline, setBaseline] = useState("");
   const [loadedVersion, setLoadedVersion] = useState<number>();
   const [busy, setBusy] = useState(false);
@@ -840,6 +876,7 @@ export function ProductEditPage() {
   const release = useUnsavedChanges(dirty);
 
   function load(fresh: Product, stock: Inventory[] | undefined) {
+    stash.current.clear();
     const freshRows = rowsFromProduct(axes, fresh, stock);
     const freshAttributes = Object.fromEntries(
       Object.entries(fresh.attributes ?? {}).filter(([code]) => !axes.some((axis) => axis.code === code)),
@@ -882,7 +919,7 @@ export function ProductEditPage() {
     () => optionsFromRows(axes, rows.filter((row) => row.id)),
     [axes, rows],
   );
-  const missing = missingParts({ typeId: product.data?.product_type_id ?? "", title, attributeDefinitions, attributes, axes, options, rows });
+  const missing = missingParts({ typeId: product.data?.product_type_id ?? "", title, attributeDefinitions, attributes, axes, options, rows, status });
 
   async function reload() {
     const [fresh, stock] = await Promise.all([product.refetch(), canStock ? inventory.refetch() : Promise.resolve(undefined)]);
@@ -922,6 +959,11 @@ export function ProductEditPage() {
         const changes = rows.flatMap((row) => {
           const variant = updated.variants?.find((item) => item.sku === row.sku.trim());
           if (!variant?.id) return [];
+          if (row.stockSeen) {
+            // Unchanged text never writes, even if stock moved meanwhile (an order, a return).
+            if (row.stock.trim() === String(row.stockSeen.quantity)) return [];
+            return [{ variantId: variant.id, delta: stockNumber(row.stock) - row.stockSeen.quantity, version: row.stockSeen.version }];
+          }
           const current = inventory.data?.items.find((item) => item.variant_id === variant.id);
           const before = current?.quantity ?? 0;
           return [{ variantId: variant.id, delta: stockNumber(row.stock) - before, version: current?.version ?? 0 }];
@@ -1040,10 +1082,11 @@ export function ProductEditPage() {
             const next = { ...latestOptions.current, [code]: values };
             latestOptions.current = next;
             setOptions(next);
-            setRows((current) => syncRows(axes, next, current, title));
+            setRows(syncRows(axes, next, rows, title, stash.current));
           }}
           rows={rows}
           onRow={(key, patch) => setRows((current) => current.map((row) => (row.key === key ? { ...row, ...patch } : row)))}
+          stashed={stash.current.size}
           onApplyAll={(price, stock) =>
             setRows((current) => current.map((row) => ({ ...row, ...(price ? { price } : {}), ...(stock ? { stock } : {}) })))
           }
@@ -1056,6 +1099,7 @@ export function ProductEditPage() {
               : "Bạn chưa có quyền nhập kho."
           }
           showStatus
+          onDefault={(key) => setRows((current) => current.map((row) => ({ ...row, isDefault: row.key === key })))}
           inventory={inventory.data?.items}
           disabled={locked || !ready || needsReload}
           typeChosen={!!type}

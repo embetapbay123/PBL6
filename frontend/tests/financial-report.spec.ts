@@ -90,6 +90,7 @@ async function model(
         headers: { "set-cookie": "pbl6_csrf=fixture; Path=/; SameSite=Strict" },
       });
     if (path === "/me/context") return route.fulfill({ json: context });
+    if (path === "/admin/stores") return route.fulfill({json:{items:[{id:store,name:"Shop một",status:"ACTIVE"}],total:1,page:1,size:1}});
     if (path === "/store/reports" || path === "/admin/reports") {
       reads.push(path + url.search);
       requests.push({ path, params: Object.fromEntries(url.searchParams) });
@@ -222,7 +223,7 @@ test("cash chart and CSV use the selected event period rather than order creatio
     .getByRole("button", { name: "Xuất tổng hợp CSV", exact: true })
     .click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe("bao-cao-2026-11-01-2026-11-02.csv");
+  expect(file.suggestedFilename()).toContain("theo-ngay-2026-11-01-den-truoc-2026-11-02.csv");
   const content = readFileSync((await file.path())!, "utf8");
   expect(content).toContain("Asia/Ho_Chi_Minh");
   expect(content).toContain(m.store);
@@ -477,3 +478,24 @@ test("CR014 default month/day uses Vietnam dates at month and year boundaries re
     }
   }
 });
+
+test('D-255 unknown store never queries or exports financial totals',async({page})=>{
+ const m=await model(page,'ADMIN')
+ await page.route('**/api/v1/admin/stores**',r=>r.fulfill({json:{items:[],total:0,size:1,page:1}}))
+ await page.goto('/admin?tab=reports&from=2026-11-01&to=2026-11-02&store_id='+id(901))
+ await expect(page.getByText(/Không tìm thấy cửa hàng có mã/)).toBeVisible()
+ await expect(page.getByRole('button',{name:/Xuất tổng hợp CSV/})).toHaveCount(0)
+ expect(m.requests.filter(r=>r.params.store_id===id(901))).toHaveLength(0)
+})
+test('D-183 monthly CSV uses Vietnamese months and date range',async({page})=>{
+ await model(page)
+ await page.goto('/seller/reports?from=2026-11-01&to=2026-12-01&granularity=MONTH')
+ await page.getByRole('button',{name:'Tổng hợp',exact:true}).click()
+ const download=page.waitForEvent('download')
+ await page.getByRole('button',{name:'Xuất tổng hợp CSV'}).click()
+ const file=await download
+ expect(file.suggestedFilename()).toContain('theo-thang-2026-11-01-den-truoc-2026-12-01')
+ const text=readFileSync((await file.path())!,'utf8')
+ expect(text).toContain('Tháng phát sinh')
+ expect(text).toMatch(/"(tháng 11, 2026|11\/2026)"/)
+})

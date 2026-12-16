@@ -12,7 +12,7 @@ import "./return-inspection.css";
 import { OrderItemIdentity } from "../../components/OrderPresentation";
 import { variantLabel } from "../../components/variant-identity";
 import { CaseFeedback, useCaseCommand } from "./DeliveryReturnsPage";
-import { canInspectReturn, type ReturnRequest } from "./ReturnRequestView";
+import { canInspectReturn, returnParcelWait, type ReturnRequest } from "./ReturnRequestView";
 
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
 type Body = OperationInputs["updateStoreReturnRequest"]["body"] & {
@@ -140,7 +140,8 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
       request.exchange_status ?? "NOT_STARTED",
     ) &&
     request.conversion_status !== "PROPOSED" &&
-    request.fault_party !== "DISPUTED";
+    request.fault_party !== "DISPUTED" &&
+    !request.exchange_returned;
   const products = useQuery({
     queryKey: ["return-replacement-options", request.id],
     enabled: exchanging,
@@ -333,11 +334,16 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                         : ""}
                     </p>
                   )}
+                  {request.return_policy_snapshot?.return_address && (
+                    <p className="return-refund-preview">
+                      Đơn vị vận chuyển lấy hàng và giao về:{" "}
+                      <strong>{[request.return_policy_snapshot.return_address.recipient_name, request.return_policy_snapshot.return_address.phone, request.return_policy_snapshot.return_address.line1, request.return_policy_snapshot.return_address.ward, request.return_policy_snapshot.return_address.district, request.return_policy_snapshot.return_address.city].filter(Boolean).join(", ")}</strong>
+                    </p>
+                  )}
                   <label htmlFor={fieldId + "-instructions"}>
-                    Hướng dẫn và địa chỉ gửi trả
                     {request.return_policy_snapshot
-                      ? " (để trống dùng địa chỉ đã chốt khi mua)"
-                      : ""}
+                      ? "Ghi chú đóng gói cho khách (không đổi địa chỉ nhận)"
+                      : "Hướng dẫn và địa chỉ gửi trả"}
                   </label>
                   <textarea
                     id={fieldId + "-instructions"}
@@ -499,6 +505,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
               </label>}
             </>
           )}
+          {returnParcelWait(request, scope) && <p role="status">{returnParcelWait(request, scope)}</p>}
           {request.status === "RECEIVED" && !ready && (
             <p role="status">
               Chờ đối chiếu biên bản và kho. Chưa thể hoàn tiền hoặc gửi đổi.
@@ -541,7 +548,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
           </div>
         </form>
       )}
-      {scope === "CUSTOMER" && (request.status === "REQUESTED" || (request.status === "REJECTED" && request.decision_note !== "Khách đã rút yêu cầu.")) && (
+      {scope === "CUSTOMER" && (request.status === "REQUESTED" || (request.status === "REJECTED" && request.decision_note !== "Khách đã rút yêu cầu." && !request.admin_ruled)) && (
         <details className="return-customer-actions">
           <summary>{request.status === "REQUESTED" ? "Rút yêu cầu" : "Không đồng ý với quyết định của Shop?"}</summary>
           <label htmlFor={fieldId + "-customer-note"}>
@@ -605,6 +612,9 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                     đầu. Chỉ chuyển sau khi bạn đồng ý; lịch sử yêu cầu đổi được
                     giữ.
                   </p>
+                  {request.exchange_returned && (
+                    <p>Kiện đổi đã hoàn về nên không gửi đổi lần hai. Nếu không đồng ý hoàn tiền, hãy nhờ Admin xem xét.</p>
+                  )}
                   <div className="ui-actions">
                     <button
                       disabled={locked || !resolutionNote.trim()}
@@ -612,16 +622,18 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                     >
                       Đồng ý hoàn tiền
                     </button>
-                    <button
-                      disabled={locked || !resolutionNote.trim()}
-                      onClick={() => void decide("DECLINE_REFUND")}
-                    >
-                      Tiếp tục đổi
-                    </button>
+                    {!request.exchange_returned && (
+                      <button
+                        disabled={locked || !resolutionNote.trim()}
+                        onClick={() => void decide("DECLINE_REFUND")}
+                      >
+                        Tiếp tục đổi
+                      </button>
+                    )}
                   </div>
                 </>
               )}
-            {scope === "CUSTOMER" && request.fault_party !== "DISPUTED" && (
+            {scope === "CUSTOMER" && request.fault_party !== "DISPUTED" && !request.admin_ruled && (
               <button
                 disabled={locked || !resolutionNote.trim()}
                 onClick={() => void decide("DISPUTE")}
@@ -629,21 +641,31 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
                 Gửi tranh chấp
               </button>
             )}
+            {scope === "CUSTOMER" && request.admin_ruled && (
+              <p>Admin đã ra phán quyết cuối cùng về bên chịu phí cho yêu cầu này.</p>
+            )}
             {scope === "ADMIN" && request.fault_party === "DISPUTED" && (
               <>
                 <fieldset className="admin-dispute-verdict">
                   <legend>Phán quyết</legend>
                   <label>
                     <input type="radio" name={fieldId + "-verdict"} disabled={locked} checked={resolutionFault === "STORE"} onChange={() => setResolutionFault("STORE")} />
-                    Khách đúng, Shop chịu: hoàn {formatVnd(expectedRefund(request, "STORE"))}
+                    {request.type === "EXCHANGE"
+                      ? "Khách đúng: Shop chịu phí cả hai chặng đổi hàng"
+                      : `Khách đúng, Shop chịu: hoàn ${formatVnd(expectedRefund(request, "STORE"))}`}
                   </label>
                   <label>
                     <input type="radio" name={fieldId + "-verdict"} disabled={locked} checked={resolutionFault === "CUSTOMER"} onChange={() => setResolutionFault("CUSTOMER")} />
                     {request.status === "REQUESTED"
                       ? "Khách không đúng: từ chối yêu cầu"
-                      : `Khách đổi ý: hoàn ${formatVnd(expectedRefund(request, "CUSTOMER"))}, không hoàn phí giao`}
+                      : request.type === "EXCHANGE"
+                        ? "Khách đổi ý: khách chịu phí đổi hàng"
+                        : `Khách đổi ý: hoàn ${formatVnd(expectedRefund(request, "CUSTOMER"))}, không hoàn phí giao`}
                   </label>
                 </fieldset>
+                {request.type === "EXCHANGE" && request.status !== "REQUESTED" && (
+                  <p className="text-xs text-slate-500">Phán quyết chỉ chốt bên chịu phí. Hồ sơ vẫn là đổi hàng, không tạo khoản hoàn.</p>
+                )}
                 {request.status === "REQUESTED" && resolutionFault === "STORE" && (
                   <p className="text-xs text-slate-500">Yêu cầu được duyệt và hệ thống đặt lấy hàng trả.</p>
                 )}

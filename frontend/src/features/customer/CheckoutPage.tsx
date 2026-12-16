@@ -110,74 +110,55 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
   const [selectedMethods, setSelectedMethods] = useState<
     Record<string, "COD" | "SANDBOX">
   >(draft?.methods ?? {});
-  const incomingVouchers = (() => {
-    const locV = (location.state as any)?.vouchers;
-    if (
-      locV &&
-      (locV.platform_voucher_code ||
-        (locV.store_vouchers && Object.keys(locV.store_vouchers).length > 0))
-    ) {
-      return locV;
-    }
-    try {
-      const stored = sessionStorage.getItem("pbl6_cart_vouchers_" + userId);
-      return stored ? JSON.parse(stored) : null;
-    } catch {
-      return null;
-    }
-  })();
-
+  // A new trip from the cart takes precedence over a previous checkout draft.
+  const cartChoice = !buyNow && draft?.navigationKey !== location.key && location.state?.vouchers !== undefined && location.state?.checkoutUserId === userId
+    ? location.state : undefined;
   const [voucherSearch, setVoucherSearch] = useState("");
   const [voucherError, setVoucherError] = useState("");
-  const triedAutomatic = useRef(false);
+  const [voucherOptOut, setVoucherOptOut] = useState<boolean>(() => {
+    if (cartChoice) return cartChoice.vouchersNone === true;
+    return draft?.voucherOptOut === true;
+  });
+  const triedAutomatic = useRef(voucherOptOut);
   const [vouchers, setVouchers] = useState<
     Pick<ConfirmPayload, "platform_voucher_code" | "store_vouchers">
   >(() => {
-    if (
-      draft?.vouchers &&
-      (draft.vouchers.platform_voucher_code ||
-        (draft.vouchers.store_vouchers &&
-          Object.keys(draft.vouchers.store_vouchers).length > 0))
-    ) {
-      return draft.vouchers;
-    }
-    const cleanStore = incomingVouchers?.store_vouchers ?? {};
+    if (voucherOptOut) return {};
+    if (!cartChoice) return draft?.vouchers ?? {};
+    const choice = cartChoice.vouchers;
     return {
-      ...(incomingVouchers?.platform_voucher_code
-        ? { platform_voucher_code: incomingVouchers.platform_voucher_code }
-        : {}),
-      ...(Object.keys(cleanStore).length > 0 ? { store_vouchers: cleanStore } : {}),
+      ...(typeof choice?.platform_voucher_code === "string" ? { platform_voucher_code: choice.platform_voucher_code } : {}),
+      ...(choice?.store_vouchers ? { store_vouchers: stringMap(choice.store_vouchers) } : {}),
     };
   });
   const [createdOrders, setCreatedOrders] = useState<
     OperationOutputs["confirmCheckout"]["orders"]
   >(savedResult?.orders ?? []);
 
-  const [isWalletMode, setIsWalletMode] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem("pbl6_checkout_wallet_mode_" + userId) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const [isWalletMode, setIsWalletMode] = useState(draft?.walletMode === true);
   const { wallet, error: walletError, hasLoaded: walletLoaded, reload: refreshWallet } = useWallet();
   const [payingWalletOrders, setPayingWalletOrders] = useState(false);
-  const [walletPaidMap, setWalletPaidMap] = useState<Record<string, boolean>>({});
+  const [walletPaidMap, setWalletPaidMap] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(createdOrders.filter(order => savedResult?.walletReceipts?.[order.id] === true).map(order => [order.id, true])),
+  );
+
+  // The wallet can acknowledge a debit before the order read model catches up.
+  // Keep that receipt only for this buyer, navigation and order.
+  const rememberWalletReceipt = (orderId: string) => {
+    setWalletPaidMap(prev => ({ ...prev, [orderId]: true }));
+    try {
+      const key = "pbl6_checkout_result_" + userId;
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
+      if (saved?.navigationKey !== location.key || !saved.order_ids?.includes(orderId)) return;
+      saved.walletReceipts = { ...saved.walletReceipts, [orderId]: true };
+      sessionStorage.setItem(key, JSON.stringify(saved));
+    } catch {
+      // Storage is optional. Keep the in-memory receipt.
+    }
+  };
   const [walletPayError, setWalletPayError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!userId) return;
-    try {
-      if (isWalletMode) {
-        sessionStorage.setItem("pbl6_checkout_wallet_mode_" + userId, "1");
-      } else {
-        sessionStorage.removeItem("pbl6_checkout_wallet_mode_" + userId);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, [userId, isWalletMode]);
-
+  const [canResend, setCanResend] = useState(false);
   const [loading, setLoading] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -193,6 +174,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
   const [quoteTick, setQuoteTick] = useState(0);
 
   const inFlight = useRef(false);
+  const lastQuoteTotal = useRef<number | null>(null);
+  const [voucherNotice, setVoucherNotice] = useState<string | null>(null);
+  // D-291: orders whose payment state is being re-read; no pay button while unknown.
+  const [verified, setVerified] = useState<Record<string, boolean>>({});
+  const [checkingOrders, setCheckingOrders] = useState<Record<string, boolean>>({});
   useEffect(() => {
     if (!userId || hasAttempt || created) return;
     try {
@@ -200,12 +186,15 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         "pbl6_checkout_draft_" + userId,
         JSON.stringify({
           source: sourceKey,
+          navigationKey: location.key,
           savedAt: Date.now(),
           addressId,
           methods: selectedMethods,
+          walletMode: isWalletMode,
           voucherDraft: vouchers.store_vouchers ?? {},
           platformDraft: vouchers.platform_voucher_code ?? "",
           vouchers,
+          voucherOptOut,
         }),
       );
     } catch {
@@ -214,11 +203,14 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
   }, [
     userId,
     sourceKey,
+    location.key,
     hasAttempt,
     created,
     addressId,
     selectedMethods,
+    isWalletMode,
     vouchers,
+    voucherOptOut,
   ]);
 
   const paymentMethods = useMemo(
@@ -229,6 +221,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       }, {}),
     [items, selectedMethods],
   );
+  // D-197: wallet is in effect only while every Store is prepaid; the button, summary and payload agree.
+  const walletActive =
+    isWalletMode &&
+    Object.keys(paymentMethods).length > 0 &&
+    Object.values(paymentMethods).every((method) => method === "SANDBOX");
   const quoteInput = useMemo<OperationInputs["quoteCheckout"]["body"]>(
     () => ({
       ...(buyNow
@@ -344,7 +341,10 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       path: { id: savedResult.purchase_group_id },
     })
       .then((result) => {
-        if (active) setCreatedOrders(result.orders);
+        if (active) {
+          setCreatedOrders(result.orders);
+          setVerified(Object.fromEntries(result.orders.map(order => [order.id, true])));
+        }
       })
       .catch(() => {
         if (active)
@@ -403,7 +403,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 422 && error.code.includes("VOUCHER") &&
             (vouchers.platform_voucher_code || vouchers.store_vouchers)) {
-          triedAutomatic.current = false;
+          // D-293: say which code stopped working; the summary shows old and new totals by the button.
+          const codes = [vouchers.platform_voucher_code, ...Object.values(vouchers.store_vouchers ?? {})].filter(Boolean);
+          triedAutomatic.current = true;
+          if (lastQuoteTotal.current !== null) setStaleTotal(lastQuoteTotal.current);
+          setVoucherNotice(`Mã ${codes.join(", ")} không còn dùng được nên đã bỏ.`);
           setVouchers({});
         } else setQuoteError(describe(error));
       } finally {
@@ -416,6 +420,49 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     };
   }, [hasAttempt, created, items, addressId, inputFingerprint, quoteTick]);
 
+  useEffect(() => {
+    if (quote) lastQuoteTotal.current = quote.payable_total_vnd;
+  }, [quote]);
+
+  /** D-217/D-291: read the order again; when it was just paid, wait (bounded) for the status to follow the receipt. */
+  const refreshOrder = async (orderId: string, paid = false) => {
+    for (let round = 0; round < (paid ? 4 : 1); round++) {
+      if (round) await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        const latest = await callOperation("getOwnOrder", { path: { id: orderId } });
+        setVerified(prev => ({ ...prev, [orderId]: true }));
+        setCreatedOrders((rows) => rows.map((row) => (row.id === orderId ? { ...row, ...latest } : row)));
+        if (!paid || latest.status !== "AWAITING_PAYMENT") return latest;
+      } catch {
+        if (round === (paid ? 3 : 0)) return undefined;
+      }
+    }
+    return undefined;
+  };
+
+  const payWithWallet = async (orderId: string) => {
+    setWalletPayError(null);
+    setVerified(prev => ({ ...prev, [orderId]: false }));
+    setCheckingOrders((prev) => ({ ...prev, [orderId]: true }));
+    try {
+      const receipt = await walletService.payOrder(orderId);
+      if (!receipt.success) throw new Error(receipt.message);
+      rememberWalletReceipt(orderId);
+      const latest = await refreshOrder(orderId, true);
+      if (!latest) setLoadError("Đã nhận thanh toán. Chưa tải được trạng thái đơn; hãy kiểm tra trong Đơn hàng của tôi.");
+    } catch (err: any) {
+      // The charge may have happened or the order may have changed elsewhere: read it before offering payment again.
+      const latest = await refreshOrder(orderId);
+      if (latest?.payment_status === "SUCCEEDED" && latest.paid_via === "WALLET") rememberWalletReceipt(orderId);
+      else if (latest?.payment_status === "SUCCEEDED") setWalletPayError(null);
+      else if (latest && latest.status !== "AWAITING_PAYMENT") setWalletPayError(`Đơn #${orderId.slice(-8).toUpperCase()} không còn chờ thanh toán (${orderStatusLabel(latest.status)}). Không trừ ví.`);
+      else setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
+    } finally {
+      setCheckingOrders((prev) => ({ ...prev, [orderId]: false }));
+      refreshWallet();
+    }
+  };
+
   const dropAttempt = () => {
     clearAttempt(userId);
     setAttempt(null);
@@ -423,10 +470,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     setQuote(null);
   };
 
-  const confirmOrder = async () => {
+  const confirmOrder = async (resend = false) => {
     if (inFlight.current || !userId) return;
 
     let current = attempt;
+    const recovering = !!current;
     if (!current) {
       if (
         !quote ||
@@ -444,14 +492,14 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         setQuoteTick((n) => n + 1);
         return;
       }
-      if (isWalletMode && (!walletLoaded || walletError)) {
+      if (walletActive && (!walletLoaded || walletError)) {
         setConfirmError("Chưa kiểm tra được số dư ví. Hãy làm mới trước khi thanh toán.");
         return;
       }
       const walletPayableVnd = (quote.stores ?? [])
         .filter((s) => paymentMethods[s.store_id] === "SANDBOX")
         .reduce((sum, s) => sum + s.amounts.payable_vnd, 0);
-      if (isWalletMode && walletPayableVnd > 0 && wallet.balance_vnd < walletPayableVnd) {
+      if (walletActive && walletPayableVnd > 0 && wallet.balance_vnd < walletPayableVnd) {
         setConfirmError(
           `Số dư ví (${walletLoaded ? formatVnd(wallet.balance_vnd) : "Chưa tải được"}) không đủ để thanh toán phần trả trước (${formatVnd(walletPayableVnd)}). Vui lòng nạp thêm tiền vào ví hoặc chuyển sang Chuyển khoản / COD.`,
         );
@@ -464,6 +512,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         items,
         addressLabel: address ? formatAddress(address) : addressId,
         userId,
+        walletMode: walletActive,
         payload: {
           ...quoteInput,
           quote_id: quote.quote_id,
@@ -479,42 +528,30 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     setConfirmError(null);
     setConflictNotice(null);
     setStaleTotal(null);
+    setVoucherNotice(null);
     try {
-      // D-01: the same key and payload is safe to replay while M2 finishes creating the orders.
-      let result: OperationOutputs["confirmCheckout"] | undefined;
-      for (let attempt = 0; ; attempt++) {
-        try {
-          result = await callOperation("confirmCheckout", {
-            headers: { "idempotency-key": current.key },
-            body: current.payload,
-          });
-          break;
-        } catch (err: any) {
-          if (err?.code !== "ORDER_RECOVERY_PENDING" || attempt >= 4) {
-            if (err?.code === "ORDER_RECOVERY_PENDING")
-              err.message = "Đơn đang được tạo. Đợi vài giây rồi bấm Đặt hàng lại; bạn không bị tạo đơn trùng.";
-            throw err;
-          }
-          await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
-        }
-      }
+      const headers = { "idempotency-key": current.key };
+      setCanResend(false);
+      const result = recovering && !resend
+        ? await callOperation("getCheckoutByKey", { headers })
+        : await callOperation("confirmCheckout", { headers, body: current.payload });
       const rawOrders = result.orders ?? [];
-      if (isWalletMode) {
+      setCreatedOrders(rawOrders);
+      // D-290: only the first send pays automatically. "Kiểm tra đơn đã gửi" only reads, then offers the next step.
+      const autoPay = !recovering && current.walletMode === true;
+      const toCheck = rawOrders.map((ord) => ord.id);
+      setCheckingOrders(Object.fromEntries(toCheck.map((id) => [id, true])));
+      void (async () => {
         for (const ord of rawOrders) {
-          if (ord.payment_method === "SANDBOX" && ord.amounts.payable_vnd > 0) {
-            try {
-              await walletService.payOrder(ord.id);
-              try { Object.assign(ord, await callOperation("getOwnOrder", { path: { id: ord.id } })); }
-              catch { setLoadError("Đã nhận thanh toán. Chưa tải được trạng thái đơn; hãy kiểm tra trong Đơn hàng của tôi."); }
-              setWalletPaidMap((prev) => ({ ...prev, [ord.id]: true }));
-            } catch (payErr: any) {
-              setWalletPayError(payErr?.message || "Không thể tự động trừ ví cho đơn hàng. Bạn có thể bấm thanh toán lại ngay bên dưới.");
-            }
+          if (autoPay && ord.payment_method === "SANDBOX" && ord.status === "AWAITING_PAYMENT" && ord.amounts.payable_vnd > 0)
+            await payWithWallet(ord.id);
+          else {
+            // D-291: the saved create response can be stale (paid or cancelled elsewhere).
+            await refreshOrder(ord.id);
+            setCheckingOrders((prev) => ({ ...prev, [ord.id]: false }));
           }
         }
-        refreshWallet();
-      }
-      setCreatedOrders(rawOrders);
+      })();
       try {
         sessionStorage.setItem(
           "pbl6_checkout_result_" + userId,
@@ -541,10 +578,30 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       }
       setCreated(true);
     } catch (error) {
+      if (recovering && !resend) {
+        if (error instanceof ApiError && error.code === "CHECKOUT_FAILED") {
+          dropAttempt();
+          setConfirmError(describe(error));
+        } else if (error instanceof ApiError && error.code === "CHECKOUT_NOT_FOUND") {
+          setCanResend(true);
+          setConfirmError("Chưa tìm thấy đơn. Bạn có thể kiểm tra lại hoặc gửi lại cùng yêu cầu. Ví chưa bị trừ ở bước này.");
+        } else {
+          setConfirmError("Chưa xác nhận được kết quả. Hãy kiểm tra lại sau.");
+        }
+        return;
+      }
       // The request may already have committed before auth changed/was lost.
       // Keep this user's immutable attempt; a later login must reconcile it.
       if (error instanceof ApiError && error.code === "SESSION_CHANGED") return;
-      if (isQuoteConflict(error)) {
+      if (error instanceof ApiError && error.status === 422 && error.code.includes("VOUCHER")) {
+        // D-293: nothing was charged; show the dropped code and the total change at the button.
+        const codes = [current.payload.platform_voucher_code, ...Object.values(current.payload.store_vouchers ?? {})].filter(Boolean);
+        setStaleTotal(current.quote.payable_total_vnd);
+        setVoucherNotice(`Mã ${codes.join(", ") || "ưu đãi"} không còn dùng được nên đã bỏ. Chưa tạo đơn, chưa trừ tiền.`);
+        triedAutomatic.current = true;
+        dropAttempt();
+        setVouchers({});
+      } else if (isQuoteConflict(error)) {
         setStaleTotal(current.quote.payable_total_vnd);
         setConflictNotice(
           error.code === "QUOTE_EXPIRED"
@@ -555,7 +612,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       } else if (isUncertain(error)) {
         setConfirmError(
           `${describe(error)} Chưa xác định được đơn hàng đã được tạo hay chưa. ` +
-            'Bấm Đặt hàng để kiểm tra đơn này. Hệ thống giữ nguyên thông tin để tránh đặt trùng.',
+            'Bấm Kiểm tra đơn đã gửi để xem kết quả.',
         );
       } else {
         setConfirmError(describe(error));
@@ -567,9 +624,13 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
     }
   };
 
-  const applyVoucher = async () => {
+  const applyVoucher = async (override?: string) => {
     if (!addressId || submitting || quoting || voucherFlight.current) return;
-    const code = voucherSearch.trim().toUpperCase();
+    const code = (override ?? voucherSearch).trim().toUpperCase();
+    if (!code && override === undefined && voucherOptOut) {
+      setVoucherError("Nhập mã cần áp dụng, hoặc bấm Tự chọn lại.");
+      return;
+    }
     const { platform_voucher_code: _platform, store_vouchers: _stores, ...base } = quoteInput;
     voucherFlight.current = true;
     setValidatingVouchers(true);
@@ -583,6 +644,8 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         return;
       }
       acceptedVoucherQuote.current = { fingerprint: JSON.stringify({ ...base, ...result.selected }), quote: result.quote };
+      setVoucherNotice(null);
+      if (code) setVoucherOptOut(false);
       setVouchers(result.selected);
       setQuoteTick(value => value + 1);
     } catch (error) {
@@ -599,6 +662,16 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
       ? quote
       : null;
   const error = confirmError ?? loadError ?? quoteError;
+  const prepaidTotal = (shownQuote?.stores ?? [])
+    .filter((st) => paymentMethods[st.store_id] === "SANDBOX")
+    .reduce((sum, st) => sum + st.amounts.payable_vnd, 0);
+  const codTotal = (shownQuote?.stores ?? [])
+    .filter((st) => paymentMethods[st.store_id] !== "SANDBOX")
+    .reduce((sum, st) => sum + st.amounts.payable_vnd, 0);
+  // D-197: a selected wallet that cannot cover the order must be changed before ordering.
+  const walletBlocked = !attempt && walletActive && walletLoaded && prepaidTotal > wallet.balance_vnd;
+  const totalChanged =
+    !!shownQuote && staleTotal !== null && staleTotal !== shownQuote.payable_total_vnd;
 
   if (created) {
     return (
@@ -612,9 +685,9 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
             {createdOrders.length > 1 && (
               <p>Mỗi cửa hàng xử lý một đơn riêng.</p>
             )}
-            {createdOrders.filter((row) => row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length > 1 && (
+            {createdOrders.filter((row) => verified[row.id] && !checkingOrders[row.id] && !walletPaidMap[row.id] && row.payment_status !== "SUCCEEDED" && row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length > 1 && (
               <p>
-                Chuyển khoản SePay cần {createdOrders.filter((row) => row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length} lần, mỗi đơn một mã QR và đúng số tiền của đơn.
+                Chuyển khoản SePay cần {createdOrders.filter((row) => verified[row.id] && !checkingOrders[row.id] && !walletPaidMap[row.id] && row.payment_status !== "SUCCEEDED" && row.payment_method === "SANDBOX" && row.status === "AWAITING_PAYMENT" && row.amounts.payable_vnd > 0).length} lần, mỗi đơn một mã QR và đúng số tiền của đơn.
               </p>
             )}
           </div>
@@ -629,8 +702,10 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
             </p>
             <p>
               Đơn #{order.id.slice(-8).toUpperCase()} ·{" "}
-              {orderStatusLabel(order.status)} ·{" "}
-              {paymentMethodLabel(order.payment_method)}
+              {(walletPaidMap[order.id] || order.payment_status === "SUCCEEDED") && order.status === "AWAITING_PAYMENT"
+                ? "Đã nhận tiền, đang cập nhật đơn"
+                : orderStatusLabel(order.status)} ·{" "}
+              {paymentMethodLabel(order.payment_method, order.paid_via ?? (walletPaidMap[order.id] ? "WALLET" : undefined))}
             </p>
             <p>Phải trả: {formatVnd(order.amounts.payable_vnd)}</p>
             {order.amounts.payable_vnd === 0 && (
@@ -643,6 +718,18 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
               <p className="text-emerald-700 font-semibold text-xs flex items-center gap-1 mt-2">
                 ✓ Đã nhận thanh toán.
               </p>
+            ) : checkingOrders[order.id] ? (
+              <p role="status" className="text-xs text-slate-600 mt-2">Đang kiểm tra trạng thái thanh toán…</p>
+            ) : !verified[order.id] && order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 ? (
+              <div role="status">
+                Chưa xác minh được thanh toán.
+                <UiButton type="button" variant="secondary" onClick={async () => {
+                  setCheckingOrders(prev => ({ ...prev, [order.id]: true }));
+                  const latest = await refreshOrder(order.id);
+                  if (latest) { setLoadError(null); setWalletPayError(null); }
+                  setCheckingOrders(prev => ({ ...prev, [order.id]: false }));
+                }}>Kiểm tra lại</UiButton>
+              </div>
             ) : order.payment_method === "SANDBOX" &&
               order.status === "AWAITING_PAYMENT" &&
               order.amounts.payable_vnd > 0 ? (
@@ -651,26 +738,18 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                   <button
                     type="button"
                     className="ui-button ui-button-primary text-xs py-1.5 px-3 flex items-center gap-1.5"
-                    disabled={payingWalletOrders}
+                    disabled={payingWalletOrders || Object.values(checkingOrders).some(Boolean)}
                     onClick={async () => {
                       setPayingWalletOrders(true);
                       try {
-                        await walletService.payOrder(order.id);
-                        setWalletPaidMap((prev) => ({ ...prev, [order.id]: true }));
-                        try {
-                          const latest = await callOperation("getOwnOrder", { path: { id: order.id } });
-                          setCreatedOrders(rows => rows.map(row => row.id === order.id ? { ...row, ...latest } : row));
-                        } catch { setLoadError("Đã nhận thanh toán. Chưa tải được trạng thái đơn; hãy kiểm tra trong Đơn hàng của tôi."); }
-                        refreshWallet();
-                      } catch (err: any) {
-                        setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
+                        await payWithWallet(order.id);
                       } finally {
                         setPayingWalletOrders(false);
                       }
                     }}
                   >
                     <Wallet size={14} />
-                    Thanh toán ngay bằng Ví ({formatVnd(wallet.balance_vnd)})
+                    Trả {formatVnd(order.amounts.payable_vnd)} bằng ví
                   </button>
                   )}
                   <Link
@@ -741,6 +820,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         </div>
       )}
 
+      {hasAttempt && canResend && (
+        <UiButton disabled={submitting} onClick={() => void confirmOrder(true)}>
+          Gửi lại yêu cầu đặt hàng
+        </UiButton>
+      )}
       {hasAttempt && !confirmError && (
         <div
           role="status"
@@ -752,12 +836,12 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
         </div>
       )}
 
-      {conflictNotice && !hasAttempt && (
+      {(conflictNotice || voucherNotice) && !hasAttempt && !shownQuote && (
         <div
           role="status"
           className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded mb-4 text-sm"
         >
-          {conflictNotice}
+          {voucherNotice ?? conflictNotice}
         </div>
       )}
 
@@ -967,11 +1051,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <button
                             type="button"
                             className={`ui-button text-xs py-1.5 px-3 rounded ${
-                              !isWalletMode && currentUnified === "COD"
+                              !walletActive && currentUnified === "COD"
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
-                            aria-pressed={!isWalletMode && currentUnified === "COD"}
+                            aria-pressed={!walletActive && currentUnified === "COD"}
                             disabled={submitting}
                             onClick={() => {
                               setIsWalletMode(false);
@@ -983,11 +1067,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <button
                             type="button"
                             className={`ui-button text-xs py-1.5 px-3 rounded ${
-                              !isWalletMode && currentUnified === "SANDBOX"
+                              !walletActive && currentUnified === "SANDBOX"
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
-                            aria-pressed={!isWalletMode && currentUnified === "SANDBOX"}
+                            aria-pressed={!walletActive && currentUnified === "SANDBOX"}
                             disabled={submitting}
                             onClick={() => {
                               setIsWalletMode(false);
@@ -999,11 +1083,11 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <button
                             type="button"
                             className={`ui-button text-xs py-1.5 px-3 rounded flex items-center gap-1.5 ${
-                              isWalletMode
+                              walletActive && !walletShort
                                 ? "ui-button-primary"
                                 : "ui-button-secondary bg-white"
                             }`}
-                            aria-pressed={isWalletMode}
+                            aria-pressed={walletActive && !walletShort}
                             disabled={submitting || walletShort}
                             title={walletShort ? "Số dư ví không đủ cho đơn này" : undefined}
                             onClick={() => {
@@ -1023,7 +1107,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                       );
                     })()}
                   </div>
-                  {isWalletMode && (
+                  {walletActive && (
                     <div className="mt-3 p-3 bg-emerald-50 border border-emerald-200 rounded-lg text-xs space-y-2">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
@@ -1093,17 +1177,12 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             className="text-xs p-1 border rounded"
                             onChange={(e) => {
                               const nextMethod = e.target.value as "COD" | "SANDBOX";
-                              setSelectedMethods((current) => {
-                                const updated = { ...current, [storeId]: nextMethod };
-                                if (!storeGroups.some(([sid]) => (updated[sid] ?? paymentMethods[sid]) === "SANDBOX")) {
-                                  setIsWalletMode(false);
-                                }
-                                return updated;
-                              });
+                              setIsWalletMode(false);
+                              setSelectedMethods(current => ({ ...current, [storeId]: nextMethod }));
                             }}
                           >
                             <option value="COD">COD</option>
-                            <option value="SANDBOX">SePay</option>
+                            <option value="SANDBOX">{walletActive ? "Ví PBL6" : "SePay"}</option>
                           </select>
                         </div>
                       );
@@ -1114,7 +1193,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                 <div className="space-y-1 mt-2">
                   {storeGroups.map(([storeId]) => (
                     <p key={storeId} className="text-xs text-slate-600">
-                      <StoreLabel id={storeId} />: {attempt.payload.payment_methods[storeId] === "SANDBOX" ? "Chuyển khoản qua SePay" : "COD"}
+                      <StoreLabel id={storeId} />: {attempt.payload.payment_methods[storeId] === "SANDBOX" ? (attempt.walletMode ? "Ví số dư (bấm trả sau khi kiểm tra)" : "Chuyển khoản qua SePay") : "COD"}
                     </p>
                   ))}
                 </div>
@@ -1169,6 +1248,23 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                       Áp dụng
                     </UiButton>
                   </form>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {(vouchers.platform_voucher_code || Object.keys(vouchers.store_vouchers ?? {}).length > 0) && (
+                      <UiButton type="button" variant="secondary" disabled={submitting || quoting || validatingVouchers}
+                        onClick={() => { triedAutomatic.current = true; setVoucherOptOut(true); setVoucherNotice(null); setVouchers({}); }}>
+                        Bỏ mã
+                      </UiButton>
+                    )}
+                    {voucherOptOut && !vouchers.platform_voucher_code && !Object.keys(vouchers.store_vouchers ?? {}).length && (
+                      <UiButton type="button" variant="secondary" disabled={submitting || quoting || validatingVouchers}
+                        onClick={() => { setVoucherOptOut(false); setVoucherSearch(""); void applyVoucher(""); }}>
+                        Tự chọn lại
+                      </UiButton>
+                    )}
+                  </div>
+                  {voucherOptOut && !vouchers.platform_voucher_code && !Object.keys(vouchers.store_vouchers ?? {}).length && (
+                    <p className="text-xs text-slate-600">Không dùng mã cho đơn này.</p>
+                  )}
                   {validatingVouchers && <p role="status">Đang kiểm tra ưu đãi…</p>}
                   {voucherError && <p role="alert">{voucherError}</p>}
 
@@ -1249,7 +1345,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                           <strong className="text-emerald-800">{formatVnd(codTotal)}</strong>
                         </div>
                         <div className="flex justify-between text-slate-700">
-                          <span>{isWalletMode ? "Ví số dư:" : "Chuyển khoản (SePay):"}</span>
+                          <span>{walletActive ? "Ví số dư:" : "Chuyển khoản (SePay):"}</span>
                           <strong className="text-indigo-700">{formatVnd(sandboxTotal)}</strong>
                         </div>
                       </div>
@@ -1290,6 +1386,28 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                     </UiButton>
                   )}
 
+                {!hasAttempt && (voucherNotice || conflictNotice) && (
+                  <p role="alert" className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-2 m-0">
+                    {voucherNotice ?? conflictNotice}
+                    {totalChanged && staleTotal !== null && (
+                      <> Tổng {staleTotal < shownQuote.payable_total_vnd ? "tăng" : "giảm"} từ {formatVnd(staleTotal)} {staleTotal < shownQuote.payable_total_vnd ? "lên" : "xuống"} {formatVnd(shownQuote.payable_total_vnd)}.</>
+                    )}
+                    {voucherNotice && " Bạn có thể chọn mã khác ở mục 4."}
+                  </p>
+                )}
+                {walletBlocked && (
+                  <p role="alert" className="text-xs text-red-700 m-0">
+                    Ví còn {formatVnd(wallet.balance_vnd)}, chưa đủ {formatVnd(prepaidTotal)}. Chọn COD hoặc chuyển khoản, hoặc nạp thêm.
+                  </p>
+                )}
+                {!hasAttempt && !walletBlocked && (
+                  <p className="text-xs text-slate-700 m-0">
+                    {[
+                      codTotal > 0 ? `Trả khi nhận ${formatVnd(codTotal)}` : "",
+                      prepaidTotal > 0 ? (walletActive ? `Trừ ví ${formatVnd(prepaidTotal)}` : `Chuyển khoản SePay ${formatVnd(prepaidTotal)} sau khi đặt`) : "",
+                    ].filter(Boolean).join(" · ")}
+                  </p>
+                )}
                 <PurchaseActionBar
                   summary={
                     shownQuote
@@ -1303,6 +1421,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                   disabled={
                     submitting ||
                     validatingVouchers ||
+                    walletBlocked ||
                     (!hasAttempt &&
                       (!shownQuote ||
                         quoting ||
@@ -1313,7 +1432,9 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                     ? "Đang xử lý đơn hàng..."
                     : hasAttempt
                       ? "Kiểm tra đơn đã gửi"
-                      : "Đặt hàng"}
+                      : totalChanged
+                        ? `Đặt với giá ${formatVnd(shownQuote.payable_total_vnd)}`
+                        : "Đặt hàng"}
                 </PurchaseActionBar>
 
                 {/* Return policy for single-store checkout */}
@@ -1367,7 +1488,7 @@ const CheckoutInner: React.FC<InnerProps> = ({ userId }) => {
                             <span>{formatVnd(store.amounts.shipping_vnd)}</span>
                           </div>
                           <div className="flex justify-between font-semibold text-slate-800 pt-0.5">
-                            <span>Phải trả ({paymentMethods[store.store_id] === "SANDBOX" ? "chuyển khoản" : "COD"}):</span>
+                            <span>Phải trả ({(attempt?.payload.payment_methods ?? paymentMethods)[store.store_id] === "SANDBOX" ? ((attempt ? attempt.walletMode : walletActive) ? "ví PBL6" : "chuyển khoản") : "COD"}):</span>
                             <span>{formatVnd(store.amounts.payable_vnd)}</span>
                           </div>
                         </div>

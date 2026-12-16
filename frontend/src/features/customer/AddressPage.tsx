@@ -203,7 +203,6 @@ export const AddressPage: React.FC = () => {
     const phone = newPhone.trim();
     const line1 = newLine1.trim();
     const ward = newWard.trim();
-    const district = newDistrict.trim();
     const city = newCity.trim();
     if (
       !line1 ||
@@ -218,7 +217,8 @@ export const AddressPage: React.FC = () => {
 
     flight.current = true;
     setAdding(true);
-    const body = { recipient_name: name, phone, line1, ward, city, ...(district ? { district } : {}) };
+    // D-196: there is no district field; never resend a hidden one from an older address.
+    const body = { recipient_name: name, phone, line1, ward, city };
     let newAddressId: string | undefined;
     const resumeCheckout = addingForCheckout && !editing;
     const ok = await runMutation(async () => {

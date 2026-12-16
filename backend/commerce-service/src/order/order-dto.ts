@@ -24,6 +24,7 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
     payment_status: order.payment_status ?? undefined,
     refund_status: order.refund_status ?? undefined,
     ...(Number(order.refunded_vnd ?? 0) > 0 ? { refunded_vnd: Number(order.refunded_vnd) } : {}),
+    ...(paidVia(order.paid_via) ? { paid_via: paidVia(order.paid_via)! } : {}),
     payment_expires_at: order.payment_expires_at ? new Date(order.payment_expires_at).toISOString() : undefined,
     ...(readReturnPolicy(order.return_policy_snapshot)
       ? { return_policy_snapshot: readReturnPolicy(order.return_policy_snapshot)! }
@@ -33,7 +34,7 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
     ...(order.cancel_request
       ? {
           cancel_request: {
-            status: order.cancel_request.status as 'REQUESTED' | 'ACCEPTED' | 'REJECTED',
+            status: order.cancel_request.status as 'REQUESTED' | 'CANCELLING' | 'ACCEPTED' | 'REJECTED',
             reason: order.cancel_request.reason,
             requested_at: new Date(order.cancel_request.created_at).toISOString(),
             respond_by: new Date(order.cancel_request.respond_by).toISOString(),
@@ -61,4 +62,11 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
       line_total_vnd: moneyNumber(it.line_total_vnd),
     })),
   };
+}
+
+/** D-252: the channel that actually collected the money, separate from the method chosen at checkout. */
+export function paidVia(provider?: string | null): 'WALLET' | 'BANK_TRANSFER' | undefined {
+  if (provider === 'WALLET') return 'WALLET';
+  if (provider && ['SEPAY_TEST', 'LEGACY_SANDBOX', 'INTEGRATION'].includes(provider)) return 'BANK_TRANSFER';
+  return undefined;
 }

@@ -92,11 +92,14 @@ export function AdminCatalogManagement() {
     ]);setCategories(categoryItems);setProductTypes(typeItems);
   } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
   useEffect(() => { if(section==='taxonomy'||section==='attributes')void load(); }, [load,section]);
-  const handleCreateCategory = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(undefined); setNotice('');
+  // D-246: one form per entity. With an item chosen to edit, Enter and the main button update it.
+  const submitCategory = (e: FormEvent) => { e.preventDefault(); if (busy) return; void (editCategoryId ? handleUpdateCategory() : handleCreateCategory()); };
+  const submitProductType = (e: FormEvent) => { e.preventDefault(); if (busy) return; void (editTypeId ? handleUpdateProductType() : handleCreateProductType()); };
+  const handleCreateCategory = async () => {
+    setBusy(true); setError(undefined); setNotice('');
     try {
       await callOperation('createCategory', { body: { name: categoryName } });
-      setNotice('Đã tạo danh mục.'); setCategoryName(''); await load();
+      setNotice(`Đã tạo danh mục “${categoryName.trim()}”.`); setCategoryName(''); await load();
     } catch (cause) { setError(cause); } finally { setBusy(false); }
   };
   const handleUpdateCategory = async () => {
@@ -109,14 +112,14 @@ export function AdminCatalogManagement() {
         path: { id: item.id },
         body: { name: categoryName || item.name, expected_version: item.version },
       });
-      setNotice('Đã cập nhật danh mục.'); await load();
+      setNotice(`Đã đổi danh mục “${item.name}” thành “${(categoryName || item.name).trim()}”.`); await load();
     } catch (cause) { setError(cause); } finally { setBusy(false); }
   };
-  const handleCreateProductType = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true); setError(undefined); setNotice('');
+  const handleCreateProductType = async () => {
+    setBusy(true); setError(undefined); setNotice('');
     try {
       await callOperation('createProductType', { body: { name: typeName, category_id: categoryId } });
-      setNotice('Đã tạo loại sản phẩm.'); setTypeName(''); await load();
+      setNotice(`Đã tạo loại sản phẩm “${typeName.trim()}”.`); setTypeName(''); await load();
     } catch (cause) { setError(cause); } finally { setBusy(false); }
   };
   const handleUpdateProductType = async () => {
@@ -129,7 +132,7 @@ export function AdminCatalogManagement() {
         path: { id: item.id },
         body: { name: typeName || item.name, expected_version: item.version,...(categoryId?{category_id:categoryId}:{}) },
       });
-      setNotice('Đã cập nhật loại sản phẩm.'); await load();
+      setNotice(`Đã cập nhật loại sản phẩm “${(typeName || item.name).trim()}”.`); await load();
     } catch (cause) { setError(cause); } finally { setBusy(false); }
   };
   return <section className="boot-card admin-catalog"><h3>Danh mục, thuộc tính & kiểm duyệt</h3>
@@ -139,21 +142,21 @@ export function AdminCatalogManagement() {
     {(section==='taxonomy'||section==='attributes')&&(loading ? <Loading /> : <>
       {section==='taxonomy'&&<div id="taxonomy" className="admin-taxonomy-grid">
         <div><h4>Danh mục</h4><ul>{categories.map(item => <li key={item.id}>{item.name} · <span className="ui-badge">{item.status === 'ACTIVE' || !item.status ? 'Hoạt động' : 'Tạm ngưng'}</span></li>)}</ul>
-          <form onSubmit={handleCreateCategory}>
-            <label>Tên danh mục<input required value={categoryName} onChange={event => setCategoryName(event.target.value)} /></label><button disabled={busy}>Tạo danh mục</button>
+          <form onSubmit={submitCategory}>
+            <label>Sửa danh mục có sẵn<select value={editCategoryId} disabled={busy} onChange={event => {setEditCategoryId(event.target.value);setCategoryName(categories.find(item=>item.id===event.target.value)?.name ?? '');}}><option value="">Không sửa · tạo danh mục mới</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            <label>{editCategoryId ? 'Tên mới' : 'Tên danh mục'}<input required value={categoryName} onChange={event => setCategoryName(event.target.value)} /></label>
+            <button disabled={busy}>{editCategoryId ? 'Lưu tên danh mục' : 'Tạo danh mục'}</button>
+            {editCategoryId && <button type="button" disabled={busy} onClick={() => { setEditCategoryId(''); setCategoryName(''); }}>Hủy sửa</button>}
           </form>
-          <label>Sửa danh mục<select value={editCategoryId} onChange={event => {setEditCategoryId(event.target.value);setCategoryName(categories.find(item=>item.id===event.target.value)?.name ?? '');}}><option value="">Chọn danh mục</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <button disabled={busy || !editCategoryId} onClick={handleUpdateCategory}>Cập nhật danh mục</button>
         </div>
         <div><h4>Loại sản phẩm</h4><ul>{productTypes.map(item => <li key={item.id}>{item.name}</li>)}</ul>
-          <form onSubmit={handleCreateProductType}>
-            <label>Tên loại<input required value={typeName} onChange={event => setTypeName(event.target.value)} /></label>
+          <form onSubmit={submitProductType}>
+            <label>Sửa loại có sẵn<select value={editTypeId} disabled={busy} onChange={event => {const item=productTypes.find(row=>row.id===event.target.value);setEditTypeId(event.target.value);setTypeName(item?.name ?? '');setCategoryId(item?.category_id ?? '');}}><option value="">Không sửa · tạo loại mới</option>{productTypes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            <label>{editTypeId ? 'Tên mới' : 'Tên loại'}<input required value={typeName} onChange={event => setTypeName(event.target.value)} /></label>
             <label>Danh mục<select required value={categoryId} onChange={event => setCategoryId(event.target.value)}><option value="">Chọn danh mục</option>{categories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-            <button disabled={busy}>Tạo loại sản phẩm</button>
+            <button disabled={busy}>{editTypeId ? 'Lưu loại sản phẩm' : 'Tạo loại sản phẩm'}</button>
+            {editTypeId && <button type="button" disabled={busy} onClick={() => { setEditTypeId(''); setTypeName(''); setCategoryId(''); }}>Hủy sửa</button>}
           </form>
-          <label>Sửa loại sản phẩm<select value={editTypeId} onChange={event => {const item=productTypes.find(row=>row.id===event.target.value);setEditTypeId(event.target.value);setTypeName(item?.name ?? '');setCategoryId(item?.category_id ?? '');}}><option value="">Chọn loại sản phẩm</option>{productTypes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <button disabled={busy || !editTypeId} onClick={handleUpdateProductType}>Lưu</button>
-
         </div>
       </div>}
       {section==='attributes'&&<div id="attributes"><AttributeDefinitions types={productTypes} reload={load}/></div>}

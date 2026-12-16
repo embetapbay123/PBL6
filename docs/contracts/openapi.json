@@ -6246,6 +6246,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "expected_quantity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
           }
         ],
         "responses": {
@@ -6644,6 +6654,130 @@
         ],
         "description": "Một lần xác nhận tạo toàn bộ Order theo Store; cùng Idempotency-Key và payload trả cùng OrderBatch, khác payload trả 409.",
         "x-data-scope": "OWN_USER",
+        "x-service-owner": "M2",
+        "x-module": "order",
+        "x-member-owner": "Hoa",
+        "x-implementation-status": "IMPLEMENTED"
+      },
+      "get": {
+        "tags": [
+          "Order"
+        ],
+        "operationId": "getCheckoutByKey",
+        "summary": "Tra cứu đơn theo mã lần đặt hàng",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công: xem các order của cùng lần mua",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderBatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN_USER",
+        "description": "Chỉ đọc kết quả đặt hàng của khách hiện tại, không tạo đơn hay thu tiền.",
         "x-service-owner": "M2",
         "x-module": "order",
         "x-member-owner": "Hoa",
@@ -35232,6 +35366,14 @@
                 "$ref": "#/components/schemas/OrderCancelRequest"
               }
             ]
+          },
+          "paid_via": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "BANK_TRANSFER"
+            ],
+            "description": "D-252: kênh thực thu sau khi thanh toán thành công; khác payment_method là phương thức chọn lúc đặt."
           }
         },
         "required": [
@@ -38327,6 +38469,12 @@
             "type": "string",
             "format": "uuid",
             "description": "Replace this cart line with another variant of the same product. Quantities are merged if the target already exists."
+          },
+          "expected_quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it."
           }
         },
         "required": [
@@ -39582,6 +39730,42 @@
             "items": {
               "$ref": "#/components/schemas/ReturnEvidence"
             }
+          },
+          "admin_ruled": {
+            "type": "boolean",
+            "description": "D-212: Admin đã chốt phán quyết cuối cùng; khách không gửi tranh chấp lại."
+          },
+          "exchange_returned": {
+            "type": "boolean",
+            "description": "D-284: kiện hàng đổi đã hoàn về; không gửi đổi lần hai."
+          },
+          "return_shipment_status": {
+            "type": "string",
+            "description": "D-86: trạng thái chặng gửi trả gần nhất (CUSTOMER_RETURN), nếu có."
+          },
+          "wallet_refund": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "D-195: bút toán hoàn vào ví của đơn, nếu có. Không có nghĩa là khoản hoàn đã xác nhận nhưng chưa liên kết được bút toán ví.",
+            "properties": {
+              "reference_code": {
+                "type": "string"
+              },
+              "amount_vnd": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "reference_code",
+              "amount_vnd",
+              "created_at"
+            ]
           }
         },
         "required": [
@@ -41599,6 +41783,17 @@
                     "CONSUMED_NOT_HANDED_OVER",
                     "PENDING_RECONCILIATION"
                   ]
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "ORDER",
+                    "EXCHANGE"
+                  ]
+                },
+                "return_request_id": {
+                  "type": "string",
+                  "format": "uuid"
                 }
               },
               "required": [
@@ -43561,6 +43756,7 @@
             "type": "string",
             "enum": [
               "REQUESTED",
+              "CANCELLING",
               "ACCEPTED",
               "REJECTED"
             ]

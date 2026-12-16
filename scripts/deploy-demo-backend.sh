@@ -12,7 +12,7 @@ flock -w 60 9
 tar -xzf "$archive" -C "$stage"
 cd "$runtime"
 base=(docker compose -p pbl6-demo --env-file infrastructure/.env -f infrastructure/compose.yaml)
-cohort=(m1 m2 m3 worker-m1 worker-m2 worker-m3 worker-refund)
+cohort=(m1 m2 m3 delivery worker-m1 worker-m2 worker-m3 worker-refund)
 image="pbl6-demo-node:$revision"
 docker build --build-arg INSTALL_CHAT_MEDIA=1 --build-arg "SOURCE_REVISION=$revision" \
   --tag "$image" --file "$stage/backend/Dockerfile" "$stage"
@@ -32,14 +32,17 @@ backup=$(mktemp -d "$runtime/backend-backup-XXXXXXXX")
 for db in m1 m2 m3; do
   "${base[@]}" exec -T postgres pg_dump -U postgres -d "$db" -Fc --no-owner --no-acl > "$backup/$db.dump"
 done
+"${base[@]}" exec -T delivery-postgres pg_dump -U delivery -d delivery -Fc --no-owner --no-acl > "$backup/delivery.dump"
 "${compose[@]}" run --rm --no-deps -T -e MIGRATE_SERVICES=M1,M2,M3 tools node dist/shared/src/migrate.js
 "${compose[@]}" up -d --no-deps --no-build --pull never --force-recreate "${cohort[@]}"
-for pair in m1:3101 m2:3102 m3:3103; do
+for pair in m1:3101 m2:3102 m3:3103 delivery:3110; do
   service=${pair%:*}; port=${pair#*:}
+  health=/health/ready
+  if [[ $service == delivery ]]; then health=/health; fi
   ready=0
   for attempt in {1..30}; do
     if "${compose[@]}" exec -T "$service" node -e \
-      "fetch('http://127.0.0.1:$port/health/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then ready=1; break; fi
+      "fetch('http://127.0.0.1:$port$health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"; then ready=1; break; fi
     sleep 1
   done
   [[ $ready == 1 ]]

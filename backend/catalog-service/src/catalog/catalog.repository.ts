@@ -45,8 +45,11 @@ export class CatalogRepository extends OwnedRepository {
     // $2 = whole phrase, $3 = its words. Words match independently of order; when no product has
     // every word, the page falls back to products matching some of them, ranked by how many.
     const filters:unknown[]=[storeIds,rawPattern ?? likePattern,terms];
-    const conditions=[`p.status='ACTIVE'`,`p.moderation_status='VISIBLE'`,`p.store_id=ANY($1::uuid[])`];
-    const termHit=`(marketplace_search(p.title) ~ ('\\m' || t) OR marketplace_search(p.description) ~ ('\\m' || t))`;
+    // D-170: $2 and $3 are always bound, but each search branch uses only one of them. Typing both
+    // here keeps every count and page statement valid (no 42P18 / 08P01) whichever branch is chosen.
+    const conditions=[`p.status='ACTIVE'`,`p.moderation_status='VISIBLE'`,`p.store_id=ANY($1::uuid[])`,`($2::text IS NULL OR $3::text[] IS NULL OR true)`];
+    // A product without a description must not turn "NOT termHit" into NULL (which would match every product).
+    const termHit=`coalesce(marketplace_search(p.title) ~ ('\\m' || t) OR marketplace_search(p.description) ~ ('\\m' || t),false)`;
     const searchConditions={
       // Only one-letter words: there is no word list, so match the phrase itself.
       ALL:terms.length

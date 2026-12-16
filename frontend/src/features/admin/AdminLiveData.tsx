@@ -9,11 +9,19 @@ import {OrderClosureDetails,OrderPackingSheet,orderStatusLabel,ReturnPolicyNotic
 import {RefreshCw} from 'lucide-react';
 import {Modal} from '../../components/Modal';
 import { callOperation } from '../../api/operations';
+import { isOpenDispute } from '../returns/dispute';
 import { ErrorView, Loading, Pagination } from '../../bootstrap/components';
 
 type AdminOrder=OperationOutputs['listAllOrders']['items'][number];
 const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
 
+/** D-181: show the refunded amount next to the payable amount; never hide a partial refund behind a status. */
+function refundSummary(order:AdminOrder){
+  const status=order.refund_status?refundStatusLabel(order.refund_status):undefined;
+  if(order.refunded_vnd)return `Đã hoàn ${money(order.refunded_vnd)} / ${money(order.amounts.payable_vnd)}`+(status?' · '+status:'');
+  if(order.refund_status==='SUCCEEDED'||order.payment_status==='REFUNDED')return 'Đã có lệnh hoàn · xem số tiền trong yêu cầu đổi trả';
+  return status??'Chưa có kết quả hoàn';
+}
 export function AdminOrders() {
   const filters=useOrderListFilters(),[selected,setSelected]=useState<AdminOrder>();
   const linkedOrderId: unknown = useLocation().state?.openOrderId;
@@ -30,7 +38,7 @@ export function AdminOrders() {
       <p role="status">{query.data.total.toLocaleString('vi-VN')} đơn phù hợp · trang {filters.page}.</p>
       <OrderQueue admin orders={query.data.items} onOpen={id=>setSelected(query.data.items.find(order=>order.id===id))}/><Pagination page={filters.page} size={query.data.size} total={query.data.total} onPage={page=>filters.set('page',String(page))}/>
     </>}
-    {selected&&<Modal label={'Chi tiết đơn '+selected.id} onClose={()=>setSelected(undefined)}><h2>Chi tiết đơn hàng</h2><p>{selected.id}</p><dl className="admin-order-details">{[['Mã nhóm mua',selected.purchase_group_id],['Store',<OrderStoreLabel key="store" id={selected.store_id}/>],['Trạng thái',orderStatusLabel(selected.status)],['Phương thức',paymentMethodLabel(selected.payment_method)],['Thanh toán',paymentStatusLabel(selected.payment_status,selected.amounts.payable_vnd,selected.payment_method,selected.refunded_vnd)],['Hoàn tiền',selected.refund_status?refundStatusLabel(selected.refund_status):'Chưa có kết quả hoàn'],['Tiền hàng',money(selected.amounts.goods_vnd)],['Giảm giá',money(selected.amounts.store_discount_vnd+selected.amounts.platform_discount_vnd)],['Phí giao hàng',money(selected.amounts.shipping_vnd)],['Phải trả',money(selected.amounts.payable_vnd)]].map(([label,value],index)=><div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><OrderClosureDetails order={selected}/><OrderPackingSheet order={selected}/><ReturnPolicyNotice policy={selected.return_policy_snapshot}/><OrderTimeline order={selected}/><div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={()=>setSelected(undefined)}>Đóng</UiButton><Link className="ui-button ui-button-primary" to={`/admin?tab=returns&order_id=${encodeURIComponent(selected.id)}`}>Xem yêu cầu đổi trả</Link></div></Modal>}
+    {selected&&<Modal label={'Chi tiết đơn '+selected.id} onClose={()=>setSelected(undefined)}><h2>Chi tiết đơn hàng</h2><p>{selected.id}</p><dl className="admin-order-details">{[['Mã nhóm mua',selected.purchase_group_id],['Store',<OrderStoreLabel key="store" id={selected.store_id}/>],['Trạng thái',orderStatusLabel(selected.status)],['Phương thức',paymentMethodLabel(selected.payment_method,selected.paid_via)],['Thanh toán',paymentStatusLabel(selected.payment_status,selected.amounts.payable_vnd,selected.payment_method,selected.refunded_vnd)],['Hoàn tiền',refundSummary(selected)],['Tiền hàng',money(selected.amounts.goods_vnd)],['Giảm giá',money(selected.amounts.store_discount_vnd+selected.amounts.platform_discount_vnd)],['Phí giao hàng',money(selected.amounts.shipping_vnd)],['Phải trả',money(selected.amounts.payable_vnd)]].map(([label,value],index)=><div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><OrderClosureDetails order={selected}/><OrderPackingSheet order={selected}/><ReturnPolicyNotice policy={selected.return_policy_snapshot}/><OrderTimeline order={selected}/><div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={()=>setSelected(undefined)}>Đóng</UiButton><Link className="ui-button ui-button-primary" to={`/admin?tab=returns&order_id=${encodeURIComponent(selected.id)}`}>Xem yêu cầu đổi trả</Link></div></Modal>}
   </section>;
 }
 
@@ -46,6 +54,16 @@ const adminTodos = [
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, payment_status: 'UNKNOWN' } }, { signal }) },
   { key: 'recovering', label: 'Đơn đang đối soát', to: '/admin?tab=orders&status=RECOVERING',
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, status: 'RECOVERING' } }, { signal }) },
+  // D-249: customers waiting on an Admin ruling, counted with the same rule as the dispute tab.
+  { key: 'disputes', label: 'Tranh chấp đổi trả chờ phán quyết', to: '/admin?tab=returns&dispute=1',
+    count: async (signal: AbortSignal) => {
+      let total = 0;
+      for (let page = 1; ; page++) {
+        const result = await callOperation('listAdminReturnRequests', { query: { page, size: 50 } }, { signal });
+        total += result.items.filter(isOpenDispute).length;
+        if (!result.items.length || page * result.size >= result.total) return { total };
+      }
+    } },
 ] as const;
 
 function AdminTodoList() {

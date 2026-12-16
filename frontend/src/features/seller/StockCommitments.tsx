@@ -55,7 +55,8 @@ export function StockCommitments({
       <details>
         <summary>Cách tính</summary>
         <p>
-          Đơn COD có thể trừ tồn trước khi lấy/giao hàng. Đơn đã bàn giao không
+          Đơn COD có thể trừ tồn trước khi lấy/giao hàng. Hàng đổi được trừ khi
+          chuẩn bị và nằm ở đây đến khi hãng lấy kiện. Đơn đã bàn giao không
           nằm trong danh sách này. Đây không phải tồn vật lý hoặc tổng tồn khả
           dụng của Store.
         </p>
@@ -122,7 +123,7 @@ export function StockCommitments({
                   </thead>
                   <tbody>
                     {query.data.items.map((row) => (
-                      <tr key={row.order_id + ":" + row.variant_id}>
+                      <tr key={(row.return_request_id ?? row.order_id) + ":" + row.variant_id}>
                         <td>
                           {row.product_title}
                           <span className="inventory-item-links"><Link to={'/products/'+row.product_id}>Xem sản phẩm</Link><Link to={'/seller/inventory?variant_id='+row.variant_id}>Xem tồn</Link></span>
@@ -154,7 +155,9 @@ export function StockCommitments({
                             </span>
                           )}
                           <br />
-                          {orderStatusLabel(row.order_status)}
+                          {row.source === "EXCHANGE"
+                            ? "Hàng đổi chờ hãng lấy"
+                            : orderStatusLabel(row.order_status)}
                         </td>
                         <td>{row.quantity.toLocaleString("vi-VN")}</td>
                         <td>

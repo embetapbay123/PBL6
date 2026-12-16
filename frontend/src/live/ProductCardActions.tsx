@@ -32,7 +32,8 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
   if(variants.length===1){
     if(!session){
       const variantId = variants[0].id!;
-      rememberAuthReturn('/products/' + product.id + '?variant=' + encodeURIComponent(variantId), { variant_id: variantId });
+      // D-12: same pending action as the product page, so the add finishes once after sign-in.
+      rememberAuthReturn('/products/' + product.id + '?variant=' + encodeURIComponent(variantId), { variant_id: variantId, addToCart: true, buyNow: { product_id: product.id!, variant_id: variantId, quantity: 1 } });
       navigate('/login');
       return;
     }
@@ -87,7 +88,7 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
         <UiButton variant="secondary" type="button" disabled={busy} onClick={()=>setChoose(false)}>Đóng</UiButton>
         <UiButton variant="primary" type="button" disabled={busy||uncertain||!selectedCanOrder} onClick={()=>{
           if (!session) {
-            rememberAuthReturn('/products/' + product.id + '?variant=' + encodeURIComponent(selected), { variant_id: selected });
+            rememberAuthReturn('/products/' + product.id + '?variant=' + encodeURIComponent(selected), { variant_id: selected, addToCart: true, buyNow: { product_id: product.id!, variant_id: selected, quantity: 1 } });
             navigate('/login');
             return;
           }

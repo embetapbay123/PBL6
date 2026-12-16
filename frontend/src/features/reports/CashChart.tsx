@@ -6,6 +6,9 @@ type CashBucket = {
 const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
 const date = (value: string) =>
   new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+const month = (value: string) =>
+  new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", month: "2-digit", year: "numeric" });
+const slug = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase().slice(0, 40);
 
 /** Bars are driven exclusively by the API cash journal, with the exact values in the adjacent table. */
 export function CashChart({ rows }: { rows: CashBucket[] }) {
@@ -109,12 +112,14 @@ export function downloadReportCsv({
   scope,
   from,
   to,
+  granularity = "DAY",
   summary,
   rows,
 }: {
   scope: string;
   from: string;
   to: string;
+  granularity?: "DAY" | "MONTH";
   summary: Record<string, string | number>;
   rows?: CashBucket[];
 }) {
@@ -124,12 +129,14 @@ export function downloadReportCsv({
     ["Từ ngày (bao gồm)", from],
     ["Đến trước ngày", to],
     ["Múi giờ", "Asia/Ho_Chi_Minh"],
+    ["Nhóm theo", granularity === "MONTH" ? "Tháng" : "Ngày"],
     [],
     ["Chỉ số", "Giá trị"],
     ...Object.entries(summary),
     [],
     [
-      "Ngày phát sinh (giờ Việt Nam)",
+      // D-183: a monthly bucket is a month, not its first day.
+      granularity === "MONTH" ? "Tháng phát sinh (giờ Việt Nam)" : "Ngày phát sinh (giờ Việt Nam)",
       "Tiền đã thu (VND)",
       "Tiền đã hoàn (VND)",
     ],
@@ -137,7 +144,7 @@ export function downloadReportCsv({
   if (rows)
     lines.push(
       ...rows.map((row) => [
-        date(row.bucket_start),
+        granularity === "MONTH" ? month(row.bucket_start) : date(row.bucket_start),
         row.collected_vnd,
         row.refunded_vnd,
       ]),
@@ -151,7 +158,7 @@ export function downloadReportCsv({
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `bao-cao-${from}-${to}.csv`;
+  link.download = `bao-cao-${slug(scope) || "pham-vi"}-${granularity === "MONTH" ? "theo-thang" : "theo-ngay"}-${from}-den-truoc-${to}.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

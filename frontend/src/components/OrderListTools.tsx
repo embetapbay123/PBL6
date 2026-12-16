@@ -52,12 +52,17 @@ export const paymentStatusLabel = (value?: string, payable?: number, method?: st
       ? "Thu khi giao hàng"
       : (payments[value as keyof typeof payments] ??
       "Chưa có trạng thái thu tiền");
-export const paymentMethodLabel = (value: string) =>
+/** D-252: once paid, name the channel that really collected the money (wallet vs bank transfer). */
+export const paymentMethodLabel = (value: string, paidVia?: string) =>
   value === "COD"
     ? "Thanh toán khi nhận hàng (COD)"
-    : value === "SANDBOX"
-      ? "Chuyển khoản (thử nghiệm)"
-      : "Phương thức chưa xác định";
+    : paidVia === "WALLET"
+      ? "Ví PBL6"
+      : paidVia === "BANK_TRANSFER"
+        ? "Chuyển khoản (thử nghiệm)"
+        : value === "SANDBOX"
+          ? "Trả trước (ví hoặc chuyển khoản)"
+          : "Phương thức chưa xác định";
 export function useOrderListFilters(storeScope = false) {
   const [params, setParams] = useSearchParams();
   const raw = Number(params.get("page")),

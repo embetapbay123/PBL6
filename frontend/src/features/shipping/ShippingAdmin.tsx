@@ -9,6 +9,7 @@ import {useAuth} from '../../api/auth-context';
 import {Button} from '../../components/ui/Button';
 import {ShipmentControls,shipmentStatusLabel} from './ShippingPanel';
 import {PlatformPickupEditor} from './PlatformPickupEditor';
+import {StorePicker} from './StorePicker';
 import './shipping.css';
 import {SellerPageHeader,SellerRefreshButton,SellerTabs} from '../../components/seller/SellerPage';
 
@@ -17,13 +18,13 @@ function PickupEditor({location,environment,configured,done}:{location?:Pickup;e
   const [store,setStore]=useState(location?.store_id??''),[name,setName]=useState(location?.name??''),[shop,setShop]=useState(String(location?.shop_id??'')),[enabled,setEnabled]=useState(location?.enabled??false);
   const [address,setAddress]=useState(location?.address??{recipient_name:'',phone:'',line1:'',ward:'',district:'',city:'',new_address:false});
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>(),[id]=useState(()=>location?.id??crypto.randomUUID());
-  const stores=useQuery({queryKey:['shipping-store-options'],queryFn:({signal})=>callOperation('listStores',{query:{page:1,size:100}},{signal})});
   const fields=[['recipient_name','Người bàn giao'],['phone','Số điện thoại'],['line1','Địa chỉ lấy và nhận hoàn'],['city','Tỉnh / thành phố'],['ward','Phường / xã'],['district','Quận / huyện (địa chỉ cũ)']] as const;
   return <form onSubmit={async e=>{e.preventDefault();if(busy)return;setBusy(true);setError(undefined);try{
     const body:OperationInputs['saveShippingLocation']['body']={id,store_id:store,name,shop_id:Number(shop),environment:location?.environment??environment,address,enabled,expected_version:location?.version??0};
     await callOperation('saveShippingLocation',{body});await done();
   }catch(cause){setError(cause);}finally{setBusy(false);}}}>
-    <div className="shipping-fields"><label>Cửa hàng<select required disabled={busy||!!location} value={store} onChange={e=>setStore(e.target.value)}><option value="">Chọn cửa hàng</option>{stores.data?.items.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}{location&&!stores.data?.items.some(s=>s.id===store)&&<option value={store}>{store}</option>}</select></label>
+    <StorePicker value={store} disabled={busy||!!location} onChange={setStore}/>
+    <div className="shipping-fields">
     <label>Tên kho<input required maxLength={200} value={name} disabled={busy} onChange={e=>setName(e.target.value)}/></label>
     <label>ShopId trên GHN<input required type="number" min={1} max={2147483647} value={shop} disabled={busy||!!location} onChange={e=>setShop(e.target.value)}/></label>
     <p>{(location?.environment??environment)==='staging'?'Môi trường thử nghiệm':'Môi trường thật'}</p>
@@ -31,7 +32,7 @@ function PickupEditor({location,environment,configured,done}:{location?:Pickup;e
     <label><span><input type="checkbox" checked={address.new_address??false} disabled={busy} onChange={e=>setAddress({...address,new_address:e.target.checked})}/> Địa chỉ mới có tỉnh/thành và phường/xã</span></label>
     <label><span><input type="checkbox" checked={enabled} disabled={busy||!configured&&!enabled} onChange={e=>setEnabled(e.target.checked)}/> Áp dụng GHN cho đơn mới của cửa hàng</span></label>
     {!configured&&<p>Có thể lưu kho trước. Bật nhận đơn GHN sau khi cấu hình kết nối trên server.</p>}
-    {stores.error&&<ErrorView error={stores.error}/>}{error!=null&&<ErrorView error={error}/>}
+    {error!=null&&<ErrorView error={error}/>}
     <button disabled={busy||!store}>{busy?'Đang lưu…':'Lưu kho'}</button>
   </form>;
 }
@@ -43,6 +44,9 @@ const shipmentGroups = [
   { key: 'delivered', label: 'Đã giao / đã nhận', statuses: ['DELIVERED', 'MANUAL_RECEIVED'] },
   { key: 'cancelled', label: 'Đã hủy', statuses: ['CANCELLED'] },
 ];
+// D-282: a parcel with an open sync or reconciliation error needs a person even when its status looks normal.
+const inGroup = (group: (typeof shipmentGroups)[number], shipment: {status: string; last_error?: string | null}) =>
+  group.statuses.includes(shipment.status) || (group.key === 'attention' && !!shipment.last_error);
 const shipmentPageSize = 20;
 const orderUuid = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const shipmentLegLabel = { OUTBOUND: 'Giao hàng', EXCHANGE_OUTBOUND: 'Gửi hàng đổi', CUSTOMER_RETURN: 'Gửi trả hàng' };
@@ -85,7 +89,7 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
         for (const shipment of batch.items) {
           if (seen.has(shipment.id)) throw changed();
           seen.add(shipment.id);
-          if (group && !group.statuses.includes(shipment.status)) continue;
+          if (group && !inGroup(group, shipment)) continue;
           if (!term || orderId || shipment.order_id.toUpperCase().endsWith(term) || shipment.tracking_code?.toUpperCase().includes(term)) {
             matches.push(shipment);
           }

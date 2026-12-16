@@ -18,9 +18,11 @@ export function canCancelOrder(order: Order, store = false) {
     && !(order.payment_method === 'COD' && order.payment_status === 'SUCCEEDED');
 }
 /** BR-49: after the Store confirms and before handover, the customer asks the Store to cancel. */
+export function beforeHandover(order: Order) {
+  return ['CONFIRMED', 'PROCESSING'].includes(order.status) && !order.shipping_delivered_at;
+}
 export function canRequestOrderCancel(order: Order) {
-  return ['CONFIRMED', 'PROCESSING'].includes(order.status) && order.cancel_request?.status !== 'REQUESTED'
-    && !(order.status === 'PROCESSING' && order.shipping_delivered_at);
+  return beforeHandover(order) && !['REQUESTED', 'CANCELLING'].includes(order.cancel_request?.status ?? '');
 }
 export function canRequestOrderReturn(order: Order) {
   return order.status === "COMPLETED" ||

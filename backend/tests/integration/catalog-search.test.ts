@@ -26,6 +26,12 @@ suite('whole Store Vietnamese search with isolated PostgreSQL',()=>{
   const stopped=await repo.pageOwnStore(store,1,20,{q:'dien thoai',status:'STOPPED'});expect(stopped.total).toBe(1);expect(stopped.items).toHaveLength(1);
   expect((await repo.pageOwnStore(foreign,1,20,{q:'009264'})).total).toBe(0);const emptyPage=await repo.pageOwnStore(store,2,20,{q:'009264'});expect(emptyPage).toMatchObject({items:[],total:1,page:2});
  });
+ test('D-170: one-word, one-letter, sorted and price-filtered searches all count and page',async()=>{
+  for(const q of ['dien','a','dien thoai','khong co gi'])for(const extra of [{},{sort:'price_asc'},{min_price_vnd:1000,max_price_vnd:200000}] as any[]){
+   const page=await repo.page([store],{page:1,size:20,q,...extra});expect(page.total).toBeGreaterThanOrEqual(page.items.length);
+  }
+  expect((await repo.page([store],{page:1,size:20,q:'dien'})).total).toBe(2);
+ });
  test('LIKE metacharacters and SQL syntax are literal user input',async()=>{
   expect((await repo.page([store],{page:1,size:20,q:'%_'})).total).toBe(1);expect((await repo.pageOwnStore(store,1,20,{q:"' OR 1=1 --"})).total).toBe(0);
  });

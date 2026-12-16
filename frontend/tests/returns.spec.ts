@@ -162,3 +162,17 @@ test('CR-007: pending online refund updates by GET only, polling is bounded and 
  fail=true;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Đọc trạng thái tạm lỗi');expect(writes).toEqual([]);fail=false;
  await page.getByRole('alert').getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();expect(writes).toEqual([]);
 });
+
+test('D-284 returned replacement allows refund consent but no resend',async({page})=>{
+ const initial={...request,status:'RECEIVED',exchange_status:'BLOCKED',conversion_status:'PROPOSED',exchange_returned:true}
+ await setup(page,{initial})
+ await page.getByRole('link',{name:/Xem chi tiết/}).first().click()
+ await expect(page.getByRole('button',{name:'Đồng ý hoàn tiền'})).toBeVisible()
+ await expect(page.getByRole('button',{name:'Tiếp tục đổi'})).toHaveCount(0)
+})
+for(const credit of [true,false])test('D-195 seller refund wallet evidence '+credit,async({page})=>{
+ const initial={...request,status:'COMPLETED',type:'REFUND',refunded_vnd:40000,refund_status:'SUCCEEDED',...(credit?{wallet_refund:{amount_vnd:40000,reference_code:'WALLET-R52',created_at:request.created_at}}:{})}
+ await setup(page,{seller:true,sellerDetail:true,initial})
+ await expect(page.getByText(credit?/vào ví PBL6 · mã WALLET-R52/:/đang đối chiếu nơi nhận/).first()).toBeVisible()
+ if(!credit)await expect(page.getByText(/vào ví PBL6/)).toHaveCount(0)
+})

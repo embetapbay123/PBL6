@@ -45,13 +45,19 @@ export interface Attempt {
   items: CartItem[];
   addressLabel: string;
   userId?: string;
+  /** D-290: the buyer chose wallet when sending; recovery shows it and never pays on its own. */
+  walletMode?: boolean;
 }
 export interface CheckoutDraft {
+  navigationKey?: string;
   addressId: string;
   methods: Record<string, "COD" | "SANDBOX">;
   voucherDraft: Record<string, string>;
   platformDraft: string;
   vouchers: Pick<ConfirmPayload, "platform_voucher_code" | "store_vouchers">;
+  /** D-156: the buyer removed every voucher; do not auto-pick again. */
+  voucherOptOut?: boolean;
+  walletMode?: boolean;
 }
 export const stringMap = (value: unknown): Record<string, string> =>
   value && typeof value === "object" && !Array.isArray(value)
@@ -81,6 +87,7 @@ export function readDraft(
     )
       return;
     return {
+      navigationKey: typeof d.navigationKey === "string" ? d.navigationKey : undefined,
       addressId: typeof d.addressId === "string" ? d.addressId : "",
       methods: Object.fromEntries(
         Object.entries(stringMap(d.methods)).filter(
@@ -105,6 +112,8 @@ export function readDraft(
           ? { store_vouchers: stringMap(d.vouchers.store_vouchers) }
           : {}),
       },
+      voucherOptOut: d.voucherOptOut === true,
+      walletMode: d.walletMode === true,
     };
   } catch {
     return;

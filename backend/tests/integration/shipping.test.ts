@@ -1,3 +1,4 @@
+import {ReturnsService} from '../../commerce-service/src/returns/returns.service';
 import 'reflect-metadata';
 import {randomUUID} from 'node:crypto';
 import {readdirSync,readFileSync} from 'node:fs';
@@ -164,7 +165,45 @@ suite('platform shipping with isolated PostgreSQL and fake carrier',()=>{
     expect((await catalog.query('SELECT quantity FROM inventory WHERE variant_id=$1',[variant]))[0].quantity).toBe(10);
     expect(await catalog.query("SELECT id FROM stock_movement WHERE order_id=$1 AND reason='EXCHANGE_RETURN'",[order])).toHaveLength(1);
     expect((await db.query('SELECT conversion_status FROM order_return_request WHERE id=$1',[request]))[0].conversion_status).toBe('PROPOSED');
+    // D-284: after inspection the replacement cannot be sent again.
+    const returns=new ReturnsService(db);
+    const [pending]=await db.query("SELECT version FROM order_return_request WHERE id=$1",[request]);
+    const answer=(action:'DECLINE_REFUND'|'ACCEPT_REFUND')=>returns.resolve(request,{operation_id:randomUUID(),expected_version:pending.version,action,note:'Phản hồi'},{user_id:customer},'CUSTOMER','test')
+    await expect(answer('DECLINE_REFUND')).rejects.toMatchObject({response:{code:'EXCHANGE_ALREADY_RETURNED'}})
+    expect((await answer('ACCEPT_REFUND')).type).toBe('REFUND')
+
     expect((await db.query('SELECT status FROM "order" WHERE id=$1',[order]))[0].status).toBe('COMPLETED');
+  });
+
+  it('D-279: an accepted cancel waits for the carrier; a pickup first keeps the order, a carrier cancel closes it once',async()=>{
+    const orders=new OrderService(undefined,{source:db});
+    async function bookedWithRequest(){
+      const {id,input,row}=await book();
+      carrier.create.mockResolvedValueOnce({order_code:'T-'+row.id,total_fee:20000});carrier.lookup.mockResolvedValue(detail(row));
+      await runner.processCommand(input.operation_id);
+      await db.query("INSERT INTO order_inventory_state(order_id,reservation_ids,items_json,state,correlation_id) VALUES($1,$2,$3,'CONSUMED','test')",[id,[randomUUID()],JSON.stringify([{variant_id:randomUUID(),store_id:store,quantity:1}])]);
+      const [{version}]=await db.query('SELECT version FROM "order" WHERE id=$1',[id]);
+      await db.query("INSERT INTO order_cancel_request(id,order_id,customer_user_id,reason,status,respond_by) VALUES($1,$2,$3,'Đổi ý','REQUESTED',now()+interval '1 day')",[randomUUID(),id,customer]);
+      const accepted=await orders.decideStoreOrderCancellation(id,{expected_version:version,accept:true},owner,'test');
+      return {id,row,accepted};
+    }
+    const first=await bookedWithRequest();
+    expect(first.accepted.status).toBe('PROCESSING');
+    expect(first.accepted.cancel_request?.status).toBe('CANCELLING');
+    expect(await db.query("SELECT id FROM shipping_command WHERE shipment_id=$1 AND kind='CANCEL' AND status='PENDING'",[first.row.id])).toHaveLength(1);
+    expect(await db.query("SELECT order_id FROM order_inventory_state WHERE order_id=$1 AND command_kind='RESTOCK'",[first.id])).toHaveLength(0);
+    await callback(first.row,'picked');
+    expect((await db.query('SELECT status FROM "order" WHERE id=$1',[first.id]))[0].status).toBe('SHIPPED');
+    expect((await db.query('SELECT status FROM order_cancel_request WHERE order_id=$1',[first.id]))[0].status).toBe('REJECTED');
+    expect(await db.query('SELECT order_id FROM order_pending_cancellation WHERE order_id=$1',[first.id])).toHaveLength(0);
+    expect(await db.query("SELECT order_id FROM order_inventory_state WHERE order_id=$1 AND command_kind='RESTOCK'",[first.id])).toHaveLength(0);
+
+    const second=await bookedWithRequest();
+    await callback(second.row,'cancel');
+    expect((await db.query('SELECT status FROM "order" WHERE id=$1',[second.id]))[0].status).toBe('CANCELLED');
+    expect((await db.query('SELECT status FROM order_cancel_request WHERE order_id=$1',[second.id]))[0].status).toBe('ACCEPTED');
+    expect(await db.query("SELECT order_id FROM order_inventory_state WHERE order_id=$1 AND command_kind='RESTOCK'",[second.id])).toHaveLength(1);
+    expect(await db.query('SELECT order_id FROM order_pending_cancellation WHERE order_id=$1',[second.id])).toHaveLength(0);
   });
 
 });

@@ -19,6 +19,15 @@ jest.mock('../../shared/src/database', () => {
 import { CartService } from '../../commerce-service/src/cart/cart.service';
 
 describe('Cart Contract and DTO Validation', () => {
+  test('D-292: the delete query passes a numeric expectation to the controller', () => {
+    const result = validateOperation('removeCartItem', {
+      query: { expected_quantity: '2' as any },
+      path: { id: '10000000-0000-4000-8000-000000000072' },
+      headers: {},
+    });
+    expect(result.query.expected_quantity).toBe(2);
+  });
+
   test('listCartItems accepts valid query and supplies defaults', () => {
     const validated = validateOperation('listCartItems', {
       query: {},
@@ -215,6 +224,19 @@ describe('CartService Business Logic & Ownership Isolation (BR-05)', () => {
     });
   });
 
+  test('D-292: stale deletion checks the row again after the cart lock', async () => {
+    const service = new CartService();
+    const item = { id: 'line', cart_id: 'cart', quantity: 2 };
+    mockQuery.mockResolvedValueOnce([item]);
+    mockQuery.mockResolvedValueOnce([{ id: item.cart_id }]);
+    mockQuery.mockResolvedValueOnce([{ ...item, quantity: 5 }]);
+    await expect(service.remove(item.id, customerA, correlation, 2)).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'CART_ITEM_CHANGED' },
+    });
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
   test('remove successfully deletes item and returns OperationResult', async () => {
     const service = new CartService();
     const itemId = 'item-to-remove';
@@ -231,12 +253,14 @@ describe('CartService Business Logic & Ownership Isolation (BR-05)', () => {
         added_at: new Date(),
       },
     ]);
-    // 2. delete query
+    mockQuery.mockResolvedValueOnce([{ id: cartId }]); // lock cart
+    mockQuery.mockResolvedValueOnce([{ id: itemId, cart_id: cartId, quantity: 1 }]); // re-read under lock
+    // delete query
     mockQuery.mockResolvedValueOnce([]);
-    // 3. update cart query
+    // update cart query
     mockQuery.mockResolvedValueOnce([]);
 
-    const result = await service.remove(itemId, customerA, correlation);
+    const result = await service.remove(itemId, customerA, correlation, 1);
     expect(result).toEqual({
       status: 'SUCCESS',
       message: 'Đã xóa sản phẩm khỏi giỏ hàng.',

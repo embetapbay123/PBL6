@@ -176,10 +176,20 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
     to: to + "T00:00:00+07:00",
     granularity,
   };
+  // D-255: a well-formed code of a Store that does not exist must not produce an all-zero report.
+  const storeCheck = useQuery({
+    queryKey: ["financial-report-store", store],
+    enabled: allowed && scope === "ADMIN" && !!store && uuid.test(store),
+    queryFn: ({ signal }) => callOperation("listStores", { query: { page: 1, size: 1, ids: store } }, { signal }),
+  });
+  const storeFound = storeCheck.data?.items.find((item) => item.id.toLowerCase() === store.toLowerCase());
+  const storeMissing = !!store && !!storeCheck.data && !storeFound;
+  const storeReady = !store || !!storeFound;
+  const scopeName = storeFound ? `${storeFound.name} (#${storeFound.id.slice(-8).toUpperCase()})` : store || "Toàn sàn";
   const query = useQuery<Summary>({
     queryKey: ["financial-report", scope, period, store],
     staleTime: 0,
-    enabled: allowed && valid,
+    enabled: allowed && valid && storeReady,
     queryFn: async ({ signal }) =>
       scope === "ADMIN"
         ? callOperation(
@@ -341,13 +351,17 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
           Cần khoảng ngày hợp lệ với ngày bắt đầu trước ngày kết thúc và mã
           Store đúng định dạng.
         </p>
+      ) : storeMissing ? (
+        <p role="alert">Không tìm thấy cửa hàng có mã {store}. Kiểm tra lại mã trong mục Gian hàng; chưa xem hay xuất báo cáo.</p>
+      ) : storeCheck.error ? (
+        <ErrorView error={storeCheck.error} onRetry={() => void storeCheck.refetch()} />
       ) : query.error ? (
         <ErrorView
           error={query.error}
           onRetry={() => void reload()}
           retryBusy={reading}
         />
-      ) : query.isPending ? (
+      ) : query.isPending || (!!store && storeCheck.isPending) ? (
         <Loading />
       ) : (
         query.data && (
@@ -356,7 +370,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
             <div className="report-current-period">
               <p role="status">
                 <strong>Kỳ đang xem:</strong> <time dateTime={from}>{from}</time> đến trước <time dateTime={to}>{to}</time> (giờ Việt Nam)
-                {scope === "ADMIN" && ` · ${store || "Toàn sàn"}`}
+                {scope === "ADMIN" && ` · ${scopeName}`}
               </p>
               <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
             </div>
@@ -488,9 +502,10 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                         scope === "STORE"
                           ? (context!.store_membership!.store_id ??
                             "Store hiện hành")
-                          : store || "Toàn sàn",
+                          : scopeName,
                       from,
                       to,
+                      granularity,
                       summary: Object.fromEntries(
                         Object.entries(countLabels).map(([key, label]) => [
                           label,
@@ -525,7 +540,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                 <table>
                   <thead>
                     <tr>
-                      <th>Đầu kỳ nhỏ (giờ Việt Nam)</th>
+                      <th>{granularity === "MONTH" ? "Tháng" : "Ngày"} phát sinh (giờ Việt Nam)</th>
                       <th>Đã thu</th>
                       <th>Đã hoàn</th>
                     </tr>
@@ -533,7 +548,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                   <tbody>
                     {query.data.cash_series.map((row) => (
                       <tr key={row.bucket_start}>
-                        <td>{time(row.bucket_start)}</td>
+                        <td>{granularity === "MONTH" ? new Date(row.bucket_start).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", month: "2-digit", year: "numeric" }) : time(row.bucket_start)}</td>
                         <td>{money(row.collected_vnd)}</td>
                         <td>{money(row.refunded_vnd)}</td>
                       </tr>

@@ -45,6 +45,12 @@ export class OrderController {
     return this.service.confirmCheckout(dto, key, req.auth, req.correlationId);
   }
 
+  @Get('orders/batches')
+  @Roles('CUSTOMER')
+  getCheckoutByKey(@Headers('idempotency-key') key: string, @Req() req: any) {
+    return this.service.getCheckoutByKey(key, req.auth, req.correlationId);
+  }
+
   @Get('orders/batches/:id')
   @Roles('CUSTOMER')
   getPurchaseGroupOrders(@Param('id') id: string, @Req() req: any) {

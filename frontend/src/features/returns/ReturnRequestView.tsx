@@ -9,10 +9,18 @@ import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ProgressSteps } from "../../components/ui/ProgressSteps";
+import { shipmentStatusLabel } from "../shipping/ShippingPanel";
 import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
 import "./customer-return.css";
 export type ReturnRequest =
   OperationOutputs["listOwnReturnRequests"]["items"][number];
+function confirmedRefund(request: ReturnRequest) {
+  const credit = request.wallet_refund;
+  return credit && credit.amount_vnd === (request.refunded_vnd ?? request.amount_vnd)
+    ? `Đã hoàn ${credit.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6 · mã ${credit.reference_code}.`
+    : `Đã xác nhận hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ · đang đối chiếu nơi nhận.`;
+}
+
 export function customerReturnUrl(request: Pick<ReturnRequest, "id" | "order_id">) {
   return "/customer/returns?" + new URLSearchParams({
     return_id: request.id,
@@ -35,10 +43,22 @@ const customerNextStep: Record<string, string> = {
   COMPLETED: "Yêu cầu đã hoàn tất.",
   REJECTED: "Cửa hàng đã từ chối yêu cầu.",
 };
+// D-86: on platform delivery the return parcel must reach the warehouse before anyone records an inspection.
+const returnParcelArrived = (request: ReturnRequest) =>
+  request.shipping_mode !== "PLATFORM" || request.return_shipment_status === "DELIVERED";
+const inspectionStage = (request: ReturnRequest, scope: "CUSTOMER" | "STORE" | "ADMIN") =>
+  scope !== "CUSTOMER" &&
+  ["APPROVED", "RECEIVED"].includes(request.status) &&
+  (!request.inventory_status || request.inventory_status === "NOT_STARTED");
 export function canInspectReturn(request: ReturnRequest, scope: "CUSTOMER" | "STORE" | "ADMIN") {
-  return scope !== "CUSTOMER" &&
-    ["APPROVED", "RECEIVED"].includes(request.status) &&
-    (!request.inventory_status || request.inventory_status === "NOT_STARTED");
+  return inspectionStage(request, scope) && returnParcelArrived(request);
+}
+/** Why inspection is not open yet, or undefined when it is (or does not apply). */
+export function returnParcelWait(request: ReturnRequest, scope: "CUSTOMER" | "STORE" | "ADMIN") {
+  if (!inspectionStage(request, scope) || returnParcelArrived(request)) return undefined;
+  if (!request.return_shipment_status)
+    return "Chưa có lịch lấy hàng trả. Chưa kiểm hàng được; nếu kéo dài, báo Admin đối soát.";
+  return `Kiện trả: ${shipmentStatusLabel("CUSTOMER_RETURN", request.return_shipment_status)}. Kiểm hàng sau khi đơn vị vận chuyển giao về kho.`;
 }
 
 export function ReturnRequestView({
@@ -222,7 +242,7 @@ export function ReturnRequestView({
         <p role="status"><strong>Hoàn tiền</strong> · <span>{request.amount_vnd === 0
           ? "Đơn 0đ không phát sinh khoản hoàn (Áp dụng ưu đãi 100%)"
           : request.refund_status === "SUCCEEDED"
-            ? `Đã hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ vào ví PBL6.`
+            ? confirmedRefund(request)
             : request.refund_status
               ? refundStatusLabel(request.refund_status)
               : request.status === "REJECTED"
@@ -305,7 +325,7 @@ export function ReturnRequestView({
                   {request.amount_vnd === 0 ? (
                     <span className="market-badge">{customer ? "Đơn 0đ không phát sinh khoản hoàn." : "Đơn 0đ: Không phát sinh khoản tiền thu cần hoàn trả."}</span>
                   ) : request.refund_status === "SUCCEEDED" ? (
-                    <span className="market-badge is-success">{`Đã hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ vào ví khách.`}</span>
+                    <span className="market-badge is-success">{confirmedRefund(request)}</span>
                   ) : request.refund_status ? (
                     <span className="market-badge">{"Kết quả hoàn tiền: " + refundStatusLabel(request.refund_status)}</span>
                   ) : (

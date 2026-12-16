@@ -4,6 +4,7 @@ import {ApiError} from '../../../shared/src/errors';
 import {DeliveryApi,authenticateDeliveryCallback,deliveryApiConfigured} from './delivery-api';
 import {applyCarrierStatus,applyCodEvidence,completeDeliveredOrder} from './shipping.transitions';
 import {SYSTEM_ACTOR} from './shipping-state';
+import {settlePendingCancellation} from '../order/order-cancellation';
 import {commandId} from '../order/checkout.runner';
 import type {DeliverySnapshot} from '../../../shared/src/delivery-contracts';
 
@@ -35,13 +36,30 @@ export class DeliverySync {
       shipment.tracking_code=snapshot.tracking_code;
       const updated=await applyCarrierStatus(manager,{...shipment,provider_updated_at:null},rawStatus[snapshot.status],snapshot.updated_at,'PLATFORM');
       if(!updated||updated.status!==snapshot.status)throw new Error('DELIVERY_STATUS_CONFLICT');
+      let exception:string|null=null;
       if(snapshot.status==='DELIVERED'&&shipment.leg==='OUTBOUND'&&snapshot.cod_amount>0){
         if(snapshot.collected_vnd!==snapshot.cod_amount)throw new Error('DELIVERY_COLLECTION_MISMATCH');
-        await applyCodEvidence(manager,updated,order,snapshot.collected_vnd,'DELIVERY_API',snapshot.tracking_code,SYSTEM_ACTOR,'delivery-'+shipment.id);
-        await completeDeliveredOrder(manager,updated,'delivery-'+shipment.id);
+        const [current]=await manager.query('SELECT status FROM "order" WHERE id=$1',[order.id]);
+        // A remittance is another DELIVERED snapshot. A recorded collection already
+        // identifies whether this parcel needs reconciliation, even after completion.
+        const [evidence]=await manager.query('SELECT source FROM shipping_cod_evidence WHERE shipment_id=$1',[shipment.id]);
+        if(evidence){
+          if(evidence.source==='DELIVERY_API_EXCEPTION')exception='COD_ON_CLOSED_ORDER';
+        }else if(current?.status==='SHIPPED'){
+          await applyCodEvidence(manager,updated,order,snapshot.collected_vnd,'DELIVERY_API',snapshot.tracking_code,SYSTEM_ACTOR,'delivery-'+shipment.id);
+          await completeDeliveredOrder(manager,updated,'delivery-'+shipment.id);
+        }else{
+          // D-280: the carrier collected cash for an order the platform already closed. Keep the evidence
+          // once per parcel and raise a reconciliation exception instead of retrying a rejected collection
+          // forever or silently recording 0 ₫. Staff decide between a real delivery and a refund.
+          await manager.query(`INSERT INTO shipping_cod_evidence(shipment_id,amount_vnd,source,reference,actor_user_id)
+            VALUES($1,$2,'DELIVERY_API_EXCEPTION',$3,$4) ON CONFLICT(shipment_id) DO NOTHING`,[shipment.id,snapshot.collected_vnd,snapshot.tracking_code,SYSTEM_ACTOR]);
+          await manager.query('UPDATE shipping_shipment SET cod_collected_at=coalesce(cod_collected_at,now()) WHERE id=$1',[shipment.id]);
+          exception='COD_ON_CLOSED_ORDER';
+        }
       }
       const remitted=snapshot.remitted_at&&Number.isFinite(Date.parse(snapshot.remitted_at))?new Date(snapshot.remitted_at):null;
-      await manager.query(`UPDATE shipping_shipment SET carrier_version=$2,courier_name=$3,delivery_note=$4,cod_remitted_at=coalesce($5,cod_remitted_at),last_error=NULL,next_sync_at=now()+interval '2 minutes',version=version+1 WHERE id=$1`,[shipment.id,snapshot.version,snapshot.courier_name,snapshot.note,remitted]);
+      await manager.query(`UPDATE shipping_shipment SET carrier_version=$2,courier_name=$3,delivery_note=$4,cod_remitted_at=coalesce($5,cod_remitted_at),last_error=$6,next_sync_at=now()+interval '2 minutes',version=version+1 WHERE id=$1`,[shipment.id,snapshot.version,snapshot.courier_name,snapshot.note,remitted,exception]);
       return true;
     });
   }
@@ -78,6 +96,8 @@ export class DeliverySync {
         await manager.query('SELECT id FROM shipping_shipment WHERE id=$1 FOR UPDATE',[shipment.id]);
         const saved=await manager.query("UPDATE shipping_command SET status=$3,last_error=$4,next_attempt_at=now()+interval '30 seconds',lease_until=NULL,lease_token=NULL WHERE id=$1 AND lease_token=$2 RETURNING id",[id,command.lease_token,rejected?'FAILED':'UNKNOWN',code]);
         const row=Array.isArray(saved[0])?saved[0][0]:saved[0];if(!row)return;
+        // D-279: the carrier refused the cancel (usually because it already picked up): the order keeps going.
+        if(rejected&&command.kind==='CANCEL')await settlePendingCancellation(manager,shipment.order_id,'CARRIER_REFUSED');
         await manager.query(`UPDATE shipping_shipment SET last_error=$2,next_sync_at=now(),
           status=CASE WHEN $3 AND tracking_code IS NULL THEN 'CREATE_FAILED' WHEN $4 AND status='CREATING' AND tracking_code IS NULL THEN 'CREATE_UNKNOWN' ELSE status END,
           version=version+1,updated_at=now() WHERE id=$1`,[shipment.id,code,invalidCreate,command.kind==='CREATE']);

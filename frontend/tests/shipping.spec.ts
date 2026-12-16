@@ -221,3 +221,99 @@ for(const scenario of [
   await page.getByRole('button',{name:scenario.button,exact:true}).click();
   expect(state.writes).toHaveLength(1);expect(state.writes[0].kind).toBe(scenario.kind);
 });
+
+test('D-282 attention includes a delivered parcel with a reconciliation error on page two',async({page})=>{
+ const normal=Array.from({length:100},(_,i)=>({...shipment,status:'DELIVERED',tracking_code:'OK-'+i,id:'65000000-0000-4000-8000-'+String(i).padStart(12,'0')}))
+ const issue={...shipment,status:'DELIVERED',tracking_code:'LATE-COD',last_error:'COD_ON_CLOSED_ORDER'}
+ const m=await setup(page,'ADMIN',[...normal,issue])
+ await page.goto('/admin?tab=shipping')
+ await page.getByRole('combobox',{name:'Nhóm trạng thái'}).selectOption('attention')
+ await expect(page.getByText('LATE-COD',{exact:true})).toBeVisible()
+ await expect(page.getByText('OK-0',{exact:true})).toHaveCount(0)
+ expect(m.shipmentReads.some(r=>r.get('page')==='2')).toBe(true)
+})
+test('D-244 D-245 remote search distinguishes identical store names',async({page})=>{
+ await setup(page,'ADMIN')
+ const shops=[{id:store,name:'Gấu Trúc',status:'ACTIVE',owner_display_name:'Chủ A'},{id, name:'Gấu Trúc',status:'LOCKED',owner_display_name:'Chủ B'}]
+ await page.route('**/api/v1/admin/stores**',r=>{
+   const q=new URL(r.request().url()).searchParams
+   const items=q.get('q')==='Gấu Trúc'?shops:shops.filter(s=>s.id===q.get('ids'))
+   return r.fulfill({json:{items,total:items.length||125,page:1,size:20}})
+ })
+ await page.goto('/admin?tab=shipping')
+ await page.getByText('Kho giao hàng PBL6',{exact:true}).click()
+ await page.getByText('Thêm kho PBL6',{exact:true}).click()
+ const picker=page.locator('.shipping-store-picker').first()
+ await picker.getByRole('searchbox').fill('Gấu Trúc')
+ const select=picker.locator('select')
+ await expect(select).toContainText('#00000011 · Đã khóa')
+ await expect(select).toContainText('#00000012 · Đang hoạt động')
+ await select.selectOption(id)
+ await expect(picker.getByRole('status')).toContainText('Chủ B')
+})
+
+const dispute={id:shipmentId,order_id:id,status:'APPROVED',reason:'Sai màu',type:'EXCHANGE',amount_vnd:120000,payment_method:'COD',fault_party:'DISPUTED',version:1,admin_context:{store_id:store,customer_user_id:id},items:[],created_at:'2026-11-01T08:00:00Z',updated_at:'2026-11-01T08:00:00Z'}
+test('D-214 D-249 open disputes are counted and both exchange rulings allocate fees',async({page})=>{
+ await setup(page,'ADMIN')
+ await page.route('**/api/v1/admin/returns**',r=>{
+   const items=[dispute,{...dispute,id:store,status:'COMPLETED'},{...dispute,id,fault_party:'STORE'}]
+   return r.fulfill({json:{items,page:1,total:3,size:50}})
+ })
+ await page.route('**/api/v1/admin/users**',r=>r.fulfill({json:{items:[{id,user_id:id,email:'test@example.test',display_name:'Khách'}],total:1,page:1,size:100}}))
+ await page.goto('/admin')
+ const link=page.getByRole('link',{name:/Tranh chấp đổi trả chờ phán quyết/})
+ await expect(link.locator('strong')).toHaveText('1')
+ await link.click()
+ await expect(page.getByRole('button',{name:/Đang xem|Xem hồ sơ/})).toHaveCount(1)
+ const radios=page.locator('.admin-dispute-verdict')
+ await radios.getByRole('radio',{name:/Shop chịu phí cả hai chặng đổi hàng/}).check()
+ await radios.getByRole('radio',{name:/khách chịu phí đổi hàng/}).check()
+ await expect(radios).not.toContainText('hoàn')
+})
+test('D-182 incomplete store lookup cannot claim an empty result',async({page})=>{
+ await setup(page,'ADMIN')
+ await page.route('**/api/v1/admin/returns**',r=>r.fulfill({json:{items:[dispute],page:1,total:1,size:50}}))
+ await page.route('**/api/v1/admin/stores**',r=>r.fulfill({status:503,json:{code:'DOWN',message:'Tạm ngừng'}}))
+ await page.goto('/admin?tab=returns&q=shop52')
+ await expect(page.getByText(/Chưa tra được tên gian hàng/)).toBeVisible()
+ await expect(page.getByText(/Không có yêu cầu đổi trả nào phù hợp/)).toHaveCount(0)
+})
+test('D-252 D-181 admin sees the wallet and partial refund',async({page})=>{
+ await setup(page,'ADMIN',[shipment])
+ const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'COMPLETED',payment_method:'SANDBOX',paid_via:'WALLET',payment_status:'REFUNDED',refund_status:'SUCCEEDED',refunded_vnd:40000,amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000}}
+ await page.route('**/api/v1/admin/orders**',r=>r.fulfill({json:{items:[order],page:1,size:20,total:1}}))
+ await page.goto('/admin?tab=shipping')
+ await page.getByRole('link',{name:'#00000011',exact:true}).click()
+ const dialog=page.getByRole('dialog')
+ await expect(dialog).toContainText('Ví PBL6')
+ await expect(dialog).toContainText(/40\.000\s₫ \/ 120\.000\s₫/)
+})
+test('D-157 seller COD shows the partial amount refunded',async({page})=>{
+ await setup(page,'STORE_OWNER')
+ const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'COMPLETED',payment_method:'COD',payment_status:'REFUNDED',refund_status:'SUCCEEDED',refunded_vnd:40000,amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000}}
+ await page.route('**/api/v1/store/orders/'+id,r=>r.fulfill({json:order}))
+ await page.goto('/seller/orders/'+id)
+ await expect(page.getByText(/Đã hoàn 40.000 ₫/).first()).toBeVisible()
+})
+
+for (const role of ['CUSTOMER','STORE_OWNER'] as const) test('D-216 delivered orders ignore stale cancellation actions for '+role,async({page})=>{
+  await setup(page,role)
+  const customer=role==='CUSTOMER'
+  const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'COMPLETED',shipping_mode:'PLATFORM',shipping_delivered_at:new Date().toISOString(),
+    cancel_request:{status:'REQUESTED',reason:'Đổi ý',requested_at:new Date().toISOString(),respond_by:new Date(Date.now()+86400000).toISOString()}}
+  await page.route('**/api/v1/'+(customer?'me':'store')+'/orders/'+id,r=>r.fulfill({json:order}))
+  await page.goto((customer?'/customer':'/seller')+'/orders/'+id)
+  await expect(page.getByText(/Hoàn tất|Đã giao|Hoàn thành/).first()).toBeVisible()
+  await expect(page.getByText(/Shop trả lời trước|Trả lời trước|Khách yêu cầu hủy/)).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Đồng ý hủy'})).toHaveCount(0)
+})
+test('D-216 seller must resolve cancellation before booking a pickup',async({page})=>{
+  await setup(page,'STORE_OWNER')
+  const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'PROCESSING',shipping_mode:'GHN',shipping_delivered_at:undefined,completed_at:undefined,
+    cancel_request:{status:'REQUESTED',reason:'Đổi ý',requested_at:new Date().toISOString(),respond_by:new Date(Date.now()+86400000).toISOString()}}
+  await page.route('**/api/v1/store/orders/'+id,r=>r.fulfill({json:order}))
+  await page.goto('/seller/orders/'+id)
+  await expect(page.getByRole('button',{name:'Đồng ý hủy'})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Giao hàng qua nền tảng'})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Đặt lịch'})).toHaveCount(0)
+})

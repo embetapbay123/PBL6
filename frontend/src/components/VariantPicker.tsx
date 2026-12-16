@@ -1,8 +1,10 @@
+import {useState} from 'react';
 import type {OperationOutputs} from '../api/operations.generated';
 import {variantCanOrder} from './variant-availability';
 import {variantLabel} from './variant-identity';
 type Variant=NonNullable<OperationOutputs['getProduct']['variants']>[number];
 export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string)=>void}){
+ const [pending,setPending]=useState<{values:Record<string,unknown>;hint:string}|null>(null);
  if (variants.length <= 1) {
   // One variant needs no choice, but its size or color is still what the customer buys.
   const only=variants[0]?.variant_values,label=only&&Object.keys(only).length?variantLabel(only,''):'';
@@ -10,15 +12,29 @@ export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:
  }
  const current=variants.find(v=>v.id===value),groups=(axes??[]).filter(axis=>variants.some(v=>v.variant_values[axis.code]!==undefined));
  if(!groups.length)return <div className="purchase-variants" aria-label="Chọn phân loại">{variants.map(v=><button type="button" key={v.id} disabled={disabled||!variantCanOrder(v)} aria-pressed={value===v.id} onClick={()=>onChange(v.id!)}>{variantLabel(v.variant_values)}{!variantCanOrder(v)?' · Hết hàng':''}</button>)}</div>;
+ // D-171: when the chosen combination does not exist, keep the axis the customer just picked and clear the others
+ // instead of silently switching e.g. size L to S. Buying stays off until every axis is chosen again.
+ const sel:Record<string,unknown>=current?.variant_values??pending?.values??{};
+ const same=(v:Variant,a:string)=>sel[a]!==undefined&&String(v.variant_values[a])===String(sel[a]);
  return <div className="variant-picker">{groups.map((axis,index)=>{
   const standardSizes=['XXS','XS','S','M','L','XL','XXL','XXXL'],defaultValue=String(variants.find(v=>v.is_default)?.variant_values[axis.code]??'');
   const options=[...new Set(variants.map(v=>v.variant_values[axis.code]).filter(v=>v!==undefined&&v!==null).map(String))].sort((a,b)=>standardSizes.includes(a)&&standardSizes.includes(b)?standardSizes.indexOf(a)-standardSizes.indexOf(b):a===defaultValue?-1:b===defaultValue?1:a.localeCompare(b,'vi'));
-  return <fieldset key={axis.code} data-variant-axis={axis.code} disabled={disabled}><legend>{axis.name}<strong>{String(current?.variant_values[axis.code]??'Chưa chọn')}</strong></legend><div className="variant-options">{options.map(option=>{
-   const candidates=variants.filter(v=>String(v.variant_values[axis.code])===option&&groups.slice(0,index).every(a=>v.variant_values[a.code]===current?.variant_values[a.code]));
+  return <fieldset key={axis.code} data-variant-axis={axis.code} disabled={disabled}><legend>{axis.name}<strong>{sel[axis.code]!==undefined?String(sel[axis.code]):'Chưa chọn'}</strong></legend><div className="variant-options">{options.map(option=>{
+   const candidates=variants.filter(v=>String(v.variant_values[axis.code])===option&&groups.slice(0,index).every(a=>sel[a.code]===undefined||same(v,a.code)));
    const available=candidates.filter(variantCanOrder);
-   const score=(v:Variant)=>groups.reduce((n,a)=>n+Number(v.variant_values[a.code]===current?.variant_values[a.code]),0);
-   const next=[...available].sort((a,b)=>score(b)-score(a))[0];
-   return <button type="button" key={option} aria-pressed={String(current?.variant_values[axis.code])===option} aria-label={axis.name+' '+option+(!next?' · Hết hàng':'')} disabled={disabled||!next} title={!next?'Phân loại này hiện hết hàng':undefined} onClick={()=>next?.id&&onChange(next.id)}>{option}{!next&&<small>Hết hàng</small>}</button>;
+   const exact=available.find(v=>groups.every(a=>a.code===axis.code||sel[a.code]===undefined||same(v,a.code)));
+   const choose=()=>{
+    if(exact?.id&&groups.every(a=>a.code===axis.code||sel[a.code]!==undefined)){setPending(null);onChange(exact.id);return;}
+    if(!available.length||(!current&&String(sel[axis.code])===option))return;
+    const kept:Record<string,unknown>={};
+    for(const a of groups.slice(0,index))if(sel[a.code]!==undefined)kept[a.code]=sel[a.code];
+    kept[axis.code]=option;
+    if(available.length===1&&groups.every(a=>kept[a.code]!==undefined||a.code===axis.code)){setPending(null);onChange(available[0].id!);return;}
+    const dropped=groups.filter(a=>kept[a.code]===undefined&&sel[a.code]!==undefined);
+    const hint=dropped.map(a=>{const left=[...new Set(available.map(v=>String(v.variant_values[a.code])))];return `${option} hết ${a.name.toLowerCase()} ${String(sel[a.code])}. Chọn ${left.join(' hoặc ')}.`;}).join(' ');
+    setPending({values:kept,hint});onChange('');
+   };
+   return <button type="button" key={option} aria-pressed={sel[axis.code]!==undefined&&String(sel[axis.code])===option} aria-label={axis.name+' '+option+(!available.length?' · Hết hàng':'')} disabled={disabled||!available.length} title={!available.length?'Phân loại này hiện hết hàng':undefined} onClick={choose}>{option}{!available.length&&<small>Hết hàng</small>}</button>;
   })}</div></fieldset>;
- })}</div>;
+ })}{!current&&pending?.hint&&<p role="alert" className="variant-picker-hint">{pending.hint}</p>}</div>;
 }

@@ -24,7 +24,7 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { OrderReturnsPanel } from "../returns/OrderReturnsPanel";
-import { canCancelOrder, canRequestOrderCancel, canStartOrderPayment } from "../../components/order-actions";
+import { beforeHandover, canCancelOrder, canRequestOrderCancel, canStartOrderPayment } from "../../components/order-actions";
 import {
   OrderStoreLabel,
   paymentMethodLabel,
@@ -229,6 +229,13 @@ function Detail({ id }: { id?: string }) {
     }
   }
 
+  // D-322: a reopened dialog never carries an earlier reason, and only the confirm button sends.
+  function closeCancelModal() {
+    setShowCancelModal(false);
+    setCancelReasonPreset("");
+    setReason("");
+  }
+
   async function cancel(event: FormEvent) {
     event.preventDefault();
     await performCancel(cancelReason);
@@ -424,7 +431,7 @@ function Detail({ id }: { id?: string }) {
                 <div className="order-bill-row order-bill-payment-method">
                   <span className="order-bill-label">Phương thức thanh toán:</span>
                   <span className="order-bill-value text-slate-700">
-                    {paymentMethodLabel(data.payment_method)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method, data.refunded_vnd)})
+                    {paymentMethodLabel(data.payment_method, data.paid_via)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method, data.refunded_vnd)})
                   </span>
                 </div>
               </div>
@@ -460,18 +467,20 @@ function Detail({ id }: { id?: string }) {
                     className="ui-button ui-button-secondary text-rose-600 border-rose-300 hover:bg-rose-50"
                     disabled={busy || stale}
                     id="cancel"
-                    onClick={() => { setError(undefined); setShowCancelModal(true); }}
+                    onClick={() => { setError(undefined); setCancelReasonPreset(""); setReason(""); setShowCancelModal(true); }}
                   >
                     {requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"}
                   </button>
                 )}
-                {data.cancel_request && (
+                {data.cancel_request && (beforeHandover(data) || !["REQUESTED", "CANCELLING"].includes(data.cancel_request.status)) && (
                   <p className="order-microcopy-refund" role="status">
                     {data.cancel_request.status === "REQUESTED"
-                      ? `Đã gửi yêu cầu hủy. Shop trả lời trước ${new Date(data.cancel_request.respond_by).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}; quá hạn, đơn tự hủy.`
-                      : data.cancel_request.status === "REJECTED"
-                        ? `Shop từ chối hủy: ${data.cancel_request.decision_note ?? "không nêu lý do"}.`
-                        : "Yêu cầu hủy đã được chấp nhận."}
+                      ? `Đã gửi yêu cầu hủy. Shop trả lời trước ${new Date(data.cancel_request.respond_by).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" })}. Quá hạn, hệ thống sẽ yêu cầu hủy nếu hãng chưa lấy hàng.`
+                      : data.cancel_request.status === "CANCELLING"
+                        ? "Đang chờ hãng xác nhận hủy lịch lấy hàng. Khoản đã thanh toán sẽ được hoàn sau khi hủy thành công."
+                        : data.cancel_request.status === "REJECTED"
+                          ? `Không hủy được: ${data.cancel_request.decision_note ?? "Shop không nêu lý do"}.`
+                          : "Yêu cầu hủy đã được chấp nhận."}
                   </p>
                 )}
                 {canStartOrderPayment(data) && (
@@ -512,14 +521,20 @@ function Detail({ id }: { id?: string }) {
 
             {/* Cancel Order Modal */}
             {cancelModalOpen && (
-              <Modal label="Hủy đơn hàng" busy={busy} onClose={() => setShowCancelModal(false)}>
+              <Modal label="Hủy đơn hàng" busy={busy} onClose={closeCancelModal}>
                 <header className="modal-section-header">
                   <h2>{requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"} #{data.id.slice(-8).toUpperCase()}</h2>
                 </header>
-                <form onSubmit={cancel} className="space-y-4 my-2">
+                <form
+                  onSubmit={cancel}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !(event.target instanceof HTMLButtonElement)) event.preventDefault();
+                  }}
+                  className="space-y-4 my-2"
+                >
                   <p className="text-xs text-slate-600">
                     {requestMode
-                      ? "Shop đã xác nhận đơn nên cần Shop đồng ý. Shop không trả lời trong 24 giờ thì đơn tự hủy."
+                      ? "Shop có 24 giờ để phản hồi. Nếu hãng đã lấy hàng, đơn sẽ tiếp tục được giao."
                       : "Shop sẽ thấy lý do bạn chọn."}
                   </p>
                   <p className="text-xs text-slate-600">
@@ -569,7 +584,7 @@ function Detail({ id }: { id?: string }) {
                     <button
                       type="button"
                       className="ui-button ui-button-secondary text-xs"
-                      onClick={() => setShowCancelModal(false)}
+                      onClick={closeCancelModal}
                       disabled={busy}
                     >
                       Đóng

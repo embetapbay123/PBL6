@@ -4,6 +4,7 @@ import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
 import { moneyNumber } from '../../../shared/src/money';
 import { ReportRepository, OrderAdminRow } from './report.repository';
+import { paidVia } from '../order/order-dto';
 import type { OperationOutputs } from '../../../shared/src/operations.generated';
 import { config } from '../../../shared/src/config';
 import { InternalClients } from '../../../shared/src/internal-clients';
@@ -29,6 +30,7 @@ export function adminOrderResponse(row: OrderAdminRow) {
     payment_status: row.payment_status ?? undefined,
     refund_status: row.refund_status ?? (Number(row.refunded_vnd ?? 0) > 0 ? 'REFUNDED' : undefined),
     ...(Number(row.refunded_vnd ?? 0) > 0 ? { refunded_vnd: Number(row.refunded_vnd) } : {}),
+    ...(paidVia(row.paid_via) ? { paid_via: paidVia(row.paid_via)! } : {}),
     payment_expires_at: row.payment_expires_at instanceof Date
       ? row.payment_expires_at.toISOString()
       : (row.payment_expires_at ? new Date(row.payment_expires_at).toISOString() : undefined),

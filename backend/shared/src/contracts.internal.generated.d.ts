@@ -580,7 +580,8 @@ export interface components {
             phone: string;
             line1: string;
             ward: string;
-            district: string;
+            /** @description Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ. */
+            district?: string;
             city: string;
             is_default?: boolean;
         };
@@ -589,7 +590,8 @@ export interface components {
             phone: string;
             line1: string;
             ward: string;
-            district: string;
+            /** @description Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ. */
+            district?: string;
             city: string;
         };
         ExchangeDispatchItem: {
