@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import {testWithRefundDestination} from './refund-destination';
 import {randomUUID} from 'node:crypto';
 import {readdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -33,7 +34,7 @@ suite('inspected delivery returns across isolated M1 and M2 schemas',()=>{
   inventory=new InventoryService(undefined,m1);service=new DeliveryReturnService(m2);
  });
  afterAll(async()=>{if(m1?.isInitialized)await m1.destroy();if(m2?.isInitialized)await m2.destroy();for(const [root,schema] of [[root1,schema1],[root2,schema2]] as const)if(root?.isInitialized){if(/^delivery_m[12]_[a-f0-9]{32}$/.test(schema))await root.query('DROP SCHEMA '+schema+' CASCADE');await root.destroy();}});
- async function fixture(collected=false,online=false){
+ async function fixture({collected=false,online=false,manual=true}={}){
   const order=randomUUID(),variant=randomUUID(),product=randomUUID(),item=randomUUID();
   await m1.query("INSERT INTO product(id,store_id,product_type_id,title,status,moderation_status) VALUES($1,$2,$3,'Áo hoàn kiểm thử','ACTIVE','VISIBLE')",[product,store,type]);
   await m1.query("INSERT INTO product_variant(id,product_id,store_id,sku,price_vnd,variant_values_json,variant_signature,is_default,status) VALUES($1,$2,$3,$4,100000,'{\"color\":\"Đỏ\",\"size\":\"M\"}','red-m',true,'ACTIVE')",[variant,product,store,'R-'+variant]);await m1.query('INSERT INTO inventory(variant_id,store_id,quantity) VALUES($1,$2,10)',[variant,store]);
@@ -41,7 +42,9 @@ suite('inspected delivery returns across isolated M1 and M2 schemas',()=>{
   const method=online?'SANDBOX':'COD';await m2.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd) VALUES($1,$1,$2,$3,'PREPARING',$4,300000,0,0,20000,320000)`,[order,user,store,method]);
   await m2.query("INSERT INTO order_item(id,order_id,product_id,variant_id,product_snapshot,sku_snapshot,unit_price_vnd,quantity,line_total_vnd) VALUES($1,$2,$3,$4,'{\"title\":\"Áo snapshot\",\"variant_values\":{\"color\":\"Đỏ\",\"size\":\"M\"}}','R-SNAPSHOT',100000,3,300000)",[item,order,product,variant]);
   await m2.query("INSERT INTO order_inventory_state(order_id,reservation_ids,items_json,state,correlation_id) VALUES($1,$2,$3,'CONSUMED','delivery-test')",[order,[held.reservations[0].id],JSON.stringify([{variant_id:variant,store_id:store,quantity:3}])]);
-  const payment=await m2.transaction(m=>new PaymentService(m).createForOrder({order_id:order,method,payable_vnd:320000n,operation_id:randomUUID()}));await m2.query("UPDATE \"order\" SET status='SHIPPED' WHERE id=$1",[order]);
+  const payment=await m2.transaction(m=>new PaymentService(m).createForOrder({order_id:order,method,payable_vnd:320000n,operation_id:randomUUID()}));
+  // Migration 027 forces managed shipping on INSERT. These cases exercise historical manual deliveries.
+  await m2.query("UPDATE \"order\" SET status='SHIPPED',shipping_mode=CASE WHEN $2 THEN 'LEGACY_MANUAL' ELSE shipping_mode END WHERE id=$1",[order,manual]);
   if(online){await m2.query("UPDATE payment SET status='SUCCEEDED',collected_vnd=320000 WHERE id=$1",[payment.id]);await m2.query("INSERT INTO payment_attempt(payment_id,provider_reference,status,amount_vnd) VALUES($1,$2,'SUCCEEDED',320000)",[payment.id,'PBL6'+randomUUID().replace(/-/g,'').toUpperCase()]);}
   else if(collected)await m2.transaction(m=>new PaymentService(m).recordCodCollection({order_id:order,amount_vnd:320000n,operation_id:randomUUID(),actor_user_id:actor}));
   return {order,variant,item,payment};
@@ -51,6 +54,11 @@ suite('inspected delivery returns across isolated M1 and M2 schemas',()=>{
  const settle=(row:any)=>service.settle(row.id,{operation_id:randomUUID(),expected_version:row.version},owner,'delivery-test');
  const quantity=async(f:any)=>(await m1.query('SELECT quantity FROM inventory WHERE variant_id=$1',[f.variant]))[0].quantity;
  const runner=()=>new DeliveryReturnRunner(m2,async(_op,body)=>inventory.restockReceived(body));
+ test('a platform order cannot be opened manually by the Store',async()=>{
+  const f=await fixture({manual:false});
+  await expect(open(f)).rejects.toMatchObject({status:409,response:{code:'CARRIER_MANAGED_RETURN'}});
+  expect(await m2.query('SELECT id FROM delivery_return_case WHERE order_id=$1',[f.order])).toHaveLength(0);
+ });
  test('summary counts all matching cases before pagination and remains Store scoped',async()=>{
   const first=await fixture(),second=await fixture();await open(first);await open(second);
   const page=await service.list(owner,{page:1,size:1});
@@ -84,14 +92,14 @@ suite('inspected delivery returns across isolated M1 and M2 schemas',()=>{
   expect((await m2.query("SELECT count(*)::int AS n FROM delivery_return_history WHERE case_id=$1 AND action='INSPECTION_RECORDED'",[row.id]))[0].n).toBe(3);
  });
  test('paid COD waits for proof from the correct Owner; full refund including shipping unblocks closure',async()=>{
-  const f=await fixture(true),row=await received(f);await settle(row);await runner().process(row.id);let current=await service.own(f.order,{user_id:user});expect(current).toMatchObject({status:'SETTLING',inventory_status:'APPLIED',money_settled:false});
+  const f=await fixture({collected:true}),row=await received(f);await settle(row);await runner().process(row.id);let current=await service.own(f.order,{user_id:user});expect(current).toMatchObject({status:'SETTLING',inventory_status:'APPLIED',money_settled:false});
   const order=(await m2.query('SELECT version FROM "order" WHERE id=$1',[f.order]))[0];const proof={operation_id:randomUUID(),expected_order_version:order.version,expected_case_version:current.version,receipt_reference:'TEST-'+row.id,recipient_name:'Người nhận kiểm thử',refunded_at:new Date().toISOString(),full_amount_confirmed:true};
   await expect(new CodRefundService(m2).confirm(f.order,proof,employee,'employee')).rejects.toMatchObject({status:403});
   await new CodRefundService(m2).confirm(f.order,proof,owner,'owner');await runner().process(row.id);current=await service.own(f.order,{user_id:user});expect(current).toMatchObject({status:'CLOSED',money_settled:true});expect(await quantity(f)).toBe(9);
   expect(await m2.query('SELECT kind,amount_vnd FROM money_movement WHERE order_id=$1 ORDER BY kind',[f.order])).toEqual([{kind:'COLLECTION',amount_vnd:'320000'},{kind:'REFUND',amount_vnd:'320000'}]);
  });
- test('online disabled/UNKNOWN never means refunded; reconciled success closes the case with one receipt',async()=>{
-  const f=await fixture(false,true),row=await received(f);await settle(row);await runner().process(row.id);
+ testWithRefundDestination('provider','online disabled/UNKNOWN never means refunded; reconciled success closes the case with one receipt',async()=>{
+  const f=await fixture({online:true}),row=await received(f);await settle(row);await runner().process(row.id);
   const disabled=new RefundRunner(m2,new DisabledRefundProvider());await disabled.enqueueDeliveryRefunds();expect(await disabled.tick()).toBe('DISABLED');expect((await service.own(f.order,{user_id:user})).status).toBe('SETTLING');
   let issued=0,looked=0;const moneyWorker=new RefundRunner(m2,{enabled:true,name:'SEPAY_TEST',refund:async()=>{issued++;return {status:'UNKNOWN'};},lookup:async command=>{looked++;return {...command,status:'SUCCEEDED',receipt_id:'TEST-'+command.operation_id};}});
   await moneyWorker.tick();expect((await service.own(f.order,{user_id:user})).money_settled).toBe(false);await m2.query('UPDATE refund_job SET next_attempt_at=now() WHERE refund_id IN (SELECT id FROM refund WHERE order_id=$1)',[f.order]);await moneyWorker.tick();await runner().process(row.id);
@@ -108,7 +116,7 @@ suite('inspected delivery returns across isolated M1 and M2 schemas',()=>{
  test('failed-delivery opening races completion and COD collection on the same order lock',async()=>{
   const orders=new OrderService(undefined,{source:m2,quotes:{} as any});
   for(const action of ['COMPLETE','COLLECT'] as const){
-   const f=await fixture(action==='COMPLETE');
+   const f=await fixture({collected:action==='COMPLETE'});
    const results=await Promise.allSettled([open(f),action==='COMPLETE'
     ?orders.transitionStoreOrder(f.order,{expected_version:0,to_status:'COMPLETED'},owner,'race-complete')
     :orders.collectCod(f.order,{expected_version:0,amount_collected_vnd:320000},owner,'race-collect')]);

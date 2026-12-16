@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import {testWithRefundDestination} from './refund-destination';
 import {randomUUID} from 'node:crypto';
 import {readdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -8,7 +9,7 @@ import {ReturnsService} from '../../commerce-service/src/returns/returns.service
 import {ReturnsRunner} from '../../commerce-service/src/returns/returns.runner';
 import {PaymentService} from '../../commerce-service/src/payment/payment.service';
 import {CodRefundService} from '../../commerce-service/src/payment/cod-refund.service';
-import {RefundRunner} from '../../commerce-service/src/payment/refund.runner';
+import {DisabledRefundProvider,RefundRunner} from '../../commerce-service/src/payment/refund.runner';
 import {applyCarrierStatus} from '../../commerce-service/src/shipping/shipping.transitions';
 import {ApiError} from '../../shared/src/errors';
 const suite=process.env.M1_DATABASE_URL&&process.env.M2_DATABASE_URL?describe:describe.skip;
@@ -157,7 +158,7 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
   const input={operation_id:randomUUID(),status:'RECEIVED' as const,expected_version:r.version,inspection_note:'Đã kiểm đủ, không tự cộng tồn khi thiếu nguồn cũ',inspection:[{order_item_id:f.item,received_quantity:3,resellable_quantity:0,damaged_quantity:3,pending_quantity:0}],legacy_reconciliation_note:'Owner đối chiếu sổ kho cũ; hàng chưa đưa vào bán, không cộng tự động.'};
   await expect(service.transition(r.id,input,employee,'STORE','employee')).rejects.toMatchObject({status:409});const now=await service.transition(r.id,input,owner,'STORE','owner');expect(now.inventory_status).toBe('LEGACY_RECONCILED');expect(await quantity(f.variant)).toBe(7);await new CodRefundService(m2).confirm(f.order,proof(f,now),owner,'legacy-money');
  });
- test('online REFUND requires inspection and fee decision before one UNKNOWN/lookup refund can complete',async()=>{
+ testWithRefundDestination('provider','online REFUND requires inspection and fee decision before one UNKNOWN/lookup refund can complete',async()=>{
   const f=await fixture(false,true),r=await received(f,await approved(f));let issued=0,looked=0;const money=new RefundRunner(m2,{enabled:true,name:'SEPAY_TEST',refund:async()=>{issued++;return {status:'UNKNOWN'};},lookup:async c=>{looked++;return {...c,status:'SUCCEEDED',receipt_id:'TEST-'+c.operation_id};}});
   await money.enqueueReturnRefunds();expect(await m2.query('SELECT id FROM refund WHERE order_id=$1',[f.order])).toHaveLength(0);await processWithCarrierHandoff(runner(),r.id);await money.enqueueReturnRefunds();await money.enqueueReturnRefunds();await money.tick();
   const now=await current(f.order);await expect(service.transition(r.id,{status:'COMPLETED',expected_version:now.version},owner,'STORE','early')).rejects.toMatchObject({status:409});await m2.query('UPDATE refund_job SET next_attempt_at=now() WHERE refund_id IN (SELECT id FROM refund WHERE order_id=$1)',[f.order]);await money.tick();expect(issued).toBe(1);expect(looked).toBe(1);expect((await service.transition(r.id,{status:'COMPLETED',expected_version:now.version},owner,'STORE','done')).status).toBe('COMPLETED');expect(await quantity(f.variant)).toBe(9);
@@ -184,5 +185,16 @@ suite('inspected after-sale returns across isolated M1 and M2 schemas',()=>{
   const outcomes=await Promise.allSettled([service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:currentRow.version,replacement_reference:'RACE-HANDOFF',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','dispatch-race'),service.resolve(r.id,{operation_id:randomUUID(),expected_version:currentRow.version,action:'PROPOSE_REFUND',note:'Cạnh tranh quyết định'},employee,'STORE','proposal-race')]);expect(outcomes.filter(r=>r.status==='fulfilled')).toHaveLength(1);expect(outcomes.filter(r=>r.status==='rejected')).toHaveLength(1);
   const after=await current(f.order);if(after.exchange_status==='PENDING'){await processWithCarrierHandoff(runner(),r.id);const sent=await current(f.order);await expect(service.resolve(r.id,{operation_id:randomUUID(),expected_version:sent.version,action:'PROPOSE_REFUND',note:'Too late'},owner,'STORE','late')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(7);}else{expect(after.conversion_status).toBe('PROPOSED');await expect(service.transition(r.id,{operation_id:randomUUID(),status:'EXCHANGE_SENT',expected_version:after.version,replacement_reference:'AFTER-PROPOSAL',replacements:[{order_item_id:f.item,variant_id:variant}]},owner,'STORE','blocked')).rejects.toMatchObject({status:409});expect(await quantity(variant)).toBe(10);}
  });
-
+ testWithRefundDestination('wallet','wallet refund closes the inspected return once and exposes its matching receipt',async()=>{
+  const f=await fixture(false,true),r=await received(f,await approved(f));
+  const money=new RefundRunner(m2,new DisabledRefundProvider());
+  await money.enqueueReturnRefunds();
+  expect(await m2.query('SELECT id FROM refund WHERE order_id=$1',[f.order])).toHaveLength(0);
+  await runner().process(r.id);
+  await money.enqueueReturnRefunds();
+  await money.enqueueReturnRefunds();
+  const credits=await m2.query("SELECT amount_vnd,reference_code FROM wallet_transaction WHERE order_id=$1 AND user_id=$2 AND type='REFUND' AND status='COMPLETED'",[f.order,user]);
+  expect(credits).toEqual([{amount_vnd:'320000',reference_code:expect.stringMatching(/^REFUND-/)}]);
+  expect(await current(f.order)).toMatchObject({status:'COMPLETED',refund_status:'SUCCEEDED',wallet_refund:{amount_vnd:320000,reference_code:credits[0].reference_code}});
+ });
 });

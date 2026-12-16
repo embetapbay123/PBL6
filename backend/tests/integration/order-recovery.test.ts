@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import {testWithRefundDestination} from './refund-destination';
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -18,6 +19,8 @@ const suite=process.env.M2_DATABASE_URL?describe:describe.skip;
 suite('durable Order recovery in an isolated M2 schema',()=>{
   let admin:DataSource,db:DataSource,schema:string;
   const user=randomUUID(),store=randomUUID(),product=randomUUID(),variant=randomUUID(),address=randomUUID(),cart=randomUUID();
+  // Same province as the store, so the zero delivery fee needs no surcharge.
+  const buyerAddress={id:address,city:'Huế'};
   const auth={user_id:user,access_token:'integration-token',roles:['CUSTOMER']};
   let records:Map<string,any>,ledger:Map<string,{payload:string;result:any}>,calls:Array<{op:string;body:any;corr:string}>;
   let lost:Set<string>,effects:Map<string,number>,pause:Promise<void>|undefined,arrived:(()=>void)|undefined;
@@ -25,7 +28,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
   const call=async(op:string,body:any,corr:string):Promise<any>=>{
     calls.push({op,body:structuredClone(body),corr});
     if(op==='QuoteVariants')return {items:body.items.map((i:any)=>({...i,price_vnd:1000,available_quantity:10,version:0}))};
-    if(op==='ResolveCheckoutContext')return {address_snapshot:{id:address},stores:body.store_ids.map((id:string)=>({id,name:'Test Store',shipping_fee_vnd:0,version:0,return_address:{recipient_name:'Kho nhận trả kiểm thử',phone:'0900000000',line1:'12 Đường Kiểm Thử',ward:'Phường A',district:'Quận B',city:'Huế'}}))};
+    if(op==='ResolveCheckoutContext')return {address_snapshot:buyerAddress,stores:body.store_ids.map((id:string)=>({id,name:'Test Store',shipping_fee_vnd:0,version:0,return_address:{recipient_name:'Kho nhận trả kiểm thử',phone:'0900000000',line1:'12 Đường Kiểm Thử',ward:'Phường A',district:'Quận B',city:'Huế'}}))};
     const saved=ledger.get(body.operation_id),payload=JSON.stringify(body);
     if(saved){expect(saved.payload).toBe(payload);return saved.result;}
     const result=op==='ReserveInventory'?{reservations:body.items.map((i:any)=>({id:randomUUID(),order_id:i.order_id,variant_id:i.variant_id,quantity:i.quantity,expires_at:body.expires_at}))}:
@@ -70,14 +73,14 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     const item=randomUUID();await db.query('INSERT INTO cart_item(id,cart_id,variant_id,product_id,store_id,quantity,added_at) VALUES($1,$2,$3,$4,$5,5,now())',[item,cart,variant,product,store]);
     const s=service(),selection={source:'BUY_NOW' as const,buy_now:{product_id:product,variant_id:variant,quantity:2},address_id:address,payment_methods:{[store]:'COD' as const}},q=await s.quoteCheckout(selection,auth,'direct');
     const input={...selection,quote_id:q.quote_id,expected_payable_total_vnd:q.payable_total_vnd},result=await s.confirmCheckout(input,'direct-key',auth,'direct');
-    expect(result.payable_total_vnd).toBe(2000);expect(result.orders[0].items![0]).toMatchObject({quantity:2,product_snapshot:{title:'Recovery product',variant_values:{color:'Đỏ',size:'M'}},sku_snapshot:'R'});expect(result.orders[0].address_snapshot).toEqual({id:address});
+    expect(result.payable_total_vnd).toBe(2000);expect(result.orders[0].items![0]).toMatchObject({quantity:2,product_snapshot:{title:'Recovery product',variant_values:{color:'Đỏ',size:'M'}},sku_snapshot:'R'});expect(result.orders[0].address_snapshot).toEqual(buyerAddress);
     expect((await db.query('SELECT id,quantity FROM cart_item'))).toEqual([{id:item,quantity:5}]);records.clear();expect(await service().confirmCheckout(input,'direct-key',auth,'retry')).toEqual(result);expect(await count('"order"')).toBe(1);expect(effects.get('ReserveInventory')).toBe(1);
   });
   test('Seller mutation responses keep policy and timeline, including the confirmed completion time after COD',async()=>{
     const {s,input}=await checkout(),created=await s.confirmCheckout(input,'mutation-projection',auth,'projection');await s.recoverOrders();const id=created.order_ids[0],owner={user_id:randomUUID(),roles:['STORE_OWNER'],store_membership:{store_id:store,role:'OWNER',status:'ACTIVE',permissions:[]}};
     await db.query("UPDATE \"order\" SET shipping_mode='LEGACY_MANUAL' WHERE id=$1",[id]);
     let current=await s.getOwnOrder(id,auth,'read-before');const policy=current.return_policy_snapshot;expect(policy).toBeDefined();
-    for(const status of ['CONFIRMED','PROCESSING','SHIPPED'] as const){current=await s.transitionStoreOrder(id,{expected_version:current.version,to_status:status},owner,'projection-'+status);expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline?.at(-1)?.status).toBe(status);expect(current.completed_at).toBeUndefined();expect(current.address_snapshot).toEqual({id:address});}
+    for(const status of ['CONFIRMED','PROCESSING','SHIPPED'] as const){current=await s.transitionStoreOrder(id,{expected_version:current.version,to_status:status},owner,'projection-'+status);expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline?.at(-1)?.status).toBe(status);expect(current.completed_at).toBeUndefined();expect(current.address_snapshot).toEqual(buyerAddress);}
     const historyLength=current.timeline!.length;current=await s.collectCod(id,{expected_version:current.version,amount_collected_vnd:1000},owner,'projection-cod');expect(current.payment_status).toBe('SUCCEEDED');expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline).toHaveLength(historyLength);expect(current.timeline?.at(-1)?.status).toBe('SHIPPED');
     current=await s.transitionStoreOrder(id,{expected_version:current.version,to_status:'COMPLETED'},owner,'projection-complete');expect(current.completed_at).toEqual(expect.any(String));expect(current.return_policy_snapshot).toEqual(policy);expect(current.timeline?.at(-1)?.status).toBe('COMPLETED');expect(await s.getOwnOrder(id,auth,'read-after')).toEqual(current);expect(schemaErrors(current,bundle.operations.transitionStoreOrder.responses['200'])).toEqual([]);
   });
@@ -194,7 +197,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     expect(result.orders).toHaveLength(2);expect(result.orders.map(x=>x.status).sort()).toEqual(['AWAITING_PAYMENT','PREPARING']);
     const group=await s.getPurchaseGroupOrders(result.purchase_group_id,auth,'read-group');
     expect(group.orders).toHaveLength(2);
-    for(const order of group.orders){const [payment]=await db.query('SELECT status FROM payment WHERE order_id=$1',[order.id]);expect(order.payment_status).toBe(payment.status);expect(order.created_at).toEqual(expect.any(String));expect(order.address_snapshot).toEqual({id:address});expect(order.return_policy_snapshot).toBeDefined();expect(order.timeline?.at(-1)?.status).toBe(order.status);}
+    for(const order of group.orders){const [payment]=await db.query('SELECT status FROM payment WHERE order_id=$1',[order.id]);expect(order.payment_status).toBe(payment.status);expect(order.created_at).toEqual(expect.any(String));expect(order.address_snapshot).toEqual(buyerAddress);expect(order.return_policy_snapshot).toBeDefined();expect(order.timeline?.at(-1)?.status).toBe(order.status);}
     await expect(s.getPurchaseGroupOrders(result.purchase_group_id,{...auth,user_id:randomUUID()},'wrong-group-customer')).rejects.toMatchObject({status:404});
     expect(result.orders.reduce((sum,x)=>sum+x.amounts.platform_discount_vnd,0)).toBe(101);expect(await count('payment')).toBe(2);expect(await count('voucher_redemption')).toBe(2);
     expect((await db.query('SELECT status FROM voucher_reservation'))[0].status).toBe('RESERVED');
@@ -231,7 +234,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     await db.query("INSERT INTO payment_attempt(payment_id,provider_reference,status,amount_vnd) VALUES($1,$2,'SUCCEEDED',1)",[p.id,randomUUID()]);await db.query("UPDATE payment SET status='SUCCEEDED',collected_vnd=payable_vnd");
     await service().recoverOrders();expect((await db.query('SELECT status FROM "order"'))[0].status).toBe('RECOVERING');expect(effects.get('ConsumeReservation')).toBeUndefined();expect(effects.get('ReleaseReservation')).toBeUndefined();
   });
-  test('expired unpaid order releases stock; late proved payment queues an actual Refund and never reports it succeeded',async()=>{
+  testWithRefundDestination('provider','expired unpaid order releases stock; late proved payment queues an actual Refund and never reports it succeeded',async()=>{
     const {s,input}=await checkout('SANDBOX');const result=await s.confirmCheckout(input,'expired',auth,'corr');await db.query("UPDATE \"order\" SET payment_expires_at=now()-interval '1 second'");
     await service().recoverOrders();expect((await db.query('SELECT status FROM "order"'))[0].status).toBe('EXPIRED');expect(effects.get('ReleaseReservation')).toBe(1);
     const [p]=await db.query('SELECT * FROM payment');const attempt=randomUUID();
@@ -276,7 +279,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     const restocks=calls.filter(x=>x.op==='RestockOrder');expect(restocks).toHaveLength(2);expect(restocks[0]).toEqual(restocks[1]);expect(effects.get('RestockOrder')).toBe(1);expect(await count('order_status_history')).toBe(history);expect(await count('refund')).toBe(0);
     expect(restocks[0].body.items).toEqual([{variant_id:variant,store_id:store,quantity:1}]);expect(result.order_ids).toContain(o.id);
   });
-  test('paid online cancellation queues Refund with caller transaction and preserves pending Consume before Restock',async()=>{
+  testWithRefundDestination('provider','paid online cancellation queues Refund with caller transaction and preserves pending Consume before Restock',async()=>{
     const {s,input}=await checkout('SANDBOX');const result=await s.confirmCheckout(input,'cancel-paid',auth,'corr'),id=result.order_ids[0];const [p]=await db.query('SELECT * FROM payment');
     const attempt=randomUUID();await db.query("INSERT INTO payment_attempt(id,payment_id,provider_reference,status,amount_vnd) VALUES($1,$2,$3,'SUCCEEDED',1000)",[attempt,p.id,randomUUID()]);await db.query("UPDATE payment SET status='SUCCEEDED',collected_vnd=payable_vnd WHERE id=$1",[p.id]);
     await db.query("INSERT INTO payment_followup(attempt_id,payment_id,order_id,kind,correlation_id) VALUES($1,$2,$3,'CONSUME_REQUIRED','corr')",[attempt,p.id,id]);
