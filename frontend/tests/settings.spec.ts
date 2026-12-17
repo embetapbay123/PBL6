@@ -53,12 +53,26 @@ test('active sessions offer password changes in security and logout only in the 
  await page.getByRole('link',{name:'Đổi mật khẩu',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Đổi mật khẩu',exact:true})).toBeVisible();
 });
-test('invitation modal accepts via API and refreshes the authenticated context',async({page})=>{
- const t=await setup(page);await page.goto('/customer/settings');await page.getByRole('button',{name:'Xem lời mời Store'}).click();await expect(page.getByRole('dialog')).toContainText('Inviting store');await page.getByRole('button',{name:'Chấp nhận',exact:true}).click();await expect(page.getByRole('dialog')).toContainText('Đã chấp nhận');expect(t.contexts()).toBe(0);await page.getByRole('button',{name:'Mở shop',exact:true}).click();await expect(page).toHaveURL(/\/seller$/);expect(t.contexts()).toBe(1);await page.goto('/customer/settings');await page.getByRole('button',{name:'Xem lời mời Store'}).click();await expect(page.getByRole('button',{name:'Từ chối',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Đóng lời mời'}).click();await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByTestId('account-link').click();await expect(page.getByText('CUSTOMER, SELLER',{exact:true})).toBeVisible();
+test('invitation accepts via API and refreshes the authenticated context on Store entry',async({page})=>{
+ const t=await setup(page);await page.goto('/customer/settings');
+ await page.getByRole('link',{name:'Lời mời Store',exact:true}).click();
+ await expect(page.getByRole('article')).toContainText('Inviting store');
+ await page.getByRole('button',{name:'Chấp nhận'}).click();
+ await expect(page.getByRole('article')).toContainText('Đã chấp nhận');
+ expect(t.contexts()).toBe(0);
+ await page.getByRole('button',{name:'Mở shop'}).click();
+ await expect(page).toHaveURL(/\/seller$/);expect(t.contexts()).toBe(1);
+ await page.goto('/customer/invitations');
+ await expect(page.getByRole('article')).toContainText('Đã chấp nhận');
+ await expect(page.getByRole('button',{name:'Chấp nhận'})).toHaveCount(0);
 });
-
-test('invitation dialog contains keyboard focus, closes on Escape and restores the opener',async({page})=>{
- await setup(page);await page.goto('/customer/settings');const opener=page.getByRole('button',{name:'Xem lời mời Store'});await opener.click();const dialog=page.getByRole('dialog',{name:'Lời mời Store'});await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Đóng lời mời'})).toBeFocused();
- for(let index=0;index<14;index++){await page.keyboard.press('Tab');expect(await dialog.evaluate(element=>element.contains(document.activeElement))).toBe(true);}
- await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();
+test('keyboard navigation opens the invitations page and Back restores the account navigation',async({page})=>{
+ await setup(page);await page.goto('/customer/settings');
+ const opener=page.getByRole('link',{name:'Lời mời Store',exact:true});
+ await opener.press('Enter');
+ await expect(page).toHaveURL(/\/customer\/invitations/);
+ const accept=page.getByRole('button',{name:'Chấp nhận'});
+ await accept.focus();await expect(accept).toBeFocused();
+ await page.goBack();await expect(page).toHaveURL(/\/customer\/settings/);
+ await expect(opener).toBeVisible();
 });

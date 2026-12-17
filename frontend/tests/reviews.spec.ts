@@ -33,42 +33,41 @@ async function setup(page:Page,{existing=false,unavailable=false,conflict=false,
 test('Guest reads the contract body without a fabricated author/date or write form',async({page})=>{
  await setup(page,{existing:true});await page.goto('/products/'+product);
  await expect(page.getByText('Existing contract body')).toBeVisible();await expect(page.getByLabel('Nội dung đánh giá')).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Đăng nhập để viết đánh giá sau mua hàng'})).toBeVisible();
+ await expect(page.locator('#reviews').getByRole('button',{name:'Sửa đánh giá'})).toHaveCount(0);
 });
 test('empty reviews omit controls and a completed older order opens its exact item for review',async({page})=>{
  const t=await setup(page,{olderPurchase:true});await t.login();await page.goto('/products/'+product);
  const section=page.locator('#reviews');
  await expect(section.getByText('Chưa có đánh giá',{exact:true})).toBeVisible();
- await expect(section.getByRole('link',{name:'Xem đơn đã hoàn tất'})).toBeVisible();
+ await expect(section.getByLabel('Mục đơn hàng')).toHaveCount(0);
  await expect(section.getByLabel('Sắp xếp đánh giá')).toHaveCount(0);
  await expect(section.getByRole('button',{name:'Gửi đánh giá'})).toHaveCount(0);
- await page.goto('/customer/orders/'+completed);
- await page.getByRole('link',{name:'Viết đánh giá',exact:true}).click();
+ await page.goto('/products/'+product+'?review_order='+completed+'&review_item='+orderItem);
  await expect(section.getByLabel('Mục đơn hàng')).toHaveValue(orderItem);
  await expect(section.getByLabel('Nội dung đánh giá')).toBeVisible();
  expect(t.writes).toHaveLength(0);
 });
 test('a completed item with a hidden review does not offer a second review',async({page})=>{
- const t=await setup(page,{existing:true,hidden:true});await t.login();await page.goto('/products/'+product);
+ const t=await setup(page,{existing:true,hidden:true});await t.login();await page.goto('/products/'+product+'?review_order='+completed);
  const section=page.locator('#reviews');
- await expect(section.getByRole('link',{name:'Xem đơn đã hoàn tất'})).toBeVisible();
+ await expect(section.getByText('Chưa có đánh giá',{exact:true})).toBeVisible();
  await expect(section.getByRole('button',{name:'Gửi đánh giá'})).toHaveCount(0);
  await expect(section.getByLabel('Mục đơn hàng')).toHaveCount(0);
 });
 test('create uses a real completed owned OrderItem rather than a sample ID',async({page})=>{
- const t=await setup(page);await t.login();await page.goto('/products/'+product);
+ const t=await setup(page);await t.login();await page.goto('/products/'+product+'?review_order='+completed);
  await expect(page.getByLabel('Mục đơn hàng')).toBeVisible();await expect(page.getByLabel('Mục đơn hàng').locator('option')).toHaveCount(2);
- await page.getByLabel('Mục đơn hàng').selectOption(orderItem);await page.getByLabel('Nội dung đánh giá').fill('Actual form content');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Đã lưu đánh giá qua API.'})).toBeVisible();
+ await page.getByLabel('Mục đơn hàng').selectOption(orderItem);await page.getByLabel('Nội dung đánh giá').fill('Actual form content');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Đã gửi đánh giá thành công.'})).toBeVisible();
  expect(t.writes).toEqual([{method:'POST',path:'/api/v1/me/reviews',body:{order_item_id:orderItem,rating:5,body:'Actual form content'}}]);
  await expect(page.getByText('Actual form content',{exact:true}).first()).toBeVisible();
 });
 test('owned edit sends expected_version and preserves the draft on a 409',async({page})=>{
- const t=await setup(page,{existing:true,conflict:true});await t.login();await page.goto('/products/'+product);
+ const t=await setup(page,{existing:true,conflict:true});await t.login();await page.goto('/products/'+product+'?review_order='+completed);
  await page.getByRole('button',{name:'Sửa đánh giá',exact:true}).click();await page.getByLabel('Nội dung đánh giá').fill('Preserve this draft');await page.getByRole('button',{name:'Lưu đánh giá',exact:true}).click();
  await expect(page.locator('#reviews').getByRole('alert')).toContainText('Review changed');await expect(page.getByLabel('Nội dung đánh giá')).toHaveValue('Preserve this draft');
  expect(t.writes[0]).toEqual({method:'PATCH',path:'/api/v1/me/reviews/'+reviewId,body:{rating:4,body:'Preserve this draft',expected_version:7}});
- await expect(page.getByText('Đã lưu đánh giá qua API.')).toHaveCount(0);
+ await expect(page.getByText('Đã gửi đánh giá thành công.')).toHaveCount(0);
 });
 test('501 remains an explicit error rather than an empty/successful review list',async({page})=>{
  await setup(page,{unavailable:true});await page.goto('/products/'+product);await expect(page.locator('#reviews').getByRole('alert')).toContainText('Review backend pending');

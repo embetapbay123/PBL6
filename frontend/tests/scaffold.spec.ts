@@ -5,7 +5,7 @@ test('catalog API search, loading result and empty state',async({page})=>{
  await expect(page.locator('article')).toHaveCount(3);
  await page.getByLabel('Tìm kiếm toàn sàn').fill('no-product-fixture-match');
  await page.getByRole('button',{name:'Tìm toàn sàn',exact:true}).click();
- await expect(page.getByText('Không tìm thấy sản phẩm phù hợp. Hãy thử từ khóa hoặc danh mục khác.')).toBeVisible();expect(errors).toEqual([]);
+ await expect(page.getByText('Chưa tìm thấy món phù hợp')).toBeVisible();expect(errors).toEqual([]);
 });
 test('web login/profile survives reload and logout clears the session',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('customer1@pbl6.test');
@@ -15,9 +15,9 @@ test('web login/profile survives reload and logout clears the session',async({pa
  await page.goto('/profile');await expect(page.getByText('customer1@pbl6.test',{exact:true})).toBeVisible();
  await page.reload();await expect(page.getByText('customer1@pbl6.test',{exact:true})).toBeVisible();
  const cookies=await page.context().cookies();expect(cookies.find(c=>c.name==='pbl6_refresh')?.httpOnly).toBe(true);
- await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByTestId('account-link').click();await page.getByRole('button',{name:'Đăng xuất'}).click();
- await expect(page.getByRole('heading',{name:'Đăng nhập',exact:true})).toBeVisible();
- await expect(page.getByLabel('Mật khẩu',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByRole('button',{name:'Đăng xuất'}).click();
+ await expect(page).toHaveURL(/\/$/);
+ await expect.poll(async()=> (await page.context().cookies()).some(c=>c.name==='pbl6_refresh')).toBe(false);
  await page.goto('/profile');await expect(page.getByRole('link',{name:'Đăng nhập ngay',exact:true})).toBeVisible();await expect(page.getByText('customer1@pbl6.test',{exact:true})).toHaveCount(0);
 });
 test('the removed mock mode falls back to the live marketplace',async({page})=>{
@@ -49,17 +49,18 @@ test('catalog error retry preserves the request and recovers through the API on 
 test('Owner edit sample writes through the real API and keeps optimistic version',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@pbl6.test');await page.getByLabel('Mật khẩu',{exact:true}).fill(process.env.SEED_PASSWORD!);
  await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();
- await page.getByRole('link',{name:'Kênh người bán',exact:true}).click();await page.getByRole('link',{name:'Tất cả sản phẩm',exact:true}).click();await page.getByRole('link',{name:'Sửa sản phẩm',exact:true}).first().click();
+ await page.getByRole('link',{name:'Kênh người bán',exact:true}).click();await page.getByRole('link',{name:'Tất cả sản phẩm',exact:true}).click();await page.getByRole('link',{name:/^Sửa /}).first().click();
  await expect(page.getByRole('heading',{name:'Sửa sản phẩm',exact:true})).toBeVisible();const input=page.getByLabel('Tên sản phẩm');const original=await input.inputValue();
  try{
-  await input.fill(original+' · mẫu');await page.getByRole('button',{name:'Lưu'}).click();await expect(page.getByRole('status')).toHaveText('Đã lưu sản phẩm.');
+  await input.fill(original+' · mẫu');await page.getByRole('button',{name:'Lưu thay đổi'}).click();await expect(page.getByText('Đã lưu sản phẩm.',{exact:true})).toBeVisible();
   await page.reload();await expect(input).toHaveValue(original+' · mẫu');
  }finally{
-  await input.fill(original);await page.getByRole('button',{name:'Lưu'}).click();await expect(page.getByRole('status')).toHaveText('Đã lưu sản phẩm.');
+  await input.fill(original);await page.getByRole('button',{name:'Lưu thay đổi'}).click();await expect(page.getByText('Đã lưu sản phẩm.',{exact:true})).toBeVisible();
  }
  for(const status of [409,422,501]){
+  await page.reload();await input.fill(original+' · '+status);
   await page.route('**/api/v1/store/products/*',route=>route.fulfill({status,contentType:'application/json',body:JSON.stringify({code:'SAMPLE_ERROR',message:'Lỗi mẫu '+status,correlation_id:'form-'+status,details:[]})}));
-  await page.getByRole('button',{name:'Lưu'}).click();await expect(page.getByRole('alert')).toContainText('Lỗi mẫu '+status);
+  await page.getByRole('button',{name:'Lưu thay đổi'}).click();await expect(page.getByRole('alert').filter({hasText:'Lỗi mẫu '+status})).toBeVisible();
   await page.unroute('**/api/v1/store/products/*');
  }
 });
@@ -72,6 +73,6 @@ test('pagination changes query and shows the next result page',async({page})=>{
   await route.fulfill({response,json:{...data,items:second?data.items.slice(0,1):data.items,page:second?2:1,total:21}});
  });
  await page.goto('/');await expect(page.getByRole('button',{name:'Trang trước'})).toBeDisabled();
- await page.getByRole('button',{name:'Trang sau'}).click();await expect(page.getByText('Trang 2 · 21 kết quả')).toBeVisible();await expect(page.locator('article')).toHaveCount(1);
+ await page.getByRole('button',{name:'Trang sau'}).click();await expect(page.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');await expect(page.locator('article')).toHaveCount(1);
  await expect(page.getByRole('button',{name:'Trang sau'})).toBeDisabled();
 });

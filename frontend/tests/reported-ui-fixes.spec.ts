@@ -61,7 +61,7 @@ for(const width of [320,390,768,1366])test(`purchase CTA remains visible and cli
  await pay.scrollIntoViewIfNeeded();
  expect(await pay.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&!!hit&&el.contains(hit)})).toBe(true);
  await expect(page.getByText('Miễn phí vận chuyển cho đơn hàng',{exact:true})).toHaveCount(0);
- await expect(page.getByText(/Tạm tính \(4 sản phẩm\)/)).toBeVisible();
+ await expect(page.getByText(/Tạm tính trước giảm \(4 sản phẩm\)/)).toBeVisible();
  await expect(page.getByText('Phí giao hàng và ưu đãi được xác nhận khi thanh toán.',{exact:true})).toHaveCount(0);
  await expect(page.locator('main').getByText(/INTERNAL/)).toHaveCount(0);
  await page.screenshot({path:info.outputPath('cart-'+width+'.png'),fullPage:true});
@@ -76,9 +76,9 @@ test('stock max blocks increment and invalid direct quantities, including stale 
  await expect(page.getByRole('spinbutton',{name:'Số lượng sản phẩm',exact:true}).first()).toHaveValue('2');
  await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeEnabled();
  const input=page.getByRole('spinbutton',{name:'Số lượng sản phẩm',exact:true}).first();
- await input.fill('5');await input.blur();await expect(input).toHaveValue('2');
- await input.fill('1.5');await input.blur();await expect(input).toHaveValue('2');
- expect(state.updates).toEqual([2]);await expect(page.getByText('Chỉ còn 2 sản phẩm.',{exact:true}).first()).toBeVisible();
+ await input.fill('5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
+ await input.fill('1.5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
+ await expect(page.getByText('Nhập từ 1 đến 2. Giỏ vẫn giữ 2.')).toBeVisible();await input.fill('2');await input.blur();await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeEnabled();expect(state.updates).toEqual([2]);
 });
 
 test('bulk removal deletes every selected row sequentially and only once',async({page})=>{
@@ -146,14 +146,14 @@ test('order summary counts units and return navigation shares the tab row',async
 
 test('mobile notification content retains a readable column',async({page},info)=>{
  await page.setViewportSize({width:390,height:844});await model(page);await page.goto('/customer/notifications');
- const row=page.locator('.shopee-noti-row').first();await expect(row).toBeVisible();expect(await row.locator('p').first().evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(170);
+ const row=page.locator('.shopee-noti-row').first();await expect(row).toBeVisible();expect(await row.getByRole('heading').locator('../..').evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(170);
  await page.screenshot({path:info.outputPath('notifications-mobile.png'),fullPage:true});
 });
 
 test('variant label opens inline editing and one update retains the cart quantity',async({page})=>{
  const state=await model(page,{withAlternative:true});await page.goto('/cart');
  const row=page.getByRole('group',{name:'Dòng giỏ: Áo kiểm tra lỗi · Trắng'}).first();
- await row.getByRole('button',{name:'Trắng ▾'}).click();
+ await row.getByRole('button',{name:'Đổi phân loại (Trắng)'}).click();
  await row.getByRole('combobox',{name:'Đổi phân loại'}).selectOption(alternate);
  await row.getByRole('button',{name:'Đổi',exact:true}).click();
  const updated=page.getByRole('group',{name:'Dòng giỏ: Áo kiểm tra lỗi · Đen'});

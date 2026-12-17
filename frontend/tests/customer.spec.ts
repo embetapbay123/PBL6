@@ -186,6 +186,10 @@ test('checkout sends Store-keyed COD methods and preserves confirm key and paylo
     });
   });
   await page.route('**/api/v1/orders/batches', async route => {
+    if(route.request().method()==='GET'){
+      expect(route.request().headers()['idempotency-key']).toBe(confirms[0].key);
+      return route.fulfill({status:404,json:{code:'CHECKOUT_NOT_FOUND',message:'Chưa có đơn'}});
+    }
     confirms.push({
       key: route.request().headers()['idempotency-key'],
       body: route.request().postDataJSON(),
@@ -207,8 +211,11 @@ test('checkout sends Store-keyed COD methods and preserves confirm key and paylo
 
   await button.click();
   await expect(page.getByRole('alert')).toContainText('Confirm unavailable');
-  await expect(button).toBeEnabled();
-  await button.click();
+  await page.getByRole('button',{name:'Kiểm tra đơn đã gửi'}).click();
+  const retry=page.getByRole('button',{name:'Gửi lại yêu cầu đặt hàng'});
+  await expect(retry).toBeEnabled();
+  expect(confirms).toHaveLength(1);
+  await retry.click();
 
   await expect.poll(() => confirms.length).toBe(2);
   expect(confirms[0]).toEqual(confirms[1]);
@@ -234,7 +241,7 @@ test('quote 501 disables confirmation and does not invent a successful checkout'
   await prepareCheckout(page);
 
   await expect(page.getByRole('alert')).toContainText('Checkout implementation pending');
-  await expect(page.getByRole('button', { name: 'Đặt hàng' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Đặt hàng' })).toHaveCount(0);await expect(page.getByRole('button',{name:'Kiểm tra lại tồn'})).toBeVisible();
 });
 
 test('detail handles missing products and unavailable variants on a phone viewport', async ({ page }) => {

@@ -25,7 +25,7 @@ test('UNKNOWN history offers readback, never pay again, and detail explains who 
  const before=s.reads;
  s.order.payment_status='SUCCEEDED';
  s.order.status='PENDING';
- await page.getByRole('button',{name:'Làm mới',exact:true}).click();
+ await page.reload();
  await expect(page.getByText('CHỜ XÁC NHẬN',{exact:true})).toBeVisible();
  expect(s.reads).toBe(before+1);
  expect(s.posts).toEqual([]);

@@ -36,21 +36,27 @@ test('shop cancellation requires a reason and shows the shop as the actor',async
  await expect(dialog.getByRole('region',{name:'Chi tiết đóng đơn'})).toContainText('Sản phẩm hết hàng');
  expect(s.posts).toEqual([{expected_version:3,reason:'Sản phẩm hết hàng'}]);
 });
-test('packing sheet shows original variant and full recipient, and requires explicit full COD attestation',async({page})=>{
+test('packing sheet shows original variant and full recipient, and leaves cash collection to the carrier',async({page})=>{
  const s=await model(page);await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).toContainText('Xanh / L');await expect(dialog).toContainText('OPAQUE-12');await expect(dialog).toContainText('Số lượng: 2');await expect(dialog.locator('address')).toContainText('sau cổng B');await expect(dialog).toContainText('10:00:00');
- await expect(dialog.locator('.seller-order-payment-summary')).toContainText('COD cần thu 220.000 ₫ · Chưa thu');
- await expect(dialog.getByRole('region',{name:'Thông tin thanh toán',exact:true})).toContainText('Khách trả');
- await expect(dialog.locator('.packing-list-heading').getByRole('button',{name:'In phiếu',exact:true})).toBeVisible();
- const complete=dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true});await expect(complete).toBeDisabled();await expect(dialog.getByRole('button',{name:'Xác nhận COD',exact:true})).toBeDisabled();
- await dialog.getByRole('checkbox',{name:/Tôi đã nhận đủ/}).check();await dialog.getByRole('button',{name:'Xác nhận COD',exact:true}).click();await expect(complete).toBeEnabled();expect(s.posts).toEqual([{expected_version:3,amount_collected_vnd:220000}]);
+ await expect(dialog.locator('.seller-order-payment-summary')).toContainText('COD 220.000 ₫ · Đơn vị giao thu hộ khi giao hàng');
+ await expect(dialog.getByRole('button',{name:'Hoàn tất đơn'})).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Xác nhận COD'})).toHaveCount(0);
+ expect(s.posts).toEqual([]);
 });
 test('employee without COD permission sees who must act next and cannot confirm cash',async({page})=>{
- await model(page,{employee:true});await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).toContainText('Bạn thiếu quyền ghi nhận COD');await expect(dialog.getByRole('button',{name:'Xác nhận COD',exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true})).toBeDisabled();
+ await model(page,{employee:true});await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).toContainText('Đơn vị giao thu hộ khi giao hàng');await expect(dialog.getByRole('button',{name:'Xác nhận COD',exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true})).toHaveCount(0);
 });
 
 for(const state of ['CANCELLED','REFUNDED','UNKNOWN'])test('packing sheet does not ask staff to collect COD in '+state,async({page})=>{
- const s=await model(page);s.order.payment_status=state;s.order.status=state==='CANCELLED'?'CANCELLED':state==='REFUNDED'?'COMPLETED':'SHIPPED';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).not.toContainText('COD cần thu');await expect(dialog).toContainText(state==='CANCELLED'?'Đơn đã đóng, không thu tiền':state==='REFUNDED'?'Đã hoàn tiền':'Chưa rõ kết quả thu tiền.');await expect(dialog.getByRole('region',{name:'Thông tin thanh toán',exact:true})).toContainText('Khách trả');await expect(page.getByRole('button',{name:'Xác nhận COD',exact:true})).toHaveCount(0);expect(s.posts).toEqual([]);
+ const s=await model(page);s.order.payment_status=state;s.order.status=state==='CANCELLED'?'CANCELLED':state==='REFUNDED'?'COMPLETED':'SHIPPED';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).not.toContainText('COD cần thu');await expect(dialog).toContainText(state==='CANCELLED'?'Đơn đã đóng, không thu tiền':state==='REFUNDED'?'Đã hoàn tiền':'Chưa rõ kết quả thanh toán.');await expect(dialog.getByRole('region',{name:'Thông tin thanh toán',exact:true})).toContainText(state==='CANCELLED'?'Còn phải thu':'Khách trả');await expect(page.getByRole('button',{name:'Xác nhận COD',exact:true})).toHaveCount(0);expect(s.posts).toEqual([]);
 });
-test('Owner COD refund requires proof and retries immutable confirmation after an ambiguous acknowledgement',async({page})=>{
- const s=await model(page,{refund:true,lost:true});await page.goto('/seller/returns');await page.getByRole('link',{name:'🔍 Xem chi tiết'}).click();const confirm=page.getByRole('button',{name:'Xác nhận đã hoàn đủ COD',exact:true});await expect(confirm).toBeDisabled();await page.getByLabel('Mã biên nhận',{exact:true}).fill('TEST-RECEIPT-1');await page.getByLabel('Người nhận tiền hoàn',{exact:true}).fill('Nguyễn Người Nhận');await page.getByLabel('Thời điểm hoàn (giờ trên thiết bị)',{exact:true}).fill('2026-10-30T18:00');await page.getByRole('checkbox',{name:/Tôi xác nhận người nhận đã nhận đủ/}).check();await expect(confirm).toBeEnabled();await confirm.click();await expect(page.getByLabel('Mã biên nhận',{exact:true})).toBeDisabled();await page.getByRole('button',{name:'Đối chiếu lại xác nhận cũ',exact:true}).click();await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();expect(s.posts).toHaveLength(2);expect(s.posts[0]).toEqual(s.posts[1]);expect(s.posts[0]).toMatchObject({expected_order_version:3,expected_return_version:2,receipt_reference:'TEST-RECEIPT-1',full_amount_confirmed:true});expect(s.posts[0]).not.toHaveProperty('amount_vnd');
+test('COD refund after inspection belongs to the wallet and cannot be paid manually a second time',async({page})=>{
+ const s=await model(page,{refund:true,lost:true});await page.goto('/seller/returns');
+ await page.getByRole('link',{name:'Xem chi tiết',exact:true}).click();
+ await expect(page.getByRole('status').filter({hasText:'Hệ thống tự hoàn'})).toContainText('220.000 ₫ vào ví khách sau khi đối chiếu kho');
+ await expect(page.getByRole('button',{name:'Xác nhận đã hoàn đủ COD'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu'})).toBeDisabled();
+ await page.getByRole('button',{name:'Làm mới',exact:true}).click();
+ await expect(page.getByText(/Chưa xác nhận hoàn tiền/)).toBeVisible();
+ expect(s.posts).toEqual([]);
 });

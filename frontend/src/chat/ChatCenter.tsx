@@ -206,7 +206,7 @@ export function ChatCenter() {
           <div className="chat-header-actions">
             {customer && ui.tab === "store" && (
               <Link
-                to="/customer/messages"
+                to={ui.conversationId ? `/customer/messages/${ui.conversationId}` : "/customer/messages"}
                 onClick={close}
                 className="chat-header-btn"
                 title="Mở hộp thư gian hàng"

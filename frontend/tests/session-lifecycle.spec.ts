@@ -60,7 +60,7 @@ test('account changes in a second tab clear old private UI without sending token
   if(path.endsWith('/auth/refresh'))return r.fulfill({json:current});
   if(path==='/api/v1/me')return r.fulfill({json:{user_id:current.context.user_id,email:current.context.user_id===a?'a@example.test':'b@example.test',display_name:current.context.user_id===a?'Tên tài khoản A':'Tên tài khoản B'}});
   return r.fulfill({status:404,json:{code:'NOT_FOUND',message:'Not configured'}});
- });await login(p);await p.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await p.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Hồ sơ',exact:true}).click();await expect(p.locator('main')).toContainText('Tên tài khoản A');
+ });await login(p);await p.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await p.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Tài khoản của tôi',exact:true}).click();await expect(p.locator('main')).toContainText('Tên tài khoản A');
  const second=await context.newPage();await second.goto('/login');await expect(second.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();
  const signals=await p.evaluate(()=>{(window as any).authSignals=[];const c=new BroadcastChannel('pbl6_auth_signal');c.onmessage=e=>(window as any).authSignals.push(e.data);(window as any).testChannel=c;return true;});expect(signals).toBe(true);
  await second.evaluate(async()=>{const modulePath=performance.getEntriesByType('resource').map(e=>e.name).find(u=>new URL(u).pathname==='/src/api/client.ts')!;await(await import(/* @vite-ignore */modulePath)).api.login('b@example.test','Fixture-password-123');});

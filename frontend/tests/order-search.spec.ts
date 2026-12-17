@@ -298,7 +298,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   await page.goto("/seller/orders");
   await expect(page.getByRole("combobox", { name: "Trạng thái đơn", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toHaveCount(0);
-  const more = page.getByText("Bộ lọc thêm", { exact: true });
+  const more = page.locator('summary').filter({hasText:/^Bộ lọc thêm/});
   const payment = page.getByRole("combobox", { name: "Tình trạng tiền", exact: true });
   await expect(payment).toBeHidden();
   await more.click();
@@ -307,6 +307,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   await search(page, "009264");
   await more.click();
   await payment.selectOption("UNKNOWN");
+  await expect(more).toHaveText("Bộ lọc thêm (1)");
   await more.click();
   await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toBeVisible();
   await expect(page.locator("tbody")).toContainText("Áo Đỏ snapshot cũ");

@@ -1,0 +1,51 @@
+--- a/docs/reviews/2026-12-16-desktop/README.md
++++ b/docs/reviews/2026-12-16-desktop/README.md
+@@ -1126,5 +1126,5 @@
+ **Đề xuất và cách kiểm tra** — Dùng các ô quyền làm cách chọn chính. Chỉ giữ mẫu có nhiều quyền hoặc vai trò thường dùng và báo rõ quyền sẽ thêm, bỏ trước khi thay thế. Không tự gộp thu COD vào xử lý đơn. Chưa gửi lời mời. [Tham khảo cách trình bày vai trò của Shopee](#refs16).
+
+-**Vị trí mã nguồn** — [`PermissionPresets.tsx:3`](../../../frontend/src/features/seller/PermissionPresets.tsx#L3) · [`PermissionPresets.tsx:33`](../../../frontend/src/features/seller/PermissionPresets.tsx#L33) · [`StaffPage.tsx:261`](../../../frontend/src/features/seller/StaffPage.tsx#L261)
++**Vị trí mã nguồn** — [`PermissionPresets.tsx:3`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/frontend/src/features/seller/PermissionPresets.tsx#L3) · [`PermissionPresets.tsx:33`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/frontend/src/features/seller/PermissionPresets.tsx#L33) · [`StaffPage.tsx:261`](../../../frontend/src/features/seller/StaffPage.tsx#L261)
+
+ ![① Nhóm nút nhanh ② Kho chỉ bật một ô](evidence/qa16juststock.png)
+@@ -5598,5 +5598,5 @@
+ **Kiểm tra sau sửa** — Đối chiếu hồ sơ cũ, đơn COD mới và đơn trả trước. #3D533CA7 phải dẫn đúng giao dịch 291.470 ₫. Hồ sơ biên nhận không được hiện như đã cộng ví.
+
+-**Vị trí mã nguồn** — [`ReturnRequestView.tsx:221-230`](../../../frontend/src/features/returns/ReturnRequestView.tsx#L221) · [`returns.service.ts:17-22`](../../../backend/commerce-service/src/returns/returns.service.ts#L17) · [`WalletPage.tsx:260-265`](../../../frontend/src/features/customer/WalletPage.tsx#L260) · [`wallet.service.ts:46-53`](../../../backend/commerce-service/src/wallet/wallet.service.ts#L46) · [`business-rules.md:52`](../../../docs/business-rules.md#L52)
++**Vị trí mã nguồn** — [`ReturnRequestView.tsx:221-230`](../../../frontend/src/features/returns/ReturnRequestView.tsx#L221) · [`returns.service.ts:17-22`](../../../backend/commerce-service/src/returns/returns.service.ts#L17) · [`WalletPage.tsx:260-265`](../../../frontend/src/features/customer/WalletPage.tsx#L260) · [`wallet.service.ts:46-53`](../../../backend/commerce-service/src/wallet/wallet.service.ts#L46) · [`business-rules.md:52`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L52)
+
+ ![① Đơn #E7ED6504 ② lời xác nhận đã hoàn vào ví](evidence/brfull2.png)
+@@ -5642,5 +5642,5 @@
+ **Kiểm tra sau sửa** — Sửa khác tỉnh, cùng tỉnh và chỉ sửa số điện thoại. So địa chỉ sau tải lại ở sổ, báo giá và đơn mới. Không còn quận từ địa chỉ cũ đi kèm tỉnh mới.
+
+-**Vị trí mã nguồn** — [`AddressPage.tsx:203-222`](../../../frontend/src/features/customer/AddressPage.tsx#L203) · [`AddressPage.tsx:256-263`](../../../frontend/src/features/customer/AddressPage.tsx#L256) · [`AddressPage.tsx:495-501`](../../../frontend/src/features/customer/AddressPage.tsx#L495) · [`CheckoutPage.tsx:812-818`](../../../frontend/src/features/customer/CheckoutPage.tsx#L812) · [`profile.repository.ts:157-172`](../../../backend/identity-store-service/src/profile/profile.repository.ts#L157) · [`business-rules.md:57`](../../../docs/business-rules.md#L57)
++**Vị trí mã nguồn** — [`AddressPage.tsx:203-222`](../../../frontend/src/features/customer/AddressPage.tsx#L203) · [`AddressPage.tsx:256-263`](../../../frontend/src/features/customer/AddressPage.tsx#L256) · [`AddressPage.tsx:495-501`](../../../frontend/src/features/customer/AddressPage.tsx#L495) · [`CheckoutPage.tsx:812-818`](../../../frontend/src/features/customer/CheckoutPage.tsx#L812) · [`profile.repository.ts:157-172`](../../../backend/identity-store-service/src/profile/profile.repository.ts#L157) · [`business-rules.md:57`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L57)
+
+ ![① Huế ② Phường A trên biểu mẫu cũ, không có ô quận](evidence/badold.png)
+@@ -5788,5 +5788,5 @@
+ **Kiểm tra sau sửa** — Đơn đã đánh giá hết biến mất. Đơn mới đánh giá một phần chỉ hiện món còn lại. Thử trên 20 đơn.
+
+-**Vị trí mã nguồn** — [`OwnReviewsPage.tsx:41-48`](../../../frontend/src/features/customer/OwnReviewsPage.tsx#L41) · [`OwnReviewsPage.tsx:163-193`](../../../frontend/src/features/customer/OwnReviewsPage.tsx#L163) · [`OrderHistoryPage.tsx:68-77`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L68) · [`OrderDetailPage.tsx:365-380`](../../../frontend/src/features/customer/OrderDetailPage.tsx#L365) · [`business-rules.md:43`](../../../docs/business-rules.md#L43)
++**Vị trí mã nguồn** — [`OwnReviewsPage.tsx:41-48`](../../../frontend/src/features/customer/OwnReviewsPage.tsx#L41) · [`OwnReviewsPage.tsx:163-193`](../../../frontend/src/features/customer/OwnReviewsPage.tsx#L163) · [`OrderHistoryPage.tsx:68-77`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L68) · [`OrderDetailPage.tsx:365-380`](../../../frontend/src/features/customer/OrderDetailPage.tsx#L365) · [`business-rules.md:43`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L43)
+
+ ![① Đơn #551EEDBB ② vẫn có Đánh giá ngay](evidence/bpendend.png)
+@@ -6080,5 +6080,5 @@
+ **Kiểm tra sau sửa** — Thử hai Shop cùng lần mua và hai lần mua cùng ngày. Chỉ nhóm theo mã nhóm. Lọc theo Shop không làm mất lối xem các đơn liên quan.
+
+-**Vị trí mã nguồn** — [`OrderHistoryPage.tsx:184-214`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L184) · [`OrderHistoryPage.tsx:248-299`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L248) · [`order-search.ts:4-11`](../../../backend/commerce-service/src/order/order-search.ts#L4) · [`business-rules.md:22`](../../../docs/business-rules.md#L22)
++**Vị trí mã nguồn** — [`OrderHistoryPage.tsx:184-214`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L184) · [`OrderHistoryPage.tsx:248-299`](../../../frontend/src/features/customer/OrderHistoryPage.tsx#L248) · [`order-search.ts:4-11`](../../../backend/commerce-service/src/order/order-search.ts#L4) · [`business-rules.md:22`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L22)
+
+ ![① Đơn balo ② đơn ấm cùng lần đặt nhưng tách rời](evidence/bgroup.png)
+@@ -6304,5 +6304,5 @@
+ **Kiểm tra sau sửa** — Kiểm tra mời mới, sửa quyền và quyền cũ. Không có nhóm công việc nào hứa thao tác không tồn tại. Không tự thay đổi quyền đang lưu khi mở biểu mẫu.
+
+-**Vị trí mã nguồn** — [`PermissionPresets.tsx:2-11`](../../../frontend/src/features/seller/PermissionPresets.tsx#L2) · [`StaffPage.tsx:250-282`](../../../frontend/src/features/seller/StaffPage.tsx#L250) · [`StoreWorkGuide.tsx:34-37`](../../../frontend/src/features/seller/StoreWorkGuide.tsx#L34) · [`StoreOrders.tsx:245-252`](../../../frontend/src/live/seller/StoreOrders.tsx#L245) · [`business-rules.md:49`](../../../docs/business-rules.md#L49)
++**Vị trí mã nguồn** — [`PermissionPresets.tsx:2-11`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/frontend/src/features/seller/PermissionPresets.tsx#L2) · [`StaffPage.tsx:250-282`](../../../frontend/src/features/seller/StaffPage.tsx#L250) · [`StoreWorkGuide.tsx:34-37`](../../../frontend/src/features/seller/StoreWorkGuide.tsx#L34) · [`StoreOrders.tsx:245-252`](../../../frontend/src/live/seller/StoreOrders.tsx#L245) · [`business-rules.md:49`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L49)
+
+ ![① Nhóm COD ② bật hai quyền ③ thanh chat còn đè Sửa quyền và Khác](evidence/zpreset.png)
+@@ -6840,5 +6840,5 @@
+ **Kiểm tra sau sửa** — So sánh nội dung với ba ca trong bộ kiểm thử nghiệp vụ gồm hủy toàn bộ, còn một đơn mở và trả sau giao. Không hứa khôi phục lượt khi chỉ hoàn tiền sau giao.
+
+-**Vị trí mã nguồn** — [`VoucherPanel.tsx:717-730`](../../../frontend/src/live/VoucherPanel.tsx#L717) · [`voucher-reversal.ts:8-24`](../../../backend/commerce-service/src/voucher/voucher-reversal.ts#L8) · [`business-rules.md:36`](../../../docs/business-rules.md#L36)
++**Vị trí mã nguồn** — [`VoucherPanel.tsx:717-730`](../../../frontend/src/live/VoucherPanel.tsx#L717) · [`voucher-reversal.ts:8-24`](../../../backend/commerce-service/src/voucher/voucher-reversal.ts#L8) · [`business-rules.md:36`](https://github.com/embetapbay123/PBL6/blob/871d713df5e0b66b622a35ac5819723955188935/docs/business-rules.md?plain=1#L36)
+
+ **Tái kiểm lượt 9 · Liên thông.** Tạo SEN30QA chỉ cho dùng 1 lượt. [Đơn thứ nhất dùng hết lượt](evidence/flvoucherUse.png). Sau khi giao thất bại, nhận đủ 2 và [đóng hồ sơ](evidence/flVShut.png), lượt dùng trở lại. Khách áp dụng thành công trên #82570AE5. Sau khi đơn sau giao thành công và hoàn một phần, voucher vẫn đã dùng. Câu khẳng định không trả lượt khi hủy không mô tả đúng trường hợp đầu.

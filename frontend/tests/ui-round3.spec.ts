@@ -311,7 +311,7 @@ test("address form only opens on Add or Edit, with explicit cancel", async ({
   await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Thêm địa chỉ", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm địa chỉ mới", exact: true }).click();
   await page.getByLabel("Tên người nhận", { exact: true }).fill("Chưa lưu");
   await page
     .getByRole("button", { name: "Hủy", exact: true })
@@ -319,7 +319,7 @@ test("address form only opens on Add or Edit, with explicit cancel", async ({
   await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Sửa địa chỉ", exact: true }).click();
+  await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
   await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveValue(
     "Lan",
   );
@@ -336,25 +336,21 @@ test("product moderation opens a deliberate decision and cancelling sends no com
   await expect(
     page.getByLabel("Lý do kiểm duyệt sản phẩm", { exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Ẩn sản phẩm", exact: true }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Quyết định kiểm duyệt sản phẩm",
-    exact: true,
-  });
+  const decision=page.getByText('Ẩn sản phẩm…',{exact:true});
+  await decision.click();
+  const dialog=page.locator('form.moderation-decision-form');
   await dialog
     .getByLabel("Lý do kiểm duyệt sản phẩm", { exact: true })
     .fill("Lý do đang nhập");
-  await dialog
-    .getByRole("button", { name: "Hủy", exact: true })
-    .click();
+  await page.getByText('Ẩn sản phẩm…',{exact:true}).click();
   await page
     .getByRole("dialog", { name: "Bỏ lý do chưa gửi?", exact: true })
     .getByRole("button", { name: "Bỏ bản nháp", exact: true })
     .click();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog).toBeHidden();
   expect(s.writes).toEqual([]);
 });
-test("review moderation displays stars and submits its exact version in a modal", async ({
+test("review moderation displays stars and submits its exact version inline", async ({
   page,
 }) => {
   const s = await model(page, "ADMIN");
@@ -366,9 +362,7 @@ test("review moderation displays stars and submits its exact version in a modal"
     page.getByRole("link", { name: /Xem sản phẩm/ }),
   ).toHaveAttribute("target", "_blank");
   await page.getByRole("button", { name: "Ẩn đánh giá", exact: true }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Quyết định kiểm duyệt đánh giá",
-  });
+  const dialog=page.locator('form.review-moderation-form');
   await dialog
     .getByLabel("Lý do kiểm duyệt", { exact: true })
     .fill("Nội dung không phù hợp");
@@ -387,21 +381,20 @@ test("review conflict freezes the original decision until readback", async ({
   const s = await model(page, "ADMIN", true);
   await page.goto("/admin?tab=catalog&section=reviews");
   await page.getByRole("button", { name: "Ẩn đánh giá", exact: true }).click();
-  const dialog = page.getByRole("dialog", {
-    name: "Quyết định kiểm duyệt đánh giá",
-  });
+  const dialog=page.locator('form.review-moderation-form');
   await dialog
     .getByLabel("Lý do kiểm duyệt", { exact: true })
     .fill("Giữ lý do");
   await dialog
     .getByRole("button", { name: "Ẩn đánh giá", exact: true })
     .click();
-  await expect(dialog.getByRole("alert")).toContainText("Đánh giá đã thay đổi");
+  await expect(page.getByRole("alert")).toContainText("Đánh giá đã thay đổi");
   await expect(
     dialog.getByLabel("Lý do kiểm duyệt", { exact: true }),
   ).toBeDisabled();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button',{name:'Đọc lại phiên bản mới nhất'}).click();
+  await expect(dialog.getByLabel('Lý do kiểm duyệt')).toBeEnabled();
+  await expect(dialog.getByRole('button',{name:'Đọc lại phiên bản mới nhất'})).toHaveCount(0);
   expect(s.writes).toHaveLength(1);
 });
 test("attribute selection is view-only until Create/Edit; choices can be added and removed without saving", async ({
@@ -418,9 +411,7 @@ test("attribute selection is view-only until Create/Edit; choices can be added a
   await page
     .getByLabel("Thuộc tính cần sửa", { exact: true })
     .selectOption(id(7));
-  await page
-    .getByRole("button", { name: "Sửa thuộc tính", exact: true })
-    .click();
+  await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const dialog = page.getByRole("dialog", {
     name: "Sửa thuộc tính",
     exact: true,
@@ -618,9 +609,7 @@ test("attribute edit preserves identity/version and submits the actual list of c
   await page
     .getByLabel("Thuộc tính cần sửa", { exact: true })
     .selectOption(id(7));
-  await page
-    .getByRole("button", { name: "Sửa thuộc tính", exact: true })
-    .click();
+  await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const modal = page.getByRole("dialog", {
     name: "Sửa thuộc tính",
     exact: true,

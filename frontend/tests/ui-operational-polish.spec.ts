@@ -75,6 +75,7 @@ async function model(page: Page, owner = false, numericAxis = false) {
     id: id(10),
     store_id: id(2),
     status: "SHIPPED",
+    shipping_mode: "PLATFORM",
     payment_method: "COD",
     payment_status: "PENDING",
     version: 3,
@@ -176,6 +177,8 @@ async function model(page: Page, owner = false, numericAxis = false) {
       Object.assign(s.member, req.postDataJSON());
       return route.fulfill({ json: s.member });
     }
+    if(path === "/store/orders/"+order.id+"/shipping")
+      return route.fulfill({json:{mode:"PLATFORM",locations:[],items:[{events:[],leg:"OUTBOUND",status:"PICKED_UP",tracking_code:"AWB123456"}]}});
     if (path === "/me/orders" || path === "/store/orders")
       return route.fulfill({
         json: { items: [order], page: 1, size: 20, total: 1 },
@@ -238,63 +241,36 @@ test("matrix previews twelve variants, submits their exact prices and SKUs witho
 }, info) => {
   const { s } = await model(page, true);
   await page.goto("/seller/products");
-  await page
-    .getByRole("button", { name: "Thêm sản phẩm mới", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", {
-    name: "Thêm sản phẩm mới",
-    exact: true,
-  });
-  await dialog
-    .getByRole("combobox", { name: "Loại sản phẩm *", exact: true })
-    .selectOption(id(3));
-  await expect(dialog.getByLabel("Giá bán (VNĐ) *", { exact: true })).toHaveValue("");
-  await dialog.getByLabel("Tạo nhiều phân loại theo ma trận").check();
-  await dialog
-    .getByLabel("Tên sản phẩm *", { exact: true })
-    .fill("Áo 12 phân loại");
-  await dialog
-    .getByLabel("Tiền tố SKU cho các tổ hợp *", { exact: true })
-    .fill("MATRIX");
-  const matrix = dialog.getByRole("region", {
-    name: "Ma trận phân loại",
-    exact: true,
-  });
-  for (const value of ["Đỏ", "Xanh", "Đen", "S", "M", "L", "XL"]) {
-    await matrix.getByRole("checkbox", { name: value, exact: true }).check();
+  await page.getByRole("link",{name:"Thêm sản phẩm",exact:true}).click();
+  const dialog = page.getByRole("main");
+  await dialog.getByRole("combobox",{name:/Ngành hàng/}).selectOption(id(3));
+  await dialog.getByLabel("Tên sản phẩm",{exact:true}).fill("Áo 12 phân loại");
+  const matrix = dialog.getByRole("region",{name:"Bán hàng"});
+  for (const value of ["Đỏ","Xanh","Đen","S","M","L","XL"]) {
+    const option=matrix.getByRole("button",{name:value,exact:true});
+    if(await option.getAttribute("aria-pressed")!=="true") await option.click();
   }
-  await expect(matrix.getByText("3 màu sắc × 4 kích cỡ = 12 phân loại", { exact: true })).toBeVisible();
-  await matrix
-    .getByRole("button", { name: "Xem trước tổ hợp", exact: true })
-    .click();
   await expect(matrix.locator("tbody tr")).toHaveCount(12);
-  const create = dialog.getByRole("button", { name: "Tạo sản phẩm", exact: true });
-  const common = dialog.getByLabel("Giá chung (VNĐ)", { exact: true });
-  const apply = dialog.getByRole("button", { name: "Áp dụng giá cho các phân loại", exact: true });
+  const create=dialog.getByRole("button",{name:"Lưu nháp"});
+  const common=matrix.getByLabel("Giá cho tất cả phân loại");
+  const apply=matrix.getByRole("button",{name:"Áp dụng cho 12 phân loại"});
   await expect(create).toBeDisabled();
-  await common.fill("100000");
-  await apply.click();
-  await matrix.getByLabel("SKU tổ hợp 12", { exact: true }).fill("CUSTOM-XL");
-  await matrix.getByLabel("Giá tổ hợp 12", { exact: true }).fill("95000");
+  await common.fill("100000");await apply.click();
   await common.fill("159000");
-  await expect(create).toBeDisabled();
-  await expect(dialog.getByText(/Giá mới chưa được áp dụng/)).toBeVisible();
-  await expect(matrix.getByLabel("Giá tổ hợp 1", { exact: true })).toHaveValue("100000");
+  await expect(matrix.getByLabel("Giá Đỏ / S",{exact:true})).toHaveValue("100000");
   await apply.click();
-  await expect(matrix.getByLabel("Giá tổ hợp 1", { exact: true })).toHaveValue("159000");
-  await expect(matrix.getByLabel("Giá tổ hợp 12", { exact: true })).toHaveValue("95000");
-  await expect(matrix.getByLabel("Giá tổ hợp 12", { exact: true })).toHaveAccessibleDescription("Giá riêng");
-  await expect(dialog.getByText("1 phân loại giữ giá riêng.", { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("variant-matrix.png") });
-  await page.setViewportSize({ width: 390, height: 844 });
+  await matrix.getByLabel("SKU Đen / XL").fill("CUSTOM-XL");
+  await matrix.getByLabel("Giá Đen / XL").fill("95000");
+  await expect(matrix.getByLabel("Giá Đỏ / S",{exact:true})).toHaveValue("159000");
+  await expect(matrix.getByLabel("Giá Đen / XL")).toHaveValue("95000");
+  await page.screenshot({path:info.outputPath("variant-matrix.png")});
+  await page.setViewportSize({width:390,height:844});
   await common.scrollIntoViewIfNeeded();
-  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).resolves.toBe(true);
   await expect(apply).toBeInViewport();
-  await page.screenshot({ path: info.outputPath("variant-matrix-mobile.png") });
-  await dialog
-    .getByRole("button", { name: "Tạo sản phẩm", exact: true })
-    .click();
-  await expect(dialog).toHaveCount(0);
+  await page.screenshot({path:info.outputPath("variant-matrix-mobile.png")});
+  await create.click();
+  await expect(page).toHaveURL(/\/seller\/products$/);
   expect(s.writes).toHaveLength(1);
   const rows = s.writes[0].body.variants;
   expect(rows).toHaveLength(12);
@@ -317,38 +293,25 @@ test("matrix explains an invalid free value next to its field before generation"
   page,
 }) => {
   const { s } = await model(page, true, true);
-  await page.goto("/seller/products");
-  await page
-    .getByRole("button", { name: "Thêm sản phẩm mới", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("combobox", { name: "Loại sản phẩm *", exact: true })
-    .selectOption(id(3));
-  await dialog.getByLabel("Tạo nhiều phân loại theo ma trận").check();
-  await dialog
-    .getByLabel("Tiền tố SKU cho các tổ hợp *", { exact: true })
-    .fill("MATRIX");
-  const matrix = dialog.getByRole("region", { name: "Ma trận phân loại" });
-  await matrix.getByRole("checkbox", { name: "Đỏ", exact: true }).check();
-  await matrix.getByRole("checkbox", { name: "M", exact: true }).check();
-  const width = matrix.getByRole("textbox", { name: "Độ rộng", exact: true });
-  await width.fill("3, rộng");
-  await expect(width).toHaveAccessibleDescription(/“rộng” phải là số/);
-  await expect(matrix.getByRole("button", { name: "Xem trước tổ hợp", exact: true })).toBeDisabled();
+  await page.goto("/seller/products/new");
+  await page.getByRole("combobox", {name:/Ngành hàng/}).selectOption(id(3));
+  await page.getByLabel("Tên sản phẩm",{exact:true}).fill("Áo thử Độ rộng");
+  const width = page.getByLabel("Thêm Độ rộng");
+  await width.fill("rộng");
+  await width.press("Enter");
+  await expect(page.getByRole('alert')).toContainText(/số/);
+  await expect(page.getByRole("button",{name:"Lưu nháp"})).toBeDisabled();
   expect(s.writes).toEqual([]);
-  await expect(
-    dialog.getByRole("button", { name: "Tạo sản phẩm", exact: true }),
-  ).toBeDisabled();
 });
-test("permission preset is a draft until explicit save and contains only actual inventory permission", async ({
+test("permission selection is a draft until explicit save and contains only actual inventory permission", async ({
   page,
 }) => {
   const { s } = await model(page, true);
   await page.goto("/seller/staff");
   await page.getByRole("button", { name: "Sửa quyền", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sửa quyền nhân viên" });
-  await dialog.getByRole("button", { name: "Kho", exact: true }).click();
+  await dialog.getByLabel("Quản lý sản phẩm").uncheck();
+  await dialog.getByLabel("Xem và điều chỉnh kho").check();
   await expect(
     dialog.getByLabel("Xem và điều chỉnh kho", { exact: true }),
   ).toBeChecked();
@@ -368,17 +331,13 @@ test("customer detail has two desktop columns while timeline and item identity r
 }, info) => {
   const { s, order } = await model(page);
   await page.goto("/customer/orders/" + order.id);
-  await expect(page.locator(".order-detail-layout")).toBeVisible();
-  const main = await page.locator(".order-detail-main").boundingBox(),
-    side = await page.locator(".order-detail-sidebar").boundingBox();
-  expect(side!.x).toBeGreaterThan(main!.x + main!.width);
-  await expect(
-    page.getByRole("region", { name: "Diễn biến đơn hàng" }),
-  ).toContainText("Đã bàn giao giao hàng");
-  await expect(
-    page.getByRole("region", { name: "Địa chỉ giao hàng đã chốt" }),
-  ).toContainText("Nguyễn Người Nhận");
-  await expect(page.locator(".order-detail-items")).toContainText(
+  const cards=page.locator(".order-detail-info-card");
+  await expect(cards).toHaveCount(2);
+  const main=await cards.first().boundingBox(), side=await cards.last().boundingBox();
+  expect(side!.x).toBeGreaterThan(main!.x+main!.width);
+  await expect(page.getByRole("list",{name:"Tiến trình đơn hàng"})).toContainText("Đang giao hàng");
+  await expect(page.getByRole("region",{name:"Địa chỉ giao hàng"})).toContainText("Nguyễn Người Nhận");
+  await expect(page.locator("#order-items")).toContainText(
     "Áo đúng lúc đặt <script>unsafe</script>",
   );
   expect(
@@ -404,36 +363,27 @@ test("packing print uses order snapshots as text and does not collect money or t
   await page.goto("/seller/orders");
   await page.getByRole("button", { name: "Xem đơn", exact: true }).click();
   await page
-    .getByRole("button", { name: "In phiếu", exact: true })
+    .getByRole("button", { name: "In phiếu gửi hàng (AWB)", exact: true })
     .click();
-  const slip = page.frameLocator('iframe[title="Bản in phiếu đóng gói"]');
+  const slip = page.frameLocator('iframe[title="Phiếu gửi hàng AWB"]');
   await expect(slip.locator("body")).toContainText("SKU-ĐỎ-M");
-  await expect(slip.locator("body")).toContainText("COD cần thu: 120.000 ₫");
+  await expect(slip.locator("body")).toContainText(/Tiền thu người nhận \(COD\).*120\.000/s);
   await expect(slip.locator("script")).toHaveCount(0);
-  await expect(slip.locator("td").first()).toContainText(
+  await expect(slip.locator("body")).toContainText(
     "<script>unsafe</script>",
   );
   expect(s.writes).toEqual([]);
   await page.screenshot({ path: info.outputPath("packing-source.png") });
 });
-test("settings categories survive reload and lead only to supported account flows", async ({
+test("security settings redirect survives reload and notifications remain reachable", async ({
   page,
 }) => {
   const { s } = await model(page);
   await page.goto("/customer/settings?section=security");
-  const nav = page.getByRole("navigation", { name: "Danh mục cài đặt" });
-  await expect(
-    nav.getByRole("link", { name: "Bảo mật", exact: true }),
-  ).toHaveAttribute("aria-current", "page");
-  await expect(
-    page
-      .locator(".account-settings-layout")
-      .getByRole("link", { name: "Đổi mật khẩu" }),
-  ).toHaveAttribute("href", "/change-password");
-  await nav.getByRole("link", { name: "Thông báo", exact: true }).click();
+  await expect(page).toHaveURL(/\/change-password$/);
   await page.reload();
-  await expect(
-    page.getByRole("link", { name: "Mở thông báo", exact: true }),
-  ).toHaveAttribute("href", "/customer/notifications");
+  await expect(page.getByLabel("Mật khẩu hiện tại",{exact:true})).toBeVisible();
+  await page.getByRole("link",{name:"Thông báo",exact:true}).click();
+  await expect(page).toHaveURL(/\/customer\/notifications/);
   expect(s.writes).toEqual([]);
 });

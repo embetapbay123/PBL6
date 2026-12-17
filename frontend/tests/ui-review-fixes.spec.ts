@@ -200,12 +200,14 @@ async function setup(
       s.quotes.push(body);
       return route.fulfill({ json: quote(body) });
     }
-    if (p === "/vouchers/validate") {
-      if (s.holdValidation) {
+    if (p === "/checkout/voucher-suggestions") {
+      const request=req.postDataJSON();
+      if (request.mode==='MANUAL' && s.holdValidation) {
         s.validation = route;
         return;
       }
-      return route.fulfill({ json: quote(req.postDataJSON()) });
+      const selected=request.code==='GIAM10'?{store_vouchers:{[id(2)]:request.code}}:{};
+      return route.fulfill({ json: {selected,quote:quote({...request,...selected})} });
     }
     if (p === "/orders/batches") {
       if (s.holdConfirm) {
@@ -292,30 +294,11 @@ async function setup(
         json: { items, page: 1, size: 20, total: items.length },
       });
     }
-    if (p === "/me/orders")
-      return route.fulfill({
-        json: {
-          items: [
-            {
-              ...f.getOwnOrder.response,
-              id: id(22),
-              store_id: id(2),
-              status: "COMPLETED",
-              items: [
-                {
-                  id: id(23),
-                  product_id: id(1),
-                  product_snapshot: { title: product.title },
-                  quantity: 1,
-                },
-              ],
-            },
-          ],
-          page: 1,
-          size: 20,
-          total: 1,
-        },
-      });
+    if(p === '/me/orders/'+id(22))return route.fulfill({json:{
+      ...f.getOwnOrder.response,id:id(22),store_id:id(2),status:s.writes.some(w=>w.path==='/orders/batches')?'PENDING':'COMPLETED',payment_method:'COD',payment_status:'PENDING',amounts:quote({}).stores[0].amounts,
+      items:[{id:id(23),product_id:id(1),product_snapshot:{title:product.title},quantity:1}]
+    }});
+    if(p==='/me/reviews'&&method==='GET')return route.fulfill({json:{items:[],total:0,page:1,size:20}});
     if (p === "/me/reviews" && method === "POST")
       return route.fulfill({
         status: 201,
@@ -366,42 +349,32 @@ test("cart uses batch metadata once, bounds rows and keeps selection over pages"
   const s = await setup(page, { rows: 26 });
   await page.goto("/cart");
   await expect(page.getByRole("group", { name: /Dòng giỏ/ })).toHaveCount(25);
-  await expect(page.getByText("Đã chọn 26 món")).toBeVisible();
+  await expect(page.getByText("Tạm tính trước giảm (26 sản phẩm)")).toBeVisible();
   await page.getByRole("button", { name: "Trang sau", exact: true }).click();
   await expect(page.getByRole("group", { name: /Dòng giỏ/ })).toHaveCount(1);
   expect(s.batchReads).toBe(1);
   expect(s.detailReads).toBe(0);
-  await expect(page.getByText("Đã chọn 26 món")).toBeVisible();
+  await expect(page.getByText("Tạm tính trước giảm (26 sản phẩm)")).toBeVisible();
 });
-test("checkout exposes full addresses, separate payment and picker with server-validated codes", async ({
+test("checkout exposes full addresses, separate payment and a server-validated voucher code", async ({
   page,
 }) => {
   const s = await setup(page);
   await checkout(page);
   const address = page.locator("#checkout-address");
-  await address.getByRole("radio").nth(1).check();
+  await page.getByRole("button",{name:"Thay đổi",exact:true}).click();
+  await address.getByRole("radio").nth(1).click();
   await expect.poll(() => s.quotes.at(-1)?.address_id).toBe(id(6));
   await expect(address).toContainText("lối vào phía sau");
   await expect(
     page.locator("#checkout-items").getByRole("combobox"),
   ).toHaveCount(0);
-  await expect(
-    page.locator("#checkout-payment").getByRole("combobox"),
-  ).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Chọn mã", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Chọn GIAM10", exact: true }).click();
-  await expect(
-    page.getByLabel("Voucher cửa hàng " + id(2), { exact: true }),
-  ).toHaveValue("GIAM10");
-  await page
-    .getByRole("button", { name: "Áp dụng", exact: true })
-    .click();
-  await expect
-    .poll(() => s.quotes.at(-1)?.store_vouchers?.[id(2)])
-    .toBe("GIAM10");
-  expect(s.writes.some((w) => w.path === "/vouchers/validate")).toBe(true);
+  await expect(page.getByRole('button',{name:/Thanh toán khi nhận hàng/})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole("searchbox",{name:"Tìm mã ưu đãi"}).fill("GIAM10");
+  await page.getByRole("button",{name:"Áp dụng",exact:true}).click();
+  await expect(page.getByRole('button',{name:'Bỏ mã'})).toBeVisible();
+  expect(s.writes.find(w=>w.path==='/checkout/voucher-suggestions'&&w.body.mode==='MANUAL')?.body).toMatchObject({code:'GIAM10',address_id:id(6)});
+  expect(s.writes.some((w) => w.path === "/checkout/voucher-suggestions")).toBe(true);
 });
 test("pending voucher validation blocks confirmation and ignores a stale address response", async ({
   page,
@@ -409,7 +382,7 @@ test("pending voucher validation blocks confirmation and ignores a stale address
   const s = await setup(page);
   await checkout(page);
   s.holdValidation = true;
-  await page.getByLabel("Voucher toàn sàn", { exact: true }).fill("FIRST");
+  await page.getByLabel("Tìm mã ưu đãi", { exact: true }).fill("FIRST");
   await page
     .getByRole("button", { name: "Áp dụng", exact: true })
     .click();
@@ -417,10 +390,12 @@ test("pending voucher validation blocks confirmation and ignores a stale address
   await expect(
     page.getByRole("button", { name: "Đặt hàng", exact: true }),
   ).toBeDisabled();
-  await page.locator("#checkout-address").getByRole("radio").nth(1).check();
-  await s.validation!.fulfill({ json: { ...f.quoteCheckout.response } });
+  await page.getByRole("button",{name:"Thay đổi",exact:true}).click();
+  await page.locator("#checkout-address").getByRole("radio").nth(1).click();
+  await expect.poll(()=>s.quotes.at(-1)?.address_id).toBe(id(6));
+  await s.validation!.fulfill({ json: { selected: {platform_voucher_code:'FIRST'}, quote: f.quoteCheckout.response } });
   await expect(page.getByRole("alert")).toContainText(
-    "Thông tin đặt hàng vừa thay đổi",
+    "Thông tin đơn vừa thay đổi",
   );
   expect(s.writes.some((w) => w.path === "/orders/batches")).toBe(false);
   expect(s.quotes.at(-1).platform_voucher_code).toBeUndefined();
@@ -454,10 +429,10 @@ test("success distinguishes a recorded COD order from money collected", async ({
     .getByRole("button", { name: "Đặt hàng", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Đã tạo nhóm đơn hàng", exact: true }),
+    page.getByRole("heading", { name: "Đặt hàng thành công", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Mỗi cửa hàng xử lý một đơn riêng.", { exact: false }),
+    page.getByText(/Chờ xác nhận.*Thanh toán khi nhận hàng/),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Xem chi tiết đơn", exact: true }),
@@ -472,12 +447,12 @@ test("address delete needs a decision and Escape restores the opener without sen
   const s = await setup(page);
   await page.goto("/customer/addresses");
   const remove = page
-    .getByRole("article", { name: "Địa chỉ Lan Nguyễn", exact: true })
+    .getByRole("article", { name: "Địa chỉ Mai Trần", exact: true })
     .getByRole("button", { name: "Xóa", exact: true });
   await remove.click();
   await expect(
     page.getByRole("dialog", { name: "Xóa địa chỉ?", exact: true }),
-  ).toContainText("Tầng 10");
+  ).toContainText("456 Đường Trần Phú");
   expect(s.writes).toEqual([]);
   await page.keyboard.press("Escape");
   await expect(remove).toBeFocused();
@@ -497,7 +472,7 @@ test("address suggestions are local, keep typed historic data and do not reset o
   await setup(page);
   await page.goto("/customer/addresses");
   await page
-    .getByRole("button", { name: "Sửa địa chỉ", exact: true })
+    .getByRole("button", { name: "Cập nhật", exact: true })
     .first()
     .click();
   await expect(page.getByLabel("Tỉnh/thành phố", { exact: true })).toHaveValue(
@@ -565,7 +540,7 @@ test("notification read-all updates through one owner-scoped request", async ({
   const markAll = page.getByRole("button", { name: "Đánh dấu tất cả đã đọc", exact: true });
   await markAll.click();
   await expect(markAll).toHaveCount(0);
-  await expect(page.getByText("Đã đọc", { exact: true })).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("link",{name:"Thông báo",exact:true})).toBeVisible();
   expect(
     s.writes.filter((w) => w.path === "/me/notifications/read-all"),
   ).toHaveLength(1);
@@ -577,7 +552,7 @@ test("star picker uses keyboard-capable radio inputs and review filtering is sen
   page,
 }) => {
   const s = await setup(page);
-  await page.goto("/products/" + id(1));
+  await page.goto("/products/" + id(1)+"?review_order="+id(22));
   await expect(
     page.getByRole("img", { name: "4,5 trên 5 sao, 2 đánh giá" }),
   ).toBeVisible();
@@ -604,10 +579,9 @@ for (const width of [1440, 390])
     await page.setViewportSize({ width, height: 900 });
     await setup(page);
     await checkout(page);
-    await page
-      .getByRole("button", { name: "Chọn mã", exact: true })
-      .click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const code = page.getByRole("searchbox",{name:"Tìm mã ưu đãi"});
+    await code.fill("GIAM10");
+    await expect(code).toBeVisible();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth + 1,
@@ -630,7 +604,7 @@ for (const width of [1440, 390])
   });
 
 test('inventory sections preserve a variant deep link without stacking all workspaces',async({page})=>{
- await setup(page,{owner:true});await page.goto('/seller/inventory?variant_id='+id(4)+'#stock-history');await expect(page.getByRole('heading',{name:'Lịch sử biến động kho',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Đối chiếu tồn thương mại theo kỳ',exact:true})).toHaveCount(0);await page.getByRole('link',{name:'Tồn có thể bán',exact:true}).click();await expect(page).toHaveURL(new RegExp('variant_id='+id(4)+'.*view=inventory'));await expect(page.getByRole('heading',{name:'Lịch sử biến động kho',exact:true})).toHaveCount(0);
+ await setup(page,{owner:true});await page.goto('/seller/inventory?variant_id='+id(4)+'#stock-history');await expect(page.getByRole('heading',{name:'Lịch sử biến động kho',exact:true})).toBeVisible();await expect(page.getByRole('heading',{name:'Đối chiếu tồn thương mại theo kỳ',exact:true})).toHaveCount(0);await page.getByRole('link',{name:'Tồn khả dụng',exact:true}).click();await expect(page).toHaveURL(new RegExp('variant_id='+id(4)+'.*view=inventory'));await expect(page.getByRole('heading',{name:'Lịch sử biến động kho',exact:true})).toHaveCount(0);
 });
 test('voucher editor shows the terms before an optional calculator and protects the draft',async({page},info)=>{
  const s=await setup(page,{owner:true});await page.goto('/seller/vouchers');await expect(page.getByText(/Còn 97 lượt/)).toBeVisible();await page.getByRole('button',{name:'Tạo voucher mới',exact:true}).click();const drawer=page.getByRole('dialog',{name:'Tạo voucher mới',exact:true});

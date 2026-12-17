@@ -237,9 +237,13 @@ export function ProductDetail() {
   const stock = availableUnits(variant),
     maximum = Math.min(MAX_PURCHASE_QUANTITY, stock ?? MAX_PURCHASE_QUANTITY),
     tooMany = quantity > maximum;
+  // Preserve the chosen quantity on a live read. A reduced limit blocks checkout.
+  const [canRefresh, setCanRefresh] = useState(false);
   useEffect(() => {
-    if (maximum > 0) setQuantity((current) => Math.min(current, maximum));
-  }, [maximum]);
+    setCanRefresh(false);
+    const timer = window.setTimeout(() => setCanRefresh(true), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [id]);
   const available =
     product?.id === id &&
     product?.status === "ACTIVE" &&
@@ -257,6 +261,7 @@ export function ProductDetail() {
     try {
       const fresh = await callOperation("getProduct", { path: { id } });
       if (generation.current === current) {
+        setQuantityCapped(null);
         setProduct(fresh);
         cache.setQueryData(["product", id], fresh);
       }
@@ -487,10 +492,11 @@ export function ProductDetail() {
                     ? "Còn " + stock.toLocaleString("vi-VN") + " sản phẩm"
                     : "Đang kiểm tra tồn kho"}
               </span>
-              {stock === undefined && (
+              {(stock === undefined || canRefresh || stockError !== undefined) && (
                 <button
                   type="button"
                   className="text-xs text-indigo-600 hover:underline p-0 border-0 bg-transparent cursor-pointer"
+                  aria-label="Kiểm tra lại giá và tồn"
                   disabled={busy || checkingStock}
                   onClick={() => void refreshAvailability()}
                 >

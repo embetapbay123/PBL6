@@ -7,7 +7,7 @@ test('buyer and Store owner exchange persisted messages through real APIs',async
   await login(page,'customer1@pbl6.test');
   await page.goto('/stores/10000000-0000-4000-8000-000000000061');
   await page.getByRole('button',{name:'Nhắn tin',exact:true}).click();
-  await page.getByRole('button',{name:'Mở trang Tin nhắn',exact:true}).click();
+  await page.getByRole('link',{name:'Mở hộp thư gian hàng',exact:true}).click();
   await expect(page).toHaveURL(/\/customer\/messages\/[0-9a-f-]+$/);
   const thread=page.url().split('/').at(-1)!;
   const text='Kiểm thử trao đổi '+Date.now();

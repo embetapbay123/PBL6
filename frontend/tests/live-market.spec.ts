@@ -173,7 +173,7 @@ test("the default storefront renders API products and responsive navigation, wit
   page,
 }) => {
   const calls = await setup(page);
-  await page.getByRole("link", { name: "Sản phẩm", exact: true }).click();
+  await page.getByRole("link", { name: "Về trang chủ", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Live product from API" }),
   ).toBeVisible();
@@ -304,7 +304,7 @@ test("Store order conflicts block further writes until a fresh version is read",
     if (c.path.endsWith("/status")) {
       writes++;
       version++;
-      if (writes > 1) status = "CONFIRMED";
+      if (writes > 1) status = c.body.to_status;
       return route.fulfill(
         writes === 1
           ? {
@@ -326,14 +326,15 @@ test("Store order conflicts block further writes until a fresh version is read",
   await expect(
     page.getByRole("button", { name: "Xác nhận đơn",exact:true }),
   ).toBeDisabled();
-  await page.getByRole("button", { name: "Làm mới" }).click();
+  await page.getByText('Làm mới đơn trước khi tiếp tục.').locator('..').getByRole('button',{name:'Làm mới'}).click();
   await page.getByRole("button", { name: "Xác nhận đơn",exact:true }).click();
-  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("Đã xác nhận");
+  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("Đang chuẩn bị hàng");
   expect(
     calls.filter((c) => c.path.endsWith("/status")).map((c) => c.body),
   ).toEqual([
     { to_status: "CONFIRMED", expected_version: 0 },
     { to_status: "CONFIRMED", expected_version: 1 },
+    { to_status: "PROCESSING", expected_version: 2 },
   ]);
 });
 
@@ -506,7 +507,15 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
         },
       });
     }
+    if(c.path==='/checkout/voucher-suggestions'){
+      const selected=c.body.mode==='MANUAL'?{platform_voucher_code:c.body.code,store_vouchers:{[store]:'STORE10K'}}:{};
+      return route.fulfill({json:{selected,quote:{quote_id:id(50 + ++quotes),payable_total_vnd:240000,
+        expires_at:new Date(Date.now()+3600000).toISOString(),
+        stores:[{store_id:store,amounts,items:[]},{store_id:secondStore,amounts,items:[]}]}}});
+    }
+    if(c.path==='/me/orders/'+orderId)return route.fulfill({json:{...order,status:'AWAITING_PAYMENT',payment_method:'SANDBOX'}});
     if (c.path === "/orders/batches") {
+      if(c.method==='GET')return route.fulfill({status:404,json:{code:'CHECKOUT_NOT_FOUND',message:'Chưa có đơn'}});
       attempts++;
       return route.fulfill(
         attempts === 1
@@ -537,13 +546,11 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
   });
   await page.goto("/cart");
   await page.getByRole("button", { name: "Thanh toán" }).click();
+  await page.getByText(/Tùy chỉnh riêng cho từng gian hàng/).click();
   await page
     .getByLabel("Thanh toán cửa hàng " + store, { exact: true })
     .selectOption("SANDBOX");
-  await page.getByLabel("Voucher toàn sàn", { exact: true }).fill("DEMO20K");
-  await page
-    .getByLabel("Voucher cửa hàng " + store, { exact: true })
-    .fill("STORE10K");
+  await page.getByRole("searchbox",{name:"Tìm mã ưu đãi"}).fill("DEMO20K");
   await page.getByRole("button", { name: "Áp dụng" }).click();
   const confirm = page.getByRole("button", {
     name: "Đặt hàng",
@@ -559,14 +566,15 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
   await expect(
     page.getByText("Voucher sàn: DEMO20K", { exact: true }),
   ).toBeVisible();
-  await confirm.click();
+  await page.getByRole("button",{name:"Kiểm tra đơn đã gửi"}).click();
+  await page.getByRole("button",{name:"Gửi lại yêu cầu đặt hàng"}).click();
   await expect(
-    page.getByRole("heading", { name: "Đã tạo nhóm đơn hàng" }),
+    page.getByRole("heading", { name: "Đặt hàng thành công" }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Chuyển khoản" }),
   ).toHaveAttribute("href", "/orders/" + orderId + "/pay");
-  const writes = calls.filter((c) => c.path === "/orders/batches");
+  const writes = calls.filter((c) => c.path === "/orders/batches" && c.method==="POST");
   expect(writes).toHaveLength(2);
   expect(writes[1].body).toEqual(writes[0].body);
   expect(writes[1].key).toEqual(writes[0].key);
@@ -637,9 +645,7 @@ test("changing payment input cannot confirm with a previous quote while replacem
     exact: true,
   });
   await expect(confirm).toBeEnabled();
-  await page
-    .getByLabel("Thanh toán cửa hàng " + store, { exact: true })
-    .selectOption("SANDBOX");
+  await page.getByRole("button",{name:"Chuyển khoản qua SePay"}).click();
   await expect(confirm).toBeDisabled();
   await expect.poll(() => !!replacement).toBe(true);
   expect(calls.some((c) => c.path === "/orders/batches")).toBe(false);
@@ -674,20 +680,21 @@ test('catalog action buttons add the actual variant and toggle its favorite thro
 test('catalog variant chooser traps focus and blocks another add after an uncertain response',async({page})=>{
   let posts=0;
   await setup(page,'CUSTOMER',(route,c)=>{
-    if(c.path==='/products')return route.fulfill({json:pageData([{...productData,variants:[...productData.variants,{...productData.variants[0],id:id(70),sku:'BLUE',is_default:false}]}])});
+    if(c.path==='/products')return route.fulfill({json:pageData([{...productData,variants:[...productData.variants,{...productData.variants[0],id:id(70),sku:'BLUE',variant_values:{color:'Xanh'},is_default:false}]}])});
     if(c.path==='/cart/items'){
       if(c.method==='GET')return route.fulfill({json:pageData([])});
       posts++;expect(c.body.variant_id).toBe(id(70));return route.fulfill({status:503,json:{code:'UNAVAILABLE',message:'Chưa xác định kết quả thêm giỏ',details:[]}});
     }
   });
-  await page.goto('/');await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
+  await page.goto('/');await page.getByRole('button',{name:'Chọn phân loại',exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Chọn phân loại Live product from API'});
-  await dialog.getByLabel('Phân loại').selectOption(id(70));
-  await dialog.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).focus();await page.keyboard.press('Tab');await expect(dialog.getByLabel('Phân loại')).toBeFocused();
-  await dialog.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).click();
+  await dialog.getByRole('button',{name:/Xanh/}).click();
+  await dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true}).focus();
+  await page.keyboard.press('Tab');await expect.poll(()=>dialog.evaluate(d=>d.contains(document.activeElement))).toBe(true);
+  await dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText('Chưa xác định');await expect(page.getByRole('alert')).toHaveCount(1);
-  await expect(dialog.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeDisabled();
-  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeDisabled();expect(posts).toBe(1);
+  await expect(dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Chọn phân loại',exact:true})).toBeDisabled();expect(posts).toBe(1);
 });
 
 test('buy now carries the stepper quantity to checkout without changing the saved cart',async({page})=>{
@@ -710,12 +717,16 @@ test('seller list actions show details, filter rows and confirm the versioned sa
     if(c.path==='/store/products')return route.fulfill({json:pageData(new URL(route.request().url()).searchParams.get('q')==='No match'?[]:[{...productData,status,version}])});
     if(c.path==='/store/products/'+product&&c.method==='PATCH'){status=c.body.status;version++;return route.fulfill({json:{...productData,status,version}});}
   });
-  await page.goto('/seller/products');await page.getByRole('button',{name:'Thao tác Live product from API',exact:true}).click();await page.getByRole('button',{name:'Chi tiết Live product from API',exact:true}).click();
-  const detail=page.getByRole('dialog',{name:'Chi tiết Live product from API'});await expect(detail.getByText(/LIVE-SKU/)).toBeVisible();await detail.getByRole('button',{name:'Đóng',exact:true}).click();
-  await page.getByLabel('Tìm tên hoặc SKU trong Store',{exact:true}).fill('No match');await expect(page.locator('tbody tr')).toHaveCount(0);await page.getByLabel('Tìm tên hoặc SKU trong Store',{exact:true}).fill('');
-  await page.getByRole('button',{name:'Thao tác Live product from API',exact:true}).click();await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();const confirm=page.getByRole('dialog',{name:'Dừng bán sản phẩm',exact:true});await confirm.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(confirm).toHaveCount(0);
-  await page.getByRole('button',{name:'Thao tác Live product from API',exact:true}).click();await expect(page.getByRole('button',{name:'Mở bán Live product from API',exact:true})).toBeVisible();await page.keyboard.press('Escape');expect(calls.find(c=>c.method==='PATCH')?.body).toEqual({status:'STOPPED',expected_version:7});
-  await page.getByRole('button',{name:'Thêm sản phẩm mới',exact:true}).click();await expect(page.getByRole('dialog',{name:'Thêm sản phẩm mới',exact:true})).toBeVisible();await page.keyboard.press('Escape');await expect(page).not.toHaveURL(/create=1/);
+  await page.goto('/seller/products');
+  await expect(page.getByRole('link',{name:'Sửa Live product from API'})).toHaveAttribute('href','/seller/products/'+product+'/edit');
+  await expect(page.getByRole('button',{name:/Sửa giá, kho.*LIVE-SKU/})).toBeVisible();
+  await page.getByLabel('Tìm tên hoặc SKU trong Shop',{exact:true}).fill('No match');await expect(page.locator('tbody tr')).toHaveCount(0);await page.getByLabel('Tìm tên hoặc SKU trong Shop',{exact:true}).fill('');
+  await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();const confirm=page.getByRole('dialog',{name:'Dừng bán sản phẩm',exact:true});await confirm.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(confirm).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Mở bán Live product from API',exact:true})).toBeVisible();await page.keyboard.press('Escape');expect(calls.find(c=>c.method==='PATCH')?.body).toEqual({status:'STOPPED',expected_version:7});
+  await page.getByRole('main').getByRole('link',{name:'Thêm sản phẩm',exact:true}).click();
+  await expect(page).toHaveURL(/\/seller\/products\/new$/);
+  await page.getByRole('link',{name:'Hủy',exact:true}).click();
+  await expect(page).toHaveURL(/\/seller\/products$/);
 });
 
 test('header search button submits the entered query and layouts contain phone and tablet content',async({page})=>{
@@ -733,9 +744,9 @@ test('header search button submits the entered query and layouts contain phone a
 test('Admin order queue sends server filters and opens actual order amounts in a keyboard modal',async({page})=>{
   const filters:string[]=[];await setup(page,'ADMIN',(route,c)=>{if(c.path!=='/admin/orders')return undefined;const status=new URL(route.request().url()).searchParams.get('status');filters.push(status??'');return route.fulfill({json:pageData(status&&status!==order.status?[]:[{...order,refund_status:'PENDING'}])});});
   await page.goto('/admin?tab=orders');await page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:'Chi tiết đơn '+orderId,exact:true});await expect(dialog).toContainText('120.000');await expect(dialog).toContainText('PENDING');await dialog.getByRole('link',{name:'Xem yêu cầu đổi trả'}).focus();await page.keyboard.press('Tab');await expect(dialog.getByRole('button',{name:'Đóng',exact:true})).toBeFocused();
+  const dialog=page.getByRole('dialog',{name:'Chi tiết đơn '+orderId,exact:true});await expect(dialog).toContainText('120.000');await expect(dialog).toContainText('PENDING');await dialog.getByRole('link',{name:'Xem yêu cầu đổi trả'}).focus();await page.keyboard.press('Tab');await expect.poll(()=>dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeFocused();
-  await page.getByRole('combobox',{name:'Trạng thái đơn',exact:true}).selectOption('COMPLETED');await expect.poll(()=>filters.includes('COMPLETED')).toBe(true);await expect(page.getByText('Không có đơn hàng phù hợp.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Bỏ bộ lọc đơn',exact:true}).click();await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeVisible();
+  await page.getByText('Bộ lọc thêm',{exact:true}).click();await page.getByRole('combobox',{name:'Trạng thái đơn',exact:true}).selectOption('COMPLETED');await expect.poll(()=>filters.includes('COMPLETED')).toBe(true);await expect(page.getByText('Không có đơn hàng phù hợp.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Xóa tất cả',exact:true}).click();await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
@@ -748,8 +759,8 @@ test('Seller sale conflict requires explicit fresh read and then uses the new ve
       return route.fulfill({json:{...productData,status:'STOPPED',version:9}});
     }
   });
-  await page.goto('/seller/products');await page.getByRole('button',{name:'Thao tác Live product from API',exact:true}).click();await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Dừng bán sản phẩm',exact:true});await dialog.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(dialog.getByRole('alert')).toContainText('Sản phẩm vừa được cập nhật');await expect(dialog.getByRole('button',{name:'Xác nhận dừng bán'})).toHaveCount(0);expect(patches).toBe(1);
-  await dialog.getByRole('button',{name:'Tải lại danh sách'}).click();await expect(dialog).toHaveCount(0);await page.getByRole('button',{name:'Thao tác Live product from API',exact:true}).click();await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();await dialog.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(dialog).toHaveCount(0);expect(calls.filter(c=>c.method==='PATCH').map(c=>c.body.expected_version)).toEqual([7,8]);
+  await page.goto('/seller/products');await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Dừng bán sản phẩm',exact:true});await dialog.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(dialog.getByRole('alert')).toContainText('Sản phẩm vừa được cập nhật');await expect(dialog.getByRole('button',{name:'Xác nhận dừng bán'})).toHaveCount(0);expect(patches).toBe(1);
+  await dialog.getByRole('button',{name:'Tải lại danh sách'}).click();await expect(dialog).toHaveCount(0);await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();await dialog.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(dialog).toHaveCount(0);expect(calls.filter(c=>c.method==='PATCH').map(c=>c.body.expected_version)).toEqual([7,8]);
 });
 
 test('guest product action requests login without issuing a cart write',async({page})=>{

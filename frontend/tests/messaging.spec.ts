@@ -56,7 +56,7 @@ test('foreign conversation errors disable sending and remain readable',async({pa
 
 test('widget and full Messages workspace share the Store draft and hide duplicate chat',async({page})=>{
  await setup(page);await page.goto('/stores/'+store);await page.getByRole('button',{name:'Nhắn tin',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});await expect(dialog).toBeVisible();await dialog.getByLabel('Nội dung tin nhắn').fill('Bản nháp qua các giao diện');
- await dialog.getByRole('button',{name:'Thu nhỏ chat'}).click();await page.getByRole('button',{name:'Khôi phục chat'}).click();await expect(dialog.getByLabel('Nội dung tin nhắn')).toHaveValue('Bản nháp qua các giao diện');await dialog.getByRole('button',{name:'Mở trang Tin nhắn'}).click();await expect(page).toHaveURL(new RegExp('/customer/messages/'+thread));await expect(page.getByRole('button',{name:'Mở chat',exact:true})).toHaveCount(0);await expect(page.getByRole('main').getByRole('textbox',{name:'Nội dung tin nhắn'})).toHaveValue('Bản nháp qua các giao diện');
+ await dialog.getByRole('button',{name:'Thu nhỏ chat'}).click();await page.getByRole('button',{name:'Khôi phục chat'}).click();await expect(dialog.getByLabel('Nội dung tin nhắn')).toHaveValue('Bản nháp qua các giao diện');await dialog.getByRole('link',{name:'Mở hộp thư gian hàng'}).click();await expect(page).toHaveURL(new RegExp('/customer/messages/'+thread));await expect(page.getByRole('button',{name:'Mở chat',exact:true})).toHaveCount(0);await expect(page.getByRole('main').getByRole('textbox',{name:'Nội dung tin nhắn'})).toHaveValue('Bản nháp qua các giao diện');
 });
 
 test('closing Store chat during send preserves its confirmed message on reopen',async({page})=>{

@@ -66,7 +66,7 @@ function CustomerStoreApplicationPage(){
    {pending&&<p>Hồ sơ đang chờ duyệt.</p>}
    {approved&&!active&&dataMode!=='fixture'&&<><p>Hồ sơ đã được duyệt. Cập nhật quyền để mở cửa hàng.</p><button type="button" disabled={blocked} onClick={()=>void enter()}>Mở shop</button></>}
    {active&&<p>{member.role==='OWNER'?'Bạn đang có quyền chủ Store.':'Bạn đang là nhân viên của một Store, chưa phải chủ Store.'} <Link to="/seller">Mở Store hiện tại</Link>. Mỗi tài khoản chỉ tham gia một Store đang hoạt động.</p>}
-   {readRequired&&<button type="button" disabled={busy||history.isFetching} onClick={()=>void refresh()}>Làm mới</button>}
+   {(pending||readRequired)&&<button type="button" disabled={busy||history.isFetching} onClick={()=>void refresh()}>Làm mới</button>}
   </section>}
   {!active&&<section className="boot-card store-app-card">
    <form onSubmit={submit} className="store-app-form"><fieldset disabled={blocked||pending}><legend className="sr-only">Thông tin đăng ký</legend>
@@ -76,7 +76,7 @@ function CustomerStoreApplicationPage(){
    </fieldset></form>{readRequired&&<p>Kiểm tra lại hồ sơ trước khi gửi mới.</p>}
   </section>}
   {(!!data?.total || !!history.error || history.isFetching) && <section className="boot-card store-app-card"><h2>Hồ sơ của bạn</h2>
-   {history.error!=null&&<ErrorView error={history.error}/>}{history.isFetching&&<Loading/>}
+   {history.error!=null&&<ErrorView error={history.error} onRetry={readRequired?undefined:()=>void refresh()}/>}{history.isFetching&&<Loading/>}
    {!history.error&&data&&<>{!data.items.length?<p>Chưa có hồ sơ đăng ký.</p>:<div className="store-app-list">{data.items.map((app,i)=><article className="store-app-row" key={app.id??i}>
     <div className="store-app-row-main"><div><h3>{app.proposed_name}</h3><p>{app.contact}</p></div><span className={`store-app-status store-app-status--${(app.status??'unknown').toLowerCase()}`}>{labels[app.status??'']??'Chưa rõ trạng thái'}</span></div>
     {app.decision_reason&&<p className="store-app-reason"><strong>Lý do từ chối:</strong> {app.decision_reason}</p>}

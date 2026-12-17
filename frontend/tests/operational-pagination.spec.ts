@@ -30,16 +30,19 @@ async function model(page:Page,surface:Surface,admin=false){
 for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps',true],['audit',false],['commitments',false]]as const){
  test((admin?'Admin ':'Owner/employee ')+surface+' reopens a new last page and recovers a failed GET without stale-count redirects',async({page})=>{
   const m=await model(page,surface,admin),key=surface==='money'?'money_page':surface==='gaps'?'gap_page':surface==='audit'?'page':'commitments_page';
-  const path=surface==='audit'?'/seller/audit?source=catalog&action=UPDATE&':surface==='commitments'?'/seller/inventory?variant_id='+id(3)+'&':(admin?'/admin?tab=reports&':'/seller/reports?')+'from=2026-11-01&to=2026-11-02&';
+  const path=surface==='audit'?'/seller/audit?source=catalog&action=UPDATE&':surface==='commitments'?'/seller/inventory?view=commitments&variant_id='+id(3)+'&':(admin?'/admin?tab=reports&':'/seller/reports?')+'view='+(surface==='gaps'?'gaps':'entries')+'&from=2026-11-01&to=2026-11-02&';
   const label=surface==='money'?'Sự kiện tiền đã xác nhận':surface==='gaps'?'Khoản lịch sử chưa rõ ngày':surface==='audit'?'Bảng nhật ký Store, cuộn ngang để xem đủ cột':'Hàng đã trừ chưa bàn giao';
-  await page.goto(path+key+'=2');if(surface==='gaps')await page.getByRole('button',{name:'Xem khoản chưa rõ ngày',exact:true}).click();
+  await page.goto(path+key+'=2');
   const region=surface==='audit'?page.locator('main'):page.getByRole('region',{name:label,exact:true});
-  await expect(region.locator('.boot-pagination')).toContainText('Trang 1 · '+m.size+' kết quả');
+  await expect(page).toHaveURL(new RegExp(key+'=1'));await expect(surface==='gaps'?region.getByRole('link',{name:/Đối chiếu đơn/}):region.locator('tbody tr')).toHaveCount(m.size);await expect(region.locator('.boot-pagination')).toHaveCount(0);
   m.state.count++;
-  await page.getByRole('banner').getByRole('link',{name:'Trang chủ PBL6',exact:true}).click();await expect(page.getByRole('heading',{name:'Sản phẩm từ các gian hàng',exact:true})).toBeVisible();await page.goBack();
-  if(surface==='gaps')await page.getByRole('button',{name:'Xem khoản chưa rõ ngày',exact:true}).click();
+  await page.getByRole('banner').getByRole('link',{name:'Trang chủ PBL6',exact:true}).click();await expect(page.getByRole('heading',{name:'Khám phá sản phẩm',exact:true})).toBeVisible();await page.goBack();
+
   await expect(region.locator('.boot-pagination')).toContainText('Trang 1 · '+m.state.count+' kết quả');
-  if(surface==='money')await expect(page.locator('.financial-summary')).toContainText('231.000');
+  if(surface==='money'){
+   await expect(region.getByRole('link',{name:/Đối chiếu đơn/})).toHaveCount(m.size);
+   await expect(page.locator('.shopee-settlement-card').filter({hasText:'Đã xác nhận thu'})).toContainText('231.000');
+  }
   if(surface==='gaps')await expect(page.getByText('Đã thu chưa rõ ngày: 231.000 ₫',{exact:false})).toBeVisible();
   m.state.hold=true;await region.getByRole('button',{name:'Trang sau',exact:true}).click();await expect.poll(()=>m.pending.length).toBe(1);
   await expect(page).toHaveURL(new RegExp(key+'=2'));await expect(region.getByRole('status').filter({hasText:'Đang tải…'})).toBeVisible();await expect(region.getByText(surface==='money'?'Không có sự kiện tiền đã xác nhận trong khoảng này.':surface==='gaps'?'Không có khoản lịch sử thiếu mốc tiền trong phạm vi này.':surface==='audit'?'Không có nhật ký phù hợp trong phạm vi này.':'Không có hàng chưa bàn giao hoặc lệnh kho cần đối soát trong bộ lọc.',{exact:true})).toHaveCount(0);await m.reject();
@@ -47,7 +50,7 @@ for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps
   await region.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(region.locator('.boot-pagination')).toContainText('Trang 2 · '+m.state.count+' kết quả');
   if(surface==='commitments'){await expect(region).toContainText('OPAQUE-10');await expect(region).toContainText('Đen / XL');}
   else if(surface==='audit')await expect(region).toContainText('Áo kiểm nhật ký 20');
-  else await expect(region.getByRole('link',{name:'Đối chiếu đơn '+id(220),exact:true})).toBeVisible();
+  else await expect(region.getByRole('link',{name:'Đối chiếu đơn '+(surface==='money'?'#00000220':id(220)),exact:true})).toBeVisible();
   expect(m.reads.some(url=>url.includes('page=2'))).toBe(true);
  });
 }
@@ -55,8 +58,8 @@ for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps
 for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps',true],['audit',false],['commitments',false]]as const){
  test((admin?'Admin ':'Owner/employee ')+surface+' automatic page correction lets Back leave the work and Forward return',async({page})=>{
   await model(page,surface,admin);const key=surface==='money'?'money_page':surface==='gaps'?'gap_page':surface==='audit'?'page':'commitments_page';
-  const path=surface==='audit'?'/seller/audit?source=catalog&':surface==='commitments'?'/seller/inventory?variant_id='+id(3)+'&':(admin?'/admin?tab=reports&':'/seller/reports?')+'from=2026-11-01&to=2026-11-02&';
-  await page.goto(path+key+'=2');if(surface==='gaps')await page.getByRole('button',{name:'Xem khoản chưa rõ ngày',exact:true}).click();
+  const path=surface==='audit'?'/seller/audit?source=catalog&':surface==='commitments'?'/seller/inventory?view=commitments&variant_id='+id(3)+'&':(admin?'/admin?tab=reports&':'/seller/reports?')+'view='+(surface==='gaps'?'gaps':'entries')+'&from=2026-11-01&to=2026-11-02&';
+  await page.goto(path+key+'=2');
   await expect(page).toHaveURL(new RegExp(key+'=1'));
   await page.goBack();await expect(page).toHaveURL(/\/login$/);
   await page.goForward();await expect(page).toHaveURL(new RegExp(key+'=1'));

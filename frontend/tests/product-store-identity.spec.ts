@@ -18,7 +18,7 @@ async function model(page:Page,{missing=false}={}){
 test('same-title same-SKU catalog cards identify the Store before the Customer chooses a product',async({page})=>{
  const f=await model(page);await page.goto('/?q=Áo');await expect(page.locator('.product-card')).toHaveCount(2);
  for(const [name,store,product] of [['Áo Việt Huế',id(11),id(1)],['Áo Việt Đà Nẵng',id(12),id(2)]] as const){
-  const card=page.locator('.product-card').filter({has:page.getByRole('link',{name:name,exact:true})});await expect(card).toHaveCount(1);await expect(card.getByRole('link',{name:name,exact:true})).toHaveAttribute('href','/stores/'+store);await expect(card.locator('.market-product-link')).toHaveAttribute('href','/products/'+product);
+  const card=page.locator('.product-card').filter({has:page.getByRole('link',{name:name,exact:true})});await expect(card).toHaveCount(1);await expect(card.getByRole('link',{name:name,exact:true})).toHaveAttribute('href','/stores/'+store);await expect(card.locator('.market-product-link')).toHaveAttribute('href','/products/'+product+'?variant='+f.products.find(p=>p.id===product)!.variants[0].id);
  }
 });
 test('detail Store identity loads independently and an unavailable name has an explicit read-only recovery',async({page})=>{

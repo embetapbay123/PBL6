@@ -16,6 +16,7 @@ async function model(page:Page,{existing=false,lostAck=false,conflict=false,hold
   if(path==='/products')return route.fulfill({json:{items:[product],total:1,page:1,size:20}});
   if(path==='/stores/'+id(2))return route.fulfill({json:{id:id(2),name:'Store đã mua',shipping_fee_vnd:20000}});
   if(path==='/products/'+id(1)+'/reviews')return route.fulfill({json:{items:state.review?.status==='VISIBLE'?[state.review]:[],total:state.review?.status==='VISIBLE'?1:0,page:1,size:20}});
+  if(path==='/me/orders/'+id(3))return route.fulfill({json:order});
   if(path==='/me/orders')return route.fulfill({json:{items:[order],total:1,page:1,size:20}});
   if(path==='/me/reviews'&&request.method()==='GET'){if(new URL(request.url()).searchParams.has('order_item_id'))state.reads++;return state.failRead?route.fulfill({status:503,json:{code:'READ_FAILED',message:'Đọc đối chiếu tạm lỗi'}}):route.fulfill({json:{items:state.review?[wrongRead?{...state.review,order_item_id:id(40)}:state.review]:[],total:state.review?1:0,page:1,size:1}});}
   if((path==='/me/reviews'&&request.method()==='POST')||(path==='/me/reviews/'+id(5)&&request.method()==='PATCH')){
@@ -35,14 +36,14 @@ async function model(page:Page,{existing=false,lostAck=false,conflict=false,hold
 }
 
 test('an uncertain inline create freezes its body until an owned read confirms it, with no second POST',async({page})=>{
- const s=await model(page,{lostAck:true});await page.goto('/products/'+id(1));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));const input=page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true});await input.fill('  Nội dung đã gửi cần đối chiếu  ');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
+ const s=await model(page,{lostAck:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));const input=page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true});await input.fill('  Nội dung đã gửi cần đối chiếu  ');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('Chưa rõ kết quả');await expect(input).toBeDisabled();
- await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();await expect(page.locator('#reviews').getByRole('status').filter({hasText:'đối chiếu'})).toContainText('đối chiếu');
+ await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();await expect(page.locator('#reviews').getByRole('status').filter({hasText:'Đánh giá đã được lưu chính xác'})).toBeVisible();
  expect(s.writes).toHaveLength(1);expect(s.reads).toBe(1);await expect(page.getByRole('button',{name:'Lưu đánh giá',exact:true})).toBeEnabled();
 });
 
 test('failed owned readback preserves the frozen inline attempt and retries only GET',async({page})=>{
- const s=await model(page,{lostAck:true});await page.goto('/products/'+id(1));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Giữ bản nháp tới lúc xác định kết quả');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();s.failRead=true;
+ const s=await model(page,{lostAck:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Giữ bản nháp tới lúc xác định kết quả');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();s.failRead=true;
  await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Đọc đối chiếu tạm lỗi');await expect(page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true})).toBeDisabled();expect(s.writes).toHaveLength(1);
  s.failRead=false;await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();expect(s.writes).toHaveLength(1);expect(s.reads).toBe(2);
 });
@@ -59,9 +60,9 @@ test('an owned edit double activation sends only one PATCH while pending',async(
 });
 
 test('an unresolved create read as absent retries its exact original item/rating/body only after explicit action',async({page})=>{
- const s=await model(page,{notCommitted:true});await page.goto('/products/'+id(1));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Nội dung gốc của lần gửi');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
+ const s=await model(page,{notCommitted:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Nội dung gốc của lần gửi');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();
  await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();await expect(page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true})).toBeDisabled();expect(s.writes).toHaveLength(1);
- await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.locator('#reviews').getByRole('status').filter({hasText:'Đã lưu'})).toContainText('Đã lưu');expect(s.writes).toHaveLength(2);expect(s.writes[1]).toEqual(s.writes[0]);
+ await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.locator('#reviews').getByRole('status').filter({hasText:'Đã gửi đánh giá'})).toContainText('Đã gửi đánh giá');expect(s.writes).toHaveLength(2);expect(s.writes[1]).toEqual(s.writes[0]);
 });
 
 test('an owned update acknowledged only by readback compares normalized text without a second PATCH',async({page})=>{
@@ -70,17 +71,17 @@ test('an owned update acknowledged only by readback compares normalized text wit
 });
 
 test('readback for another purchased item stays blocked and cannot supply a write version',async({page})=>{
- const s=await model(page,{lostAck:true,wrongRead:true});await page.goto('/products/'+id(1));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Giữ đúng mục đã mua');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();
+ const s=await model(page,{lostAck:true,wrongRead:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));await page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}).selectOption(id(4));await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Giữ đúng mục đã mua');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();await page.getByRole('button',{name:'Kiểm tra',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('không khớp đánh giá');await expect(page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true})).toBeDisabled();expect(s.writes).toHaveLength(1);
 });
 
 test('two purchased variants are selected by original color size and quantity rather than opaque item IDs',async({page})=>{
- const s=await model(page,{multiItem:true});await page.goto('/products/'+id(1));const select=page.getByRole('combobox',{name:'Mục đơn hàng',exact:true});
+ const s=await model(page,{multiItem:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));const select=page.getByRole('combobox',{name:'Mục đơn hàng',exact:true});
  await expect(select.getByRole('option',{name:/Áo khi đặt.*Đỏ \/ M.*SL 1/})).toHaveCount(1);const blue=select.getByRole('option',{name:/Áo khi đặt.*Xanh \/ L.*SL 2/});await expect(blue).toHaveCount(1);await select.selectOption({label:(await blue.textContent())!});
- await expect(page.getByRole('status').filter({hasText:'Đang đánh giá:'})).toContainText('Xanh / L');await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Đánh giá đúng phân loại Xanh L đã nhận');await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();expect(s.writes[0].body.order_item_id).toBe(id(7));
+ await expect(page.getByRole('status').filter({hasText:'Đang đánh giá:'})).toContainText('Xanh / L');await page.getByRole('textbox',{name:'Nội dung đánh giá',exact:true}).fill('Đánh giá đúng phân loại Xanh L đã nhận');await page.getByRole('radio',{name:'5 sao',exact:true}).check();await page.getByRole('button',{name:'Gửi đánh giá',exact:true}).click();expect(s.writes[0].body.order_item_id).toBe(id(7));
 });
 
 test('a legacy purchased item without snapshot does not borrow the current product title or assume a standard variant',async({page})=>{
- await model(page,{missingSnapshot:true});await page.goto('/products/'+id(1));const select=page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}),option=select.locator('option[value="'+id(4)+'"]');
+ await model(page,{missingSnapshot:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));const select=page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}),option=select.locator('option[value="'+id(4)+'"]');
  await expect(option).toContainText('Chưa có tên món khi đặt');await expect(option).toContainText('Chưa lưu phân loại');await expect(option).not.toContainText('Áo đã mua để đánh giá');
 });

@@ -153,6 +153,9 @@ function missingParts(input: {
   }
   for (const axis of input.axes)
     if (axis.required && !(input.options[axis.code] ?? []).length) missing.push(axis.name.toLowerCase());
+  if (input.rows.some(row => row.status === "ACTIVE" &&
+    attributeProblemCodes(input.axes, typedValues(input.axes, row.values)).length > 0))
+    missing.push("thuộc tính phân loại hợp lệ");
   if (input.rows.some((row) => parseVariantPrice(row.price) === undefined)) missing.push("giá từng phân loại");
   if (input.rows.some((row) => !row.sku.trim())) missing.push("SKU");
   const skus = input.rows.map((row) => row.sku.trim().toUpperCase()).filter(Boolean);
@@ -292,6 +295,7 @@ function ImagesCard(props: {
   note?: string;
 }) {
   const [url, setUrl] = useState("");
+  useUnsavedChanges(!!url.trim());
   const [problem, setProblem] = useState("");
   const [adding, setAdding] = useState(false);
   async function add(sample?: string) {
@@ -387,6 +391,7 @@ function OptionPicker(props: {
 }) {
   const [draft, setDraft] = useState("");
   const allowed = props.axis.allowed_values ?? [];
+  const invalidNumber = props.axis.data_type.toUpperCase() === "NUMBER" && !!draft.trim() && !Number.isFinite(Number(draft));
   const toggle = (value: string) =>
     props.onChange(
       props.selected.includes(value)
@@ -396,6 +401,7 @@ function OptionPicker(props: {
           : [...props.selected, value],
     );
   const add = () => {
+    if (invalidNumber) return;
     const value = draft.trim();
     if (value && !props.selected.includes(value)) props.onChange([...props.selected, value]);
     setDraft("");
@@ -443,6 +449,7 @@ function OptionPicker(props: {
                 </button>
               ))}
             <input
+              aria-invalid={invalidNumber || undefined}
               className="pf-chip-input"
               aria-label={`Thêm ${props.axis.name}`}
               placeholder="+ Thêm"
@@ -458,6 +465,7 @@ function OptionPicker(props: {
                 }
               }}
             />
+            {invalidNumber && <span role="alert" className="pf-field-error">{props.axis.name} phải là số.</span>}
           </>
         )}
     </div>
