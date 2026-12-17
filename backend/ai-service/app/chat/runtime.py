@@ -121,10 +121,13 @@ class ChatRuntime:
                 candidates=await self.catalog.snapshot(correlation)
                 search=contextual_question(question,history)
                 retrieved=await run_in_threadpool(retrieve,self.engine,search,candidates)
-                # D-60: a follow-up ("so sánh 2 cái đó") keeps the products just shown.
+                maximum = budget(search)
+                # Pin prior cards for comparisons only while they still fit this turn's budget.
                 if followup(question):
-                    shown=[p for i in previous_product_ids(history) for p in candidates if p['id']==i]
-                    retrieved=(shown+[p for p in retrieved if p['id'] not in {s['id'] for s in shown}])[:8]
+                    eligible = {p['id']: p for p in candidates if maximum is None or price(p) <= maximum}
+                    shown = [eligible[i] for i in previous_product_ids(history) if i in eligible]
+                    pinned = {p['id'] for p in shown}
+                    retrieved = (shown + [p for p in retrieved if p['id'] not in pinned])[:8]
                 if user:
                     from ..recommendation.runtime import RecommendationRuntime
                     personalized,_,_=await run_in_threadpool(RecommendationRuntime(self.engine,self.catalog).personal,user,retrieved)
@@ -138,14 +141,20 @@ class ChatRuntime:
                 await run_in_threadpool(self.settle_budget,scope,estimated,selection.actual_tokens,reservation_day)
                 # Resolve selected cards again after generation; no stale cached price or hidden card.
                 fetched=await asyncio.gather(*(self.catalog.product(p,correlation) for p in selection.ids),return_exceptions=True)
-                current=[]
+                current = []
+                unavailable = None
                 for item in fetched:
-                    if isinstance(item,InternalError) and item.status==404:continue
-                    if isinstance(item,BaseException):raise item
+                    if isinstance(item, InternalError) and item.status == 404:
+                        unavailable = item
+                        continue
+                    if isinstance(item, BaseException):
+                        raise item
                     current.append(item)
-                maximum=budget(search)
-                kept={i for i in previous_product_ids(history)} if followup(question) else set()
-                if maximum is not None:current=[p for p in current if price(p)<=maximum or p['id'] in kept]
+                # A wholly withdrawn selection is a failed lookup, not an empty search.
+                if unavailable is not None and not current:
+                    raise unavailable
+                if maximum is not None:
+                    current = [p for p in current if price(p) <= maximum]
                 # A model explanation belongs to the exact source snapshot, not merely its IDs.
                 before={p['id']:p for p in retrieved}
                 changed=len(current)!=len(selection.ids) or any(any(p.get(k)!=before[p['id']].get(k) for k in ('title','description','version','store_id')) for p in current)

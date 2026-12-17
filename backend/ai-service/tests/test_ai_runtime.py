@@ -329,3 +329,64 @@ def test_explicit_followup_uses_own_session_topic_and_current_budget(engine):
     # New topic must not retrieve the prior topic implicitly.
     fourth=asyncio.run(s.answer(session['id'],user,None,'kính thiên văn','test'))
     assert not fourth['product_cards']
+
+
+def test_followup_budget_applies_before_selection_and_after_live_price_change(engine):
+    from app.chat.provider import Selection
+
+    catalog = Catalog()
+    cheap, expensive = catalog.items[:2]
+    cheap['variants'][0]['price_vnd'] = 49_000
+    catalog.items = [cheap, expensive]
+
+    class Selector:
+        async def select(self, question, products, history, correlation):
+            ids = tuple(p['id'] for p in products)
+            if correlation == 'first':
+                assert set(ids) == {cheap['id'], expensive['id']}
+            else:
+                assert ids == (cheap['id'],)
+                catalog.items = [dict(cheap, variants=[{'price_vnd': 50_000, 'status': 'ACTIVE'}]), expensive]
+            return Selection(ids, False, 'MODEL_GENERATED', 'openai_compatible', 50, 'Giá cũ.')
+
+    runtime = ChatRuntime(engine, catalog, Selector())
+    user = str(uuid.uuid4())
+    session = runtime.create(user, 'ip')
+    asyncio.run(runtime.answer(session['id'], user, None, 'tìm máy ảnh', 'first'))
+    reply = asyncio.run(runtime.answer(session['id'], user, None, 'loại đó dưới 50k', 'second'))
+    assert reply['product_cards'] == []
+    assert reply['fallback_reason'] == 'CATALOG_CHANGED'
+    assert 'Giá cũ' not in reply['content']
+
+
+def test_partial_catalog_removal_preserves_only_reverified_comparison_cards(engine):
+    from app.chat.provider import Selection
+
+    class CatalogWithRemoval(Catalog):
+        removed = None
+
+        async def product(self, id, correlation):
+            if id == self.removed:
+                raise InternalError(404, 'NOT_FOUND', 'No longer public')
+            return await super().product(id, correlation)
+
+    catalog = CatalogWithRemoval()
+    chosen = []
+
+    class Selector:
+        async def select(self, question, products, history, correlation):
+            if correlation == 'first':
+                chosen.extend(p['id'] for p in products[:2])
+            else:
+                assert [p['id'] for p in products[:2]] == chosen
+                catalog.removed = chosen[0]
+            return Selection(tuple(chosen), False, 'MODEL_GENERATED', 'openai_compatible', 50, 'So sánh cũ.')
+
+    runtime = ChatRuntime(engine, catalog, Selector())
+    user = str(uuid.uuid4())
+    session = runtime.create(user, 'ip')
+    asyncio.run(runtime.answer(session['id'], user, None, 'tìm máy ảnh', 'first'))
+    reply = asyncio.run(runtime.answer(session['id'], user, None, 'so sánh 2 cái đó', 'next'))
+    assert [c['product_id'] for c in reply['product_cards']] == chosen[1:]
+    assert reply['fallback_reason'] == 'CATALOG_CHANGED'
+    assert 'So sánh cũ' not in reply['content']
