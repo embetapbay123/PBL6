@@ -153,9 +153,8 @@ export function MarketplaceHome() {
   useEffect(() => {
     if (!revealPrices.current) return;
     const frame = requestAnimationFrame(() => {
-      const target = document.querySelector(".catalog-active-filters") ?? document.querySelector("#san-pham");
-      // The landing banner disappears on apply. Measure the new layout, after navigation.
-      target?.scrollIntoView({block: "start", behavior: "instant"});
+      // Keep the view controls above the filter chips clear of the sticky header.
+      document.getElementById("san-pham")?.scrollIntoView({ block: "start", behavior: "instant" });
       revealPrices.current = false;
     });
     return () => cancelAnimationFrame(frame);
