@@ -5,9 +5,83 @@ import uuid
 import httpx
 import pytest
 from redis.asyncio import Redis
-from redis.exceptions import ConnectionError
+from redis.exceptions import ConnectionError, ResponseError, TimeoutError as RedisTimeoutError
 
 from app.edge_guard import app, admit, identity, limits, policy, Window
+
+
+@pytest.mark.parametrize('failure', [ConnectionError, RedisTimeoutError])
+def test_transient_transport_failure_retries_same_admission(failure):
+    class Flaky:
+        calls = []
+
+        async def eval(self, *args):
+            self.calls.append(args)
+            if len(self.calls) == 1:
+                raise failure('transport interrupted')
+            return 7
+
+    redis = Flaky()
+    retry = asyncio.run(admit(redis, '203.0.113.6', [Window('api', 10, 1)]))
+    assert retry == 7
+    assert len(redis.calls) == 2 and redis.calls[0] == redis.calls[1]
+
+
+@pytest.mark.skipif(not os.getenv('REDIS_URL'), reason='Requires a Redis test service')
+def test_lost_reply_on_last_slot_does_not_consume_twice_or_reject_original():
+    async def run():
+        redis = Redis.from_url(os.environ['REDIS_URL'])
+        address = '203.0.113.8'
+        scope = 'ack-' + uuid.uuid4().hex
+        windows = [Window(scope, 10, 1), Window(scope, 60, 2)]
+        keys = [f'edge:v1:{identity(address)}:{scope}:{w.seconds}' for w in windows]
+
+        class LoseFirstReply:
+            attempts = 0
+
+            async def eval(self, *args):
+                self.attempts += 1
+                result = await redis.eval(*args)
+                if self.attempts == 1:
+                    assert result == 0
+                    raise RedisTimeoutError('reply lost')
+                return result
+
+        proxy = LoseFirstReply()
+        try:
+            assert await admit(proxy, address, windows) == 0
+            assert proxy.attempts == 2
+            assert await admit(redis, address, windows) > 0
+            assert [await redis.zcard(key) for key in keys] == [1, 1]
+        finally:
+            await redis.delete(*keys)
+            await redis.aclose()
+
+    asyncio.run(run())
+
+
+def test_redis_script_errors_are_not_retried_or_logged_with_sensitive_data(caplog):
+    class Broken:
+        attempts = 0
+
+        async def eval(self, *args):
+            self.attempts += 1
+            raise ResponseError('sensitive-redis-details')
+
+    async def run():
+        broken = Broken()
+        app.state.redis, app.state.limits = broken, limits()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://guard') as client:
+            response = await client.get('/check', headers={
+                'X-Edge-Client-IP': '203.0.113.6', 'X-Edge-Method': 'GET',
+                'X-Edge-Uri': '/api/v1/products?q=private-search', 'X-Correlation-Id': 'trace-552',
+            })
+        assert response.status_code == 503 and broken.attempts == 1
+        assert 'trace-552' in caplog.text and 'ResponseError' in caplog.text
+        for secret in ['sensitive-redis-details', '203.0.113.6', 'private-search']:
+            assert secret not in caplog.text and secret not in response.text
+
+    asyncio.run(run())
 
 
 def test_path_classification_cannot_reset_by_query_extension_method_or_account():
@@ -64,6 +138,49 @@ def test_http_rejections_are_private_actionable_and_do_not_trust_forwarded_heade
             assert response.status_code == 204
             response = await client.get('/check')
             assert response.status_code == 503
+    asyncio.run(run())
+
+
+def test_admission_deadline_returns_503_and_cancels_the_pending_read(monkeypatch):
+    class Stalled:
+        cancelled = False
+
+        async def eval(self, *args):
+            try:
+                await asyncio.Event().wait()
+            finally:
+                self.cancelled = True
+
+    async def run():
+        stalled = Stalled()
+        monkeypatch.setattr('app.edge_guard.ADMISSION_TIMEOUT', 0.05)
+        app.state.redis, app.state.limits = stalled, limits()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://guard') as client:
+            response = await asyncio.wait_for(client.get('/check', headers={
+                'X-Edge-Client-IP': '203.0.113.7', 'X-Edge-Method': 'GET', 'X-Edge-Uri': '/api/v1/products',
+            }), timeout=1)
+        assert response.status_code == 503 and stalled.cancelled
+        assert response.json()['code'] == 'DEPENDENCY_UNAVAILABLE'
+
+    asyncio.run(run())
+
+
+@pytest.mark.skipif(not os.getenv('REDIS_URL'), reason='Requires a Redis test service')
+def test_short_pool_contention_waits_for_release():
+    async def run():
+        async with app.router.lifespan_context(app):
+            pool = app.state.redis.connection_pool
+            # Exhaust this test client's pool only. Other Redis users stay unaffected.
+            pool.max_connections = 1
+            held = await pool.get_connection('PING')
+            try:
+                pending = asyncio.create_task(app.state.redis.ping())
+                await asyncio.sleep(0.05)
+                assert not pending.done()
+            finally:
+                await pool.release(held)
+            assert await asyncio.wait_for(pending, timeout=1)
+
     asyncio.run(run())
 
 

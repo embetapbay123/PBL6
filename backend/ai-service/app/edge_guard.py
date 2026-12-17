@@ -1,6 +1,8 @@
 """Gateway admission only: no business authentication, database access or provider credentials."""
+import asyncio
 import hashlib
 import ipaddress
+import logging
 import math
 import os
 import posixpath
@@ -11,13 +13,23 @@ from urllib.parse import unquote, urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from redis.asyncio import Redis
-from redis.exceptions import RedisError
+from redis.asyncio import BlockingConnectionPool, Redis
+from redis.exceptions import AuthenticationError, RedisError
+from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
+
+
+log = logging.getLogger(__name__)
+# Leave time for Caddy to receive the response before its 2s header deadline.
+ADMISSION_TIMEOUT = 1.65
 
 
 # Redis TIME and one atomic script enforce every rolling window before admitting a request.
 # Rejected requests never extend the ban or consume additional allowance.
 ADMIT = """
+-- A reply may be lost after Redis admitted the request in all windows.
+-- The server-generated member is unique to this check, including its one retry.
+if redis.call('ZSCORE',KEYS[1],ARGV[1]) then return 0 end
 local t=redis.call('TIME')
 local now=tonumber(t[1])*1000+math.floor(tonumber(t[2])/1000)
 local retry=0
@@ -95,11 +107,21 @@ def identity(value):
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-async def admit(redis, address, windows):
+async def admit(redis, address, windows, correlation='-'):
     digest = identity(address)
     keys = [f'edge:v1:{digest}:{window.scope}:{window.seconds}' for window in windows]
     args = [item for window in windows for item in (window.seconds * 1000, window.limit)]
-    return int(await redis.eval(ADMIT, len(keys), *keys, uuid.uuid4().hex, *args))
+    command = (ADMIT, len(keys), *keys, uuid.uuid4().hex, *args)
+    async with asyncio.timeout(ADMISSION_TIMEOUT):
+        try:
+            return int(await redis.eval(*command))
+        except AuthenticationError:
+            raise
+        except (RedisConnectionError, RedisTimeoutError) as exc:
+            # Only the admission script is replayed. Never repeat a business request.
+            log.warning('edge_admission_retry reason=%s correlation=%s', type(exc).__name__, correlation)
+            await asyncio.sleep(0.025)
+            return int(await redis.eval(*command))
 
 
 def rejection(status, seconds, document, correlation):
@@ -124,8 +146,12 @@ def rejection(status, seconds, document, correlation):
 @asynccontextmanager
 async def lifespan(app):
     app.state.limits = limits()
-    app.state.redis = Redis.from_url(os.environ['REDIS_URL'], socket_connect_timeout=1, socket_timeout=1,
-                                     max_connections=50, health_check_interval=30)
+    # Short bursts can wait for a released connection instead of failing at slot 51.
+    pool = BlockingConnectionPool.from_url(
+        os.environ['REDIS_URL'], max_connections=50, timeout=0.3,
+        socket_connect_timeout=0.45, socket_timeout=0.85, health_check_interval=30,
+    )
+    app.state.redis = Redis.from_pool(pool)
     try:
         await app.state.redis.ping()
         yield
@@ -156,16 +182,19 @@ async def check(request: Request):
     try:
         path = canonical_path(uri)
     except (ValueError, UnicodeError):
+        log.warning('edge_invalid_uri correlation=%s', correlation)
         return rejection(503, 5, False, correlation)
     document = not (path.startswith('/api/v1/') or path == '/api/v1')
     if not uri.startswith('/') or uri.startswith('//') or len(uri) > 16384 or method not in ('GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'):
+        log.warning('edge_invalid_request correlation=%s', correlation)
         return rejection(503, 5, document, correlation)
     try:
         windows = policy(method, uri, request.app.state.limits)
         if windows:
-            retry = await admit(request.app.state.redis, request.headers.get('x-edge-client-ip', ''), windows)
+            retry = await admit(request.app.state.redis, request.headers.get('x-edge-client-ip', ''), windows, correlation)
             if retry:
                 return rejection(429, retry, document, correlation)
         return Response(status_code=204)
-    except (RedisError, ValueError):
+    except (RedisError, ValueError, TimeoutError) as exc:
+        log.error('edge_admission_failed reason=%s correlation=%s', type(exc).__name__, correlation)
         return rejection(503, 5, document, correlation)

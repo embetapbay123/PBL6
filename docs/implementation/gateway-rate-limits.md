@@ -16,6 +16,12 @@ Redis thực hiện một Lua script nguyên tử cho mọi cửa sổ liên qua
 
 API bị chặn trả JSON `429`, mã `RATE_LIMITED`, correlation ID và `Retry-After` tính theo cửa sổ trượt thực tế. Tải trang bị chặn trả trang tiếng Việt với thời gian chờ và nút thử lại, không tự reload. Response dùng `private, no-store`. Khi Redis lỗi, trả `503`; lỗi kết nối tới guard cũng không cho request đi tiếp. Service không có cổng host và không nhận khóa OpenAI, JWT, database hoặc cookie. Caddy xóa các header credential trên bản sao gửi tới guard; request nghiệp vụ vẫn được chuyển nguyên body và thông tin xác thực.
 
+## Phân biệt vượt hạn mức với lỗi kiểm tra
+
+Khi nhận `429`, chờ theo `Retry-After`. Khi nhận `503` với mã `DEPENDENCY_UNAVAILABLE` và thông báo chưa kiểm tra được giới hạn truy cập, dùng mã tương quan trong phản hồi để tìm `edge_admission_failed`, `edge_invalid_uri` hoặc `edge_invalid_request` trong log của edge-guard. Log chỉ ghi loại lỗi và mã tương quan. Kiểm tra độ trễ Redis và tình trạng kết nối trước khi đổi hạn mức.
+
+Từ 17/12/2026, tối đa 50 kết nối Redis được dùng đồng thời. Khi bận, một yêu cầu có thể chờ kết nối tối đa 300 ms mỗi lần. Nếu mất kết nối hoặc quá thời gian chờ Redis, guard thử lại một lần với cùng mã ngẫu nhiên do máy chủ tạo cho lần kiểm tra đó. Log `edge_admission_retry` cho biết đã thử lại. Redis nhận ra lượt đã ghi nên không tính trùng hoặc từ chối nhầm lượt vừa dùng hết hạn mức. Guard không gửi lại yêu cầu nghiệp vụ. Tổng thời gian chờ kiểm tra giới hạn ở 1,65 giây để kịp phản hồi trước thời hạn 2 giây của gateway. Nếu vẫn không xác minh được, guard trả `503`.
+
 ## IP người dùng trên demo
 
 Demo dùng Cloudflare Tunnel ở host, đi vào cổng origin chỉ bind `127.0.0.1:18080`. Script rollout kiểm tra điều này, tìm đúng gateway của Docker bridge và chỉ tin CIDR /32 đó cùng loopback. Caddy lấy IP từ `CF-Connecting-IP` khi peer nằm trong danh sách tin cậy; request trực tiếp từ peer khác dùng địa chỉ kết nối. Không tin toàn bộ private network hoặc X-Forwarded-For từ người gọi.
