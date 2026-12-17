@@ -1,0 +1,56 @@
+import {expect, type Page} from '@playwright/test';
+import {randomUUID} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import type {privateMarket} from './private-market';
+
+type Api = ReturnType<typeof privateMarket>['api'];
+
+export async function prepare(page:Page,id:string){
+  await page.goto('/seller/orders?q='+id);
+  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Xem đơn',exact:true})});
+  await expect(row).toHaveCount(1);
+  await row.getByRole('button',{name:'Xem đơn',exact:true}).click();
+  const dialog=page.locator('.seller-order-page');
+  const reply=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().endsWith('/orders/'+id+'/status')&&r.request().postDataJSON().to_status==='PROCESSING');
+  await dialog.getByRole('button',{name:'Xác nhận đơn',exact:true}).click();
+  expect((await reply).status()).toBe(200);
+  return dialog;
+}
+
+// The operator session stays inside the private carrier container. Use its HTTP
+// commands so both the signed callback and the commerce worker run as deployed.
+export async function deliver(api:Api,admin:string,owner:string,id:string,collect:number){
+  const path='/store/orders/'+id;
+  const order=await api(path,owner);
+  expect(order.status).toBe('PROCESSING');
+  const pickup=randomUUID();
+  await api('/admin/shipping/platform/locations',admin,'POST',{
+    id:pickup,store_id:order.store_id,name:'Kho '+pickup.slice(-8),enabled:true,expected_version:0,
+    address:{recipient_name:'Kho nhận hàng',phone:'0901234567',line1:'125 Đường thử nghiệm',ward:'Phường Phú Xuân',city:'Huế'}
+  });
+  const parcel=await api(path+'/shipping',owner,'POST',{operation_id:randomUUID(),expected_order_version:order.version,pickup_location_id:pickup,weight:500,length:10,width:10,height:10});
+  const code=`
+   (async()=>{
+    const [ref,amount]=process.argv.slice(1);
+    const post=async(path,data,cookie='')=>{
+      const response=await fetch('http://127.0.0.1:3110/ops/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(data)});
+      if(!response.ok)throw Error(path+' '+response.status+' '+(await response.json()).code);
+      return response;
+    };
+    const session=await post('login',{password:process.env.DELIVERY_OPERATOR_PASSWORD});
+    const cookie=session.headers.get('set-cookie').split(';')[0];
+    let current;
+    for(let i=0;i<50;i++){
+      const response=await fetch('http://127.0.0.1:3110/api/v1/parcels/'+ref,{headers:{Authorization:'Bearer '+process.env.DELIVERY_API_KEY}});
+      if(response.ok){current=await response.json();break;}
+      if(response.status!==404)throw Error('lookup '+response.status);
+      await new Promise(resolve=>setTimeout(resolve,400));
+    }
+    if(!current)throw Error('Parcel not booked');
+    for(const step of [{action:'ASSIGN',courier_name:'Shipper thử'},{action:'PICK_UP'},{action:'OUT_FOR_DELIVERY'},{action:'DELIVER',collected_vnd:Number(amount),note:'Đã giao'}]){
+      current=await (await post('parcels/'+ref+'/actions',{...step,operation_id:crypto.randomUUID(),expected_version:current.version},cookie)).json();
+    }
+   })();`;
+  execFileSync('docker',['exec','pbl6-pw-delivery-1','node','-e',code,'pbl6-'+parcel.id,String(collect)],{timeout:35000});
+  await expect.poll(async()=>(await api(path,owner)).status,{timeout:30000}).toBe('COMPLETED');
+}

@@ -1,0 +1,4 @@
+services:
+  m1:
+    environment:
+      EXCHANGE_DISPATCH_WRITES_ENABLED: 'false'

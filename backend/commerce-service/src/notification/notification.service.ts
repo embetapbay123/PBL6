@@ -2,11 +2,14 @@ import type {DataSource} from 'typeorm';
 import { database } from '../../../shared/src/database';
 import { ApiError } from '../../../shared/src/errors';
 
-const changes=`SELECT 'ORDER_STATUS'::text AS kind,h.id AS event_id,h.order_id,h.to_status AS status,h.created_at AS occurred_at
+// A single carrier callback can record SHIPPED and COMPLETED at the same transaction time.
+// Rank the terminal transition first in both the group and its paginated history.
+const changes=`SELECT 'ORDER_STATUS'::text AS kind,h.id AS event_id,h.order_id,h.to_status AS status,h.created_at AS occurred_at,
+    CASE WHEN h.to_status IN ('COMPLETED','CANCELLED','EXPIRED') THEN 1 ELSE 0 END AS terminal_rank
   FROM order_status_history h JOIN "order" o ON o.id=h.order_id WHERE o.customer_user_id=$1 AND h.actor_user_id IS DISTINCT FROM $1
-  UNION ALL SELECT 'PAYMENT_EVENT'::text AS kind,e.id AS event_id,p.order_id,e.event_type AS status,e.received_at AS occurred_at
+  UNION ALL SELECT 'PAYMENT_EVENT'::text AS kind,e.id AS event_id,p.order_id,e.event_type AS status,e.received_at AS occurred_at,0 AS terminal_rank
   FROM payment_event e LEFT JOIN payment_attempt a ON a.id=e.attempt_id JOIN payment p ON p.id=coalesce(e.payment_id,a.payment_id) JOIN "order" o ON o.id=p.order_id WHERE o.customer_user_id=$1
-  UNION ALL SELECT 'RETURN_STATUS'::text AS kind,h.id AS event_id,r.order_id,h.to_status AS status,h.created_at AS occurred_at
+  UNION ALL SELECT 'RETURN_STATUS'::text AS kind,h.id AS event_id,r.order_id,h.to_status AS status,h.created_at AS occurred_at,0 AS terminal_rank
   FROM return_status_history h JOIN order_return_request r ON r.id=h.request_id JOIN "order" o ON o.id=r.order_id WHERE o.customer_user_id=$1 AND h.actor_user_id IS DISTINCT FROM $1`;
 // D-14: the customer is not notified of their own actions (placing, cancelling, requesting a return).
 const readJoin='LEFT JOIN customer_notification_read r ON r.customer_user_id=$1 AND r.kind=n.kind AND r.event_id=n.event_id';
@@ -45,7 +48,7 @@ export class NotificationService {
        ranked AS (
          SELECT w.*, g.update_count, g.unread_count, g.latest_occurred_at,
                 (to_json(w.occurred_at AT TIME ZONE 'UTC') #>> '{}') || 'Z' AS created_at_iso,
-                row_number() OVER (PARTITION BY w.kind, w.order_id ORDER BY w.occurred_at DESC, w.event_id) AS rn
+                row_number() OVER (PARTITION BY w.kind, w.order_id ORDER BY w.occurred_at DESC, w.terminal_rank DESC, w.event_id) AS rn
          FROM with_read w
          JOIN groups g ON g.kind=w.kind AND g.order_id=w.order_id
        )
@@ -92,7 +95,7 @@ export class NotificationService {
       `WITH changes AS (${changes}),
        filtered AS (
          SELECT n.*, (r.read_at IS NOT NULL) AS read,
-                row_number() OVER (ORDER BY n.occurred_at DESC, n.event_id) AS rn
+                row_number() OVER (ORDER BY n.occurred_at DESC, n.terminal_rank DESC, n.event_id) AS rn
          FROM changes n ${readJoin}
          WHERE n.kind=$2 AND n.order_id=$3 ${filterSql}
        )
@@ -109,13 +112,13 @@ export class NotificationService {
        filtered AS (
          SELECT n.*, (r.read_at IS NOT NULL) AS read,
                 (to_json(n.occurred_at AT TIME ZONE 'UTC') #>> '{}') || 'Z' AS created_at_iso,
-                row_number() OVER (ORDER BY n.occurred_at DESC, n.event_id) AS rn
+                row_number() OVER (ORDER BY n.occurred_at DESC, n.terminal_rank DESC, n.event_id) AS rn
          FROM changes n ${readJoin}
          WHERE n.kind=$2 AND n.order_id=$3 ${filterSql}
        )
        SELECT * FROM filtered
        WHERE ($${baseParams.length + 1}::boolean IS NOT TRUE OR rn > 1)
-       ORDER BY occurred_at DESC, event_id
+       ORDER BY rn
        LIMIT $${baseParams.length + 2} OFFSET $${baseParams.length + 3}`,
       [...baseParams, excludePrimary, size, (page-1)*size]
     );

@@ -160,8 +160,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     recipient_name: label,
     phone: '0900000000',
     line1: line,
-    ward: 'Phường A',
-    district: 'Quận B',
+    ward: 'Phường Phú Xuân',
     city: 'Huế',
   });
 

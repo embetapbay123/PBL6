@@ -69,7 +69,19 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
     .filter((item) => item.id && (quantities[String(item.id)] ?? 0) > 0)
     .map((item) => ({ order_item_id: String(item.id), quantity: quantities[String(item.id)] }));
   const wholeOrder = (order.items ?? []).every((item) => quantities[String(item.id)] === Number(item.quantity));
+  // Match the return detail screen while a receipt or refund is being processed.
+  const [polling, setPolling] = useState(true);
+  useEffect(() => {
+    setPolling(true);
+    const timer = setTimeout(() => setPolling(false), 60_000);
+    return () => clearTimeout(timer);
+  }, [order.id]);
   const query = useQuery({
+    refetchInterval: ({ state }) =>
+      polling && state.data?.items.some((row) =>
+        row.status === "RECEIVED" ||
+        (row.status === "APPROVED" && row.conversion_status === "PROPOSED")
+      ) ? 3000 : false,
     queryKey: ["return-requests", "CUSTOMER", order.id],
     refetchOnWindowFocus: false,
     queryFn: () =>

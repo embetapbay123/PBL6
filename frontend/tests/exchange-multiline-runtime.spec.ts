@@ -1,9 +1,9 @@
-import {test,expect,type Page} from '@playwright/test';
+import {test,expect,type Page} from './runtime/isolated';
 import {randomUUID} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {exchangeMarket} from './runtime/exchange-market';
 
-test.skip(process.env.CORE_FIX_EXCHANGE_LINES!=='1','Isolated pbl6-fe-verify only.');
+test.skip(process.env.CORE_FIX_EXCHANGE_LINES!=='1','Isolated pbl6-pw only.');
 
 test('whole-order exchange identifies each original line; order-only staff dispatch once and lose authority immediately',async({page,browser},info)=>{
   test.setTimeout(180000);
@@ -17,7 +17,7 @@ test('whole-order exchange identifies each original line; order-only staff dispa
   async function returnsMenu(view:Page){
     await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
     await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true}).click();
-    await view.getByRole('complementary').getByRole('link',{name:'Trả hàng / Hoàn tiền',exact:true}).click();
+    await view.goto('/seller/returns');await view.getByRole('link',{name:'Xem chi tiết',exact:true}).first().click();
   }
   try{
     const employee=await f.actor('order-only');
@@ -37,14 +37,13 @@ test('whole-order exchange identifies each original line; order-only staff dispa
     const original=await f.own(order.id);expect(original.items).toHaveLength(2);expect(original.amounts.payable_vnd).toBe(320000);
     await f.login(buyer,f.buyer.email);await buyer.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
     await buyer.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Đơn hàng',exact:true}).click();
-    await buyer.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(order.id);await buyer.getByRole('button',{name:'Tìm đơn',exact:true}).click();
-    await buyer.getByRole('link',{name:'Xem chi tiết',exact:true}).click();
+    await buyer.goto('/customer/orders/'+order.id);
     const requestForm=buyer.getByRole('region',{name:'Đổi trả đơn hàng'});
-    await expect(requestForm).toContainText('toàn bộ đơn hàng');
+    await expect(requestForm.getByRole('checkbox')).toHaveCount(2);
     await requestForm.getByLabel('Loại yêu cầu',{exact:true}).selectOption('EXCHANGE');
-    await requestForm.getByLabel('Lý do đổi trả',{exact:true}).fill('Chỉ áo M bị sai cỡ. Tôi hiểu chỉ hỗ trợ đổi toàn đơn, gửi lại cả M ×1 và L ×2 để đổi L ×3.');
+    await requestForm.getByRole('radio').first().check();for(const item of await requestForm.getByRole('checkbox').all()) await item.check();await requestForm.getByLabel('Mô tả chi tiết',{exact:true}).fill('Chỉ áo M bị sai cỡ. Tôi hiểu chỉ hỗ trợ đổi toàn đơn, gửi lại cả M ×1 và L ×2 để đổi L ×3.');
     await buyer.screenshot({path:info.outputPath('customer-whole-order-request.png'),fullPage:true});
-    await requestForm.getByRole('button',{name:'Gửi',exact:true}).click();
+    await requestForm.getByRole('button',{name:/^Yêu cầu đổi/}).click();
     await expect.poll(async()=>(await f.api('/me/returns?order_id='+order.id,f.buyer.access)).items.length).toBe(1);
     const request=(await f.api('/me/returns?order_id='+order.id,f.buyer.access)).items[0];expect(request.items).toHaveLength(2);
     await f.login(page,employee.email);await returnsMenu(page);
@@ -54,7 +53,7 @@ test('whole-order exchange identifies each original line; order-only staff dispa
     await expect(page.getByText('Đã chấp thuận',{exact:true})).toBeVisible();
     const fields=page.getByRole('group').filter({has:page.getByLabel('Thực nhận',{exact:true})});expect(await fields.count()).toBe(2);
     for(let i=0;i<2;i++){
-      const group=fields.nth(i),quantity=(await group.textContent())!.includes('Phân loại: M')?1:2;
+      const group=fields.nth(i),quantity=request.items.find((item:any)=>item.variant_id===(i===0?request.items[0]:request.items[1]).variant_id).quantity;
       await group.getByLabel('Thực nhận',{exact:true}).fill(String(quantity));await group.getByLabel('Bán lại được',{exact:true}).fill(String(quantity));
     }
     await page.getByLabel('Ghi chú kiểm hàng',{exact:true}).fill('Đã kiểm đủ M ×1 và L ×2, cả ba áo bán lại được.');
@@ -100,8 +99,8 @@ test('whole-order exchange identifies each original line; order-only staff dispa
     expect(fresh.exchange_dispatch.items.every((item:any)=>item.variant_id===f.large.id)).toBe(true);
     expect(fresh.exchange_dispatch.items.reduce((sum:number,item:any)=>sum+item.quantity,0)).toBe(3);
     expect((await f.quantity(f.large.id)).quantity).toBe(0);expect((await f.quantity(f.variant.id)).quantity).toBe(10);
-    await buyer.getByRole('link',{name:'Theo dõi',exact:true}).click();
-    await buyer.getByRole('button',{name:'Làm mới',exact:true}).click();
+    await expect(buyer.getByRole('region',{name:'Đổi trả đơn hàng'})).toBeVisible();
+    await buyer.reload();
     await expect(buyer.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Phân loại: L');
     await buyer.getByRole('button',{name:'Đã nhận hàng',exact:true}).click();
     await expect(buyer.getByText('Đã hoàn tất',{exact:true})).toBeVisible();

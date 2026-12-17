@@ -1,10 +1,10 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./runtime/isolated";
 import { writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { seededMarket } from "./runtime/seeded-market";
 test.skip(
   process.env.CORE_FIX_UI_MATRIX !== "1",
-  "Private tagged pbl6-fe-verify only.",
+  "Private tagged pbl6-pw only.",
 );
 test.use({ viewport: { width: 1440, height: 900 } });
 test("twelve-variant UI matrix commits required taxonomy attributes and twelve zero-stock rows in real QA", async ({
@@ -73,40 +73,35 @@ test("twelve-variant UI matrix commits required taxonomy attributes and twelve z
     }
     await page.goto("/seller/products", { waitUntil: "domcontentloaded" });
     await page
-      .getByRole("button", { name: "Thêm sản phẩm mới", exact: true })
+       .getByRole('main').getByRole('link',{name:'Thêm sản phẩm',exact:true})
       .click();
-    const dialog = page.getByRole("dialog", { name: "Thêm sản phẩm mới" });
+    const dialog = page.getByRole('main');
     await dialog
-      .getByRole("combobox", { name: "Loại sản phẩm *", exact: true })
+      .getByRole("combobox", { name:/Ngành hàng/ })
       .selectOption(type.id);
-    await dialog.getByLabel("Tạo nhiều phân loại theo ma trận").check();
-    await dialog
-      .getByLabel("Tên sản phẩm *", { exact: true })
-      .fill(f.tag + " Áo ma trận");
-    await dialog
-      .getByLabel("Tiền tố SKU cho các tổ hợp *", { exact: true })
-      .fill(f.tag);
-    const matrix = dialog.getByRole("region", { name: "Ma trận phân loại" });
-    for (const value of ["Đỏ", "Xanh", "Đen", "S", "M", "L", "XL"]) {
-      await matrix.getByRole("checkbox", { name: value, exact: true }).check();
+    await dialog.getByLabel("Tên sản phẩm", {exact:true}).fill(f.tag + " Áo ma trận");
+    const matrix = dialog.getByRole("region",{name:"Bán hàng"});
+    for(const value of ["Đỏ","Xanh","Đen","S","M","L","XL"]){
+      const button=matrix.getByRole("button",{name:value,exact:true});
+      if(await button.getAttribute("aria-pressed")!=="true")await button.click();
     }
-    await dialog.getByLabel("Giá chung (VNĐ)", { exact: true }).fill("100000");
-    await matrix
-      .getByRole("button", { name: "Xem trước tổ hợp", exact: true })
-      .click();
     await expect(matrix.locator("tbody tr")).toHaveCount(12);
+    await matrix.getByLabel("Giá cho tất cả phân loại").fill("100000");
+    await matrix.getByRole("button",{name:"Áp dụng cho 12 phân loại"}).click();
+    const skus=matrix.getByRole("textbox",{name:/^SKU /});
+    for(let i=0;i<12;i++)await skus.nth(i).fill(f.tag+'-'+i);
     const response = page.waitForResponse(
       (r) =>
         r.url().endsWith("/api/v1/store/products") &&
         r.request().method() === "POST",
     );
     await dialog
-      .getByRole("button", { name: "Tạo sản phẩm", exact: true })
+      .getByRole("button", { name: "Lưu nháp", exact: true })
       .click();
     const created = await response;
     expect(created.status()).toBe(201);
     product = await created.json();
-    await expect(dialog).toHaveCount(0);
+    await expect(page).not.toHaveURL(/products\/new$/);
     expect(product.status).toBe("DRAFT");
     expect(product.attributes).toMatchObject({ color: "Đỏ", size: "S" });
     expect(product.variants).toHaveLength(12);
@@ -126,7 +121,7 @@ test("twelve-variant UI matrix commits required taxonomy attributes and twelve z
     const db = JSON.parse(
       execFileSync(
         "docker",
-        ["exec", "-i", "pbl6-fe-verify-m1-1", "node", "-e", sql],
+        ["exec", "-i", "pbl6-pw-m1-1", "node", "-e", sql],
         {
           input: JSON.stringify({
             tag: f.tag,
@@ -171,7 +166,7 @@ test("twelve-variant UI matrix commits required taxonomy attributes and twelve z
       const cleanup = `const {Client}=require('pg');(async()=>{let t='';for await(const b of process.stdin)t+=b;const x=JSON.parse(t);if(!/^corecheckout-[0-9]+$/.test(x.tag))throw Error('Tagged data only');const c=new Client({connectionString:process.env.M1_DATABASE_URL});await c.connect();try{await c.query('BEGIN');await c.query("UPDATE product_type SET status='STOPPED',version=version+1 WHERE id=$1 AND name=$2",[x.type,x.tag+' Matrix']);await c.query("UPDATE category SET status='STOPPED',version=version+1 WHERE id=$1 AND name=$2",[x.category,x.tag+' Matrix']);await c.query('COMMIT');}catch(e){await c.query('ROLLBACK');throw e;}finally{await c.end();}})();`;
       execFileSync(
         "docker",
-        ["exec", "-i", "pbl6-fe-verify-m1-1", "node", "-e", cleanup],
+        ["exec", "-i", "pbl6-pw-m1-1", "node", "-e", cleanup],
         {
           input: JSON.stringify({
             tag: f.tag,

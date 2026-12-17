@@ -79,13 +79,20 @@ function ScopedQueries() {
       }),
     [scope],
   );
-  useEffect(
-    () => () => {
-      void client.cancelQueries();
-      client.clear();
-    },
-    [client],
-  );
+  const mountedClient = useRef<QueryClient | null>(null);
+  useEffect(() => {
+    mountedClient.current = client;
+    return () => {
+      mountedClient.current = null;
+      // StrictMode remounts the same client immediately. Clearing it there
+      // discards in-flight reads and can hide an error behind a duplicate GET.
+      queueMicrotask(() => {
+        if (mountedClient.current === client) return;
+        void client.cancelQueries();
+        client.clear();
+      });
+    };
+  }, [client]);
   useEffect(() => listenFavoritesChange(client), [client]);
   return (
     <QueryClientProvider client={client} key={scope}>

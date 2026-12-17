@@ -75,8 +75,11 @@ test('shipment lookup searches beyond the first API batch and opens the matching
   for (const width of [1280,390]) {
     await page.setViewportSize({width,height:844});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await queue.getByRole('table').scrollIntoViewIfNeeded();
-    await expect(queue.getByRole('cell',{name:'Đã giao',exact:true})).toBeInViewport();
+    // A responsive layout change can remount the table during the scroll.
+    await expect(async () => {
+      await queue.getByRole('table').scrollIntoViewIfNeeded({timeout:1500});
+      await expect(queue.getByRole('cell',{name:'Đã giao',exact:true})).toBeInViewport({timeout:1500});
+    }).toPass({timeout:6000});
     await queue.screenshot({path:info.outputPath(`shipping-queue-${width}.png`)});
   }
   await link.click();

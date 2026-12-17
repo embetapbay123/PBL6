@@ -1,0 +1,78 @@
+services:
+  m1:
+    image: pbl6-pw-node:local
+  m2:
+    image: pbl6-pw-node:local
+    environment:
+      REFUND_DESTINATION: provider
+      REFUND_RECOVERY_WRITES: ${REFUND_RECOVERY_WRITES:-1}
+      PAYMENT_PROVIDER_MODE: integration
+      PBL6_TEST_ADAPTERS: '1'
+      PBL6_TEST_STACK: pbl6-fe-verify
+      INTEGRATION_KEY_FILE: /run/integration-provider/provider/key
+    volumes:
+      - integration-provider:/run/integration-provider:ro
+  m3:
+    image: pbl6-pw-identity:local
+    environment:
+      EMAIL_ADAPTER: capture
+      PBL6_REQUIRE_M3_INTEGRATION: '1'
+      EMAIL_CAPTURE_DIR: /tmp/pbl6-core-fix-email
+  worker-m1:
+    image: pbl6-pw-node:local
+  worker-m2:
+    environment:
+      REFUND_DESTINATION: provider
+    image: pbl6-pw-node:local
+  worker-m3:
+    image: pbl6-pw-node:local
+  worker-refund:
+    image: pbl6-pw-node:local
+    environment:
+      REFUND_DESTINATION: provider
+      REFUND_PROVIDER: integration
+      PBL6_TEST_ADAPTERS: '1'
+      PBL6_TEST_STACK: pbl6-fe-verify
+      INTEGRATION_KEY_FILE: /run/integration-provider/provider/key
+      INTEGRATION_PROVIDER_URL: http://integration-money:3900
+    volumes:
+      - integration-provider:/run/integration-provider:ro
+  m4:
+    image: pbl6-pw-ai:local
+  worker-m4:
+    image: pbl6-pw-ai:local
+  gateway:
+    depends_on: !override [m1, m2, m3, m4, edge-guard]
+  delivery:
+    image: pbl6-pw-node:local
+  edge-guard:
+    image: pbl6-pw-ai:local
+    environment:
+      EDGE_API_BURST: '1200'
+      EDGE_API_PER_MINUTE: '6000'
+      EDGE_LOGIN_BURST: '300'
+      EDGE_LOGIN_PER_MINUTE: '1200'
+      EDGE_SEARCH_BURST: '300'
+      EDGE_SEARCH_PER_MINUTE: '1200'
+  tools:
+    image: pbl6-pw-node:local
+    volumes:
+      - integration-provider:/run/integration-provider:ro
+  integration-money:
+    image: pbl6-pw-node:local
+    environment:
+      NODE_ENV: development
+      PBL6_TEST_ADAPTERS: '1'
+      PBL6_TEST_STACK: pbl6-fe-verify
+      INTEGRATION_STATE_DIR: /home/node/provider
+    command: [node, dist/tests/runtime/money-server.js]
+    volumes:
+      - integration-provider:/home/node
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3900/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: unless-stopped
+volumes:
+  integration-provider:

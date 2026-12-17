@@ -13,12 +13,22 @@ process.env.WEB_TEST_URL ??= 'http://localhost:8080';
 const viteFixtures = /[\\/](demo-login|render-startup|session-lifecycle|store-context)\.spec\.ts$/;
 const fixtureOrigin = 'http://127.0.0.1:38574';
 
+const runtimeFiles = /[\\/](?:[^/\\]+-runtime|runtime-fixture-rate|ui-review-live)\.spec\.ts$/;
+const curated = /[\\/](?:marketplace-refresh-runtime|ui-review-live)\.spec\.ts$/;
+const suite = process.env.PBL6_PLAYWRIGHT_SUITE;
+const runtime = suite === 'curated' || suite === 'runtime';
+const runtimePort = suite === 'curated' ? 3119 : 3109;
+const runtimeUrl = 'http://127.0.0.1:'+runtimePort;
+if (runtime && process.env.WEB_TEST_URL !== runtimeUrl) {
+  throw new Error('Use the disposable Playwright stack for live scenarios');
+}
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: 'list',
+  reporter: suite ? [['list'], ['./tests/runtime/require-all.ts']] : 'list',
   use: {
     baseURL: process.env.WEB_TEST_URL,
     browserName: 'chromium',
@@ -27,13 +37,28 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'off',
   },
-  webServer: {
+  webServer: runtime ? {
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port '+runtimePort+' --strictPort',
+    env: { VITE_DEMO_LOGIN_ENABLED: '1', VITE_DEV_PROXY_TARGET: suite === 'curated' ? 'http://127.0.0.1:18084' : 'http://127.0.0.1:18080' },
+    url: runtimeUrl,
+  } : [...(suite === 'web' ? [{
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38572 --strictPort',
+    env: { VITE_DEMO_LOGIN_ENABLED: '0', VITE_DEV_PROXY_TARGET: 'http://127.0.0.1:18082' },
+    url: 'http://127.0.0.1:38572',
+  }] : []), {
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38574 --strictPort',
     env: { VITE_DEMO_LOGIN_ENABLED: '1' },
     url: fixtureOrigin,
-  },
-  projects: [
-    { name: 'web', testIgnore: viteFixtures },
+  }, {
+    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38575 --strictPort',
+    env: { VITE_API_MODE: 'fixture' },
+    url: 'http://127.0.0.1:38575',
+  }],
+  projects: runtime ? [
+    { name: suite, testMatch: suite === 'curated' ? curated : runtimeFiles,
+      testIgnore: suite === 'runtime' ? curated : [] },
+  ] : [
+    { name: 'web', testIgnore: suite === 'web' ? [viteFixtures, runtimeFiles] : viteFixtures },
     { name: 'vite', testMatch: viteFixtures, use: { baseURL: fixtureOrigin } },
   ],
 });

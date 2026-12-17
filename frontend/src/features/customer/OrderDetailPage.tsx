@@ -109,9 +109,11 @@ function Detail({ id }: { id?: string }) {
       setLoading(false);
       return;
     }
-    callOperation("getOwnOrder", { path: { id } })
+    // Skip a discarded effect before issuing the initial order read.
+    Promise.resolve()
+      .then(() => active ? callOperation("getOwnOrder", { path: { id } }) : undefined)
       .then((v) => {
-        if (active) {
+        if (active && v) {
           setData(v);
           setStale(false);
           if (v.purchase_group_id) {

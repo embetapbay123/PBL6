@@ -85,6 +85,25 @@ docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml exe
 
 Web development: Vite cấu hình port **3000**. Đặt `WEB_ORIGIN=http://localhost:3000` trong `infrastructure/.env`, chạy lại `npm run infra:up` rồi `npm run dev`; mở http://localhost:3000, Vite proxy gọi gateway. Trả origin về http://localhost:8080 khi dùng Web container/test. Nếu Vite báo dùng port khác vì 3000 đang bận, giải phóng port hoặc cập nhật origin theo port thực. Mobile: xem [mobile/README](mobile/README.md). Test giao diện: `npm --prefix frontend run test:e2e` khi gateway đã chạy; cần Playwright Chromium đã cài hoặc `PLAYWRIGHT_CHANNEL=msedge` trên máy có Edge.
 
+### Chạy đầy đủ Playwright trên máy cá nhân
+
+Sau bước thiết lập khóa JWT cục bộ, cần Docker Compose 2.24.4 trở lên, Node.js 22 và các gói của frontend. Chạy từ thư mục gốc của dự án.
+
+```sh
+node frontend/node_modules/@playwright/test/cli.js install chromium
+npm --prefix frontend run test:e2e:all
+```
+
+Có thể thêm `-- web`, `-- curated` hoặc `-- runtime` để chạy riêng từng nhóm. Lệnh `test:e2e` thông thường vẫn bỏ qua các ca cần môi trường riêng.
+
+| Nhóm | Dữ liệu và dịch vụ | Cổng localhost |
+| --- | --- | --- |
+| web | Dữ liệu mẫu chuẩn, máy chủ Vite cho đăng nhập và hồ sơ đăng ký cửa hàng | 38572, 38574–38575, 18082–18083 |
+| curated | Danh mục 32 sản phẩm trên cơ sở dữ liệu mới | 3119, 18084–18085 |
+| runtime | Tài khoản thử, hộp thư cục bộ, mô phỏng thanh toán, dịch vụ vận chuyển và các worker | 3109, 18080–18081 |
+
+Trình chạy tạo mật khẩu ngẫu nhiên và dùng dự án Compose riêng cho kiểm thử. Nhóm runtime chạy tuần tự vì có ca tạm dừng ghi, khởi động lại dịch vụ hoặc thay đổi hạn mức dùng chung trong môi trường thử. Trình chạy xóa container và volume của dự án thử sau mỗi nhóm, giữ bằng chứng lỗi trong `.tmp/playwright-<nhóm>`. Nếu lần chạy trước bị ngắt và còn container hoặc volume, trình chạy sẽ dừng để tránh xóa dữ liệu có sẵn.
+
 Sau khi sửa backend: build image `m1` rồi `npm run infra:up`; M1/M2/M3/worker dùng chung image để tiện phát triển nhưng chạy riêng process. Thay schema bằng migration mới rồi chạy lại migrate. Không sửa migration đã áp dụng, không bật TypeORM `synchronize`.
 
 ## Giới hạn bàn giao

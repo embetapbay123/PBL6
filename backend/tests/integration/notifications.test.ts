@@ -30,3 +30,19 @@ test('notifications project real owned events and keep read state private',async
   const after=await (await call('/me/notifications',buyer)).json() as any;
   expect(after.items.find((row:any)=>row.id==='ORDER_STATUS:'+history).read).toBe(true);expect(after.unread).toBe(list.unread-1);
 });
+
+test('simultaneous carrier transitions show completion first and preserve shipping in history', async()=>{
+  const {NotificationService}=await import('../../commerce-service/src/notification/notification.service');
+  const service=new NotificationService(db);
+  const [shipped,completed]=[randomUUID(),randomUUID()].sort();
+  try {
+    await db.query(`INSERT INTO order_status_history(id,order_id,to_status,operation_id,created_at,actor_user_id)
+      VALUES ($1,$3,'SHIPPED',$4,now(),$6),($2,$3,'COMPLETED',$5,now(),$6)`,[shipped,completed,order,randomUUID(),randomUUID(),randomUUID()]);
+    const groups=await (await call('/me/notifications?size=100',buyer)).json() as any;
+    expect(groups.items.find((item:any)=>item.order_id===order && item.kind==='ORDER_STATUS')).toMatchObject({event_status:'COMPLETED'});
+    const prior=await service.listGroupHistory(buyerId,'ORDER_STATUS',order,1,1,true);
+    expect(prior.items[0].event_status).toBe('SHIPPED');
+  } finally {
+    await db.query('DELETE FROM order_status_history WHERE id=ANY($1::uuid[])',[[shipped,completed]]);
+  }
+});

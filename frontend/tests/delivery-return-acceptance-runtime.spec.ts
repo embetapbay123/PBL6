@@ -1,11 +1,11 @@
-import {test,expect,type Page} from '@playwright/test';
+import {test,expect,type Page} from './runtime/isolated';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
 import {afterSaleMarket} from './runtime/after-sale-market';
 import {providerControl,pendingProviderJobs,refundReadback} from './runtime/online-refund-market';
 
-test.skip(process.env.CORE_FIX_DELIVERY_ACCEPTANCE!=='1','Tagged pbl6-fe-verify only; controlled money adapter.');
+test.skip(process.env.CORE_FIX_DELIVERY_ACCEPTANCE!=='1','Tagged pbl6-pw only; controlled money adapter.');
 
 test('failed delivery closes unpaid COD, collected COD and unknown online only after actual inspection and money evidence',async({page,browser},info)=>{
  test.setTimeout(240000);const width=Number(process.env.CORE_FIX_DELIVERY_WIDTH??1440),f=await afterSaleMarket(),checks:unknown[]=[],rules:string[]=[],contexts=[];
@@ -18,10 +18,7 @@ test('failed delivery closes unpaid COD, collected COD and unknown online only a
  async function stock(){return (await f.api('/store/inventory?variant_id='+f.variant.id,f.owner.access)).items[0];}
  async function portal(view:Page,email:string){await safeLogin(view,email);await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true}).click();}
  async function open(view:Page,id:string){
-  await view.getByRole('complementary').getByRole('link',{name:'Tất cả đơn hàng',exact:true}).click();await view.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(id);
-  const found=view.waitForResponse(r=>r.request().method()==='GET'&&new URL(r.url()).pathname==='/api/v1/store/orders'&&new URL(r.url()).searchParams.get('q')===id);
-  await view.getByRole('button',{name:'Tìm đơn',exact:true}).click();expect((await found).status()).toBe(200);
-  await view.locator('tr, .order-queue-cards article').filter({hasText:id}).getByRole('button',{name:'Xem đơn',exact:true}).click();await view.getByRole('dialog').getByRole('link',{name:'Ghi nhận giao thất bại / theo dõi hoàn về',exact:true}).click();
+  await view.goto('/seller/delivery-returns?order_id='+id);
   await view.getByLabel('Lý do giao thất bại / từ chối nhận (hiển thị cho khách)',{exact:true}).fill(f.tag+' Khách từ chối nhận, chờ kiểm kiện hoàn');await view.getByRole('button',{name:'Ghi nhận giao thất bại',exact:true}).click();await expect(view.getByRole('heading',{name:'Giao thất bại — chờ hàng hoàn về',exact:true})).toBeVisible();return ownCase(id);
  }
  async function inspect(view:Page,received:number,resellable:number,damaged:number,pending:number,note:string){
@@ -33,12 +30,12 @@ test('failed delivery closes unpaid COD, collected COD and unknown online only a
   await expect(view.getByRole('button',{name:'Lưu kiểm hàng',exact:true})).toBeEnabled();
  }
  async function buyerOrder(id:string){
-  await buyer.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await buyer.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Đơn hàng',exact:true}).click();await buyer.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(id);await buyer.getByRole('button',{name:'Tìm đơn',exact:true}).click();await buyer.getByRole('link',{name:'Xem chi tiết',exact:true}).click();
+  await buyer.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await buyer.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Đơn hàng',exact:true}).click();await buyer.goto('/customer/orders/'+id);
  }
  async function paidOnlineDelivery(){
   const order=await f.purchase('SANDBOX'),current=await f.own(order.id),attempt=await f.api('/orders/'+order.id+'/payment-attempts',f.buyer.access,'POST',{expected_order_version:current.version});expect(attempt.provider).toBe('INTEGRATION');
   const code=`const fs=require('fs'),crypto=require('crypto');(async()=>{let t='';for await(const b of process.stdin)t+=b;if(process.env.PBL6_TEST_STACK!=='pbl6-fe-verify')throw Error('Private only');const raw=JSON.stringify(JSON.parse(t)),signature='sha256='+crypto.createHmac('sha256',fs.readFileSync(process.env.INTEGRATION_KEY_FILE,'utf8').trim()).update(raw).digest('hex');const r=await fetch('http://127.0.0.1:3102/api/v1/payment-callbacks/integration',{method:'POST',headers:{'Content-Type':'application/json','X-Integration-Signature':signature},body:raw});process.stdout.write(JSON.stringify({status:r.status}));})();`;
-  expect(JSON.parse(execFileSync('docker',['exec','-i','pbl6-fe-verify-m2-1','node','-e',code],{input:JSON.stringify({provider_event_id:f.tag+'-'+order.id,provider_reference:attempt.provider_reference,amount_vnd:120000,result:'SUCCESS'}),encoding:'utf8'})).status).toBe(200);await f.ship(order.id);return order;
+  expect(JSON.parse(execFileSync('docker',['exec','-i','pbl6-pw-m2-1','node','-e',code],{input:JSON.stringify({provider_event_id:f.tag+'-'+order.id,provider_reference:attempt.provider_reference,amount_vnd:120000,result:'SUCCESS'}),encoding:'utf8'})).status).toBe(200);await f.ship(order.id);return order;
 
 }
  try{

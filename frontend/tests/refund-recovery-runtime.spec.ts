@@ -1,15 +1,15 @@
 import {randomUUID} from 'node:crypto';
-import {test,expect} from '@playwright/test';
+import {test,expect} from './runtime/isolated';
 import {writeFileSync} from 'node:fs';
 import {afterSaleMarket} from './runtime/after-sale-market';
 import {providerControl,paidOnline,pendingProviderJobs} from './runtime/online-refund-market';
-test('baseline35: known FAILED refund has no recovery command exposed',async({},info)=>{
+test('confirmed FAILED refund exposes safe recovery to the owner',async({},info)=>{
  test.skip(process.env.CORE_FIX_REFUND_RECOVERY_BASELINE!=='1','Explicit private baseline only.');test.setTimeout(150000);
  expect(pendingProviderJobs()).toBe(0);const previous=providerControl('/stats').value.mode,f=await afterSaleMarket();let proof:any;
  try{
   expect(providerControl('/control',{mode:'FAILED'}).status).toBe(200);const {order,request}=await paidOnline(f);await f.receive(request.id);await expect.poll(async()=>(await f.own(order.id)).refund_status,{timeout:20000}).toBe('FAILED');
-  const state=await f.own(order.id),unavailable=await f.raw('/store/orders/'+order.id+'/refund-recovery',f.owner.access);expect(unavailable.status).toBe(404);const stats=providerControl('/stats',undefined,[request.id]).value.commands;expect(stats).toHaveLength(1);expect(stats[0]).toMatchObject({status:'FAILED',refund_calls:1,effects:0});
-  proof={runtime:'manifest35',tag:f.tag,evidence:'REAL_HTTP_DATABASE_WORKER_CONTROLLED_PROVIDER',order_id:order.id,request_id:request.id,payment_status:state.payment_status,refund_status:state.refund_status,recovery_get_status:unavailable.status,provider:stats,expected:'Owner/Admin can explicitly request lookup and safe retry after verified no-effect failure; UNKNOWN never creates a new execution.',identity_setup:'Private tagged verified M3 fixture, not signup acceptance.'};
+  const state=await f.own(order.id),recovery=await f.raw('/store/orders/'+order.id+'/refund-recovery',f.owner.access);expect(recovery.status).toBe(200);expect(recovery.value).toMatchObject({status:'FAILED',can_retry_known_failure:true,amount_vnd:120000});const stats=providerControl('/stats',undefined,[request.id]).value.commands;expect(stats).toHaveLength(1);expect(stats[0]).toMatchObject({status:'FAILED',refund_calls:1,effects:0});
+  proof={runtime:'manifest35',tag:f.tag,evidence:'REAL_HTTP_DATABASE_WORKER_CONTROLLED_PROVIDER',order_id:order.id,request_id:request.id,payment_status:state.payment_status,refund_status:state.refund_status,recovery_get_status:recovery.status,provider:stats,expected:'Owner/Admin can explicitly request lookup and safe retry after verified no-effect failure; UNKNOWN never creates a new execution.',identity_setup:'Private tagged verified M3 fixture, not signup acceptance.'};
  }finally{providerControl('/control',{mode:previous});await f.cleanup();if(proof)writeFileSync(info.outputPath('refund-recovery-baseline35.json'),JSON.stringify({...proof,cleanup:'STOPPED, transactions/history retained; failed return remains eligible for recovery.'},null,2));}
 });
 

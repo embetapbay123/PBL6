@@ -4,7 +4,7 @@ const application = {
   id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   proposed_name: 'API Store', contact: 'seller@example.test', status: 'PENDING', version: 0,
 };
-const fixtureRun = process.env.WEB_TEST_API_MODE === 'fixture';
+
 
 async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
   await page.route('**/api/v1/**', route => route.fulfill({status:404,json:{code:'NOT_FOUND',message:'Unconfigured fixture',details:[]}}));
@@ -21,7 +21,7 @@ async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
   await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();
 }
 
- (fixtureRun ? test.skip : test)('customer submission and history use the API and display the server response', async ({ page }) => {
+test('customer submission and history use the API and display the server response', async ({ page }) => {
   await signInAs(page, 'CUSTOMER');
   const submitted: unknown[] = [];
   let saved:typeof application|undefined;
@@ -48,7 +48,7 @@ async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
   expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).toBeNull();
 });
 
- (fixtureRun ? test.skip : test)('API 409 is shown and never falls back to browser storage', async ({ page }) => {
+test('API 409 is shown and never falls back to browser storage', async ({ page }) => {
   await signInAs(page, 'CUSTOMER');
   await page.route('**/api/v1/me/store-applications*', async route => {
     if (route.request().method() === 'POST') {
@@ -67,7 +67,7 @@ async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
   expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).toBeNull();
 });
 
- (fixtureRun ? test.skip : test)('Admin review uses API operations and reports the server decision', async ({ page }) => {
+test('Admin review uses API operations and reports the server decision', async ({ page }) => {
   await signInAs(page, 'ADMIN');
   const requests: Array<{ method: string; path: string; body?: unknown }> = [];
   await page.route(url => new URL(url).pathname.startsWith('/api/v1/admin/store-applications'), async route => {
@@ -81,7 +81,7 @@ async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
     }
   });
   await page.getByRole('link',{name:'Quản trị hệ thống',exact:true}).click();
-  await page.getByRole('link',{name:/Duyệt gian hàng/}).click();
+  await page.getByRole('link',{name:/Duyệt gian hàng/}).first().click();
   await page.locator('.store-app-icon-button--approve').first().click();
   await page.getByRole('button',{name:'Xác nhận duyệt',exact:true}).click();
   await expect(page.locator('.store-app-notice')).toContainText('API Store');
@@ -93,29 +93,35 @@ async function signInAs(page: Page, role: 'CUSTOMER' | 'ADMIN') {
   expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).toBeNull();
 });
 
- (fixtureRun ? test : test.skip)('explicit fixture mode writes a clearly labeled browser fixture', async ({ page }) => {
+test.describe('browser storage', () => {
+  test.use({ baseURL: 'http://127.0.0.1:38575' });
+
+test('explicit fixture mode writes a clearly labeled browser fixture', async ({ page }) => {
   await signInAs(page, 'CUSTOMER');
+  await page.evaluate(() => localStorage.setItem('pbl6_mock_store_applications','[]'));
   let apiWrites = 0;
   await page.route('**/api/v1/me/store-applications*', route => { apiWrites += 1; return route.continue(); });
-  await page.locator('a[href="/customer/store-applications"]').click();
+  await page.getByRole('link',{name:'Bán hàng cùng PBL6',exact:true}).first().click();
   const inputs = page.locator('.store-app-form input');
   await inputs.nth(0).fill('Fixture Store');
   await inputs.nth(1).fill('fixture@example.test');
   await page.locator('.store-app-form button').click();
   await expect(page.locator('.store-app-notice')).toContainText('fixture');
-  expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).not.toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).toContain('Fixture Store');
   expect(apiWrites).toBe(0);
 });
 
- (fixtureRun ? test : test.skip)('fixture approval is not reported as a persisted Store creation', async ({ page }) => {
+test('fixture approval is not reported as a persisted Store creation', async ({ page }) => {
   await signInAs(page, 'ADMIN');
   let reviewCalls = 0;
   await page.route(url => new URL(url).pathname.startsWith('/api/v1/admin/store-applications'), route => { reviewCalls += 1; return route.continue(); });
-  await page.getByRole('link',{name:'Quản trị',exact:true}).click();
-  await page.locator('a[href="/admin/store-applications"]').click();
+  await page.getByRole('link',{name:'Quản trị hệ thống',exact:true}).click();
+  await page.getByRole('link',{name:/Duyệt gian hàng/}).first().click();
   await page.locator('.store-app-icon-button--approve').first().click();
   await page.getByRole('button',{name:'Xác nhận duyệt',exact:true}).click();
   await expect(page.locator('.store-app-notice')).toContainText('No real Store or membership was created');
   expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).not.toBeNull();
   expect(reviewCalls).toBe(0);
+});
+
 });

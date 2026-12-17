@@ -1,28 +1,40 @@
-import {test,expect,type Page} from '@playwright/test';
-import {readFileSync,writeFileSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
-
-test.skip(process.env.CORE_FIX_DEMO!=='1','Explicit retained private demo fixture only.');
-test.use({viewport:{width:1440,height:900}});
-test('retained demo accounts can buy the intended variant with voucher and fulfil COD through the UI',async({page,browser},info)=>{
- test.setTimeout(120000);page.setDefaultTimeout(15000);
- const file=new URL('../../artifacts/core-fix/fix-20261030T100153Z/demo-fixture63.json',import.meta.url),f=JSON.parse(readFileSync(file,'utf8'));
- expect(f.status).toBe('READY_FOR_DEMO');expect(f.stack).toBe('pbl6-fe-verify');expect(f.tag).toMatch(/^coredemo-[0-9]+$/);
- const ownerContext=await browser.newContext({baseURL:'http://127.0.0.1:3109',viewport:{width:1440,height:900}}),owner=await ownerContext.newPage();owner.setDefaultTimeout(15000);
- const errors:string[]=[];for(const p of [page,owner])p.on('pageerror',e=>errors.push(e.message));
- async function login(p:Page,email:string){try{await test.step('Login demo actor; password withheld',async()=>{await p.goto('/login');await p.getByLabel('Email',{exact:true}).fill(email);await p.getByLabel('Mật khẩu',{exact:true}).fill(process.env.SEED_PASSWORD!);await p.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(p.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();},{box:true});}finally{await p.evaluate(()=>document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(el=>{el.value='';})).catch(()=>{});}}
- try{
-  await login(page,f.accounts.buyer);await page.getByRole('link',{name:'Trang chủ PBL6',exact:true}).click();const search=page.getByRole('searchbox',{name:'Tìm kiếm toàn sàn',exact:true});await search.fill('Áo sơ mi Oxford');await search.press('Enter');await page.getByRole('region',{name:'Danh sách sản phẩm',exact:true}).locator('a.market-product-link').filter({hasText:f.product_title}).click();
-  await page.locator('[data-variant-axis="color"] button').filter({hasText:/^Trắng$/}).click();await page.locator('[data-variant-axis="size"] button').filter({hasText:/^M$/}).click();await page.getByLabel('Số lượng',{exact:true}).fill('1');await page.getByRole('button',{name:'Mua ngay',exact:true}).click();await expect(page.getByRole('heading',{name:'Kiểm tra và đặt hàng',exact:true})).toBeVisible();
-  await page.getByRole('textbox',{name:'Voucher cửa hàng '+f.store_id,exact:true}).fill(f.voucher_code);await page.getByRole('button',{name:'Áp dụng',exact:true}).click();await expect(page.locator('.purchase-summary')).toContainText('160.000');await expect(page.getByRole('button',{name:'Đặt hàng',exact:true})).toBeEnabled();
-  const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/v1/orders/batches');await page.getByRole('button',{name:'Đặt hàng',exact:true}).click();const committed=await response;expect(committed.status()).toBe(201);const batch=await committed.json(),order=batch.orders[0];expect(batch.payable_total_vnd).toBe(160000);expect(order.items[0]).toMatchObject({quantity:1,unit_price_vnd:150000,product_snapshot:{variant_values:{color:'Trắng',size:'M'}}});
-  await login(owner,f.accounts.owner);await owner.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await owner.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true}).click();await owner.getByRole('complementary').getByRole('link',{name:'Tất cả đơn hàng',exact:true}).click();await owner.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(order.id);await owner.getByRole('button',{name:'Tìm đơn',exact:true}).click();await owner.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=owner.getByRole('dialog');await expect(dialog).toContainText('Trắng / M');await expect(dialog.locator('address')).toContainText('123 Đường Minh Họa');
-  for(const action of ['Xác nhận đơn','Bắt đầu chuẩn bị hàng','Đã kiểm đủ hàng và bàn giao']){await dialog.getByRole('button',{name:action,exact:true}).click();await expect(dialog.getByText('Đã cập nhật đơn hàng.',{exact:true})).toBeVisible();}
-  await dialog.getByRole('checkbox',{name:/Tôi đã nhận đủ/}).check();await dialog.getByRole('button',{name:'Xác nhận COD',exact:true}).click();await expect(dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true})).toBeEnabled();await dialog.getByRole('button',{name:'Hoàn tất đơn',exact:true}).click();await expect(dialog).toContainText('Hoàn tất');
-  await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Đơn hàng',exact:true}).click();await page.getByRole('searchbox',{name:'Tìm đơn theo mã, món, SKU hoặc người nhận',exact:true}).fill(order.id);await page.getByRole('button',{name:'Tìm đơn',exact:true}).click();await page.getByRole('link',{name:'Xem chi tiết',exact:true}).click();await expect(page.getByText(/Trạng thái: Hoàn tất/)).toBeVisible();await expect(page.getByText('Thanh toán: Thanh toán khi nhận hàng (COD) · Đã thu',{exact:true})).toBeVisible();expect(errors).toEqual([]);
-  const code=`const{Client}=require('pg');(async()=>{const c=new Client({connectionString:process.env.M2_DATABASE_URL});await c.connect();try{const o=await c.query('SELECT o.status,p.status AS payment_status,p.collected_vnd,p.refunded_vnd FROM "order" o JOIN payment p ON p.order_id=o.id WHERE o.id=$1',[process.argv[1]]),m=await c.query('SELECT kind,amount_vnd FROM money_movement WHERE order_id=$1',[process.argv[1]]);console.log(JSON.stringify({order:o.rows[0],money:m.rows}));}finally{await c.end();}})();`;
-  const proof=JSON.parse(execFileSync('docker',['exec','pbl6-fe-verify-m2-1','node','-e',code,order.id],{encoding:'utf8'}));expect(proof).toEqual({order:{status:'COMPLETED',payment_status:'SUCCEEDED',collected_vnd:'160000',refunded_vnd:'0'},money:[{kind:'COLLECTION',amount_vnd:'160000'}]});
-  const result={status:'PASS',evidence:'REAL_UI_HTTP_DATABASE_WORKER',demo_order_id:order.id,tag:f.tag,store_id:f.store_id,product_id:f.product_id,intended_variant:{color:'Trắng',size:'M'},total_vnd:160000,proof,page_errors:errors,manual_cod:'Controlled demo attestation; no physical cash or bank transfer.',retained_for_demonstration:true};writeFileSync(info.outputPath('demo-checkpoints.json'),JSON.stringify(result,null,2));
-  writeFileSync(file,JSON.stringify({...f,smoke_order_id:order.id,smoke_completed:true,stock_after_smoke:f.variants.map((v:any)=>({variant_id:v.id,quantity:v.id===order.items[0].variant_id?9:10,reserved_quantity:0}))},null,2));await page.screenshot({path:info.outputPath('demo-customer-completed.png'),fullPage:true});
- }finally{await ownerContext.close();}
+import {test,expect} from './runtime/isolated';
+import {afterSaleMarket} from './runtime/after-sale-market';
+import {prepare,deliver} from './runtime/carrier';
+test.skip(process.env.CORE_FIX_DEMO!=='1','Isolated tagged accounts only.');
+test('demo accounts buy the intended variant with a voucher and fulfil COD through the carrier',async({page,browser})=>{
+  test.setTimeout(120000);
+  const f=await afterSaleMarket(150000);
+  const owner=await browser.newPage({baseURL:process.env.WEB_TEST_URL});
+  try{
+    for(const [code,name,value] of [['color','Màu sắc','Trắng'],['size','Kích cỡ','M']]){
+      await f.api('/admin/attribute-definitions',f.admin,'POST',{product_type_id:f.product.product_type_id,code,name,data_type:'STRING',required:false,variant_axis:true,allowed_values:[value]});
+    }
+    const fresh=await f.api('/store/products/'+f.product.id,f.owner.access);
+    await f.api('/store/products/'+fresh.id,f.owner.access,'PATCH',{title:f.tag+' Áo sơ mi Oxford',expected_version:fresh.version,
+      variants:[{...fresh.variants[0],variant_values:{color:'Trắng',size:'M'}}]});
+    const code='SHOP'+Date.now();
+    await f.api('/store/vouchers',f.owner.access,'POST',{code,scope:'STORE',discount_type:'FIXED',discount_value:10000,min_goods_vnd:0,
+      starts_at:new Date(Date.now()-60000).toISOString(),ends_at:new Date(Date.now()+3600000).toISOString(),usage_limit:5,per_customer_limit:1});
+    await f.login(page,f.buyer.email);
+    await page.goto('/products/'+fresh.id);
+    await expect(page.getByRole('heading',{name:f.tag+' Áo sơ mi Oxford'})).toBeVisible();
+    await page.getByRole('button',{name:'Mua ngay',exact:true}).click();
+    await expect(page.locator('.purchase-summary')).toContainText('160.000');
+    const confirmation=page.waitForResponse(r=>r.url().endsWith('/orders/batches')&&r.request().method()==='POST');
+    await page.getByRole('button',{name:'Đặt hàng',exact:true}).click();
+    const response=await confirmation;
+    expect(response.status()).toBe(201);
+    const [order]=(await response.json()).orders;
+    expect(order.amounts).toMatchObject({store_discount_vnd:10000,payable_vnd:160000});
+    expect(order.items[0]).toMatchObject({variant_id:f.variant.id,quantity:1,unit_price_vnd:150000,product_snapshot:{variant_values:{color:'Trắng',size:'M'}}});
+    await f.login(owner,f.owner.email);
+    const detail=await prepare(owner,order.id);
+    await expect(detail).toContainText(f.tag+' Áo sơ mi Oxford');
+    await deliver(f.api,f.admin,f.owner.access,order.id,160000);
+    await page.goto('/customer/orders/'+order.id);
+    await expect(page.locator('main')).toContainText(/Hoàn tất|Hoàn thành/);
+    expect(await f.own(order.id)).toMatchObject({status:'COMPLETED',payment_status:'SUCCEEDED'});
+    expect((await f.api('/store/inventory?variant_id='+f.variant.id,f.owner.access)).items[0]).toMatchObject({quantity:9,reserved_quantity:0});
+  }finally{await owner.close();await f.cleanup();}
 });

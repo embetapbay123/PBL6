@@ -52,7 +52,19 @@ export function useAiMediaTurn(user:string|undefined,onSuccess:(record:PendingAi
    if(error instanceof ApiError&&!isUncertainMutation(error)&&![401,408,429].includes(error.status)){clear();callbacks.current.onFailure(error);}else{setError(error);if(current.current)store({...current.current,status:'UNCONFIRMED'});}
   }}finally{flight.current=false;if(alive.current)setBusy(false);}
  }
- useEffect(()=>{alive.current=true;if(current.current)void read();return()=>{alive.current=false;controller.current?.abort();if(timer.current)clearTimeout(timer.current);};},[]);
+ useEffect(()=>{
+  alive.current=true;
+  // StrictMode immediately cleans up and replays the first setup. Starting a read
+  // before that cleanup leaves the second setup blocked by the aborted request.
+  let disposed=false;
+  if(current.current)queueMicrotask(()=>{if(!disposed)void read();});
+  return()=>{
+   disposed=true;
+   alive.current=false;
+   controller.current?.abort();
+   if(timer.current)clearTimeout(timer.current);
+  };
+ },[]);
  return {pending,busy,error,read,start:(sessionId:string,content:string,assets:ChatAttachment[],password:string)=>admit({sessionId,content,assets,clientId:crypto.randomUUID(),consentVersion:'chat-media-openai-v1',status:'ADMITTING',canReplay:true},password),
   retryAdmission:(password:string)=>{const record=current.current;if(record?.status==='NOT_FOUND'&&record.canReplay)return admit(record,password);},
   forgetDeleted:(sessionId?:string)=>{if(current.current&&(!sessionId||current.current.sessionId===sessionId)){controller.current?.abort();clear();setError(undefined);}},
