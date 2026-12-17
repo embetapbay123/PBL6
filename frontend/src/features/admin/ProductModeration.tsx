@@ -19,6 +19,7 @@ import { ProductModerationNotice } from "../seller/ProductModerationNotice";
 import { ImagePreview } from "../../components/ImagePreview";
 type Product = OperationOutputs["listAdminProducts"]["items"][number];
 export function ProductModeration() {
+  const [notice,setNotice] = useState("");
   const [params, setParams] = useSearchParams(),
     raw = Number(params.get("page")),
     page = Number.isSafeInteger(raw) && raw > 0 ? raw : 1,
@@ -68,6 +69,7 @@ export function ProductModeration() {
       aria-label="Kiểm duyệt sản phẩm"
     >
       <h3>Kiểm duyệt sản phẩm</h3>
+      {notice && <p role="status">{notice}</p>}
       <form
         className="admin-moderation-search"
         onSubmit={(event) => {
@@ -78,7 +80,7 @@ export function ProductModeration() {
         <label>
           Tìm sản phẩm để kiểm duyệt
           <input
-            type="search"
+            type="search" placeholder="Tên, mã sản phẩm hoặc SKU"
             maxLength={200}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -124,7 +126,7 @@ export function ProductModeration() {
             <ProductDecision
               key={product.id + ":" + product.version + ":" + revision}
               product={product}
-              reload={reload}
+              reload={async () => { await reload(); setNotice((product.moderation_status==="HIDDEN"?"Đã bỏ ẩn ":"Đã ẩn ") + product.title); }}
               parties={parties}
             />
           ))}
@@ -139,6 +141,29 @@ export function ProductModeration() {
     </section>
   );
 }
+function ProductFacts({product}: {product: Product}) {
+  const variants = product.variants ?? [];
+  const axes = new Map(product.variant_axes?.map(axis => [axis.code,axis.name]));
+  const labels: Record<string,string> = {color:"Màu",size:"Kích cỡ",brand:"Thương hiệu",material:"Chất liệu",origin:"Xuất xứ"};
+  const name = (key: string) => axes.get(key) || labels[key.toLowerCase()] || key;
+  const variantKeys = new Set([...axes.keys(), ...variants.flatMap(v => Object.keys(v.variant_values ?? {}))]);
+  const general = Object.entries(product.attributes ?? {}).filter(([key]) => !variantKeys.has(key));
+  const rows = <ul className="space-y-1">
+    {variants.map(v => <li key={v.id}>
+      <strong>{v.sku}</strong> · {Array.from(variantKeys).map(key => name(key) + " " + (v.variant_values?.[key] ?? "chưa rõ")).join(" · ") || "Tiêu chuẩn"}
+      {" · "}{v.price_vnd.toLocaleString("vi-VN")} ₫ · {v.status === "ACTIVE" ? "Đang bán" : v.status === "STOPPED" ? "Dừng bán" : "Chưa rõ trạng thái"}
+    </li>)}
+    {!variants.length && <li>Chưa có dữ liệu phân loại.</li>}
+  </ul>;
+  return <div className="text-sm text-slate-700 break-words">
+    {product.description && (product.description.length <= 240
+      ? <p className="whitespace-pre-wrap">{product.description}</p>
+      : <details><summary>{product.description.slice(0,120)}… Xem đầy đủ</summary><p className="whitespace-pre-wrap">{product.description}</p></details>)}
+    {general.map(([key,value]) => <div key={key}>{name(key)} · {Array.isArray(value) ? value.join(", ") : String(value)}</div>)}
+    {variants.length > 1 ? <details><summary>Phân loại và giá ({variants.length} SKU)</summary>{rows}</details> : rows}
+  </div>;
+}
+
 function ProductDecision({
   product,
   reload,
@@ -227,37 +252,7 @@ function ProductDecision({
         </div>
       </div>
       <ProductModerationNotice product={product} />
-      {product.description && (
-        <details className="moderation-desc-expand text-xs text-slate-600 my-1">
-          <summary className="cursor-pointer text-indigo-600 hover:text-indigo-800 font-medium">
-            Mô tả sản phẩm (xem đầy đủ)
-          </summary>
-          <div className="mt-1 p-2 bg-slate-50 rounded whitespace-pre-wrap text-slate-700">
-            {product.description}
-          </div>
-        </details>
-      )}
-      <details className="text-xs text-slate-600">
-        <summary className="cursor-pointer text-slate-600 font-medium">Thuộc tính và biến thể ({product.variants?.length ?? 0} SKU)</summary>
-        <dl>
-          {Object.entries(product.attributes ?? {}).map(([key, value]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>
-                {typeof value === "object"
-                  ? JSON.stringify(value)
-                  : String(value)}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <ul>
-          {product.variants?.map((variant) => (
-            <li key={variant.id}>
-              {variant.sku} · {variant.price_vnd.toLocaleString("vi-VN")} ₫
-            </li>
-          ))}
-        </ul>
+      <ProductFacts product={product} />
         {product.images && product.images.length > 0 && (
           <div className="market-moderation-images mt-3 flex flex-wrap gap-2">
             {product.images.map((image, index) => (
@@ -269,7 +264,6 @@ function ProductDecision({
             ))}
           </div>
         )}
-      </details>
       {dialog}
       <details className="moderation-decision-details mt-2 border-t pt-2" open={decisionOpen}>
         <summary

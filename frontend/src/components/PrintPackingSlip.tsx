@@ -3,7 +3,7 @@ import { Printer } from "lucide-react";
 import type { OperationOutputs } from "../api/operations.generated";
 import { variantLabel } from "./variant-identity";
 import { Button } from "./ui/Button";
-import { paymentMethodLabel, paymentStatusLabel } from "./OrderListTools";
+import { paymentMethodLabel, orderPaymentLabel } from "./OrderListTools";
 import { codToCollect } from "./order-actions";
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -235,7 +235,7 @@ export function PrintPackingSlip({
         ${escapeHtml(amountBox.amount)}
       </div>
       <div style="font-size: 9px; color: #64748b; margin-top: 2px;">
-        ${escapeHtml(paymentMethodLabel(order.payment_method, order.paid_via))} · ${escapeHtml(paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd))}
+        ${escapeHtml(paymentMethodLabel(order.payment_method, order.paid_via))} · ${escapeHtml(orderPaymentLabel(order))}
       </div>
     </div>
 

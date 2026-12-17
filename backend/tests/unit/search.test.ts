@@ -11,6 +11,7 @@ test('searchRegexPattern canonicalizes and escapes regex metacharacters',()=>{
 test('searchTerms splits a query into distinct accent-free words and drops one-letter ones',()=>{
   const {searchTerms}=require('../../shared/src/search');
   expect(searchTerms(' Áo khoác mùa ĐÔNG, áo ')).toEqual(['ao','khoac','mua','dong']);
+  expect(searchTerms('mẫu 3')).toEqual(['mau','3']);
   expect(searchTerms('a b')).toEqual([]);
   expect(searchTerms()).toEqual([]);
   expect(searchTerms('c++ (x2)')).toEqual(['x2']);

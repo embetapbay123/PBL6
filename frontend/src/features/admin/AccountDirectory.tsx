@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
 import { ApiError, isUncertainMutation } from "../../api/client";
@@ -25,6 +25,7 @@ const statusLabel = (status: string) =>
       : status;
 const label = (entry: Entry) =>
   "email" in entry ? entry.display_name || entry.email : entry.name;
+const directoryQuery = (q:string) => q.trim().replace(/^#\s*(?=(?:[a-f0-9]{8}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$)/i,"");
 function Identity({ entry }: { entry: Entry }) {
   return (
     <>
@@ -32,18 +33,17 @@ function Identity({ entry }: { entry: Entry }) {
       {"email" in entry && <p>{entry.email}</p>}
       <details className="identity-reference"><summary>Mã đối chiếu #{entry.id.slice(-8).toUpperCase()}</summary><code>{entry.id}</code></details>
       {"name" in entry && (
-        <p>
-          Owner:{" "}
-          {entry.owner_display_name ||
-            entry.owner_email ||
-            "Chưa có nhãn Owner"}
+        <div>
+          Chủ Shop · {entry.owner_user_id ? <Link to={"/admin?tab=users&q="+entry.owner_user_id}>
+            {entry.owner_display_name || entry.owner_email || "Xem tài khoản"}
+          </Link> : entry.owner_display_name || entry.owner_email || "Chưa rõ"}
           {entry.owner_user_id && (
             <>
               <br />
               <details className="identity-reference"><summary>Mã Owner</summary><code>{entry.owner_user_id}</code></details>
             </>
           )}
-        </p>
+        </div>
       )}
     </>
   );
@@ -58,7 +58,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
     !!session?.context?.role_permissions?.includes("platform.admin");
   const rawPage = Number(params.get("page")),
     page = Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
-  const q = params.get("q") ?? "",
+  const q = directoryQuery(params.get("q") ?? ""),
     status: State | "" =
       params.get("status") === "ACTIVE"
         ? "ACTIVE"
@@ -123,7 +123,9 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.delete("page");
-      value ? next.set(key, value) : next.delete(key);
+      const text = directoryQuery(search);
+      text ? next.set("q", text) : next.delete("q");
+      if (key !== "q") value ? next.set(key, value) : next.delete(key);
       return next;
     });
   function choose(entry: Entry) {
@@ -387,7 +389,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
         <Modal
           label={(selected.next === "LOCKED" ? "Khóa " : "Mở khóa ") + subject}
           busy={busy}
-          onClose={close}
+          onClose={()=>{if (!reason.trim()) close();}}
         >
           <h3>
             {selected.next === "LOCKED" ? "Khóa" : "Mở khóa"} {subject}
@@ -438,8 +440,8 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                 thái trước khi tiếp tục.
               </p>
             )}
-            <div className="market-return-actions">
-              <button disabled={busy} type="button" onClick={close}>
+            <div className="ui-actions" style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:16}}>
+              <button className="ui-button ui-button-secondary" disabled={busy} type="button" onClick={close}>
                 Hủy
               </button>
               {blocked ? (
@@ -451,11 +453,11 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                   Làm mới
                 </button>
               ) : (
-                <button disabled={busy || !reason.trim()}>
+                <button className="ui-button ui-button-primary" style={selected.next==="LOCKED"?{background:"#b42318",color:"white"}:undefined} disabled={busy || !reason.trim()}>
                   {busy
                     ? "Đang xử lý…"
                     : "Xác nhận " +
-                      (selected.next === "LOCKED" ? "khóa" : "mở khóa")}
+                      (selected.next === "LOCKED" ? "khóa" : "mở khóa") + " " + label(selected.entry)}
                 </button>
               )}
             </div>

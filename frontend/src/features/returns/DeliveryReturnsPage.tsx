@@ -148,6 +148,30 @@ export function CaseFeedback({
     </>
   );
 }
+export function caseLabel(record:Case){
+  if(record.status==='OPEN'&&record.carrier_returned)return 'Đã về Shop, chờ kiểm hàng';
+  return statusLabel[record.status as keyof typeof statusLabel]??record.status;
+}
+function Shortages({record}:{record:Case}){
+  const [copied,setCopied]=useState(false);
+  if(record.status!=='RECEIVED')return null;
+  const issues=record.items.flatMap(item=>{
+    const saved=record.inspection.find(line=>line.order_item_id===item.order_item_id);
+    const missing=item.quantity-(saved?.received_quantity??0);
+    return [...(missing>0?['Thiếu '+missing+' '+item.sku_snapshot+' so với '+item.quantity+' đã gửi.']:[]),
+      ...(saved?.pending_quantity?['Còn '+saved.pending_quantity+' '+item.sku_snapshot+' chờ kiểm.']:[])];
+  });
+  if(!issues.length)return null;
+  const report=['Đơn '+record.order_id,record.tracking_code?'Vận đơn '+record.tracking_code:'',...issues].filter(Boolean).join(' · ');
+  return <div className="ui-alert" role="status">
+    {issues.map((message,i)=><p key={i}>{message}</p>)}
+    {issues.some(issue=>issue.startsWith('Thiếu'))&&<details><summary>Báo thiếu với hãng</summary>
+      <p>Gửi nội dung sau cho đơn vị vận chuyển. Giữ nguyên số lượng thực nhận trên biên bản.</p>
+      <textarea readOnly aria-label="Nội dung báo thiếu" value={report} onFocus={e=>e.currentTarget.select()}/>
+      <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(report);setCopied(true);}catch{setCopied(false);}}}>{copied?'Đã sao chép':'Sao chép nội dung'}</button>
+    </details>}
+  </div>;
+}
 export function DeliveryCaseView({
   record,
   children,
@@ -161,13 +185,12 @@ export function DeliveryCaseView({
   return (
     <article className="boot-card">
       <h2>
-        {statusLabel[record.status as keyof typeof statusLabel] ??
-          record.status}
+        {caseLabel(record)}
       </h2>
       <p>Đơn #{record.order_id.slice(-8).toUpperCase()}</p>
       <ol className="return-progress" aria-label="Tiến trình hoàn về">
         {[
-          ["OPEN", "Giao thất bại"],
+          ["OPEN", record.carrier_returned?"Hãng đã trả kiện":"Giao thất bại"],
           ["RECEIVED", "Nhận và kiểm hàng"],
           ["SETTLING", "Đối chiếu tồn / tiền"],
           ["CLOSED", "Đóng hồ sơ"],
@@ -181,6 +204,8 @@ export function DeliveryCaseView({
         ))}
       </ol>
       <p>Lý do: {record.reason}</p>
+      {!!record.pending_refund_vnd&&!record.money_settled&&<p>Chờ hoàn {record.pending_refund_vnd.toLocaleString('vi-VN')} ₫</p>}
+      {scope!=='CUSTOMER'&&<Shortages record={record}/>}
       <div className="delivery-case-items">{record.items.map(item=><OrderItemIdentity key={item.order_item_id} item={item} currentImage={images.get(item.variant_id)}/>)}</div>
       <p>
         Hàng:{" "}
@@ -230,19 +255,16 @@ export function DeliveryCaseView({
     </article>
   );
 }
-export function OwnDeliveryReturn({
-  order,
-}: {
-  order: OperationOutputs["getOwnOrder"];
-}) {
-  const data = useQuery({
-    queryKey: ["delivery-returns", "CUSTOMER", order.id],
-    enabled: ["SHIPPED", "CANCELLED"].includes(order.status),
+export function useOwnDeliveryReturn(order?:OperationOutputs["getOwnOrder"]) {
+  return useQuery({
+    queryKey: ["delivery-returns", "CUSTOMER", order?.id],
+    enabled: !!order&&["SHIPPED", "CANCELLED"].includes(order.status),
+    refetchInterval: query=>query.state.data?.status==='OPEN'?30000:false,
     retry: false,
     queryFn: async () => {
       try {
         return await callOperation("getOwnDeliveryReturn", {
-          path: { id: order.id },
+          path: { id: order!.id },
         });
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return null;
@@ -250,6 +272,8 @@ export function OwnDeliveryReturn({
       }
     },
   });
+}
+export function OwnDeliveryReturn({order,data}:{order:OperationOutputs["getOwnOrder"];data:ReturnType<typeof useOwnDeliveryReturn>}) {
   if (data.error)
     return <ErrorView error={data.error} onRetry={() => void data.refetch()} />;
   return data.data ? (
@@ -268,7 +292,8 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
     [params] = useSearchParams(),
     [page, setPage] = useState(1),
     [polling, setPolling] = useState(true);
-  const orderId = admin ? undefined : (params.get("order_id") ?? undefined);
+  const orderId = params.get("order_id") ?? undefined;
+  useEffect(()=>setPage(1),[orderId]);
   const allowed = admin || access.can("order.store.read_status_cancel");
   useEffect(() => {
     if (!polling) return;
@@ -282,7 +307,7 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
     queryFn: () =>
       admin
         ? callOperation("listAdminDeliveryReturns", {
-            query: { page, size: 20 },
+            query: { page, size: 20, ...(orderId?{order_id:orderId}:{}) },
           })
         : callOperation("listStoreDeliveryReturns", {
             query: {
@@ -345,7 +370,8 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
         <Loading />
       ) : (
         <>
-          {orderId &&
+          {admin&&orderId&&!data.data?.items.length&&<EmptyDeliveryReturns admin orderId={orderId}/>}
+          {!admin&&orderId &&
             !data.data?.items.length &&
             (order.error ? (
               <ErrorView error={order.error} />
@@ -366,8 +392,7 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
               <summary>
                 <strong>Đơn #{row.order_id.slice(-8).toUpperCase()}</strong>
                 <span>
-                  {statusLabel[row.status as keyof typeof statusLabel] ??
-                    row.status}{" "}
+                  {caseLabel(row)}{" "}
                   · {row.items.reduce((sum, item) => sum + item.quantity, 0)}{" "}
                   sản phẩm
                 </span>
@@ -589,7 +614,8 @@ function Inspection({
     }) ||
     note.trim() !== (record.inspection_note ?? "");
   const canSettle =
-    record.status === "RECEIVED" &&
+    record.status === "RECEIVED" && record.items.length>0 &&
+    record.items.every(item=>record.inspection.some(line=>line.order_item_id===item.order_item_id)) &&
     record.inspection.every(
       (line) =>
         line.pending_quantity === 0 &&
@@ -748,6 +774,7 @@ function Inspection({
             được. COD chưa thu được đóng nghĩa vụ thu; khoản đã thu phải hoàn đủ
             trước khi hồ sơ đóng. Không gửi lệnh khi còn sửa biên bản.
           </p>
+          {dirty&&<p role="status">Lưu thay đổi kiểm hàng trước khi đối chiếu.</p>}
           <button
             disabled={
               save.busy ||

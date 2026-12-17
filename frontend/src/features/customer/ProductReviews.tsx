@@ -65,7 +65,7 @@ function ReviewsInner({
     [error, setError] = useState<unknown>(),
     [orderError, setOrderError] = useState<unknown>();
   const [itemId, setItemId] = useState(""),
-    [rating, setRating] = useState(5),
+    [rating, setRating] = useState(0),
     [body, setBody] = useState("");
   const [editing, setEditing] = useState<Review>(),
     [saved, setSaved] = useState<Review>();
@@ -203,7 +203,7 @@ function ReviewsInner({
   };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (flight.current || blocked || !owned.has(selectedItem) || (!editing && reviewed.has(selectedItem))) return;
+    if (flight.current || !rating || blocked || !owned.has(selectedItem) || (!editing && reviewed.has(selectedItem))) return;
     if (editing && editing.version === undefined) {
       setError(
         new ApiError(
@@ -426,7 +426,7 @@ function ReviewsInner({
                     onChange={(e) => setBody(e.target.value)}
                   />
                 </label>
-                <button disabled={busy || blocked || !owned.has(selectedItem)}>
+                <button disabled={busy || !rating || blocked || !owned.has(selectedItem)}>
                   {busy
                     ? "Đang lưu…"
                     : editing
@@ -440,7 +440,7 @@ function ReviewsInner({
                     onClick={() => {
                       setBlocked(false);
                       setLatestSaved(undefined);
-                      setEditing(undefined);
+                      setEditing(undefined);setRating(0);
                       setItemId("");
                       setBody("");
                       setNotice("");

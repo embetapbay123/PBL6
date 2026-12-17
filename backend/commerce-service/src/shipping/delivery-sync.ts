@@ -30,7 +30,18 @@ export class DeliverySync {
       const [order]=await manager.query('SELECT * FROM "order" WHERE id=$1 FOR UPDATE',[target.order_id]);
       const [shipment]=await manager.query('SELECT * FROM shipping_shipment WHERE id=$1 FOR UPDATE',[target.id]);
       if(shipment.tracking_code&&shipment.tracking_code!==snapshot.tracking_code)throw new Error('DELIVERY_IDENTITY_MISMATCH');
-      if(snapshot.version<=shipment.carrier_version)return true;
+      const collected=snapshot.status==='DELIVERED'&&snapshot.collected_vnd>0
+        ?snapshot.collected_at??(!snapshot.remitted_at?snapshot.updated_at:undefined):undefined;
+      if(collected&&(!Number.isFinite(Date.parse(collected))||Date.parse(collected)>Date.parse(snapshot.updated_at)
+        ||snapshot.remitted_at&&Date.parse(collected)>Date.parse(snapshot.remitted_at)))throw new Error('DELIVERY_COLLECTION_TIME_INVALID');
+      if(snapshot.version<=shipment.carrier_version){
+        // A delayed collection can supply the original time missing from an older remittance payload.
+        if(collected&&shipment.cod_remitted_at&&snapshot.collected_vnd===Number(shipment.cod_vnd)
+          &&Date.parse(collected)<=new Date(shipment.cod_remitted_at).getTime())
+          await manager.query(`UPDATE shipping_shipment SET cod_collected_at=$2 WHERE id=$1
+            AND cod_collected_at=cod_collected_recorded_at AND cod_collected_at IS NOT NULL`,[shipment.id,collected]);
+        return true;
+      }
       if(Number(shipment.cod_vnd)!==snapshot.cod_amount)throw new Error('DELIVERY_COD_MISMATCH');
       await manager.query('UPDATE shipping_shipment SET tracking_code=$2 WHERE id=$1',[shipment.id,snapshot.tracking_code]);
       shipment.tracking_code=snapshot.tracking_code;
@@ -59,7 +70,13 @@ export class DeliverySync {
         }
       }
       const remitted=snapshot.remitted_at&&Number.isFinite(Date.parse(snapshot.remitted_at))?new Date(snapshot.remitted_at):null;
-      await manager.query(`UPDATE shipping_shipment SET carrier_version=$2,courier_name=$3,delivery_note=$4,cod_remitted_at=coalesce($5,cod_remitted_at),last_error=$6,next_sync_at=now()+interval '2 minutes',version=version+1 WHERE id=$1`,[shipment.id,snapshot.version,snapshot.courier_name,snapshot.note,remitted,exception]);
+      await manager.query(`UPDATE shipping_shipment SET carrier_version=$2,courier_name=$3,delivery_note=$4,
+        cod_collected_recorded_at=coalesce(cod_collected_recorded_at,cod_collected_at),
+        cod_collected_at=CASE WHEN cod_collected_at IS NOT NULL THEN coalesce($7::timestamptz,cod_collected_at) END,
+        cod_remitted_at=coalesce(cod_remitted_at,$5::timestamptz),
+        cod_remitted_recorded_at=CASE WHEN $5::timestamptz IS NULL THEN cod_remitted_recorded_at ELSE coalesce(cod_remitted_recorded_at,now()) END,
+        last_error=$6,next_sync_at=now()+interval '2 minutes',version=version+1 WHERE id=$1`,
+        [shipment.id,snapshot.version,snapshot.courier_name,snapshot.note,remitted,exception,collected??null]);
       return true;
     });
   }

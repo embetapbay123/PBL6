@@ -138,6 +138,26 @@ async function login(page: Page) {
 }
 test.use({ viewport: { width: 1440, height: 900 } });
 
+test("D-174 keeps actions clear and header chat available on all three buyer lists", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await routes(page);
+  await login(page);
+  for (const list of ["orders", "reviews", "notifications"]) {
+    await page.goto("/customer/" + list);
+    const opener = page.getByRole("button", { name: "Mở chat", exact: true });
+    await expect(opener).toBeEnabled();
+    await expect(page).toHaveURL(new RegExp("/customer/" + list + "(?:[?].*)?$"));
+    await expect(page.locator(".shopee-chat-dock")).toHaveCount(0);
+    await opener.click();
+    await expect(page.getByRole("dialog", { name: "Trung tâm chat" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(opener).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator(".shopee-chat-dock")).toHaveCount(0);
+  }
+});
+
 test("AI waits beyond the ordinary API timeout for a valid model response", async ({
   page,
 }) => {

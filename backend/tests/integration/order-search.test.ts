@@ -45,7 +45,7 @@ suite('Order search uses immutable snapshots across scoped full datasets',()=>{
   await db.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd) VALUES($1,$1,$2,$3,'CANCELLED','SANDBOX',100000,0,0,20000,120000)`,[order,customer,store]);
   await db.query("INSERT INTO payment(id,order_id,method,status,payable_vnd,collectible_vnd,collected_vnd,refunded_vnd) VALUES($1,$2,'SANDBOX','SUCCEEDED',120000,0,120000,0)",[payment,order]);
   await db.query("INSERT INTO refund(id,payment_id,order_id,amount_vnd,status,operation_id) VALUES($1,$2,$3,120000,'REQUESTED',$1)",[refund,payment,order]);
-  const requested=await admin.pageAllOrders(1,20,{q:order,payment_status:'SUCCEEDED',refund_status:'REQUESTED'});expect(requested.total).toBe(1);expect(adminOrderResponse(requested.items[0])).toMatchObject({payment_status:'SUCCEEDED',refund_status:'REQUESTED'});expect((await repo.pageCustomerOrders(customer,1,20,{q:order,refund_status:'SUCCEEDED'})).total).toBe(0);
+  const requested=await admin.pageAllOrders(1,20,{q:order,payment_status:'SUCCEEDED',refund_status:'REQUESTED'});expect(requested.total).toBe(1);expect(adminOrderResponse(requested.items[0])).toMatchObject({payment_status:'SUCCEEDED',refund_status:'REQUESTED',collected_vnd:120000,cancellation_refund_destination:'WALLET'});expect((await repo.pageCustomerOrders(customer,1,20,{q:order,refund_status:'SUCCEEDED'})).total).toBe(0);
   await db.query("UPDATE refund SET status='UNKNOWN' WHERE id=$1",[refund]);const unknown=await repo.pageStoreOrders(store,1,20,{q:order,refund_status:'UNKNOWN'});expect(unknown.total).toBe(1);expect(unknown.items[0].refund_status).toBe('UNKNOWN');expect((await db.query('SELECT refunded_vnd FROM payment WHERE id=$1',[payment]))[0].refunded_vnd).toBe('0');
  });
  test('Admin retains the recorded policy and timeline, including the real completed timestamp, without raw actor IDs',async()=>{
@@ -56,6 +56,16 @@ suite('Order search uses immutable snapshots across scoped full datasets',()=>{
  });
  test('Admin does not invent policy or completion time for a historical order with no recorded evidence',async()=>{
   const result=await admin.pageAllOrders(1,20,{q:target,store_id:store}),dto=adminOrderResponse(result.items[0]);expect(dto.return_policy_snapshot).toBeUndefined();expect(dto.completed_at).toBeUndefined();expect(dto.timeline).toBeUndefined();
+ });
+ test('D-115 D-16 D-200 exact expired lookup includes the whole group and respects store scope',async()=>{
+  const expired=randomUUID();
+  await db.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd) VALUES($1,$2,$3,$4,'EXPIRED','SANDBOX',100000,0,0,20000,120000)`,[expired,group,customer,otherStore]);
+  expect((await repo.pageCustomerOrders(customer,1,20,{q:'#'+target})).items[0].purchase_group_size).toBe(2);
+  for(const q of [expired,'#'+expired.slice(-8).toUpperCase()]){
+    expect((await repo.pageStoreOrders(otherStore,1,20,{q})).items[0].id).toBe(expired);
+    expect((await repo.pageStoreOrders(store,1,20,{q})).total).toBe(0);
+  }
+  expect((await repo.pageStoreOrders(otherStore,1,20,{})).items.some(r=>r.id===expired)).toBe(false);
  });
  test('empty or legacy snapshot stays empty and is not replaced by a current catalog lookup',async()=>{
   await db.query("UPDATE order_item SET product_snapshot='{}',sku_snapshot='LEGACY-ONLY' WHERE order_id=$1",[target]);const result=await repo.pageCustomerOrders(customer,1,20,{q:'LEGACY-ONLY'});expect(result.total).toBe(1);expect(result.items[0].items[0].product_snapshot).toEqual({});expect((await repo.pageCustomerOrders(customer,1,20,{q:'dien thoai do'})).total).toBe(0);

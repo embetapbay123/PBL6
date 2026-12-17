@@ -63,3 +63,54 @@ test('D-12 guest chooses the second variant on a card and login adds exactly tha
  await expect(page.getByRole('heading',{name:'Áo chọn cỡ'})).toBeVisible()
  expect(writes).toHaveLength(1)
 })
+
+test('D-210 login resumes Buy Now at checkout without adding or placing the order',async({page,context})=>{
+ const state=await model(page,context);
+ await logIn(page);await expect(page).toHaveURL(/\/checkout$/);
+ await expect(page.getByRole('heading',{name:'Kiểm tra và đặt hàng'})).toBeVisible();
+ expect(state.writes).toEqual([]);
+ await page.getByRole('link',{name:/Quay lại sản phẩm/}).click();
+ await expect(page.locator('#purchase-quantity')).toHaveValue('2');
+});
+test('D-11 D-172 D-179 selection survives refresh, sign-in and add confirmation',async({page,context})=>{
+ await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));
+ const product={...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo chọn cỡ',images:[],status:'ACTIVE',moderation_status:'VISIBLE',variant_axes:[{code:'size',name:'Cỡ'}],variants:['L','XL'].map((size,i)=>({id:id(3+i),sku:size,price_vnd:100000+i*50000,variant_values:{size},is_default:!i,status:'ACTIVE',available_quantity:i?24:13}))};
+ const writes:any[]=[];
+ await page.route('**/api/v1/products/'+product.id,r=>r.fulfill({json:product}));
+ await page.route('**/api/v1/cart/items',r=>{if(r.request().method()==='POST')writes.push(r.request().postDataJSON());return r.fulfill({json:{id:id(22)}})});
+ await page.goto('/products/'+product.id);
+ const units=page.locator('#purchase-quantity');
+ await units.fill('30');await expect(page.getByText(/Chỉ còn 13/)).toBeVisible();
+ await page.getByRole('button',{name:/XL/}).first().click();await expect(page.getByText(/Chỉ còn 13/)).toHaveCount(0);
+ await units.fill('30');await expect(page.getByText(/Mỗi lần mua tối đa 19/)).toBeVisible();
+ await page.getByRole('button',{name:'Giảm số lượng'}).click();await expect(page.getByText(/Mỗi lần mua tối đa 19/)).toHaveCount(0);
+ await units.fill('2');await expect(page).toHaveURL(new RegExp('variant='+id(4)));
+ await page.reload();await expect(units).toHaveValue('2');await expect(page.locator('.market-detail-price')).toContainText('150.000');
+ await page.getByRole('link',{name:'Đăng nhập để thêm vào giỏ hàng'}).click();
+ await logIn(page);
+ await expect(page.getByRole('status').filter({hasText:/XL × 2/})).toBeVisible();
+ await expect(units).toHaveValue('2');await page.reload();await expect(units).toHaveValue('2');
+ expect(writes).toEqual([{product_id:id(1),variant_id:id(4),quantity:2}]);
+});
+for(const width of [360,390,430])test('D-298 D-361 D-367 visible price and no empty choices '+width,async({page,context})=>{
+ await page.setViewportSize({width,height:844});
+ await model(page,context);
+ const product={...f.getProduct.response,id:id(1),store_id:id(2),title:'Ấm trà kim loại hình học',images:[{image_url:'https://fixture.test/photo.png'}],status:'ACTIVE',attributes:{},moderation_status:'VISIBLE',review_summary:{count:0,average:0},variants:[{id:id(3),sku:'TEA',price_vnd:349000,variant_values:{},is_default:true,status:'ACTIVE',available_quantity:0}]};
+ await page.route('**/api/v1/products/'+product.id,r=>r.fulfill({json:product}));
+ await page.route('**/photo.png',route=>route.abort());
+ await page.goto('/products/'+product.id);
+ const price=page.locator('.market-detail-price');
+ await expect(price).toBeInViewport({ratio:1});
+ expect(await price.evaluate(el=>{const b=el.getBoundingClientRect();return el.contains(document.elementFromPoint(b.left+10,b.top+b.height/2));})).toBe(true);
+ await expect(page.locator('.market-detail-thumbnails,#purchase-quantity,a[href="#reviews"],.product-attributes')).toHaveCount(0);
+ await expect(page.getByText('Sản phẩm tạm hết hàng.')).toBeVisible();
+});
+test('D-305 D-387 login destinations and show/hide controls are unambiguous',async({page,context})=>{
+ await model(page,context);
+ await expect(page.locator('a[href="/register"]')).toHaveCount(1);
+ await expect(page.locator('a[href="/forgot-password"]')).toHaveCount(1);
+ for(const [path,code] of [['/verify-email','mã xác thực'],['/reset-password','mã đặt lại']]){
+  await page.goto(path);await page.getByRole('button',{name:'Hiện '+code}).click();
+  await expect(page.getByRole('button',{name:'Ẩn '+code})).toBeVisible();
+ }
+});

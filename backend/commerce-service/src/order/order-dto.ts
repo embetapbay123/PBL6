@@ -1,3 +1,4 @@
+import { publicEvidence } from './order-evidence';
 import { orderTimelineEvent } from './order-timeline';
 import { readReturnPolicy } from '../returns/return-policy';
 import { moneyNumber } from '../../../shared/src/money';
@@ -8,6 +9,8 @@ import type { OperationOutputs } from '../../../shared/src/operations.generated'
 export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): OperationOutputs['getOwnOrder'] {
   return {
     id: order.id,
+    ...publicEvidence(order),
+    ...(order.purchase_group_size ? { purchase_group_size: order.purchase_group_size } : {}),
     shipping_mode: order.shipping_mode ?? 'LEGACY_MANUAL',
     ...(order.shipping_delivered_at
       ? { shipping_delivered_at: new Date(order.shipping_delivered_at).toISOString() }
@@ -39,7 +42,9 @@ export function toOrderDto(order: OrderRow & { items: OrderItemRow[] }): Operati
             requested_at: new Date(order.cancel_request.created_at).toISOString(),
             respond_by: new Date(order.cancel_request.respond_by).toISOString(),
             ...(order.cancel_request.decision_note ? { decision_note: order.cancel_request.decision_note } : {}),
-            ...(order.cancel_request.decided_at ? { decided_at: new Date(order.cancel_request.decided_at).toISOString() } : {}),
+            ...(order.cancel_request.decided_at
+              ? { decided_at: new Date(order.cancel_request.decided_at).toISOString() }
+              : {}),
           },
         }
       : {}),

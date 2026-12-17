@@ -118,6 +118,8 @@ def main():
         response = fixture(record['responses'][status])
         # Never represent a completed monetary transaction or provider ACK in a fixture.
         if isinstance(response, dict):
+            # A regular order has no carrier collection exception. Tests opt into it explicitly.
+            response.pop('carrier_cod_exception_vnd', None)
             if name in ['getPayment', 'createPaymentAttempt', 'collectCod', 'getOrderRefund']:
                 if 'status' in response:
                     response['status'] = 'REQUESTED' if name == 'getOrderRefund' else 'PENDING'

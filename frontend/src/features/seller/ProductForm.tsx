@@ -55,7 +55,7 @@ const typedValues = (axes: AttributeDefinition[], values: Record<string, string>
       return [code, axis?.data_type.toUpperCase() === "NUMBER" && value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : value];
     }),
   );
-const isStock = (value: string) => value.trim() === "" || /^\d{1,9}$/.test(value.trim());
+const isStock = (value: string) => value === "" || /^\d{1,9}$/.test(value);
 const stockNumber = (value: string) => (value.trim() === "" ? 0 : Number(value.trim()));
 
 /** Rows for every combination of the chosen options; rows that already exist are kept as they are. */
@@ -293,13 +293,28 @@ function ImagesCard(props: {
 }) {
   const [url, setUrl] = useState("");
   const [problem, setProblem] = useState("");
-  async function add(value = url) {
-    const clean = value.trim();
-    if (!/^https?:\/\/.+/i.test(clean)) return setProblem("Link ảnh phải bắt đầu bằng http:// hoặc https://");
-    if (props.images.some((image) => image.url === clean)) return setProblem("Ảnh này đã có.");
-    if (props.images.length >= 9) return setProblem("Tối đa 9 ảnh.");
+  const [adding, setAdding] = useState(false);
+  async function add(sample?: string) {
+    if (adding || props.disabled) return;
+    const lines = (sample ?? url).split(/\r?\n/).map(line => line.trim());
+    const seen = new Set(props.images.map(image => image.url));
+    for (const [i, line] of lines.entries()) {
+      if (!line) continue;
+      const prefix = "Dòng " + (i + 1) + " · ";
+      if (!/^https?:\/\/\S+$/i.test(line) || !URL.canParse(line)) return setProblem(prefix + "Link ảnh không hợp lệ.");
+      if (seen.has(line)) return setProblem(prefix + "Ảnh bị trùng.");
+      if (seen.size >= 9) return setProblem(prefix + "Tối đa 9 ảnh.");
+      seen.add(line);
+    }
     setProblem("");
-    if (await props.onAdd(clean)) setUrl("");
+    setAdding(true);
+    try {
+      for (const [i, line] of lines.entries()) {
+        if (!line) continue;
+        if (!(await props.onAdd(line))) return;
+        if (!sample) setUrl(lines.slice(i + 1).join("\n"));
+      }
+    } finally { setAdding(false); }
   }
   return (
     <section className="pf-card" id="product-images" aria-labelledby="pf-images-title">
@@ -324,7 +339,7 @@ function ImagesCard(props: {
                 disabled={props.disabled}
                 onClick={() => props.onRemove(index)}
               >
-                Bỏ
+                Bỏ ảnh
               </button>
             </div>
           </figure>
@@ -333,30 +348,24 @@ function ImagesCard(props: {
       </div>
       {props.images.length < 9 && (
         <div className="pf-image-add">
-          <input
-            type="url"
+          <textarea rows={2}
             aria-label="Link ảnh"
-            placeholder="Dán link ảnh https://…"
+            placeholder="Mỗi dòng một link ảnh https://…"
             value={url}
-            disabled={props.disabled}
+            disabled={adding || props.disabled}
             onChange={(event) => {
               setUrl(event.target.value);
               setProblem("");
             }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void add();
-              }
-            }}
           />
-          <Button variant="secondary" disabled={props.disabled || !url.trim()} onClick={() => void add()}>
+          <Button variant="secondary" disabled={adding || props.disabled || !url.trim()} onClick={() => void add()}>
             Thêm ảnh
           </Button>
           <details className="pf-samples">
             <summary>Ảnh mẫu</summary>
             {SAMPLE_IMAGE_PRESETS.map((preset) => (
-              <button key={preset.url} type="button" className="pf-link" disabled={props.disabled} onClick={() => void add(preset.url)}>
+              <button key={preset.url} type="button" className="pf-link" disabled={props.disabled || adding || props.images.some(i => i.url === preset.url)} onClick={() => void add(preset.url)}>
+                {props.images.some(i => i.url === preset.url) && "Đã chọn · "}
                 {preset.label.replace("Mẫu ", "")}
               </button>
             ))}
@@ -455,7 +464,48 @@ function OptionPicker(props: {
   );
 }
 
+function SkuField({row, label, rows, disabled, error, onChange}: {
+  row: Row; rows: Row[]; label: string; disabled: boolean; error: unknown; onChange: (sku: string) => void;
+}) {
+  const field = useRef<HTMLInputElement>(null);
+  const [suggestion, setSuggestion] = useState("");
+  const conflict = error instanceof ApiError && error.code === "SKU_CONFLICT" &&
+    error.details.some(item => (item as {field?:string} | null)?.field === "sku:" + row.sku.trim());
+  useEffect(() => {
+    setSuggestion("");
+    if (!conflict || disabled) return;
+    field.current?.focus();
+    field.current?.select();
+    const controller = new AbortController();
+    async function suggest() {
+      const prefix = row.sku.trim().slice(0, 196);
+      const taken = new Set(rows.map(item => item.sku.trim().toUpperCase()));
+      for (let page = 1; ; page++) {
+        const result = await callOperation("listOwnStoreProducts", {query:{q:prefix,page,size:100}}, {signal:controller.signal});
+        result.items.forEach(item => item.variants?.forEach(v => taken.add(v.sku.toUpperCase())));
+        if (!result.items.length || result.page * result.size >= result.total) break;
+      }
+      for (let i = 2; i < 1000; i++) {
+        if (!taken.has(prefix.toUpperCase() + "-" + i)) {
+          if (!controller.signal.aborted) setSuggestion(prefix + "-" + i);
+          break;
+        }
+      }
+    }
+    void suggest().catch(() => {});
+    return () => controller.abort();
+  }, [conflict, disabled, error, row.sku]);
+  return <>
+    <input aria-label={`SKU ${label}`} ref={field} maxLength={200} value={row.sku} disabled={disabled}
+      aria-invalid={conflict} onChange={event => onChange(event.target.value)} />
+    {conflict && <div role="alert" className="pf-field-error">SKU đã tồn tại. {suggestion &&
+      !rows.some(item => item.sku.trim().toUpperCase() === suggestion.toUpperCase()) &&
+      <button type="button" className="pf-link" onClick={() => onChange(suggestion)}>Dùng {suggestion}</button>}</div>}
+  </>;
+}
+
 function SalesCard(props: {
+  error: unknown;
   axes: AttributeDefinition[];
   options: Record<string, string[]>;
   lockedOptions: Record<string, string[]>;
@@ -474,6 +524,8 @@ function SalesCard(props: {
 }) {
   const [allPrice, setAllPrice] = useState("");
   const [allStock, setAllStock] = useState("");
+  const invalidPrice = allPrice !== "" && parseVariantPrice(allPrice) === undefined;
+  const invalidStock = props.canStock && !isStock(allStock);
   if (!props.typeChosen)
     return (
       <section className="pf-card" id="product-variants" aria-labelledby="pf-sales-title">
@@ -499,24 +551,26 @@ function SalesCard(props: {
       ))}
       {props.rows.length > 1 && (
         <div className="pf-apply-all">
-          <span>Áp cho tất cả</span>
-          <input aria-label="Giá cho tất cả phân loại" inputMode="numeric" placeholder="Giá (₫)" value={allPrice}
+
+          <input aria-label="Giá cho tất cả phân loại" inputMode="numeric" placeholder="Giá (₫)" value={allPrice} aria-invalid={invalidPrice}
             disabled={props.disabled} onChange={(event) => setAllPrice(event.target.value)} />
+          {invalidPrice && <small className="pf-field-error">Giá phải là số nguyên từ 0.</small>}
           {props.canStock && (
-            <input aria-label="Kho cho tất cả phân loại" inputMode="numeric" placeholder="Kho" value={allStock}
+            <input aria-label="Kho cho tất cả phân loại" inputMode="numeric" placeholder="Kho" value={allStock} aria-invalid={invalidStock}
               disabled={props.disabled} onChange={(event) => setAllStock(event.target.value)} />
           )}
+          {invalidStock && <small className="pf-field-error">Kho chỉ nhận 1 đến 9 chữ số.</small>}
           <Button
             variant="secondary"
             size="sm"
-            disabled={props.disabled || ((allPrice === "" || parseVariantPrice(allPrice) === undefined) && (allStock === "" || !isStock(allStock)))}
+            disabled={props.disabled || invalidPrice || invalidStock || (!allPrice && (!props.canStock || !allStock))}
             onClick={() => {
-              props.onApplyAll(parseVariantPrice(allPrice) === undefined ? "" : allPrice, isStock(allStock) ? allStock : "");
+              props.onApplyAll(allPrice, props.canStock ? allStock : "");
               setAllPrice("");
               setAllStock("");
             }}
           >
-            Áp dụng
+            Áp dụng cho {props.rows.length} phân loại
           </Button>
         </div>
       )}
@@ -559,8 +613,8 @@ function SalesCard(props: {
                     {inv && inv.reserved_quantity > 0 && <small className="pf-cell-note">{inv.reserved_quantity} đang giữ cho đơn</small>}
                   </td>
                   <td>
-                    <input aria-label={`SKU ${label}`} maxLength={200} value={row.sku} disabled={props.disabled}
-                      onChange={(event) => props.onRow(row.key, { sku: event.target.value, skuAuto: false })} />
+                    <SkuField row={row} label={label} rows={props.rows} disabled={props.disabled} error={props.error}
+                      onChange={sku => props.onRow(row.key, {sku, skuAuto:false})} />
                   </td>
                   {props.showStatus && (
                     <td>
@@ -623,6 +677,7 @@ export async function writeStock(
 /* ------------------------------------------------------------------ */
 
 export function ProductCreatePage() {
+  const {confirm,dialog} = useConfirm();
   const navigate = useNavigate();
   const cache = useQueryClient();
   const access = useStoreAccess();
@@ -660,6 +715,13 @@ export function ProductCreatePage() {
     stash.current.clear();
     setRows(next ? syncRows(nextAxes, nextOptions, [], title) : []);
   }
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (initialized.current || !types.data?.length) return;
+    initialized.current = true;
+    const available = types.data.filter(item => item.status !== "STOPPED");
+    if (!typeId && available.length === 1) chooseType(available[0].id!);
+  }, [types.data, typeId]);
   // SKUs the seller has not typed follow the product name.
   useEffect(() => {
     setRows((current) =>
@@ -669,7 +731,7 @@ export function ProductCreatePage() {
     );
   }, [title, axes]);
 
-  const dirty = !!(typeId || title || description || images.length);
+  const dirty = !!(title || description || images.length || Object.keys(attributes).length || rows.length > 1 || rows.some(r => r.price || r.stock || !r.skuAuto));
   const release = useUnsavedChanges(dirty && !createdId && !uncertain);
   const missing = missingParts({ typeId, title, attributeDefinitions, attributes, axes, options, rows });
   const locked = busy || uncertain || !!createdId;
@@ -740,6 +802,7 @@ export function ProductCreatePage() {
 
   return (
     <div className="pf-page">
+      {dialog}
       <SellerPageHeader title="Thêm sản phẩm" back={{ to: "/seller/products", label: "Tất cả sản phẩm" }} />
       {types.isLoading && <Loading />}
       {types.error && <ErrorView error={types.error} onRetry={() => void types.refetch()} />}
@@ -776,10 +839,13 @@ export function ProductCreatePage() {
             setImages((current) => [...current, { key: crypto.randomUUID(), url }]);
             return true;
           }}
-          onRemove={(index) => setImages((current) => current.filter((_, i) => i !== index))}
+          onRemove={async index => {
+            if (await confirm({title:"Bỏ ảnh sản phẩm?",description:"Ảnh sẽ được gỡ khỏi bản nháp.",confirmLabel:"Bỏ ảnh",danger:true}))
+              setImages(current => current.filter((_, i) => i !== index));
+          }}
           onCover={(index) => setImages((current) => [current[index], ...current.filter((_, i) => i !== index)])}
         />
-        <SalesCard
+        <SalesCard error={error}
           axes={axes}
           options={options}
           lockedOptions={{}}
@@ -826,6 +892,33 @@ export function ProductCreatePage() {
 /* ------------------------------------------------------------------ */
 /* Edit                                                                */
 /* ------------------------------------------------------------------ */
+
+function SavedStock({ product, axes, stock, canRead, error, retry }: {
+  product: Product; axes: AttributeDefinition[]; stock?: Inventory[];
+  canRead: boolean; error: unknown; retry: () => void;
+}) {
+  const active = (product.variants ?? []).filter(variant => variant.status === "ACTIVE");
+  if (!active.length) return null;
+  const byId = new Map(stock?.map(item => [item.variant_id, item]));
+  const known = active.every(v => v.id && byId.has(v.id));
+  const available = active.filter(v => (byId.get(v.id ?? "")?.available_quantity ?? 0) > 0);
+  const invalid = active.filter(v => attributeProblemCodes(axes, v.variant_values ?? {}).length);
+  return <section aria-label="Tình trạng phân loại đã lưu" className="pf-note">
+    {invalid.map(v => <p role="alert" key={v.id}>Cần sửa thuộc tính phân loại của {v.sku}.</p>)}
+    {!canRead ? <p>Nhờ chủ Shop hoặc nhân viên kho kiểm tra tồn theo SKU.</p>
+      : error ? <ErrorView error={error} onRetry={retry} />
+      : stock && <details>
+          <summary>{known ? available.length + "/" + active.length + " phân loại đang bán còn tồn khả dụng" : "Chưa đủ số liệu kho"} · Xem theo SKU</summary>
+          <ul>{active.map(v => {
+            const label = axes.map(axis => v.variant_values?.[axis.code]).filter(value => value != null).join(" / ");
+            return <li key={v.id}>
+              <strong>{label || "Mặc định"}</strong> · SKU {v.sku} · Còn {byId.get(v.id ?? "")?.available_quantity ?? "chưa rõ"}{" "}
+              {v.id && <Link className="underline" to={"/seller/inventory?variant_id="+v.id}>Kiểm kho</Link>}
+            </li>;
+          })}</ul>
+        </details>}
+  </section>;
+}
 
 export function ProductEditPage() {
   const { id = "" } = useParams();
@@ -905,6 +998,15 @@ export function ProductEditPage() {
     if (loadedVersion === undefined) load(product.data, inventory.data?.items);
     else if (product.data.version !== loadedVersion && dirty) setNeedsReload(true);
     else if (product.data.version !== loadedVersion) load(product.data, inventory.data?.items);
+    else if (inventory.data && rows.some(row => row.id && !row.stockSeen && inventory.data.items.some(item => item.variant_id === row.id))) {
+      // A retry can supply stock after the form was initialized without it.
+      if (!dirty) load(product.data, inventory.data.items);
+      else setRows(current => current.map(row => {
+        const item = inventory.data.items.find(stock => stock.variant_id === row.id);
+        if (!item || row.stockSeen || row.stock.trim()) return row;
+        return {...row, stock: String(item.quantity), stockSeen: {quantity: item.quantity, version: item.version ?? 0}};
+      }));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, product.data?.version, inventory.data]);
   // Links like #product-images jump to that card.
@@ -958,7 +1060,7 @@ export function ProductEditPage() {
       if (canStock) {
         const changes = rows.flatMap((row) => {
           const variant = updated.variants?.find((item) => item.sku === row.sku.trim());
-          if (!variant?.id) return [];
+          if (!variant?.id || (row.id && !row.stockSeen && !row.stock.trim())) return [];
           if (row.stockSeen) {
             // Unchanged text never writes, even if stock moved meanwhile (an order, a return).
             if (row.stock.trim() === String(row.stockSeen.quantity)) return [];
@@ -1031,6 +1133,8 @@ export function ProductEditPage() {
         ) : undefined}
       />
       <ProductModerationNotice product={data} />
+      {type && <SavedStock product={data} axes={axes} stock={inventory.data?.items} canRead={canStock}
+        error={inventory.error} retry={() => void inventory.refetch()} />}
       {!type && !types.isLoading && (
         <p role="alert" className="pf-alert">Không đọc được ngành hàng của sản phẩm. Nhờ Admin kiểm tra cấu hình; vẫn đổi được trạng thái bán.</p>
       )}
@@ -1074,7 +1178,7 @@ export function ProductEditPage() {
             void imageAction(() => callOperation("reorderProductImages", { path: { id }, body: { expected_image_ids: ids, image_ids: order } }), "Đã đổi ảnh bìa.");
           }}
         />
-        <SalesCard
+        <SalesCard error={error}
           axes={axes}
           options={options}
           lockedOptions={savedOptions}

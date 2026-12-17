@@ -20,6 +20,7 @@ export interface DeliverySnapshot extends CreateParcel {
   courier_name:string|null;
   note:string|null;
   collected_vnd:number;
+  collected_at?:string;
   remitted_at:string|null;
   updated_at:string;
 }

@@ -510,7 +510,9 @@ export class CheckoutService {
           'STORE_RETURN_ADDRESS_REQUIRED',
           'Cửa hàng chưa hoàn thiện địa chỉ nhận trả để nhận đơn mới.',
         );
-      store.shipping_vnd = moneyNumber(deliveryFeeVnd(snapshot.shipping_fee_vnd, snapshot.return_address.city, context?.address_snapshot?.city));
+      store.shipping_vnd = moneyNumber(
+        deliveryFeeVnd(snapshot.shipping_fee_vnd, snapshot.return_address.city, context?.address_snapshot?.city),
+      );
       store.payable_vnd = moneyNumber(
         BigInt(store.goods_vnd) -
           BigInt(store.store_discount_vnd) -

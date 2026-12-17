@@ -40,3 +40,14 @@ test('a historical accepted invitation never navigates into a different current 
 test('slow acceptance has one in-flight POST and explicit Store entry refreshes current rights',async({page})=>{
  const s=await model(page,false);s.holdAccept=true;await page.goto('/customer/invitations');const accept=page.getByRole('button',{name:'Chấp nhận',exact:true});await accept.click();await expect(accept).toBeDisabled();await expect.poll(()=>!!s.pending).toBe(true);await s.pending!.fulfill({json:s.invite});await page.getByRole('button',{name:'Mở shop',exact:true}).click();await expect(page).toHaveURL(/\/seller$/);expect(s.posts).toEqual([{accept:id(1)}]);
 });
+
+test('D-186 D-314 D-369 invitations have explicit permissions without a COD collection preset',async({page})=>{
+ await model(page);
+ await page.goto('/seller/staff');
+ await expect(page.getByRole('heading',{name:'Nhân viên',exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:'Mời nhân viên',exact:true}).click();
+ const group=page.getByRole('group',{name:'Quyền được cấp'});
+ await expect(group.getByRole('checkbox',{name:/COD/})).toHaveCount(0);
+ await expect(group.getByRole('button')).toHaveCount(0);
+ await expect(page.locator('main')).toContainText('Hãng vận chuyển thu COD');
+});

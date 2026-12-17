@@ -133,11 +133,11 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />
       )}
       {query.data?.items.map((request) => (
-        <ReturnRequestView key={request.id} request={request}>
+        <ReturnRequestView key={request.id} request={request} showOrderLink={false}>
           <ReturnActions
             key={request.id}
             request={request}
-            scope="CUSTOMER"
+            scope="CUSTOMER" embedded
             refresh={() =>
               cache.invalidateQueries(
                 { queryKey: ["return-requests"] },
@@ -145,6 +145,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
               )
             }
           />
+          <Link to={customerReturnUrl(request)}>Xem hồ sơ {request.type==='EXCHANGE'?'đổi':'trả'} hàng</Link>
         </ReturnRequestView>
       ))}
       {query.data && !query.data.items.length && (
@@ -322,9 +323,7 @@ function Panel({ order }: { order: OperationOutputs["getOwnOrder"] }) {
           Chưa xác định được kết quả; gửi lại sẽ giữ nguyên nội dung yêu cầu.
         </p>
       )}
-      {query.data?.items[0]
-        ? <Link to={customerReturnUrl(query.data.items[0])}>Theo dõi</Link>
-        : <Link to="/customer/returns">Xem danh sách đổi trả</Link>}
+      {!query.data?.items.length && <Link to="/customer/returns">Xem danh sách đổi trả</Link>}
     </section>
   );
 }

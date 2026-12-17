@@ -33,6 +33,11 @@
     .warn{color:#925509;font-weight:650}.reasons{display:grid;gap:6px;margin:16px 0 0;border:0;padding:0}.reasons legend{font-size:14px;margin-bottom:6px}.reasons label{display:flex;gap:8px;margin:0;align-items:center}
     .field{margin:16px 0 0}.field input{width:100%;padding:10px;border:1px solid #b8cabc;border-radius:7px}tr.is-selected td{background:#f2f8f3}
     @media(max-width:700px){.header-inner{padding:16px}.header-actions a{display:none}main{margin:24px auto;padding:0 16px}h2{font-size:24px}.flow{padding:12px;gap:12px;font-size:12px}.flow i{display:none}.flow span{width:calc(50% - 6px)}.toolbar{padding:16px}.toolbar small{display:block;margin:4px 0 0}thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{padding:16px;border-top:1px solid #e4ebe5}td,td:first-child,td:last-child{width:100%;padding:0;border:0}td+td{margin-top:14px}td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:#718077;margin-bottom:6px}td:last-child .actions button.primary{flex:1}.login{margin:32px auto;padding:24px}}
+    tr.is-match td{background:#eef8ec}.toolbar,.pagination,.filters{flex-wrap:wrap}.filters{display:flex;align-items:center;gap:8px;margin:0 0 12px}.filters input{padding:10px;border:1px solid #b8cabc;border-radius:6px;min-width:0;max-width:100%}
+    .filters button[aria-pressed=true]{background:#23583f;color:white}.item-line,.row-result{margin:8px 0;font-size:13px;overflow-wrap:anywhere}
+    #updated{display:block;margin:4px 0}.details{max-width:none}.detail-row td{width:auto;background:#f6faf7}
+    @media(min-width:701px){.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}}
+    #page-error{padding:0 16px 12px}.row-result{color:#864716}.row-result button{margin-top:6px}
   </style>
 </head>
 <body>
@@ -41,7 +46,7 @@
     <div class="header-actions"><a href="/" target="_blank" rel="noopener noreferrer">Mở PBL6 ↗</a><button id="logout" class="secondary" hidden>Đăng xuất</button></div>
   </div></header>
   <main>
-    <div id="error" class="message error" role="alert" hidden><span id="error-text"></span><div class="actions"><button id="retry" hidden>Thử lại</button><button id="reload-error">Làm mới</button></div></div>
+    <div id="error" class="message error" role="alert" hidden><span id="error-text"></span></div>
     <p id="notice" class="message success" role="status" hidden></p>
     <form id="login" class="login panel" hidden>
       <h2>Vào cổng giao nhận</h2>
@@ -50,14 +55,29 @@
     </form>
     <section id="workspace" hidden>
       <div class="intro"><h2>Giao nhận hàng</h2></div>
-      <div class="flow" aria-label="Luồng giao nhận"><span><b>1</b> Chờ lấy hàng</span><i aria-hidden="true">→</i><span><b>2</b> Đã lấy hàng</span><i aria-hidden="true">→</i><span><b>3</b> Đang giao</span><i aria-hidden="true">→</i><span><b>4</b> Hoàn tất</span></div>
+      <form class="filters" id="filters">
+        <input type="search" id="tracking" maxlength="100" aria-label="Mã vận đơn" placeholder="Mã vận đơn"/>
+        <button type="submit" class="secondary">Tìm</button>
+        <button type="button" class="secondary" id="clear-filter">Tất cả</button>
+        <button type="button" class="secondary" id="pending-cod" aria-pressed="false">COD chờ nộp</button>
+        <span id="work-count"></span>
+      </form>
+      <div id="unresolved" aria-live="polite"></div>
       <div class="panel">
-        <div class="toolbar"><div><strong>Vận đơn</strong><small id="total"></small></div><button id="refresh" class="secondary">Làm mới</button></div>
+        <div class="toolbar"><div><strong id="list-title" tabindex="-1">Vận đơn</strong><small id="total"></small><small id="updated"></small></div><button id="refresh" class="secondary">Làm mới</button></div>
         <table aria-label="Danh sách vận đơn"><thead><tr><th>Vận đơn / người nhận</th><th>Trạng thái</th><th>Thu hộ</th><th>Bước tiếp theo</th></tr></thead><tbody id="rows"></tbody></table>
-        <div id="empty" class="empty" hidden><strong>Chưa có vận đơn</strong><p>Tạo đơn trên PBL6, sau đó cho cửa hàng đặt lịch lấy hàng.</p></div>
+        <div id="empty" class="empty" hidden></div>
         <div id="pagination" class="pagination"><button id="previous" class="secondary">Trang trước</button><span id="page"></span><button id="next" class="secondary">Trang sau</button></div>
+        <div id="page-error" hidden><span role="alert" id="page-message"></span> <button class="secondary" id="retry-page">Thử lại</button></div>
       </div>
     </section>
+    <dialog id="review" aria-labelledby="review-title">
+      <h2 id="review-title">Kiểm tra trước khi gửi lại</h2>
+      <p id="review-summary"></p>
+      <p id="review-evidence"></p>
+      <p>Chưa thấy kết quả đã ghi. Chỉ xác nhận nếu bạn đã thực hiện đúng bước trên.</p>
+      <div class="actions"><button type="button" id="close-review">Để sau</button><button type="button" class="primary" id="resend">Xác nhận gửi lại</button></div>
+    </dialog>
     <dialog id="confirm" aria-labelledby="confirm-heading">
       <h2 id="confirm-heading">Xác nhận</h2>
       <dl id="confirm-facts" class="facts"></dl>
@@ -77,7 +97,7 @@
     const nextSteps = {
       READY_FOR_PICKUP:[['PICK_UP','Lấy hàng']], PICKED_UP:[['OUT_FOR_DELIVERY','Đi giao']],
       IN_TRANSIT:[['OUT_FOR_DELIVERY','Đi giao']], OUT_FOR_DELIVERY:[['DELIVER','Đã giao'],['FAIL','Giao hụt']],
-      DELIVERY_ATTEMPT_FAILED:[['REDELIVER','Giao lại'],['RETURN','Chuyển hoàn']], RETURNING:[['RECEIVE_RETURN','Đã hoàn']]
+      DELIVERY_ATTEMPT_FAILED:[['REDELIVER','Chuẩn bị giao lại'],['RETURN','Chuyển hoàn']], RETURNING:[['RECEIVE_RETURN','Đã hoàn']]
     };
     // D-261..D-266: actions that end a leg, move money or change direction always open a confirmation
     // naming the parcel, its destination and amount. Only routine steps run on one click.
@@ -85,7 +105,20 @@
     const failReasons = ['Người nhận vắng mặt','Người nhận từ chối nhận hàng','Sai hoặc thiếu địa chỉ','Điểm nhận đóng cửa'];
     const returning = status => ['RETURNING','RETURNED'].includes(status);
     let page = 1, total = 0, busy = false, loading = false, quietUntil = 0;
-    let selected, selectedAction, pending, lastOpener;
+    let selected, selectedAction, pending, lastOpener, retryPage;
+    // Only the current read may update the page, including after errors or a session change.
+    let currentRead;
+    function cancelRead() {
+      currentRead?.abort();
+      currentRead = undefined;
+      loading = false;
+    }
+    let tracking = (new URLSearchParams(location.search).get('tracking') || '').slice(0,100), codOnly = false;
+    byId('tracking').value = tracking;
+    const changed = new Set(), waiting = new Map(), rowMessages = new Map(), expanded = new Set();
+    const time = value => new Date(value).toLocaleString('vi-VN');
+    const reference = parcel => parcel.client_reference;
+    const workLabel = work => shortCode(work.parcel) + (work.command?.action === 'REMIT_COD' ? ' · Nộp ' + money(work.parcel.collected_vnd) : ' · ' + work.label);
     function node(tag, text, className) {
       const element = document.createElement(tag);
       if (text !== undefined) element.textContent = text;
@@ -97,27 +130,49 @@
     function errorMessage(text) {
       byId('error-text').textContent = text;
       byId('error').hidden = !text;
-      byId('retry').hidden = !pending;
+
     }
     function lock(value) {
+      if (value && !loading) cancelRead();
       busy = value;
-      document.querySelectorAll('button').forEach(button => { button.disabled = value; });
+      document.querySelectorAll('button').forEach(button => {
+        button.disabled = value || loading || (button.dataset.parcel && (waiting.has(button.dataset.parcel)||changed.has(button.dataset.parcel)));
+      });
+      byId('tracking').disabled = value || loading;
       byId('cod').disabled = value;
-      byId('previous').disabled = value || page <= 1;
-      byId('next').disabled = value || page * 20 >= total;
+      byId('previous').disabled = value || loading || page <= 1;
+      byId('next').disabled = value || loading || page * 20 >= total;
       if (!value) updateConfirmation();
     }
-    async function api(path, body) {
+    function resetSession() {
+      cancelRead();
+      selected = selectedAction = lastOpener = undefined;
+      byId('resend').onclick = null;
+      byId('confirm-input').value = '';
+      byId('cod').checked = false;
+      for (const id of ['review-summary','review-evidence','confirm-facts','confirm-amount',
+          'confirm-consequence','confirm-error','confirm-heading','confirm-delivery','cod-text',
+          'total','work-count','updated','page-message']) byId(id).replaceChildren();
+      byId('pending-cod').textContent = 'COD chờ nộp';
+      errorMessage('');
+      changed.clear(); waiting.clear(); rowMessages.clear(); expanded.clear(); pending = undefined;
+      page = 1; total = 0; codOnly = false; retryPage = undefined;
+      byId('rows').replaceChildren(); byId('unresolved').replaceChildren();
+      byId('page-error').hidden = true; byId('workspace').hidden = true;
+      byId('login').hidden = false; byId('logout').hidden = true;
+      byId('confirm').close(); byId('review').close(); notice(''); lock(false);
+    }
+    async function api(path, body, read) {
       const response = await fetch(root + '/ops/api/' + path, {
         method:body ? 'POST' : 'GET', headers:body ? {'Content-Type':'application/json'} : {},
+        signal: read ? AbortSignal.any([read.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
         ...(body ? {body:JSON.stringify(body)} : {})
       });
       const value = await response.json();
+      read?.signal.throwIfAborted();
       if (!response.ok) {
         if (response.status === 401) {
-          pending = undefined;
-          byId('login').hidden = false; byId('workspace').hidden = true; byId('logout').hidden = true;
-          byId('confirm').close();
+          resetSession();
         }
         const error = new Error(value.message || 'Kết nối tạm gián đoạn. Thử lại bước vừa chạy.');
         error.status = response.status;
@@ -134,7 +189,9 @@
     const place = address => [address.name,address.phone,address.address].join(' · ');
     function actionButton(parcel, action, label, primary) {
       const button = node('button', label, primary ? 'primary' : 'secondary');
-      button.disabled = busy || !!pending;
+      button.dataset.parcel = reference(parcel);
+      button.dataset.action = action;
+      button.disabled = busy || loading || waiting.has(reference(parcel));
       button.onclick = event => {
         // D-261: the second click of a double click, or a click right after the table redraws,
         // must not trigger the next step that now sits under the pointer.
@@ -144,11 +201,24 @@
       return button;
     }
     function renderParcel(parcel) {
-      const row = node('tr'), identity = node('td');
+      const row = node('tr'), identity = node('td'), key = reference(parcel);
+      row.dataset.key = key;
+      if (tracking) row.classList.add('is-match');
       identity.append(node('span', shortCode(parcel), 'parcel-code'),
         node('span', returning(parcel.status) ? 'Trả về ' + parcel.pickup.name : parcel.destination.name, 'recipient'));
       if (parcel.handling_note) identity.append(node('p', parcel.handling_note, 'handling-note'));
-      const details = node('details'); details.append(node('summary', 'Xem thông tin'));
+      identity.append(node('p',parcel.contents,'item-line'));
+      const details = node('details'), summary = node('summary', 'Xem thông tin ' + shortCode(parcel));
+      details.append(summary);
+      const detailRow = node('tr', undefined, 'detail-row'), info = node('td');
+      info.colSpan = 4; detailRow.append(info); info.id = 'detail-' + parcel.tracking_code;
+      summary.setAttribute('aria-controls',info.id);
+      details.open = expanded.has(key); detailRow.hidden = !details.open;
+      details.ontoggle = () => {
+        if (!details.isConnected) return;
+        if (details.open) expanded.add(key); else expanded.delete(key);
+        detailRow.hidden = !details.open;
+      };
       const content = node('div', undefined, 'details');
       addInfo(content, 'Mã vận đơn', parcel.tracking_code);
       if (returning(parcel.status)) {
@@ -160,12 +230,16 @@
         addInfo(content, 'Giao tới', place(parcel.destination));
       }
       addInfo(content, 'Hàng hóa', parcel.contents);
-      addInfo(content, 'Người giao', parcel.courier_name || 'Shipper demo');
-      if (parcel.note) addInfo(content, 'Ghi nhận gần nhất', parcel.note);
-      details.append(content); identity.append(details);
+      addInfo(content, 'Người giao', parcel.courier_name || 'Chưa phân công');
+      if (parcel.collected_vnd) addInfo(content, 'Đã thu', money(parcel.collected_vnd) + (parcel.collected_at ? ' · '+time(parcel.collected_at) : ' · Chưa rõ giờ thu'));
+      if (parcel.remitted_at) addInfo(content, 'Đã nộp', money(parcel.collected_vnd) + ' · ' + time(parcel.remitted_at));
+      if (parcel.note) addInfo(content, parcel.remitted_at ? 'Bàn giao tiền' : 'Ghi nhận gần nhất', parcel.note);
+      (parcel.attempts || []).forEach((attempt,index) => addInfo(content,'Giao hụt lần '+(index+1),time(attempt.at)+' · '+(attempt.note || 'Chưa có lý do')));
+      info.append(content); identity.append(details);
       const status = node('td'); status.dataset.label = 'Trạng thái';
       const tone = parcel.status === 'DELIVERY_ATTEMPT_FAILED' ? ' problem' : ['DELIVERED','RETURNED'].includes(parcel.status) ? ' done' : '';
       status.append(node('span', labels[parcel.status] || parcel.status, 'status' + tone));
+      if (parcel.attempts?.length) status.append(node('p',parcel.attempts.length+' lần giao hụt','item-line'));
       const cod = node('td'); cod.dataset.label = 'Thu hộ';
       cod.append(node('div', parcel.cod_amount ? money(parcel.cod_amount) : 'Không thu hộ', 'cod'));
       // D-265: a cancelled or returned parcel has nothing left to collect.
@@ -178,26 +252,99 @@
       if (parcel.collected_vnd > 0 && !parcel.remitted_at) actions.append(actionButton(parcel, 'REMIT_COD', 'Nộp COD', true));
       if (!actions.children.length) actions.append(node('span', 'Đã hoàn tất', 'muted'));
       actionCell.append(actions);
-      if (parcel.status === 'READY_FOR_PICKUP') actionCell.append(node('p', 'Tự phân công Shipper demo khi lấy hàng.', 'next-hint'));
+      if (parcel.status === 'READY_FOR_PICKUP' && !parcel.courier_name) actionCell.append(node('p', 'Chưa phân công. Khi lấy hàng, bạn nhận kiện với tên Shipper demo.', 'next-hint'));
+      if (waiting.has(key)) actionCell.append(reviewControl(waiting.get(key)));
+      if (rowMessages.has(key)) {
+        const message=node('p',rowMessages.get(key),'row-result'); message.setAttribute('role','status'); actionCell.append(message);
+      }
       row.append(identity, status, cod, actionCell);
-      return row;
+      return [row,detailRow];
     }
-    async function load() {
-      if (loading) return;
-      loading = true;
+    function reviewControl(work) {
+      const block=node('div',workLabel(work)+' · '+work.message,'row-result');
+      const button=node('button','Kiểm tra kết quả '+shortCode(work.parcel),'secondary');
+      button.dataset.check=reference(work.parcel); button.onclick=()=>checkResult(work,true); block.append(node('br'),button);
+      return block;
+    }
+    function renderWaiting() {
+      const offPage=[...waiting.values()].filter(work=>!Array.from(byId('rows').querySelectorAll('[data-check]')).some(button=>button.dataset.check===reference(work.parcel)));
+      byId('unresolved').replaceChildren(...offPage.map(reviewControl));
+    }
+    function refreshRows(items) {
+      const active = document.activeElement, previous = active?.closest('tr[data-key]');
+      const y=window.scrollY;
+      const before=previous?.getBoundingClientRect().top;
+      changed.clear();
+      const rows = items.flatMap(renderParcel);
+      byId('rows').replaceChildren(...rows);
+      if (previous) {
+        const match=rows.find(row=>row.dataset.key===previous.dataset.key);
+        const target=match && (Array.from(match.querySelectorAll('button')).find(b=>b.dataset.action && b.dataset.action===active.dataset.action) || match.querySelector('summary'));
+        if(target) {
+          target.disabled=false; target.focus({preventScroll:true});
+          window.scrollTo(0,y+match.getBoundingClientRect().top-before);
+        } else {
+          notice('Vận đơn đang xem đã rời trang. Hãy tìm theo mã vận đơn.');
+          byId('list-title').focus({preventScroll:true});
+        }
+      }
+      renderWaiting();
+    }
+    async function load(target=page, code=tracking, due=codOnly, move=false, background=false) {
+      if (loading || (background && (currentRead || retryPage))) return;
+      // An explicit filter, refresh or page change preempts a quiet poll.
+      cancelRead();
+      const read = currentRead = new AbortController();
+      loading = !background;
+      if (!background) lock(busy);
+      const changing = target !== page || code !== tracking || due !== codOnly;
+      if (changing) byId('page').textContent = 'Đang tải trang ' + target + '…';
       try {
-        const data = await api('parcels?page=' + page);
-        if (page > 1 && !data.items.length) { page--; loading = false; return load(); }
-        total = data.total;
+        const params=new URLSearchParams({page:String(target)});
+        if(code)params.set('tracking',code);
+        if(due)params.set('cod','pending');
+        const data = await api('parcels?' + params, undefined, read);
+        if (currentRead !== read) return;
+        if(background && (busy || byId('confirm').open || byId('review').open))return;
+        if (data.page !== undefined && data.page !== target) throw new Error('Trang trả về chưa đúng.');
+        if (target>1 && !data.items.length && data.total<=(target-1)*20) {
+          cancelRead(); return await load(Math.max(1,Math.ceil(data.total/20)),code,due,move);
+        }
+        page=target; tracking=code; codOnly=due; total=data.total; retryPage=undefined;
+        if(changing)byId('tracking').value=code;
+        const url=new URL(location.href);
+        if(code)url.searchParams.set('tracking',code);else url.searchParams.delete('tracking');
+        history.replaceState(null,'',url);
         byId('login').hidden = true; byId('workspace').hidden = false; byId('logout').hidden = false;
-        byId('rows').replaceChildren(...data.items.map(renderParcel));
-        byId('total').textContent = data.total + ' vận đơn';
-        byId('empty').hidden = data.items.length > 0; byId('pagination').hidden = data.total <= 20;
-        byId('page').textContent = 'Trang ' + page;
-        byId('previous').disabled = busy || page === 1; byId('next').disabled = busy || page * 20 >= data.total;
-        if (!pending) errorMessage('');
-      } catch (error) { errorMessage(error.status === 401 ? '' : error.message); }
-      finally { loading = false; }
+        byId('page-error').hidden=true;
+        byId('pending-cod').setAttribute('aria-pressed', String(due));
+        byId('pending-cod').textContent='COD chờ nộp' + (data.pending_count == null ? '' : ' ('+data.pending_count+') · '+money(data.pending_vnd));
+        byId('work-count').textContent=data.active_count==null?'':data.active_count+' kiện đang xử lý'+(code?' theo mã '+code:'');
+        byId('total').textContent = total ? ((page-1)*20+1)+'–'+((page-1)*20+data.items.length)+' / '+total : '';
+        byId('updated').textContent = 'Cập nhật lúc '+new Date().toLocaleTimeString('vi-VN');
+        byId('empty').hidden = !!data.items.length; byId('rows').closest('table').hidden=!data.items.length;
+        byId('empty').textContent=code?'Không tìm thấy vận đơn phù hợp.':due?'Không có khoản COD chờ nộp.':'Chưa có vận đơn';
+        byId('pagination').hidden = total <= 20;
+        refreshRows(data.items);
+        if (move) { byId('list-title').focus({preventScroll:true}); byId('list-title').scrollIntoView({block:'start'}); }
+        errorMessage('');
+      } catch (error) {
+        if (currentRead !== read || error.status === 401) return;
+        retryPage={target,code,due,move};
+        if(byId('workspace').hidden){byId('workspace').hidden=false;byId('rows').closest('table').hidden=true;byId('pagination').hidden=true;byId('logout').hidden=false;}
+        const paging=target!==page;
+        byId('page-error').hidden=!paging;
+        byId('page-message').textContent='Chưa tải được trang '+target+'. Trang '+page+' vẫn đang hiển thị.';
+        errorMessage(paging?'':'Chưa tải được danh sách. '+(byId('rows').rows.length?'Dữ liệu đang hiển thị có thể đã cũ.':''));
+        if(!paging)byId('updated').textContent='Chưa cập nhật được. '+byId('updated').textContent.replace(/^Chưa cập nhật được. /,'');
+      } finally {
+        if (currentRead === read) {
+          currentRead = undefined;
+          loading = false;
+          byId('page').textContent='Trang '+page;
+          lock(busy);
+        }
+      }
     }
     function fact(label, text) {
       const row = node('div'); row.append(node('dt', label), node('dd', text)); return row;
@@ -221,7 +368,7 @@
         RETURN: {heading:'Chuyển hoàn ' + code, button:'Chuyển hoàn ' + code, consequence:'Kiện sẽ quay về nơi gửi và không giao lại cho người nhận này.'},
         RECEIVE_RETURN: {heading:'Xác nhận trả kiện ' + code, button:'Xác nhận trả kiện', field:'Người nhận kiện hoặc số chứng từ',
           consequence:'Chỉ xác nhận khi bên nhận đã kiểm và ký nhận kiện.'},
-        REMIT_COD: {heading:'Nộp COD của ' + code, button:'Nộp ' + money(amount), field:'Tham chiếu bàn giao tiền',
+        REMIT_COD: {heading:'Nộp COD của ' + code, button:'Nộp ' + money(amount), field:'Tham chiếu bàn giao tiền và người nhận',
           check:'Đã bàn giao đủ ' + money(amount) + ' của ' + code + '.'},
       }[action];
       byId('confirm-heading').textContent = config.heading;
@@ -262,26 +409,88 @@
       byId('confirm-delivery').disabled = busy || !selected || !byId('cod-label').hidden && !byId('cod').checked || !confirmationNote();
     }
     async function begin(parcel, action) {
-      if (busy || pending) return;
+      if (busy || changed.has(reference(parcel)) || waiting.has(reference(parcel))) return;
+      rowMessages.delete(reference(parcel));
       notice(''); errorMessage('');
       const steps = [];
       if (action === 'PICK_UP' && !parcel.courier_name) steps.push({action:'ASSIGN',courier_name:'Shipper demo'});
       const note = confirmed.includes(action) ? confirmationNote() : undefined;
       steps.push({action,...(note ? {note:note.slice(0,1000)} : {}),...(action === 'DELIVER' ? {collected_vnd:parcel.cod_amount} : {})});
-      pending = {parcel,steps,index:0,command:undefined};
+      const label = action==='REMIT_COD' ? 'Nộp COD' : nextSteps[parcel.status].find(([step])=>step===action)[1];
+      pending = {parcel,steps,index:0,command:undefined,label};
       await runPending();
     }
+    function recorded(work, result) {
+      changed.add(reference(work.parcel)); work.parcel=result; work.index++; work.command=undefined;
+    }
+    async function lookup(work) {
+      const result = await api('operations/'+work.command.operation_id);
+      if (!Object.hasOwn(result,'parcel')) throw new Error('Chưa đọc được kết quả.');
+      if (!result.parcel) return false;
+      if (reference(result.parcel)!==reference(work.parcel) || result.parcel.version!==work.command.expected_version+1)
+        throw new Error('Kết quả chưa khớp vận đơn.');
+      recorded(work,result.parcel); return true;
+    }
+    async function checkResult(work, review) {
+      if (busy || loading || !waiting.has(reference(work.parcel))) return;
+      lock(true);
+      try {
+        if (!work.command || await lookup(work)) {
+          if (work.index===work.steps.length) {
+            waiting.delete(reference(work.parcel)); renderWaiting();
+            rowMessages.set(reference(work.parcel),'Đã ghi nhận '+workLabel(work)+'.');
+            notice('Đã ghi nhận '+workLabel(work)+'.');
+            return;
+          }
+        }
+        work.message='Chưa thấy kết quả bước tiếp theo. Kiểm tra trước khi gửi lại.';
+        if (review) {
+          byId('review-summary').textContent=workLabel(work)+' · '+work.parcel.contents;
+          byId('review-evidence').textContent=work.command?.note || '';
+          byId('resend').onclick=()=>{
+            byId('review').close();
+            if(busy || !waiting.has(reference(work.parcel)))return;
+            pending=work; waiting.delete(reference(work.parcel)); void runPending();
+          };
+          byId('review').showModal();
+        }
+      } catch {
+        work.message='Chưa tra được kết quả. Chưa gửi lại.';
+      } finally {
+        lock(false); if (byId('login').hidden) await load();
+      }
+    }
+    byId('close-review').onclick=()=>byId('review').close();
     async function runPending() {
       if (busy || !pending) return;
+      const work=pending, key=reference(work.parcel);
       lock(true);
-      let failure;
       try {
-        while (pending.index < pending.steps.length) {
-          pending.command ??= {operation_id:crypto.randomUUID(),expected_version:pending.parcel.version,...pending.steps[pending.index]};
-          pending.parcel = await api('parcels/' + encodeURIComponent(pending.parcel.client_reference) + '/actions', pending.command);
-          pending.index++; pending.command = undefined;
+        while (work.index < work.steps.length) {
+          work.command ??= {operation_id:crypto.randomUUID(),expected_version:work.parcel.version,...work.steps[work.index]};
+          try {
+            const result=await api('parcels/' + encodeURIComponent(key) + '/actions', work.command);
+            recorded(work,result);
+          } catch(error) {
+            if (error.status && error.status<500 && error.status!==408) throw error;
+            notice('Đang kiểm tra kết quả '+workLabel(work)+'…');
+            byId('confirm').close();
+            work.message='Chưa tra được kết quả. Chưa gửi lại.';
+            let found=false;
+            try {
+              found=await lookup(work);
+              if (!found) work.message='Chưa thấy kết quả đã ghi. Chưa gửi lại.';
+            } catch (checkError) {
+              if (checkError.status===401) return;
+            }
+            if(!found) {
+              waiting.set(key,work); renderWaiting();
+              notice(workLabel(work)+' · '+work.message);
+              return;
+            }
+          }
         }
-        const done = pending.parcel, last = pending.steps[pending.steps.length - 1].action, code = shortCode(done);
+        const done = work.parcel, last = work.steps[work.steps.length - 1].action, code = shortCode(done);
         pending = undefined; byId('confirm').close();
         notice({
           DELIVER:'Đã giao ' + code + (done.collected_vnd ? ' và thu ' + money(done.collected_vnd) : '') + '.',
@@ -289,19 +498,25 @@
           FAIL:'Đã ghi giao hụt ' + code + '.', RETURN:'Đã chuyển hoàn ' + code + '.', RECEIVE_RETURN:'Đã xác nhận trả kiện ' + code + '.',
         }[last] || code + ': ' + (labels[done.status] || done.status) + '.');
       } catch (error) {
-        failure = error.message;
-        if ([401,403,409,422].includes(error.status)) { pending = undefined; byId('confirm').close(); }
-        byId('confirm-error').textContent = failure; byId('confirm-error').hidden = false;
+        if (error.status !== 401) {
+          const failure = shortCode(work.parcel)+' · '+(error.status===409
+            ? 'Vận đơn đã thay đổi. Kiểm tra trạng thái mới trước khi tiếp tục.' : error.message);
+          rowMessages.set(key,failure);
+          notice(failure);
+        }
       } finally {
-        lock(false); quietUntil = Date.now() + 700; await load();
-        if (failure) errorMessage(pending ? 'Chưa xác nhận được kết quả. Bấm thử lại để tiếp tục đúng bước đang chờ.' : failure);
+        pending=undefined; byId('confirm').close();
+        lock(false); quietUntil = Date.now() + 700;
+        if (byId('login').hidden) {
+          await load();
+        }
       }
     }
     byId('cod').onchange = updateConfirmation;
     byId('confirm-input').oninput = updateConfirmation;
     byId('confirm-delivery').onclick = () => {
       if (!selected || busy || byId('confirm-delivery').disabled) return;
-      if (pending) runPending(); else begin(selected, selectedAction);
+      begin(selected, selectedAction);
     };
     byId('close-confirm').onclick = () => { if (!busy) byId('confirm').close(); };
     byId('confirm').oncancel = event => { if (busy) event.preventDefault(); };
@@ -309,10 +524,19 @@
       document.querySelectorAll('tr.is-selected').forEach(row => row.classList.remove('is-selected'));
       if (lastOpener?.isConnected) lastOpener.focus();
     };
-    byId('retry').onclick = runPending; byId('reload-error').onclick = load;
-    byId('refresh').onclick = () => { if (!busy) load(); };
-    byId('previous').onclick = () => { if (!busy && page > 1) { page--; load(); } };
-    byId('next').onclick = () => { if (!busy) { page++; load(); } };
+    byId('retry-page').onclick = () => {
+      if (retryPage) load(retryPage.target,retryPage.code,retryPage.due,retryPage.move);
+    };
+    byId('refresh').onclick = () => {
+      if (busy || loading) return;
+      if (retryPage && retryPage.target===page) load(retryPage.target,retryPage.code,retryPage.due);
+      else load();
+    };
+    byId('filters').onsubmit = event => { event.preventDefault(); if (!busy) load(1,byId('tracking').value.trim().replace(/^#/,''),false,true); };
+    byId('clear-filter').onclick=()=>{byId('tracking').value='';load(1,'',false,true);};
+    byId('pending-cod').onclick=()=>load(1,tracking,!codOnly,true);
+    byId('previous').onclick = () => { if (!busy && page > 1) load(page-1,tracking,codOnly,true); };
+    byId('next').onclick = () => { if (!busy && page*20 < total) load(page+1,tracking,codOnly,true); };
     byId('login').onsubmit = async event => {
       event.preventDefault(); if (busy) return;
       lock(true); notice('');
@@ -323,12 +547,12 @@
     byId('logout').onclick = async () => {
       if (busy) return;
       lock(true);
-      try { await api('logout', {}); pending = undefined; byId('workspace').hidden = true; byId('login').hidden = false; byId('logout').hidden = true; errorMessage(''); notice(''); }
+      try { await api('logout', {}); resetSession(); tracking=''; byId('tracking').value=''; history.replaceState(null,'',location.pathname); errorMessage(''); }
       catch (error) { errorMessage(error.message); }
       finally { lock(false); }
     };
     const refreshTimer = setInterval(() => {
-      if (!busy && !byId('confirm').open && !byId('workspace').hidden && !document.activeElement?.closest('#rows')) load();
+      if (!busy && !byId('confirm').open && !byId('review').open && !byId('workspace').hidden) load(page,tracking,codOnly,false,true);
     }, 10000);
     window.addEventListener('pagehide', () => clearInterval(refreshTimer), {once:true});
     load();

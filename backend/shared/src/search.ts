@@ -22,6 +22,8 @@ export function searchRegexPattern(value?: string): string | undefined {
 export function searchTerms(value?: string): string[] {
   const normalized = searchNormalized(value);
   if (!normalized) return [];
-  const words = normalized.split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 2);
+  // A single digit can distinguish product models such as "mẫu 3".
+  const mixed = /\p{L}/u.test(normalized);
+  const words = normalized.split(/[^\p{L}\p{N}]+/u).filter(word => word.length >= 2 || (mixed && /^\d$/.test(word)));
   return [...new Set(words)].slice(0, 8).map(word => word.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'));
 }

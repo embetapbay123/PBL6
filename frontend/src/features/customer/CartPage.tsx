@@ -2,7 +2,7 @@ import { useProductBatch } from "./useProductBatch";
 import { Pagination } from "../../bootstrap/components";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate,useLocation } from "react-router-dom";
 import { ApiError, isUncertainMutation } from "../../api/client";
 import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -165,6 +165,7 @@ function QuantityInput({
   onChangeQuantity,
   onDirectQuantity,
   detailsId,
+  onInvalidDraft,
 }: {
   quantity: number;
   maximum: number;
@@ -172,6 +173,7 @@ function QuantityInput({
   onChangeQuantity: (delta: number) => void;
   onDirectQuantity: (qty: number) => void;
   detailsId: string;
+  onInvalidDraft: (id:string, invalid:boolean) => void;
 }) {
   const [val, setVal] = useState(String(quantity));
 
@@ -179,16 +181,19 @@ function QuantityInput({
     if (!disabled) setVal(String(quantity));
   }, [quantity, disabled]);
 
+  const parsed = Number(val);
+  const invalid = !Number.isSafeInteger(parsed) || parsed < 1 || parsed > maximum;
+  useEffect(() => {
+    if (!invalid || quantity > maximum) return;
+    onInvalidDraft(detailsId, true);
+    return () => onInvalidDraft(detailsId, false);
+  }, [invalid, quantity, maximum, detailsId, onInvalidDraft]);
   const commit = () => {
-    const parsed = Number(val);
-    const bounded = Number.isInteger(parsed) && parsed >= 1 && maximum > 0
-      ? Math.min(parsed, maximum)
-      : quantity;
-    if (bounded !== quantity) onDirectQuantity(bounded);
-    setVal(String(bounded));
+    if (!invalid && parsed !== quantity) onDirectQuantity(parsed);
   };
 
   return (
+    <div>
     <div className="cart-qty-control">
       <button
         type="button"
@@ -206,7 +211,8 @@ function QuantityInput({
         value={val}
         disabled={disabled || maximum === 0}
         aria-label="Số lượng sản phẩm"
-        aria-describedby={detailsId}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? detailsId + "-limit" : detailsId}
         onChange={(e) => setVal(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => {
@@ -224,6 +230,17 @@ function QuantityInput({
       >
         +
       </button>
+    </div>
+    {invalid && !disabled && maximum > 0 && (
+      <div id={detailsId + "-limit"} className="cart-stock-notice" role="alert">
+        Nhập từ 1 đến {maximum}. Giỏ vẫn giữ {quantity}.
+        {parsed > maximum && <button type="button" className="underline" onClick={() => {
+          setVal(String(maximum));
+          if (maximum !== quantity) onDirectQuantity(maximum);
+        }}>Dùng {maximum}</button>}
+        <button type="button" className="underline ml-2" onClick={() => setVal(String(quantity))}>Đặt lại</button>
+      </div>
+    )}
     </div>
   );
 }
@@ -285,13 +302,23 @@ export const CartPage: React.FC = () => {
   const [cartPage, setCartPage] = useState(1),
     [loadProgress, setLoadProgress] = useState("");
   const [items, setItems] = useState<CartItem[] | null>(null);
+  const [invalidDrafts, setInvalidDrafts] = useState<Set<string>>(new Set());
+  const onInvalidDraft = useCallback((key: string, invalid: boolean) => {
+    setInvalidDrafts(previous => {
+      const next = new Set(previous);
+      if (invalid) next.add(key);
+      else next.delete(key);
+      return next;
+    });
+  }, []);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [needsReconcile, setNeedsReconcile] = useState(false);
-  const [notice, setNotice] = useState("");
+  const message=useLocation().state?.repurchaseMessage;
+  const [notice, setNotice] = useState(typeof message==='string'?message:'');
   const [voucherModalOpen, setVoucherModalOpen] = useState(false);
   const [pickedVouchers, setPickedVouchers] = useState<SelectedVouchers>(() => {
     if (!userId) return {};
@@ -302,7 +329,9 @@ export const CartPage: React.FC = () => {
     }
   });
 
-  const handleVoucherPick = (v: SelectedVouchers) => {
+  const handleVoucherPick = (v: SelectedVouchers, result: OperationOutputs["suggestCheckoutVouchers"]) => {
+    if (result.goods_total_vnd !== subtotal) return false;
+    cache.setQueryData(voucherKey(v), result);
     setPickedVouchers(v);
     if (userId) {
       try {
@@ -567,7 +596,7 @@ export const CartPage: React.FC = () => {
   };
 
   const goCheckout = () => {
-    if (!userId || mutationInFlight.current || needsReconcile || loading || purchaseLimitExceeded || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal))
+    if (!userId || mutationInFlight.current || needsReconcile || loading || purchaseLimitExceeded || invalidSelection || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal))
       return;
     const cartItemIds = Array.from(selected);
     if (cartItemIds.length === 0) return;
@@ -626,6 +655,7 @@ export const CartPage: React.FC = () => {
     return `${product?.title ?? "Sản phẩm mã " + shortId(item.product_id)} · ${variant ? variantLabel(variant.variant_values) : "Phân loại mã " + shortId(item.variant_id)}`;
   }
   const selectedRows = (items ?? []).filter((item) => selected.has(item.id));
+  const invalidSelection = selectedRows.some(item => invalidDrafts.has("cart-details-" + item.id));
   const selectionUnavailable = batch.isPending || !!batch.error || selectedRows.some(item => {
     const product = productFor(item), variant = product?.variants?.find(value => value.id === item.variant_id);
     return !product || !variant || product.status !== 'ACTIVE' || (!!variant.status && variant.status !== 'ACTIVE') || item.quantity > maximumFor(item);
@@ -641,6 +671,20 @@ export const CartPage: React.FC = () => {
         (sum, value, index) => sum + value! * selectedRows[index].quantity,
         0,
       );
+  const hasVoucher = !!pickedVouchers.platform_voucher_code || Object.keys(pickedVouchers.store_vouchers ?? {}).length > 0;
+  const voucherKey = (codes: SelectedVouchers) => ["cart-savings", userId, codes, selectedRows.map(
+    (row, index) => [row.id, row.variant_id, row.quantity, values[index]],
+  )];
+  const savings = useQuery({
+    queryKey: voucherKey(pickedVouchers),
+    enabled: hasVoucher && !!selectedRows.length && !selectionUnavailable && !purchaseLimitExceeded && !needsReconcile,
+    staleTime: 30_000, retry: false,
+    queryFn: ({signal}) => callOperation("suggestCheckoutVouchers", {
+      body: {cart_item_ids: selectedRows.map(row => row.id), ...pickedVouchers, mode: "MANUAL"},
+    }, {signal}),
+  });
+  const estimate = hasVoucher && !selectionUnavailable && !purchaseLimitExceeded && !needsReconcile &&
+    !savings.isFetching && !savings.error && savings.data?.goods_total_vnd === subtotal ? savings.data : undefined;
 
   return (
     <div className="cart-page">
@@ -834,6 +878,7 @@ export const CartPage: React.FC = () => {
                                   onChangeQuantity={(delta) => void changeQuantity(item, delta)}
                                   onDirectQuantity={(qty) => void setDirectQuantity(item, qty)}
                                   detailsId={"cart-details-" + item.id}
+                                  onInvalidDraft={onInvalidDraft}
                                 />
                               </div>
 
@@ -866,7 +911,7 @@ export const CartPage: React.FC = () => {
                         <Ticket size={14} className="text-[#ee4d2d]" />
                         <span>Voucher giảm giá của Shop</span>
                         <Link to={`/stores/${storeId}`} className="text-indigo-600 hover:underline ml-1">
-                          Xem thêm voucher &gt;
+                          Xem gian hàng &gt;
                         </Link>
                       </div>
                     </div>
@@ -962,21 +1007,26 @@ export const CartPage: React.FC = () => {
                 <div className="cart-summary-total">
                   <div className="cart-summary-amount">
                     <span className="text-sm text-slate-700">
-                      Tạm tính ({selectedQuantity.toLocaleString("vi-VN")} sản phẩm):
+                      {estimate ? "Tiền hàng sau giảm" : "Tạm tính trước giảm"} ({selectedQuantity.toLocaleString("vi-VN")} sản phẩm)
                     </span>
                     <span className="shopee-cart-total-price">
                       {subtotal !== null && Number.isSafeInteger(subtotal)
-                        ? subtotal.toLocaleString("vi-VN") + " ₫"
+                        ? formatMoney(estimate?.net_goods_total_vnd ?? subtotal)
                         : batch.isFetching
                           ? "..."
                           : "Chưa có giá"}
                     </span>
                   </div>
+                  {estimate && <small>Tiền hàng {formatMoney(estimate.goods_total_vnd)} · Giảm {formatMoney(estimate.discount_total_vnd)} · Phí giao tính ở bước sau</small>}
+                  {hasVoucher && !estimate && !!selectedRows.length && <small role="status">
+                    {savings.isFetching ? "Đang tính mức giảm…" : "Chưa xác nhận mức giảm. Hãy kiểm tra lại mã."}
+                  </small>}
                   {purchaseLimitExceeded && (
                     <p className="cart-stock-notice" role="alert">Mỗi lần thanh toán tối đa {MAX_PURCHASE_QUANTITY} sản phẩm.</p>
                   )}
                 </div>
 
+                {invalidSelection && <p className="cart-stock-notice">Sửa hoặc đặt lại số lượng để thanh toán.</p>}
                 <button
                   type="button"
                   className="shopee-cart-checkout-btn"
@@ -985,7 +1035,7 @@ export const CartPage: React.FC = () => {
                     selected.size === 0 ||
                     busyId !== null ||
                     needsReconcile ||
-                    loading || purchaseLimitExceeded || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal)
+                    loading || purchaseLimitExceeded || invalidSelection || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal)
                   }
                 >
                   Thanh toán

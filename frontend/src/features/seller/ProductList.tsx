@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState } from "react";
 import { Link, useSearchParams, useLocation, useNavigate } from "react-router-dom";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, SquarePen, Package, Store, CheckCircle2, ChevronDown, ChevronRight } from "lucide-react";
-import { ActionMenu } from "../../components/ActionMenu";
+import { parseVariantPrice } from "./variant-price";
 import { Modal } from "../../components/Modal";
 import { useStoreAccess } from "../../live/useLiveData";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -124,7 +124,8 @@ export function SellerProductList() {
   });
   const stockOf = (index: number) => {
     const list = stock[index]?.data?.items;
-    return list ? list.reduce((sum, item) => sum + item.available_quantity, 0) : undefined;
+    const selling = new Set(items[index].variants?.filter(v => v.status === "ACTIVE").map(v => v.id));
+    return list ? list.filter(item => selling.has(item.variant_id)).reduce((sum, item) => sum + item.available_quantity, 0) : undefined;
   };
   async function changeStatus() {
     if (!decision?.id || decision.version === undefined || busy || blocked)
@@ -163,7 +164,7 @@ export function SellerProductList() {
     }
   }
   return (
-    <section>
+    <section className="seller-product-list">
       <SellerSubNav />
       <SellerPageHeader
         title="Sản phẩm"
@@ -210,7 +211,7 @@ export function SellerProductList() {
           type="search"
           maxLength={200}
           aria-label="Tìm tên hoặc SKU trong Shop"
-          placeholder="Tìm tên hoặc SKU"
+          placeholder="Tên, mã sản phẩm hoặc SKU"
           value={search}
           onChange={(event) => setFilter("q", event.target.value)}
         />
@@ -257,7 +258,7 @@ export function SellerProductList() {
               </thead>
               <tbody>
                 {items.map((product, index) => {
-                  const prices = (product.variants ?? []).map((variant) => variant.price_vnd);
+                  const prices = (product.variants ?? []).filter(v => v.status === "ACTIVE").map((variant) => variant.price_vnd);
                   const low = prices.length ? Math.min(...prices) : undefined,
                     high = prices.length ? Math.max(...prices) : undefined;
                   const expanded = open === product.id,
@@ -285,14 +286,14 @@ export function SellerProductList() {
                             onClick={() => setOpen(expanded ? undefined : product.id)}
                           >
                             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                            {(product.variants?.length ?? 0) > 1
+                            Sửa giá, kho · {(product.variants?.length ?? 0) > 1
                               ? `${product.variants!.length} phân loại`
                               : `SKU: ${product.variants?.[0]?.sku ?? "—"}`}
                           </button>
                         </div>
                       </div>
                     </td>
-                    <td>
+                    <td data-label="Giá bán">
                       {low === undefined
                         ? "Chưa có giá"
                         : low === high
@@ -300,11 +301,11 @@ export function SellerProductList() {
                           : `${low.toLocaleString("vi-VN")} – ${high!.toLocaleString("vi-VN")} ₫`}
                     </td>
                     {canStock && (
-                      <td className={total === 0 ? "pl-out" : undefined}>
+                      <td data-label="Kho" className={total === 0 ? "pl-out" : undefined}>
                         {total === undefined ? "…" : total === 0 ? "Hết hàng" : total.toLocaleString("vi-VN")}
                       </td>
                     )}
-                    <td style={{ fontSize: "14px", fontWeight: 500 }}>{product.sold_count ?? 0}</td>
+                    <td data-label="Đã bán" style={{ fontSize: "14px", fontWeight: 500 }}>{product.sold_count ?? 0}</td>
                     <td>
                       <span className="market-badge">
                         {product.status === "ACTIVE"
@@ -327,12 +328,11 @@ export function SellerProductList() {
                           style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 11px", fontSize: '13px', textDecoration: "none" }}
                         >
                           <SquarePen size={14} />
-                          Sửa
+                          Sửa sản phẩm
                         </Link>
-                        <ActionMenu label={"Thao tác " + product.title}>
                           <UiButton
                             variant="secondary"
-                            type="submit"
+                            type="button"
                             disabled={
                               !canWrite ||
                               product.version === undefined ||
@@ -342,7 +342,7 @@ export function SellerProductList() {
                             aria-label={
                               (product.status === "ACTIVE"
                                 ? "Dừng bán "
-                                : "Mở bán ") + product.title
+                                : product.status === "DRAFT" ? "Đăng bán " : "Mở bán ") + product.title
                             }
                             onClick={() => {
                               setDecision(product);
@@ -356,12 +356,10 @@ export function SellerProductList() {
                                 ? "Đăng bán"
                                 : "Mở bán"}
                           </UiButton>
-                        </ActionMenu>
                       </div>
                     </td>
                   </tr>
-                  {expanded && (
-                    <QuickEdit
+                  <QuickEdit expanded={expanded}
                       product={product}
                       inventory={stock[index]?.data?.items}
                       canWrite={canWrite}
@@ -376,7 +374,6 @@ export function SellerProductList() {
                         ]);
                       }}
                     />
-                  )}
                   </Fragment>
                   );
                 })}
@@ -466,6 +463,7 @@ type Inventory = OperationOutputs["listStoreInventory"]["items"][number];
 
 /** Price and stock of every classification, edited in place and saved together. */
 function QuickEdit({
+  expanded,
   product,
   inventory,
   canWrite,
@@ -473,6 +471,7 @@ function QuickEdit({
   columns,
   onSaved,
 }: {
+  expanded: boolean;
   product: ManagedProduct;
   inventory: Inventory[] | undefined;
   canWrite: boolean;
@@ -534,7 +533,7 @@ function QuickEdit({
   // D-153: text is kept as typed; anything but plain digits is an error at the field, never silently rewritten.
   const badPrice = (variant: (typeof variants)[number]) => {
     const value = draft[variant.id!]?.price ?? "";
-    return !/^\d{1,12}$/.test(value) || Number(value) <= 0;
+    return parseVariantPrice(value) === undefined;
   };
   const badStock = (variant: (typeof variants)[number]) => {
     const value = draft[variant.id!]?.stock ?? "";
@@ -584,6 +583,7 @@ function QuickEdit({
     }
   }
 
+  if (!expanded) return null;
   const editable = canWrite && product.version !== undefined;
   return (
     <tr className="pl-quick">
@@ -603,21 +603,25 @@ function QuickEdit({
             {variants.map((variant) => {
               const label = variantLabel(variant.variant_values, "Tiêu chuẩn"),
                 current = inventory?.find((item) => item.variant_id === variant.id);
-              const set = (key: "price" | "stock", value: string) =>
-                setDraft((all) => ({ ...all, [variant.id!]: { ...all[variant.id!], [key]: value.trim(), [key + "Touched"]: true } }));
+              const set = (key: "price" | "stock", value: string) => {
+                setMessage(undefined);
+                setDraft((all) => ({ ...all, [variant.id!]: { ...all[variant.id!], [key]: value, [key + "Touched"]: true } }));
+              };
               return (
                 <tr key={variant.id}>
                   <td>{label}</td>
-                  <td><code>{variant.sku || "—"}</code></td>
-                  <td>
+                  <td data-label="SKU"><code>{variant.sku || "—"}</code></td>
+                  <td data-label="Giá (₫)">
                     <input inputMode="numeric" aria-label={"Giá " + label} aria-invalid={badPrice(variant)} disabled={!editable || busy} value={draft[variant.id!]?.price ?? ""} onChange={(event) => set("price", event.target.value)} />
+                    {badPrice(variant) && <small className="pl-error">Giá phải là số nguyên từ 0.</small>}
                   </td>
                   {canStock && (
-                    <td>
+                    <td data-label="Kho">
                       <input inputMode="numeric" aria-label={"Kho " + label} aria-invalid={badStock(variant)} disabled={!current || busy} value={draft[variant.id!]?.stock ?? ""} onChange={(event) => set("stock", event.target.value)} />
+                      {badStock(variant) && <small className="pl-error">Nhập 1 đến 9 chữ số.</small>}
                     </td>
                   )}
-                  {canStock && <td>{current ? current.available_quantity.toLocaleString("vi-VN") : "…"}{current?.reserved_quantity ? <small> · {current.reserved_quantity} đang giữ</small> : null}</td>}
+                  {canStock && <td data-label="Có thể bán">{variant.status !== "ACTIVE" ? "—" : current ? current.available_quantity.toLocaleString("vi-VN") : "…"}{current?.reserved_quantity ? <small> · {current.reserved_quantity} đang giữ</small> : null}</td>}
                   <td>{variant.status === "ACTIVE" ? "Đang bán" : "Dừng bán"}</td>
                 </tr>
               );
@@ -626,14 +630,14 @@ function QuickEdit({
         </table>
         <div className="pl-quick-bar" role="status">
           <span className={message && !message.ok ? "pl-error" : undefined}>
-            {priceConflict ? "Giá đang sửa vừa thay đổi ở nơi khác. Bấm Bỏ để xem giá mới." : message?.text ?? (invalid
-              ? "Chỉ nhập chữ số. Giá phải lớn hơn 0. Nhập 0 nếu hết hàng."
+            {priceConflict ? "Giá đang sửa vừa thay đổi ở nơi khác. Bấm Bỏ thay đổi để xem giá mới." : message?.text ?? (invalid
+              ? "Chỉ nhập chữ số. Giá 0 ₫ là miễn phí. Nhập 0 nếu hết hàng."
               : movedElsewhere.length
-                ? `Kho ${movedElsewhere.map((variant) => variantLabel(variant.variant_values, "Tiêu chuẩn")).join(", ")} vừa đổi ở nơi khác. Bấm Bỏ để xem số mới rồi nhập lại.`
+                ? `Kho ${movedElsewhere.map((variant) => variantLabel(variant.variant_values, "Tiêu chuẩn")).join(", ")} vừa đổi ở nơi khác. Bấm Bỏ thay đổi để xem số mới rồi nhập lại.`
                 : changed ? `${changed} thay đổi chưa lưu` : "Sửa giá hoặc kho rồi bấm Lưu.")}
           </span>
-          <UiButton variant="secondary" size="sm" disabled={busy || (!changed && !movedElsewhere.length)} onClick={() => { setDraft(initial()); setMessage(undefined); }}>
-            Bỏ
+          <UiButton variant="secondary" size="sm" disabled={busy || (!invalid && !changed && !movedElsewhere.length)} onClick={() => { setDraft(initial()); setMessage(undefined); }}>
+            Bỏ thay đổi
           </UiButton>
           <UiButton variant="primary" size="sm" disabled={busy || !changed || invalid || priceConflict || movedElsewhere.length > 0} onClick={() => void save()}>
             {busy ? "Đang lưu…" : "Lưu"}

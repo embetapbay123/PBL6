@@ -9,7 +9,10 @@ import {requireStorePermission} from '../scope';
 
 export interface InspectionLine {order_item_id:string;received_quantity:number;resellable_quantity:number;damaged_quantity:number;pending_quantity:number}
 export interface CaseCommand {operation_id:string;expected_version:number}
-const projection=`SELECT c.*,o.store_id,o.customer_user_id,o.payment_method,o.payable_vnd,p.status AS payment_status,p.collected_vnd,p.refunded_vnd
+const projection=`SELECT c.*,
+ (SELECT jsonb_build_object('status',x.status,'tracking_code',x.tracking_code) FROM shipping_shipment x
+   WHERE x.order_id=c.order_id AND x.leg='OUTBOUND' AND x.status<>'CANCELLED' ORDER BY x.created_at DESC,x.id DESC LIMIT 1) AS outbound,
+ o.store_id,o.customer_user_id,o.payment_method,o.payable_vnd,p.status AS payment_status,p.collected_vnd,p.refunded_vnd
  FROM delivery_return_case c JOIN "order" o ON o.id=c.order_id LEFT JOIN payment p ON p.order_id=o.id`;
 const iso=(value:Date|string)=>new Date(value).toISOString();
 export function deliveryMoneySettled(row:any):boolean {
@@ -28,6 +31,8 @@ export class DeliveryReturnService {
   if(!row)throw new ApiError(404,'NOT_FOUND','Không tìm thấy hồ sơ hoàn về.');
   const items=await manager.query('SELECT id,product_id,variant_id,product_snapshot,sku_snapshot,quantity FROM order_item WHERE order_id=$1 ORDER BY id',[row.order_id]);
   return {id:row.id,order_id:row.order_id,store_id:row.store_id,status:row.status,reason:row.reason,version:row.version,
+   carrier_returned:row.outbound?.status==='RETURNED',...(row.outbound?.tracking_code?{tracking_code:row.outbound.tracking_code}:{}),
+   pending_refund_vnd:Math.max(0,moneyNumber(row.collected_vnd??0)-moneyNumber(row.refunded_vnd??0)),
    inventory_status:row.inventory_status,payment_method:row.payment_method,payment_status:row.payment_status??'UNKNOWN',amount_vnd:moneyNumber(row.payable_vnd),money_settled:deliveryMoneySettled(row),
    inspection:row.inspection_json,items:items.map((item:any)=>({order_item_id:item.id,product_id:item.product_id,variant_id:item.variant_id,product_snapshot:item.product_snapshot,sku_snapshot:item.sku_snapshot,quantity:item.quantity})),
    ...(row.inspection_note?{inspection_note:row.inspection_note}:{}),...(row.last_error?{last_error:row.last_error}:{}),created_at:iso(row.created_at),updated_at:iso(row.updated_at),...(row.closed_at?{closed_at:iso(row.closed_at)}:{})};

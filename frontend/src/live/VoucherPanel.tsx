@@ -3,7 +3,8 @@ import { Button as UiButton } from "../components/ui/Button";
 import { useConfirm } from "../components/ConfirmDialog";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { listAllVouchers } from "./listAllVouchers";
 import { ApiError, isUncertainMutation } from "../api/client";
 import { callOperation } from "../api/operations";
 import type {
@@ -67,10 +68,10 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
     code: string;
     requested: "ACTIVE" | "STOPPED";
   }>();
-  const [usage, setUsage] = useState<{
-    code: string;
-    value: OperationOutputs["getStoreVoucherUsage"];
-  }>();
+  const client = useQueryClient();
+  const listKey = ["vouchers", scope, "all"] as const;
+  const [stopped, setStopped] = useState<string>();
+  const [usageError, setUsageError] = useState<string>();
   const command = useCommand();
   const formCommand = useCommand();
   const [formReview, setFormReview] = useState(false);
@@ -91,14 +92,11 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
   };
   const controlsLocked = command.busy || formCommand.busy || formReview;
   const list = useQuery({
-    queryKey: ["vouchers", scope, page],
-    queryFn: () =>
-      scope === "STORE"
-        ? callOperation("listStoreVouchers", { query: { page, size: 20 } })
-        : callOperation("listPlatformVouchers", { query: { page, size: 20 } }),
+    queryKey: listKey,
+    queryFn: ({signal}) => listAllVouchers(scope, signal),
   });
-
-  const changeStatus = (voucher: Voucher, status: "ACTIVE" | "STOPPED") => {
+  const undo = stopped && list.data?.find(v => v.id === stopped && v.status === "STOPPED");
+  const changeStatus = async (voucher: Voucher, status: "ACTIVE" | "STOPPED") => {
     if (
       controlsLocked ||
       !voucher.id ||
@@ -107,8 +105,16 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
       (showForm && editing?.id === voucher.id)
     )
       return;
+    if (status === "STOPPED") {
+      const discount = voucher.discount_type === "PERCENT" ? voucher.discount_value + "%" : formatMoney(voucher.discount_value);
+      if (!(await confirm({
+        title: "Dừng voucher " + voucher.code + "?",
+        description: "Khách đang đặt hàng sẽ mất mức giảm " + discount + " nếu chưa chốt đơn. Đơn đã chốt giữ nguyên ưu đãi.",
+        confirmLabel: "Xác nhận dừng", danger: true,
+      }))) return;
+    }
     void command.run(async () => {
-      setUsage(undefined);
+      setStopped(undefined);
       try {
         const input = {
           path: { id: voucher.id! },
@@ -119,6 +125,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
         };
         if (scope === "STORE") await callOperation("updateStoreVoucher", input);
         else await callOperation("updatePlatformVoucher", input);
+        if (status === "STOPPED") setStopped(voucher.id);
         command.setNotice(
           (status === "STOPPED" ? "Đã dừng voucher " : "Đã mở lại voucher ") +
             voucher.code +
@@ -165,16 +172,20 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
       setStatusReview(undefined);
       await list.refetch();
     });
-  const showUsage = (voucher: Voucher) =>
+  const refreshUsage = (voucher: Voucher) =>
     void command.run(async () => {
-      setUsage(undefined);
       if (!voucher.id) return;
+      setUsageError(undefined);
       const input = { path: { id: voucher.id } };
-      const value =
-        scope === "STORE"
+      try {
+        const usage = scope === "STORE"
           ? await callOperation("getStoreVoucherUsage", input)
           : await callOperation("getPlatformVoucherUsage", input);
-      setUsage({ code: voucher.code, value });
+        client.setQueryData<Awaited<ReturnType<typeof listAllVouchers>>>(listKey, rows =>
+          rows?.map(v => v.id === voucher.id ? {...v, usage_summary: usage, readAt: Date.now()} : v));
+      } catch {
+        setUsageError(voucher.id);
+      }
     });
 
   return (
@@ -227,7 +238,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
             reloadInitial={() => readVoucher(scope, { id: editing?.id })}
             done={(notice) => {
               setFormReview(false);
-              setUsage(undefined);
+              setStopped(undefined);
               command.setNotice(notice);
               setShowForm(false);
               setEditing(undefined);
@@ -237,7 +248,9 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
         </Modal>
       )}
       {command.error != null && <ErrorView error={command.error} />}
-      {command.notice && <p role="status">{command.notice}</p>}
+      {command.notice && <p role="status">{command.notice} {undo &&
+        <button type="button" disabled={controlsLocked || list.isFetching || !!statusReview}
+          onClick={() => void changeStatus(undo, "ACTIVE")}>Bật lại {undo.code}</button>}</p>}
       {statusReview && (
         <section className="boot-card" aria-label="Kiểm tra quyết định voucher">
           <h2>Cần đọc lại voucher {statusReview.code}</h2>
@@ -253,25 +266,18 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
           </button>
         </section>
       )}
-      {usage && (
-        <div className="boot-card" role="status">
-          <h3>Lượt dùng {usage.code}</h3>
-          <p>
-            Đang giữ: {usage.value.reserved_count} · Đã dùng:{" "}
-            {usage.value.redeemed_count} · Còn lại:{" "}
-            {usage.value.remaining_count}
-          </p>
-        </div>
-      )}
+
       {list.error ? (
         <ErrorView error={list.error} onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Loading />
+      ) : !list.data.length ? (
+        <p>Chưa có voucher.</p>
       ) : (
         <>
           {(() => {
             const now = Date.now();
-            const allVouchers = list.data.items ?? [];
+            const allVouchers = list.data;
             const filteredVouchers = allVouchers.filter((v) => {
               if (voucherFilter === "ALL") return true;
               const start = new Date(v.starts_at).getTime();
@@ -287,7 +293,8 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
               }
               return true;
             });
-
+            const size = 20;
+            const current = Math.min(page, Math.max(1, Math.ceil(filteredVouchers.length / size)));
             return (
               <>
                 <details className="seller-hint">
@@ -300,7 +307,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                 <SellerTabs
                   label="Lọc voucher theo thời hạn"
                   value={voucherFilter}
-                  onChange={(value) => setVoucherFilter(value)}
+                  onChange={(value) => { setPage(1); setVoucherFilter(value); }}
                   items={[
                     { value: "ALL" as const, label: "Tất cả", count: allVouchers.length },
                     { value: "ONGOING" as const, label: "Đang diễn ra", count: allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() <= now && new Date(v.ends_at).getTime() >= now).length },
@@ -329,7 +336,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                           </td>
                         </tr>
                       ) : (
-                        filteredVouchers.map((v) => {
+                        filteredVouchers.slice((current - 1) * size, current * size).map((v) => {
                           const start = new Date(v.starts_at).getTime();
                           const end = new Date(v.ends_at).getTime();
                           const isStopped = v.status === "STOPPED";
@@ -357,7 +364,15 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                               <td className="voucher-conditions">
                                 <strong>Đơn từ {formatMoney(v.min_goods_vnd ?? 0)}</strong>
                                 <span>{v.usage_limit} lượt · {v.per_customer_limit}/khách</span>
-                                {v.usage_summary && <small>Còn {v.usage_summary.remaining_count} lượt · đã dùng {v.usage_summary.redeemed_count} · đang giữ {v.usage_summary.reserved_count}</small>}
+                                {v.usage_summary && <small role="status">
+                                  <span className="sr-only">Lượt dùng {v.code} · </span>
+                                  Còn {v.usage_summary.remaining_count} lượt · Đã dùng: {v.usage_summary.redeemed_count} · Đang giữ: {v.usage_summary.reserved_count}
+                                  <br />Cập nhật lúc {new Date(v.readAt).toLocaleTimeString("vi-VN")}
+                                </small>}
+                                {usageError && usageError === v.id && <small role="alert">Chưa cập nhật được lượt dùng. Hãy thử lại.</small>}
+                                <button type="button" className="voucher-action-btn"
+                                  disabled={controlsLocked || list.isFetching || !v.id}
+                                  onClick={() => refreshUsage(v)}>Làm mới lượt dùng</button>
                               </td>
                               <td>
                                 <span className="text-xs">{shortDateTime(v.starts_at)}</span>
@@ -376,14 +391,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                               </td>
                               <td>
                                 <div className="voucher-table-actions">
-                                  <button
-                                    type="button"
-                                    className="voucher-action-btn"
-                                    disabled={controlsLocked || !v.id}
-                                    onClick={() => showUsage(v)}
-                                  >
-                                    Lượt dùng
-                                  </button>
+
                                   <button
                                     type="button"
                                     className="voucher-action-btn"
@@ -428,7 +436,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                                         statusReview?.id === v.id ||
                                         (showForm && editing?.id === v.id)
                                       }
-                                      onClick={() => changeStatus(v, "STOPPED")}
+                                      onClick={() => void changeStatus(v, "STOPPED")}
                                     >
                                       Dừng voucher
                                     </button>
@@ -442,20 +450,15 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                     </tbody>
                   </table>
                 </div>
+                {filteredVouchers.length > size && (
+                  <fieldset disabled={controlsLocked || list.isFetching}>
+                    <legend className="sr-only">Trang voucher</legend>
+                    <Pagination page={current} size={size} total={filteredVouchers.length} onPage={setPage} />
+                  </fieldset>
+                )}
               </>
             );
           })()}
-          {list.data.total > list.data.size && (
-            <fieldset disabled={controlsLocked || list.isFetching}>
-              <legend className="sr-only">Trang voucher</legend>
-              <Pagination
-                page={page}
-                size={list.data.size}
-                total={list.data.total}
-                onPage={setPage}
-              />
-            </fieldset>
-          )}
         </>
       )}
     </section>
@@ -486,9 +489,14 @@ function CreateVoucher({
     [type, setType] = useState<"FIXED" | "PERCENT">(
       initial?.discount_type ?? "FIXED",
     );
-  const [value, setValue] = useState(initial?.discount_value ?? 10000),
-    [minimum, setMinimum] = useState(initial?.min_goods_vnd ?? 50000),
-    [cap, setCap] = useState(initial?.max_discount_vnd ?? 50000);
+  const [discounts, setDiscounts] = useState({
+    FIXED: initial?.discount_type === "FIXED" ? initial.discount_value : 10000,
+    PERCENT: initial?.discount_type === "PERCENT" ? initial.discount_value : 10,
+  });
+  const value = discounts[type];
+  const [minimum, setMinimum] = useState(initial?.min_goods_vnd ?? 50000),
+    [capInput, setCapInput] = useState(String(initial?.max_discount_vnd ?? 50000));
+  const cap = Number(capInput);
   const [capped, setCapped] = useState(
       initial ? initial.max_discount_vnd != null : true,
     ),
@@ -505,11 +513,13 @@ function CreateVoucher({
         : new Date(Date.now() + 30 * 86400000),
     ),
   );
+  const timeInvalid = !start || !end || new Date(end).getTime() <= new Date(start).getTime();
   const percentCap = type === "PERCENT" && capped ? cap : undefined;
+  const capInvalid = percentCap !== undefined && (!Number.isSafeInteger(cap) || cap <= 0);
   const discountValid =
     Number.isSafeInteger(value) && value > 0 && (type !== "PERCENT" || value <= 100) &&
     Number.isSafeInteger(minimum) && minimum >= 0 &&
-    (percentCap === undefined || (Number.isSafeInteger(percentCap) && percentCap >= 0));
+    !capInvalid;
   const [blocked, setBlocked] = useState(false),
     [version, setVersion] = useState(initial?.version),
     [server, setServer] = useState<Voucher>(),
@@ -517,9 +527,9 @@ function CreateVoucher({
   const fields = JSON.stringify({
       code,
       type,
-      value,
+      discounts,
       minimum,
-      cap,
+      capInput,
       capped,
       limit,
       perCustomer,
@@ -535,7 +545,7 @@ function CreateVoucher({
   const release = useUnsavedChanges(dirty || command.busy || blocked);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (blocked) return;
+    if (blocked || !discountValid || timeInvalid) return;
     void command.run(async () => {
       const body: OperationInputs["createStoreVoucher"]["body"] = {
         code: code.trim(),
@@ -612,7 +622,6 @@ function CreateVoucher({
             onChange={(e) => {
               const v = e.target.value as typeof type;
               setType(v);
-              setValue(v === "PERCENT" ? 10 : 10000);
             }}
           >
             <option value="FIXED">Số tiền (VND)</option>
@@ -628,7 +637,7 @@ function CreateVoucher({
             max={type === "PERCENT" ? 100 : Number.MAX_SAFE_INTEGER}
             step={1}
             value={value}
-            onChange={(e) => setValue(Number(e.target.value))}
+            onChange={(e) => setDiscounts({...discounts, [type]: Number(e.target.value)})}
           />
         </label>
         <label>
@@ -659,14 +668,17 @@ function CreateVoucher({
             <input
               required
               type="number"
-              min={0}
+              min={1}
               max={Number.MAX_SAFE_INTEGER}
               step={1}
-              value={cap}
-              onChange={(e) => setCap(Number(e.target.value))}
+              aria-invalid={capInvalid}
+              aria-describedby={capInvalid ? "cap-error" : undefined}
+              value={capInput}
+              onChange={(e) => setCapInput(e.target.value)}
             />
           </label>
         )}
+        {capInvalid && <p id="cap-error" role="alert">Nhập mức giảm tối đa lớn hơn 0 ₫ hoặc bỏ giới hạn.</p>}
         <label>
           Tổng lượt dùng
           <input
@@ -708,10 +720,13 @@ function CreateVoucher({
             type="datetime-local"
             step={1}
             min={start}
+            aria-invalid={timeInvalid}
+            aria-describedby={timeInvalid ? "time-error" : undefined}
             value={end}
             onChange={(e) => setEnd(e.target.value)}
           />
         </label>
+        {timeInvalid && <p id="time-error" role="alert">Chọn giờ kết thúc sau giờ bắt đầu.</p>}
       </fieldset>
       {discountValid && (
         <p className="voucher-discount-summary">
@@ -720,12 +735,12 @@ function CreateVoucher({
           {percentCap !== undefined && ` · Tối đa ${formatMoney(percentCap)}`}
         </p>
       )}
-      <p className="voucher-usage-note">Hủy hoặc hoàn đơn không trả lại lượt đã dùng.</p>
+      <p className="voucher-usage-note">Lượt dùng được trả lại khi tất cả đơn dùng mã trong cùng lần đặt đều bị hủy hoặc hết hạn trước khi giao.</p>
       {command.error != null && <ErrorView error={command.error} />}
       <div className="voucher-form-submit-row">
         <UiButton
           type="submit"
-          disabled={command.busy || blocked || end <= start || !code.trim()}
+          disabled={command.busy || blocked || timeInvalid || !discountValid || !code.trim()}
         >
           {initial ? "Lưu voucher" : "Tạo voucher"}
         </UiButton>

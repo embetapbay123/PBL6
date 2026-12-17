@@ -1,6 +1,6 @@
 import {Button as UiButton} from '../../components/ui/Button';
 import { StarRating } from "../../components/StarRating";
-import { Modal } from "../../components/Modal";
+import { useAdminParties, AdminStoreIdentity } from "./AdminParties";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useUnsavedChanges } from "../../components/useUnsavedChanges";
 import { FormEvent, useState } from "react";
@@ -28,6 +28,10 @@ export function ReviewModeration() {
         query: { page, size: 20, ...(status ? { status } : {}) },
       }),
   });
+  const parties = useAdminParties(query.data?.items.map(item=>item.store_id) ?? []);
+  const [drafts,setDrafts] = useState<Record<string,string>>({});
+  const [pending,setPending] = useState(false);
+  useUnsavedChanges(pending || Object.values(drafts).some(text=>text.trim()));
   async function reload() {
     const result = await query.refetch();
     if (result.error) throw result.error;
@@ -43,7 +47,7 @@ export function ReviewModeration() {
       <label>
         Trạng thái đánh giá
         <select
-          value={status}
+          disabled={pending} value={status}
           onChange={(event) => {
             setStatus(event.target.value as typeof status);
             setPage(1);
@@ -66,7 +70,10 @@ export function ReviewModeration() {
           {query.data.items.map((review) => (
             <Moderate
               key={review.id + ":" + review.version + ":" + revision}
-              review={review}
+              review={review} parties={parties}
+              reason={drafts[review.id+":"+review.version] ?? ""}
+              setReason={value=>setDrafts(all=>({...all,[review.id+":"+review.version]:value}))}
+              onPending={setPending}
               reload={reload}
             />
           ))}
@@ -74,7 +81,7 @@ export function ReviewModeration() {
             page={page}
             size={query.data.size}
             total={query.data.total}
-            onPage={setPage}
+            onPage={next=>{if(!pending)setPage(next);}}
           />
         </>
       )}
@@ -82,19 +89,22 @@ export function ReviewModeration() {
   );
 }
 function Moderate({
-  review,
+  review, parties, reason, setReason, onPending,
   reload,
 }: {
   review: Review;
+  parties: ReturnType<typeof useAdminParties>;
+  reason:string;
+  setReason:(value:string)=>void;
+  onPending:(value:boolean)=>void;
   reload: () => Promise<void>;
 }) {
-  const [decisionOpen, setDecisionOpen] = useState(false);
+  const [decisionOpen, setDecisionOpen] = useState(!!reason);
   const { confirm, dialog } = useConfirm();
-  const [reason, setReason] = useState(""),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [blocked, setBlocked] = useState(false),
     [error, setError] = useState<unknown>();
-  useUnsavedChanges(decisionOpen && (!!reason.trim() || busy || blocked));
+
   async function closeDecision() {
     if (busy || blocked) return;
     if (
@@ -115,6 +125,7 @@ function Moderate({
     event.preventDefault();
     if (busy || blocked || !reason.trim()) return;
     setBusy(true);
+    onPending(true);
     setError(undefined);
     const input = {
       path: { id: review.id },
@@ -124,6 +135,9 @@ function Moderate({
       if (review.status === "HIDDEN")
         await callOperation("restoreReview", input);
       else await callOperation("hideReview", input);
+      setReason("");
+      setDecisionOpen(false);
+      setBlocked(true);
       await reload();
     } catch (e) {
       setError(e);
@@ -131,6 +145,7 @@ function Moderate({
         setBlocked(true);
     } finally {
       setBusy(false);
+      onPending(false);
     }
   }
   return (
@@ -145,14 +160,19 @@ function Moderate({
         target="_blank"
         rel="noopener noreferrer"
       >
-        Xem sản phẩm <span className="sr-only">(mở tab mới)</span>
+        {review.product_title ?? "Xem sản phẩm"} <span className="sr-only">(mở tab mới)</span>
       </Link>
+      <AdminStoreIdentity id={review.store_id} parties={parties}/>
+      <p>Đánh giá #{review.id.slice(-8).toUpperCase()} {review.created_at && " · "+new Date(review.created_at).toLocaleString("vi-VN")}</p>
+      {review.status==="HIDDEN" && <p>Quyết định gần nhất · Đã ẩn {review.hidden_at && new Date(review.hidden_at).toLocaleString("vi-VN")} · {review.hidden_reason ?? "Chưa có lý do trong lịch sử."}</p>}
       {dialog}
-      <form onSubmit={submit} className="review-moderation-form" style={{ marginTop: '10px' }}>
+      {!decisionOpen ? <UiButton type="button" onClick={()=>setDecisionOpen(true)}>
+        {review.status==="HIDDEN" ? "Hiện lại đánh giá" : "Ẩn đánh giá"}
+      </UiButton> : <form onSubmit={submit} className="review-moderation-form" style={{ marginTop: '10px' }}>
         <label>
           Lý do kiểm duyệt
           <textarea
-            aria-label="Lý do kiểm duyệt"
+            autoFocus aria-label="Lý do kiểm duyệt"
             required
             maxLength={200}
             disabled={busy || blocked}
@@ -161,6 +181,7 @@ function Moderate({
           />
         </label>
         <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
+          {!blocked && <button type="button" disabled={busy} onClick={()=>void closeDecision()}>Hủy</button>}
           <button disabled={busy || blocked || !reason.trim()}>
             {busy
               ? "Đang lưu…"
@@ -172,13 +193,13 @@ function Moderate({
             <button
               type="button"
               disabled={busy}
-              onClick={() => void reload()}
+              onClick={() => void reload().catch(setError)}
             >
               Đọc lại phiên bản mới nhất
             </button>
           )}
         </div>
-      </form>
+      </form>}
       {error !== undefined && <ErrorView error={error} />}
     </article>
   );

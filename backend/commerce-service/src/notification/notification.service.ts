@@ -15,7 +15,7 @@ const readJoin='LEFT JOIN customer_notification_read r ON r.customer_user_id=$1 
 export class NotificationService {
   constructor(private readonly source:Pick<DataSource,'manager'>=database){}
 
-  async list(userId:string,page=1,size=20){
+  async list(userId:string,page=1,size=20,kind?:string){
     const [counts]=await this.source.manager.query(
       `WITH changes AS (${changes}),
        with_read AS (
@@ -23,12 +23,12 @@ export class NotificationService {
          FROM changes n ${readJoin}
        ),
        groups AS (
-         SELECT DISTINCT kind, order_id FROM changes
+         SELECT DISTINCT kind, order_id FROM changes WHERE ($2::text IS NULL OR kind=$2)
        )
        SELECT
          (SELECT count(*)::int FROM groups) AS total,
          (SELECT count(*)::int FROM with_read WHERE NOT read) AS unread`,
-      [userId]
+      [userId,kind??null]
     );
 
     const rows=await this.source.manager.query(
@@ -39,7 +39,7 @@ export class NotificationService {
        ),
        groups AS (
          SELECT kind, order_id, count(*)::int AS update_count, count(*) FILTER (WHERE NOT read)::int AS unread_count, max(occurred_at) AS latest_occurred_at
-         FROM with_read
+         FROM with_read WHERE ($4::text IS NULL OR kind=$4)
          GROUP BY kind, order_id
        ),
        ranked AS (
@@ -50,7 +50,7 @@ export class NotificationService {
          JOIN groups g ON g.kind=w.kind AND g.order_id=w.order_id
        )
        SELECT * FROM ranked WHERE rn=1 ORDER BY latest_occurred_at DESC, kind, order_id LIMIT $2 OFFSET $3`,
-      [userId,size,(page-1)*size]
+      [userId,size,(page-1)*size,kind??null]
     );
 
     return {

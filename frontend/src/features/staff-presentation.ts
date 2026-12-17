@@ -4,7 +4,7 @@ export const sellerPermissions = [
   ['product.store.read_write', 'Quản lý sản phẩm'],
   ['inventory.store.read_adjust', 'Xem và điều chỉnh kho'],
   ['order.store.read_status_cancel', 'Xem và xử lý đơn hàng'],
-  ['cod.store.collect', 'Ghi nhận thu COD'],
+  ['cod.store.collect', 'Quyền COD cũ · hãng vận chuyển thu tiền'],
 ] as const;
 
 export const invitationLabels: Record<string, string> = {

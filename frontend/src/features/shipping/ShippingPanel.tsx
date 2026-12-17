@@ -1,5 +1,7 @@
 import {useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
+import {useConfirm} from '../../components/ConfirmDialog';
+import {ApiError} from '../../api/client';
 import {callOperation} from '../../api/operations';
 import type {OperationOutputs} from '../../api/operations.generated';
 import {ExchangeReceiptForm} from './ExchangeReceiptForm';
@@ -21,7 +23,7 @@ export function shipmentStatusLabel(leg:string,status:string){
 const date=(value:string)=>new Date(value).toLocaleString('vi-VN');
 const money=(value:number)=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND'}).format(value);
 export function ShippingTimeline({shipment}:{shipment:OperationOutputs['getOwnShipping']['items'][number]}){
-  return <article className="shipping-card">
+  return <article id={"parcel-"+shipment.id} className="shipping-card">
     <div className="shipping-title"><strong>{legLabels[shipment.leg]}</strong><span className="shipping-status">{shipmentStatusLabel(shipment.leg,shipment.status)}</span></div>
     <p>{shipment.provider==='PLATFORM'?'PBL6 Delivery':shipment.provider==='GHN'?'GHN':'Hãng do khách tự gửi'}{shipment.tracking_code&&<> · <strong>{shipment.tracking_code}</strong></>}</p>
     {shipment.expected_delivery_at&&!['DELIVERED','RETURNED','CANCELLED'].includes(shipment.status)&&<p>Dự kiến giao {date(shipment.expected_delivery_at)}</p>}
@@ -33,12 +35,13 @@ export function ShipmentControls({shipment,admin=false,refresh}:{shipment:Shipme
   const inFlight=useRef(false);
   async function run(action:()=>Promise<unknown>){if(inFlight.current)return;inFlight.current=true;setBusy(true);setError(undefined);try{await action();await refresh();}catch(e){setError(e);await refresh().catch(()=>{});}finally{inFlight.current=false;setBusy(false);}}
   const command=(kind:'CANCEL'|'REDELIVER'|'RETURN')=>run(()=>callOperation(admin?'adminShippingCommand':'storeShippingCommand',{path:{id:shipment.id},body:{operation_id:crypto.randomUUID(),expected_version:shipment.version,kind}}));
+  const {confirm,dialog}=useConfirm();
   const pending=!!shipment.pending_command;
   const managed=['GHN','PLATFORM'].includes(shipment.provider);
   const canRedeliver=shipment.provider==='PLATFORM'?shipment.status==='DELIVERY_ATTEMPT_FAILED':shipment.provider==='GHN'&&['storing','waiting_to_return'].includes(shipment.provider_status??'');
   const canReturn=shipment.provider==='PLATFORM'?shipment.status==='DELIVERY_ATTEMPT_FAILED':shipment.provider==='GHN'&&['delivery_fail','storing','waiting_to_return'].includes(shipment.provider_status??'');
   return <div className="shipping-controls">
-    {shipment.provider==='PLATFORM'&&admin&&<p><a href="/delivery/ops" target="_blank" rel="noopener noreferrer">Mở cổng điều phối Delivery ↗</a></p>}
+    {shipment.provider==='PLATFORM'&&admin&&<p><a href={'/delivery/ops'+(shipment.tracking_code?'?tracking='+encodeURIComponent(shipment.tracking_code):'')} target="_blank" rel="noopener noreferrer">Mở cổng điều phối Delivery ↗</a></p>}
     {shipment.last_error&&<p role="status">{shipment.status==='CREATE_FAILED'?'Chưa tạo được kiện. Hủy yêu cầu lỗi để sửa và đặt lại.'
       :shipment.last_error==='EXCHANGE_RETURN_RECONCILIATION_REQUIRED'?'Cần kiểm tra kiện đổi đã hoàn về.'
       :shipment.last_error==='COD_ON_CLOSED_ORDER'?`Hãng đã thu ${money(shipment.cod_vnd)} cho đơn đã đóng. Cần đối soát với hãng trước khi hoàn hoặc ghi thu.`
@@ -48,12 +51,17 @@ export function ShipmentControls({shipment,admin=false,refresh}:{shipment:Shipme
     <div className="ui-actions">
       {shipment.label_available&&<button disabled={busy} onClick={()=>void run(async()=>{const result=await callOperation(admin?'adminShippingLabel':'storeShippingLabel',{path:{id:shipment.id}});setLabel(result.url);})}>Lấy nhãn</button>}
       {label&&<a href={label} target="_blank" rel="noopener noreferrer">In nhãn</a>}
-      {managed&&['READY_FOR_PICKUP','CREATE_FAILED'].includes(shipment.status)&&<button disabled={busy||pending} onClick={()=>void command('CANCEL')}>{shipment.status==='CREATE_FAILED'?'Hủy yêu cầu':'Hủy lịch'}</button>}
+      {managed&&shipment.status==='CREATE_FAILED'&&<button disabled={busy||pending} onClick={()=>void command('CANCEL')}>Hủy yêu cầu</button>}
+      {managed&&shipment.status==='READY_FOR_PICKUP'&&<details><summary>Thao tác khác</summary>
+        <button disabled={busy||pending} onClick={async()=>{
+          if(await confirm({title:'Hủy lịch lấy hàng?',description:'#'+shipment.order_id.slice(-8).toUpperCase()+' · '+legLabels[shipment.leg]+' · '+(shipment.tracking_code??'Đang cấp mã')+'. Nếu hãng chấp nhận, lịch lấy kiện này sẽ bị hủy. Muốn gửi tiếp cần đặt lịch mới.',confirmLabel:'Xác nhận hủy lịch',danger:true}))void command('CANCEL');
+        }}>Hủy lịch</button></details>}
+      {dialog}
       {canRedeliver&&<button disabled={busy||pending} onClick={()=>void command('REDELIVER')}>Giao lại</button>}
       {canReturn&&<button disabled={busy||pending} onClick={()=>void command('RETURN')}>Chuyển hoàn</button>}
     </div>
     {admin&&shipment.provider==='GHN'&&shipment.status==='DELIVERED'&&shipment.cod_vnd>0&&!shipment.cod_collected_at&&<details><summary>Đối soát thu hộ</summary><form onSubmit={e=>{e.preventDefault();void run(()=>callOperation('confirmShippingCod',{path:{id:shipment.id},body:{operation_id:crypto.randomUUID(),expected_version:shipment.version,amount_vnd:shipment.cod_vnd,reference}}));}}><label>Tham chiếu biên nhận thu đủ {money(shipment.cod_vnd)}<input required maxLength={200} value={reference} onChange={e=>setReference(e.target.value)} /></label><button disabled={busy||!reference.trim()}>Xác nhận COD</button></form></details>}
-    {shipment.leg==='EXCHANGE_OUTBOUND'&&shipment.status==='RETURNED'&&(shipment.exchange_receipt_status?<p>{shipment.exchange_receipt_status==='APPLIED'?'Đã đối soát kiện đổi. Chờ khách phản hồi đề nghị hoàn tiền.':'Đang đối chiếu tồn của kiện đổi.'}</p>:<ExchangeReceiptForm shipment={shipment} admin={admin} refresh={refresh}/>)}
+    {shipment.leg==='EXCHANGE_OUTBOUND'&&shipment.status==='RETURNED'&&(shipment.exchange_receipt_status?<p>{shipment.exchange_receipt_status==='APPLIED'?'Đã đối soát kiện đổi.':'Đang đối chiếu tồn của kiện đổi.'}</p>:<ExchangeReceiptForm shipment={shipment} admin={admin} refresh={refresh}/>)}
     {error!=null&&<ErrorView error={error}/>}
   </div>;
 }
@@ -70,8 +78,15 @@ function BookingForm({order,locations,returnRequestId,onBooked}:{order:Operation
   const operation=useRef<string|undefined>(undefined),inFlight=useRef(false);
   const delivery=order.shipping_mode==='PLATFORM';
   const selectedPickup=locations.find(location=>location.id===pickup);
+  const conflict=error instanceof ApiError && error.status===409;
+  async function refreshBooking(){
+    if(busy)return;
+    setBusy(true);
+    try{await onBooked();operation.current=undefined;setError(undefined);}
+    finally{setBusy(false);}
+  }
   async function book(){
-    if(inFlight.current||!selectedPickup||(delivery&&!size))return;
+    if(conflict||inFlight.current||!selectedPickup||(delivery&&!size))return;
     const parcel=size?parcelPresets[size]:{weight:Number(weight),length:Number(length),width:Number(width),height:Number(height)};
     inFlight.current=true;
     setBusy(true);
@@ -112,7 +127,8 @@ function BookingForm({order,locations,returnRequestId,onBooked}:{order:Operation
       <small className="shipping-muted">Một kiện dưới 20 kg.</small>
     </>}
     {error!=null&&<ErrorView error={error}/>}
-    <button disabled={busy||!selectedPickup||(delivery&&!size)}>{busy?'Đang đặt lịch…':delivery?'Gọi Delivery':'Đặt lịch'}</button>
+    {conflict?<button type="button" disabled={busy} onClick={()=>void refreshBooking()}>Đọc lại vận đơn</button>:
+      <button disabled={busy||!selectedPickup||(delivery&&!size)}>{busy?'Đang đặt lịch…':delivery?'Gọi Delivery':'Đặt lịch'}</button>}
   </form>;
 }
 export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeReady=false}:{order:OperationOutputs['getStoreOrder'];onChanged:()=>Promise<unknown>;returnRequestId?:string;exchangeReady?:boolean}){
@@ -122,6 +138,7 @@ export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeRead
   if(query.error)return <ErrorView error={query.error} onRetry={()=>void query.refetch()}/>;
   if(!query.data)return <Loading/>;
   const relevant=query.data.items.filter(s=>returnRequestId?s.return_request_id===returnRequestId:s.leg==='OUTBOUND');
+  if(!relevant.length&&['CANCELLED','EXPIRED'].includes(order.status))return null;
   const cancelling=!returnRequestId && ['REQUESTED','CANCELLING'].includes(order.cancel_request?.status??'');
   const active=relevant.some(s=>s.status!=='CANCELLED'&&s.leg===(returnRequestId?'EXCHANGE_OUTBOUND':'OUTBOUND'));
   const refresh=async()=>{await query.refetch();await onChanged();};

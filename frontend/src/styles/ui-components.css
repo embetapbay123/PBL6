@@ -1080,10 +1080,10 @@
 .delivery-return-summary > div { display: grid; gap: 3px; min-width: 180px; padding: 12px 16px; border: 1px solid #e9e3df; border-radius: 8px; background: #fff; }
 .delivery-return-summary strong { font-size: 1.4rem; }
 .delivery-return-summary span { color: #615b56; }
-.seller-chat-launcher { position: fixed; right: 24px; bottom: 20px; z-index: 20; }
+.seller-chat-launcher { position: relative; }
 .seller-workspace { padding-bottom: 84px; }
 @media (max-width: 767px) {
-  .seller-chat-launcher { right: 12px; bottom: 12px; }
+  .seller-chat-launcher .seller-chat-label { display:none; }
   .seller-chat-launcher > button { padding: 9px 12px; font-size: 13px; }
 }
 .seller-return-detail-section,
@@ -1092,7 +1092,7 @@
   padding-bottom: 72px;
 }
 .seller-chat-launcher > button { display: flex; align-items: center; gap: 8px; padding: 11px 16px; border: 0; border-radius: 24px; background: #245b47; color: #fff; box-shadow: 0 5px 20px #0003; }
-.seller-chat-panel { position: absolute; right: 0; bottom: 58px; width: min(720px, calc(100vw - 48px)); height: min(620px, calc(100vh - 120px)); overflow: hidden; border: 1px solid #ddd8d3; border-radius: 12px; background: #fff; box-shadow: 0 10px 35px #0003; }
+.seller-chat-panel { position: fixed; right: 12px; top: 76px; z-index: 50; width: min(720px, calc(100vw - 48px)); height: min(620px, calc(100vh - 120px)); overflow: hidden; border: 1px solid #ddd8d3; border-radius: 12px; background: #fff; box-shadow: 0 10px 35px #0003; }
 .seller-chat-panel[hidden] { display: none; }
 .seller-chat-panel > header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid #eee; }
 .seller-chat-panel > header div { display: flex; gap: 12px; align-items: center; }

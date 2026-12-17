@@ -1,5 +1,6 @@
+import { CopyButton } from "../../components/CopyButton";
 import { useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
 import { ApiError } from "../../api/client";
@@ -8,7 +9,7 @@ import type { OperationOutputs } from "../../api/operations.generated";
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { CashChart, downloadReportCsv } from "./CashChart";
 import { Button } from "../../components/ui/Button";
-import { Download, Sparkles, CheckCircle2, Clock, Wallet, Calendar, ArrowDownRight } from "lucide-react";
+import { Download, CheckCircle2, Clock, Wallet, Calendar, ArrowDownRight } from "lucide-react";
 import { SellerPageHeader, SellerTabs } from "../../components/seller/SellerPage";
 
 type Scope = "STORE" | "ADMIN";
@@ -61,7 +62,7 @@ function dateValid(value: string) {
 }
 const sources: Record<string, string> = {
   OWNER_ATTESTED:
-    "Thời điểm biên nhận do Owner xác nhận",
+    "Thời điểm trên biên nhận do chủ Shop xác nhận, không phải ngân hàng kiểm chứng",
   SYSTEM_RECEIVED:
     "Thời điểm hệ thống tiếp nhận",
   SYSTEM_CONFIRMED: "Thời điểm hệ thống xác nhận giao dịch",
@@ -69,7 +70,7 @@ const sources: Record<string, string> = {
 const countLabels = {
   order_count: "Số đơn tạo trong kỳ",
   order_value_vnd: "Giá trị đơn tạo trong kỳ",
-  completed_goods_revenue_vnd: "Giá trị hàng hoàn tất của đơn tạo trong kỳ",
+  completed_goods_revenue_vnd: "Tiền hàng đơn hoàn tất chưa hoàn tiền",
   shipping_fee_vnd: "Phí giao của đơn tạo trong kỳ",
   collected_vnd: "Tiền xác nhận thu trong kỳ",
   refunded_vnd: "Tiền xác nhận hoàn trong kỳ",
@@ -124,8 +125,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
   const [draftFrom, setFrom] = useState(from),
     [draftTo, setTo] = useState(to),
     [draftStore, setStore] = useState(store),
-    [draftUnit, setUnit] = useState(granularity),
-    [showGaps, setShowGaps] = useState(false);
+    [draftUnit, setUnit] = useState(granularity);
   useEffect(() => {
     setFrom(from);
     setTo(to);
@@ -161,14 +161,6 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
     }
     setFrom(f);
     setTo(t);
-    setParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("from", f);
-      next.set("to", t);
-      next.delete("money_page");
-      next.delete("gap_page");
-      return next;
-    });
   };
 
   const period: { from: string; to: string; granularity: "DAY" | "MONTH" } = {
@@ -238,7 +230,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
       <details className="report-definition"><summary>Cách tính</summary><p>
         Kỳ theo giờ Việt Nam (Asia/Ho_Chi_Minh): gồm đầu ngày bắt đầu, không gồm
         đầu ngày kết thúc. Thu / hoàn tính theo sự kiện tiền đã xác nhận, độc
-        lập ngày tạo đơn. Giá trị đơn và hàng hoàn tất là nhóm đơn tạo trong kỳ;
+        lập ngày tạo đơn. Giá trị đơn và hàng hoàn tất là nhóm đơn tạo trong kỳ. Tiền hàng đã trừ giảm giá, loại phí giao hàng và toàn bộ đơn đã hoàn tiền dù chỉ một phần.
         các số này không phải lợi nhuận hoặc tiền chi trả Owner.
       </p></details>
 
@@ -248,34 +240,35 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
         </span>
         <button
           type="button"
-          className={`shopee-date-btn ${from === today && to === tomorrow ? 'is-active' : ''}`}
+          className={`shopee-date-btn ${draftFrom === today && draftTo === tomorrow ? 'is-active' : ''}`}
           onClick={() => applyQuickRange('today')}
         >
           Hôm nay
         </button>
         <button
           type="button"
-          className={`shopee-date-btn ${from === day(new Date(Date.now() - 6 * 86400000)) && to === tomorrow ? 'is-active' : ''}`}
+          className={`shopee-date-btn ${draftFrom === day(new Date(Date.now() - 6 * 86400000)) && draftTo === tomorrow ? 'is-active' : ''}`}
           onClick={() => applyQuickRange('7days')}
         >
           7 ngày qua
         </button>
         <button
           type="button"
-          className={`shopee-date-btn ${from === day(new Date(Date.now() - 29 * 86400000)) && to === tomorrow ? 'is-active' : ''}`}
+          className={`shopee-date-btn ${draftFrom === day(new Date(Date.now() - 29 * 86400000)) && draftTo === tomorrow ? 'is-active' : ''}`}
           onClick={() => applyQuickRange('30days')}
         >
           30 ngày qua
         </button>
         <button
           type="button"
-          className={`shopee-date-btn ${from === today.slice(0, 7) + '-01' && to === tomorrow ? 'is-active' : ''}`}
+          className={`shopee-date-btn ${draftFrom === today.slice(0, 7) + '-01' && draftTo === tomorrow ? 'is-active' : ''}`}
           onClick={() => applyQuickRange('this_month')}
         >
           Tháng này
         </button>
       </div>
 
+      {draftChanged && <p role="status">Bộ lọc chưa áp dụng. Bấm Xem báo cáo để cập nhật.</p>}
       <form
         className="market-form-grid"
         onSubmit={(event) => {
@@ -375,36 +368,22 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
             </div>
             <div hidden={reportView!=='summary'}>
-              <div style={{
-                background: '#eff6ff',
-                border: '1px solid #bfdbfe',
-                borderRadius: '8px',
-                padding: '12px 16px',
-                marginBottom: '16px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px'
-              }}>
-                <Sparkles size={20} style={{ color: '#2563eb', flexShrink: 0 }} />
-                <div style={{ fontSize: '13px', color: '#1e3a8a', lineHeight: 1.5 }}>
-                  <strong>Lưu ý số liệu kỳ báo cáo:</strong> Tiền hàng đơn hoàn tất chỉ tính đơn đã hoàn tất (không gồm phí giao hàng và đơn đã hoàn trả). Đối soát chi trả ngân hàng được thực hiện ngoài bảng tổng hợp này.
-                </div>
-              </div>
+              {query.data.low_stock_variant_ids && <p>
+                <Link to="/seller/inventory?stock=LOW">{query.data.low_stock_variant_ids.length} phân loại sắp hết (còn 1–4)</Link>
+                {" · "}<Link to="/seller/inventory?stock=OUT">Xem hàng đã hết</Link> · Kho hiện tại
+              </p>}
 
               <div className="shopee-settlement-grid">
                 <div className="shopee-settlement-card is-settled">
                   <div className="shopee-settlement-card-header">
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckCircle2 size={16} /> Tiền hàng đơn hoàn tất
+                      <CheckCircle2 size={16} /> Tiền hàng đơn hoàn tất chưa hoàn tiền
                     </span>
-                    <span className="shopee-settlement-badge is-settled">Đã hoàn tất</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#166534' }}>
                     {money(query.data.completed_goods_revenue_vnd)}
                   </div>
-                  <div className="shopee-settlement-note">
-                    Tổng tiền hàng của các đơn đã hoàn tất và chưa phát sinh hoàn tiền.
-                  </div>
+                  <small>Loại cả đơn nếu đã hoàn một phần. Không gồm phí giao hàng.</small>
                 </div>
 
                 <div className="shopee-settlement-card is-pending">
@@ -412,13 +391,9 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#15803d', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <Clock size={16} /> Đã xác nhận thu
                     </span>
-                    <span className="shopee-settlement-badge is-pending">Dòng tiền vào</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#15803d' }}>
-                    {money(query.data.collected_vnd)}
-                  </div>
-                  <div className="shopee-settlement-note">
-                    Tiền đã xác nhận thu trong kỳ từ thanh toán trước và COD.
+                    +{money(query.data.collected_vnd)}
                   </div>
                 </div>
 
@@ -427,13 +402,9 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#991b1b', display: 'flex', alignItems: 'center', gap: '6px' }}>
                       <ArrowDownRight size={16} /> Tiền đã hoàn trả
                     </span>
-                    <span className="shopee-settlement-badge is-refund">Đã hoàn</span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#dc2626' }}>
-                    {money(query.data.refunded_vnd)}
-                  </div>
-                  <div className="shopee-settlement-note">
-                    Các khoản đã hoàn trả cho người mua do hủy đơn hoặc trả hàng.
+                    −{money(query.data.refunded_vnd)}
                   </div>
                 </div>
 
@@ -495,7 +466,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginTop: '16px' }}>
                 <Button
                   variant="secondary"
-                  disabled={query.isFetching || reading}
+                  disabled={draftChanged || query.isFetching || reading || query.isError}
                   onClick={() =>
                     downloadReportCsv({
                       scope:
@@ -520,7 +491,8 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                   Xuất tổng hợp CSV
                 </Button>
                 <p className="form-hint" style={{ margin: 0 }}>
-                  Bản xuất CSV gồm tổng hợp và chuỗi thu/hoàn của kỳ đang xem.
+                  {draftChanged ? "Bộ lọc đã thay đổi. Cập nhật báo cáo trước khi xuất." :
+                    <>CSV · {scope === "ADMIN" ? scopeName : "Shop #" + context!.store_membership!.store_id?.slice(-8).toUpperCase()} · Từ {from} đến trước {to} · {granularity === "DAY" ? "Theo ngày" : "Theo tháng"}</>}
                 </p>
               </div>
             </div><div hidden={reportView!=='cash'}>{!!query.data.cash_series?.length && (
@@ -587,27 +559,12 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                 ? "Chưa có dữ liệu"
                 : money(query.data.unresolved_refunded_vnd)}
             </p>
-            <button
-              aria-expanded={showGaps}
-              onClick={() => setShowGaps((value) => !value)}
-            >
-              {showGaps
-                ? "Đóng danh sách khoản chưa rõ ngày"
-                : "Xem khoản chưa rõ ngày"}
-            </button>
-            {showGaps && (
+            {reportView === "gaps" && (
               <UnresolvedEntries
                 key={scope + store}
                 scope={scope}
                 store={store}
               />
-            )}
-            {query.data.low_stock_variant_ids && (
-              <p>
-                Biến thể sắp hết hàng: {query.data.low_stock_variant_ids.length}
-                . Đây là dữ liệu kho hiện hành, không suy tồn lịch sử từ kỳ báo
-                cáo tiền.
-              </p>
             )}
             </div>
           </>
@@ -615,6 +572,29 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
       )}
     </section>
   );
+}
+// Keep the exact opener during an in-tab trip to order details. A single order
+// can appear in both the collection and refund rows on the same page.
+let reportOpener: { key:string; row:string } | undefined;
+function ReportOrderLink({ scope, orderId, row, label }: {scope:Scope;orderId:string;row:string;label:string}) {
+  const {key} = useLocation();
+  const link = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (reportOpener?.key !== key || reportOpener.row !== row) return;
+    const frame = requestAnimationFrame(() => {
+      link.current?.focus({preventScroll:true});
+      link.current?.scrollIntoView({block:"center",inline:"nearest"});
+      reportOpener = undefined;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [key, row]);
+  return <Link ref={link} state={{openOrderId:orderId,fromReport:true}} to={orderLink(scope, orderId)}
+    onClick={event => {
+      if(event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
+        reportOpener = {key, row};
+    }}>
+    Đối chiếu đơn {label}
+  </Link>;
 }
 function orderLink(scope: Scope, id: string) {
   return (
@@ -637,6 +617,15 @@ function useEntryPage(key: "money_page" | "gap_page") {
       }, options),
   };
 }
+function movementName(type: string, kind: string) {
+  const sources:Record<string,string> = {
+    CUSTOMER_WALLET:kind==="REFUND"?"Hoàn vào ví":"Thu từ ví", PROVIDER_CALLBACK:"Thu qua cổng thanh toán",
+    COD_COLLECTION_OPERATION:"Thu COD", COD_REFUND_RECEIPT:"Hoàn COD",
+    WALLET_CREDIT:"Hoàn vào ví", REFUND_PROVIDER_RECEIPT:"Hoàn qua cổng thanh toán"
+  };
+  return sources[type] ?? (kind === "COLLECTION" ? "Thu tiền" : "Hoàn tiền");
+}
+
 function MoneyEntries({
   scope,
   from,
@@ -709,21 +698,16 @@ function MoneyEntries({
                     </time>
                     <p>{sources[row.time_source] ?? row.time_source}</p>
                     </td><td>
-                    <Link to={orderLink(scope, row.order_id)}>
-                      Đối chiếu đơn #{row.order_id.slice(-8).toUpperCase()}
-                    </Link>
+                    <ReportOrderLink scope={scope} row={row.id} orderId={row.order_id} label={"#"+row.order_id.slice(-8).toUpperCase()} />
                     {scope === "ADMIN" && <p>Store: {row.store_id}</p>}
                     </td><td><details>
-                      <summary>Nguồn dữ liệu</summary>
-                      <p>
-                        Nguồn: {row.source_type} · {row.source_id}
-                      </p>
-                      <p>Payment: {row.payment_id}</p>
-                      <p>Journal: {row.id}</p>
-                      <p>
-                        Hệ thống ghi nhận lúc {time(row.recorded_at)}; mốc này
-                        có thể khác thời điểm phát sinh.
-                      </p>
+                      <summary>{movementName(row.source_type,row.kind)} · Đơn #{row.order_id.slice(-8).toUpperCase()}</summary>
+                      <p>Hệ thống ghi nhận lúc {time(row.recorded_at)}</p>
+                      {[["Giao dịch",row.source_id],["Thanh toán",row.payment_id],["Bút toán",row.id]].map(([label,code]) =>
+                        <div key={label} style={{overflowWrap:"anywhere",whiteSpace:"normal"}}>
+                          {label} <code>{code}</code> <CopyButton label={"Chép mã "+label.toLowerCase()} value={code} compact/>
+                        </div>)}
+                      <small>{row.source_type}</small>
                     </details></td>
                   </tr>
                 ))}
@@ -805,9 +789,7 @@ function UnresolvedEntries({ scope, store }: { scope: Scope; store: string }) {
                       Chưa có mốc tiền được xác minh. Cần đối chiếu nguồn; không
                       cộng khoản này vào kỳ đang xem.
                     </p>
-                    <Link to={orderLink(scope, row.order_id)}>
-                      Đối chiếu đơn {row.order_id}
-                    </Link>
+                    <ReportOrderLink scope={scope} row={row.payment_id+row.kind} orderId={row.order_id} label={row.order_id} />
                     <p>Payment: {row.payment_id}</p>
                     {scope === "ADMIN" && <p>Store: {row.store_id}</p>}
                   </li>

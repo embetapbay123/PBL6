@@ -1,10 +1,10 @@
 import {Button as UiButton} from '../../components/ui/Button';
 import {OrderQueue} from '../../components/OrderQueue';
 import { useCallback, useEffect, useState } from 'react';
-import {Link,useLocation} from 'react-router-dom';
+import {Link,useLocation,useNavigate} from 'react-router-dom';
 import {useQuery} from '@tanstack/react-query';
 import type {OperationOutputs} from '../../api/operations.generated';
-import {OrderListFilters,OrderStoreLabel,useOrderListFilters,refundStatusLabel,paymentMethodLabel,paymentStatusLabel} from '../../components/OrderListTools';
+import {OrderListFilters,OrderStoreLabel,useOrderListFilters,refundStatusLabel,paymentMethodLabel,orderPaymentLabel} from '../../components/OrderListTools';
 import {OrderClosureDetails,OrderPackingSheet,orderStatusLabel,ReturnPolicyNotice,OrderTimeline} from '../../components/OrderPresentation';
 import {RefreshCw} from 'lucide-react';
 import {Modal} from '../../components/Modal';
@@ -22,9 +22,47 @@ function refundSummary(order:AdminOrder){
   if(order.refund_status==='SUCCEEDED'||order.payment_status==='REFUNDED')return 'Đã có lệnh hoàn · xem số tiền trong yêu cầu đổi trả';
   return status??'Chưa có kết quả hoàn';
 }
+function OrderDialog({order,close}:{order:AdminOrder;close:()=>void}){
+  const code='#'+order.id.slice(-8).toUpperCase();
+  const [copied,setCopied]=useState('');
+  const closed=['CANCELLED','EXPIRED'].includes(order.status);
+  const noCharge=closed&&['CANCELLED','FAILED','PENDING'].includes(order.payment_status??'');
+  const numbers=[['Mã đơn',order.id],['Mã nhóm mua',order.purchase_group_id],['Mã Shop',order.store_id]];
+  const rows=[
+    ['Phương thức',paymentMethodLabel(order.payment_method,order.paid_via)],
+    ['Thanh toán',orderPaymentLabel(order)],
+    ['Hoàn tiền',order.refund_to_wallet?refundSummary(order)+' · vào ví PBL6':noCharge?'Không phát sinh':refundSummary(order)],
+    ['Tiền hàng',money(order.amounts.goods_vnd)],
+    ['Giảm giá',money(order.amounts.store_discount_vnd+order.amounts.platform_discount_vnd)],
+    ['Phí giao hàng',money(order.amounts.shipping_vnd)],
+    [closed?'Giá trị ban đầu':'Phải trả',money(order.amounts.payable_vnd)],
+    ...(order.collected_vnd!=null||noCharge?[[order.carrier_cod_exception_vnd?'Sàn đã hạch toán':'Đã thu',money(order.collected_vnd??0)]]:[]),
+  ];
+  return <Modal label={'Chi tiết đơn '+order.id} onClose={close}>
+    <header className="admin-order-sticky">
+      <h2 tabIndex={-1} autoFocus>Đơn {code}</h2>
+      <UiButton variant="secondary" type="button" onClick={close}>Đóng</UiButton>
+    </header>
+    <OrderStoreLabel id={order.store_id} compact/> · {order.awaiting_return_inspection?'Đã về Shop, chờ kiểm hàng':orderStatusLabel(order.status)}
+    <OrderClosureDetails order={order}/>
+    <dl className="admin-order-details">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <div className="ui-actions">
+      <Link to={"/admin?tab=audit&source=commerce&target_type=Order&target_id="+order.id}>Nhật ký đơn</Link>
+      {order.has_delivery_return&&<Link className="ui-button ui-button-primary" to={'/admin?tab=delivery-returns&order_id='+order.id}>Xem biên bản chuyển hoàn</Link>}
+      {(order.has_return_request||order.has_return_request==null&&!closed)&&<Link className="ui-button ui-button-secondary" to={'/admin?tab=returns&order_id='+order.id}>Xem yêu cầu đổi trả</Link>}
+    </div>
+    <details><summary>Đối soát mã</summary>{numbers.map(([label,value])=><p key={label}>{label} <code style={{overflowWrap:'anywhere'}}>{value}</code>{' '}
+      <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(label);}catch{setCopied('');}}}>{copied===label?'Đã sao chép':'Sao chép '+label.toLowerCase()}</button>
+    </p>)}</details>
+    <OrderPackingSheet order={order}/>
+    <details><summary>Chính sách đổi trả khi đặt đơn</summary><ReturnPolicyNotice policy={order.return_policy_snapshot}/></details>
+    <OrderTimeline order={order}/>
+  </Modal>;
+}
 export function AdminOrders() {
   const filters=useOrderListFilters(),[selected,setSelected]=useState<AdminOrder>();
-  const linkedOrderId: unknown = useLocation().state?.openOrderId;
+  const location = useLocation(), navigate = useNavigate();
+  const linkedOrderId: unknown = location.state?.openOrderId;
   const query=useQuery({queryKey:['admin-orders',filters.query],staleTime:0,queryFn:({signal})=>callOperation('listAllOrders',{query:filters.query},{signal})});
   const linkedOrder = typeof linkedOrderId === 'string' && linkedOrderId === filters.query.q
     ? query.data?.items.find(order => order.id === linkedOrderId)
@@ -32,13 +70,13 @@ export function AdminOrders() {
   useEffect(()=>setSelected(undefined),[JSON.stringify(filters.query)]);
   useEffect(()=>{if (linkedOrder) setSelected(linkedOrder);},[linkedOrder?.id]);
   useEffect(()=>{if(query.data&&!query.isFetching&&!query.error&&filters.page>Math.max(1,Math.ceil(query.data.total/query.data.size)))filters.set('page',String(Math.max(1,Math.ceil(query.data.total/query.data.size))),{replace:true});},[query.data,query.isFetching,query.error,filters.page]);
-  return <section className="boot-card"><div className="seller-products-toolbar"><div><h3>Đơn hàng toàn sàn</h3><p>Tìm trên toàn bộ đơn và dữ liệu đã chốt; kiểm tra món, tiền và người nhận trước khi hỗ trợ.</p></div><UiButton variant="secondary" type="submit" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw size={15}/>Tải lại</UiButton></div>
-    <OrderListFilters filters={filters}/>
+  return <section className="boot-card"><div className="seller-products-toolbar"><h1>Đơn hàng toàn sàn</h1><UiButton variant="secondary" type="submit" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw size={15}/>Tải lại</UiButton></div>
+    <OrderListFilters filters={filters} admin/>
     {query.error?<ErrorView error={query.error} onRetry={()=>void query.refetch()}/>:query.isPending?<Loading/>:query.data&&<>
       <p role="status">{query.data.total.toLocaleString('vi-VN')} đơn phù hợp · trang {filters.page}.</p>
       <OrderQueue admin orders={query.data.items} onOpen={id=>setSelected(query.data.items.find(order=>order.id===id))}/><Pagination page={filters.page} size={query.data.size} total={query.data.total} onPage={page=>filters.set('page',String(page))}/>
     </>}
-    {selected&&<Modal label={'Chi tiết đơn '+selected.id} onClose={()=>setSelected(undefined)}><h2>Chi tiết đơn hàng</h2><p>{selected.id}</p><dl className="admin-order-details">{[['Mã nhóm mua',selected.purchase_group_id],['Store',<OrderStoreLabel key="store" id={selected.store_id}/>],['Trạng thái',orderStatusLabel(selected.status)],['Phương thức',paymentMethodLabel(selected.payment_method,selected.paid_via)],['Thanh toán',paymentStatusLabel(selected.payment_status,selected.amounts.payable_vnd,selected.payment_method,selected.refunded_vnd)],['Hoàn tiền',refundSummary(selected)],['Tiền hàng',money(selected.amounts.goods_vnd)],['Giảm giá',money(selected.amounts.store_discount_vnd+selected.amounts.platform_discount_vnd)],['Phí giao hàng',money(selected.amounts.shipping_vnd)],['Phải trả',money(selected.amounts.payable_vnd)]].map(([label,value],index)=><div key={index}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><OrderClosureDetails order={selected}/><OrderPackingSheet order={selected}/><ReturnPolicyNotice policy={selected.return_policy_snapshot}/><OrderTimeline order={selected}/><div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={()=>setSelected(undefined)}>Đóng</UiButton><Link className="ui-button ui-button-primary" to={`/admin?tab=returns&order_id=${encodeURIComponent(selected.id)}`}>Xem yêu cầu đổi trả</Link></div></Modal>}
+    {selected&&<OrderDialog key={selected.id} order={selected} close={()=>location.state?.fromReport && selected.id===linkedOrderId ? navigate(-1) : setSelected(undefined)}/>}
   </section>;
 }
 
@@ -169,7 +207,7 @@ export function AdminAiMetrics() {
   const load = useCallback(async () => { setLoading(true); setError(undefined); try { setData(await callOperation('getAiMetrics', {}) as MetricsResponse); } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
   useEffect(() => { void load(); }, [load]);
   const metrics = data?.metrics ?? undefined;
-  return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
+  return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <><p>Chưa tải được chỉ số AI.</p><ErrorView error={error} onRetry={()=>void load()} retryBusy={loading}/></>}{loading ? <Loading /> : data && <>
     <dl>{[['Chế độ vận hành', data.mode], ['Trạng thái chỉ mục', data.index_status], ['Phiên bản mô hình', data.model_version], ['Phiên bản bộ dữ liệu', data.dataset_version], ['Đánh giá mô hình', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]].map(([key, value]) =>
       <div key={String(key)} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{key}</dt><dd style={{ margin: 0 }}>{metricValue(value, String(key))}</dd></div>)}</dl>
     {data.mode === 'mock' && <p role="note">Chế độ giả lập: đây không phải số liệu vận hành thật.</p>}

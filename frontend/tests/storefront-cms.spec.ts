@@ -99,3 +99,32 @@ for(const width of [390,768,1366])test(`store identity, logo and actual shop cat
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(state.errors).toEqual([]);
 });
+
+test('D-327 D-328 product picker belongs to the active curated group and selected labels remain legible',async({page})=>{
+ await setup(page);
+ const add=page.getByRole('button',{name:'Thêm nhóm',exact:true}),pick=page.getByRole('button',{name:/Chọn sản phẩm \(/});
+ await add.click();await pick.click();await expect(page.locator('.storefront-product-picker')).toBeVisible();
+ await page.getByText('Bỏ nhóm',{exact:true}).click();await expect(page.locator('.storefront-product-picker')).toHaveCount(0);
+ await add.click();await pick.click();const first=page.locator('.storefront-pick-list button').first();
+ await first.click();await expect(first).toHaveAttribute('aria-pressed','true');
+ await expect(first.locator('span').first()).toHaveCSS('color','rgb(128, 44, 11)');
+ await expect(page.locator('.storefront-selected-products')).toContainText(products[0].title);
+ await page.getByLabel('Nguồn sản phẩm').selectOption('NEW');
+ await expect(page.locator('.storefront-product-picker')).toHaveCount(0);
+});
+test('D-363 D-364 editing a campaign preserves its chosen times and warns about incompatible vouchers',async({page})=>{
+ await setup(page);
+ const voucher={id:id(60),code:'MOCTODAY',scope:'STORE',store_id:store,discount_type:'PERCENT',discount_value:10,min_goods_vnd:10000,starts_at:'2026-01-01T01:00:00Z',ends_at:'2030-01-01T01:00:00Z',status:'ACTIVE',usage_summary:{remaining_count:8}};
+ await page.route('**/store/vouchers**',r=>r.fulfill({json:{items:[voucher,{...voucher,id:id(61),code:'JAN',starts_at:'2029-01-01T01:00:00Z'}],page:1,size:100,total:2}}));
+ await page.getByLabel('Thêm ưu đãi').check();
+ const select=page.getByRole('combobox',{name:'Mã ưu đãi',exact:true}),start=page.getByLabel('Bắt đầu'),end=page.getByLabel('Kết thúc');
+ await select.selectOption(voucher.id);
+ await expect(page.getByText(/Còn 8 lượt/)).toBeVisible();
+ await expect(page.getByRole('link',{name:/Quản lý mã ưu đãi/})).toHaveAttribute('target','_blank');
+ await start.fill('2027-02-01T12:00');await end.fill('2027-02-14T12:00');
+ await select.selectOption(id(61));await expect(page.getByText(/Lịch ưu đãi nằm ngoài/)).toBeVisible();
+ await select.selectOption(voucher.id);await expect(start).toHaveValue('2027-02-01T12:00');await expect(end).toHaveValue('2027-02-14T12:00');
+ await page.getByLabel('Thêm ưu đãi').uncheck();await page.getByLabel('Thêm ưu đãi').check();
+ await expect(start).toHaveValue('2027-02-01T12:00');
+ await select.selectOption(id(61));await page.getByText('Dùng thời hạn mã').click();await expect(page.getByText(/Lịch ưu đãi nằm ngoài/)).toHaveCount(0);
+});

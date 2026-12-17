@@ -718,7 +718,7 @@
 }
 .seller-todo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .seller-todo-cell {
   display: flex;
@@ -2033,3 +2033,9 @@
 }
 /* Headings take focus after navigation for screen readers; no box around them. */
 .seller-page-header h1[tabindex="-1"]:focus { outline: none; }
+
+@media(max-width:860px) {
+  .seller-workspace .store-settings-form .read-only-fields > div { grid-template-columns:minmax(0,1fr); gap:6px; }
+  .seller-workspace .store-settings-form .read-only-fields dd { overflow-wrap:anywhere; }
+  .seller-workspace .store-settings-form .read-only-fields dd .store-fee { white-space:nowrap; }
+}

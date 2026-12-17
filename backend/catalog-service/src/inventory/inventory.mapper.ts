@@ -26,7 +26,8 @@ export function quoteItemResponse(row: QuoteVariantRow, quantity: number): Opera
 /** Identity is read under the same Store scope as the balance, never from a catalog page. */
 export function inventoryIdentity(row: InventoryIdentity): {product_id?: string; product_title?: string; sku?: string; variant_values?: Record<string,string>} {
   return Object.fromEntries(Object.entries({ product_id: row.product_id, product_title: row.product_title,
-    sku: row.sku, variant_values: row.variant_values }).filter(([, value]) => value != null));
+    sku: row.sku, variant_values: row.variant_values, product_status: row.product_status,
+    variant_status: row.variant_status, moderation_status: row.moderation_status, sku_snapshot: row.sku_snapshot }).filter(([, value]) => value != null));
 }
 export function inventoryView(row: InventoryBalanceRow): OperationOutputs['listStoreInventory']['items'][number] {
   return { ...inventoryBalance(row), ...inventoryIdentity(row) } as OperationOutputs['listStoreInventory']['items'][number];

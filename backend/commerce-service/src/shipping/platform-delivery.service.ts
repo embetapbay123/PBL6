@@ -57,9 +57,17 @@ export async function bookPlatformReturnPickup(manager:EntityManager,order:any,r
   const destination=order.return_policy_snapshot?.return_address??pickup?.address_json;
   if(!destination)throw new ApiError(409,'RETURN_ADDRESS_MISSING','Cần địa chỉ nhận hàng trả để đặt lịch.');
   const shipmentId=randomUUID(),code='pbl6-'+shipmentId;
+  const lines=await manager.query('SELECT id,product_snapshot,sku_snapshot,quantity FROM order_item WHERE order_id=$1 ORDER BY id',[order.id]);
+  const items=lines.flatMap((line:any)=>{
+    const quantity=request.requested_lines
+      ?request.requested_lines.find((entry:any)=>entry.order_item_id===line.id)?.quantity
+      :line.quantity;
+    return quantity?[{name:line.product_snapshot?.title||line.sku_snapshot,quantity}]:[];
+  });
+  const purpose=(request.type==='EXCHANGE'?'Lấy hàng đổi':'Lấy hàng trả')+' #'+request.id.slice(-8).toUpperCase();
   const [row]=await manager.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,provider,environment,account_key,client_order_code,status,request_json)
     VALUES($1,$2,$3,$4,'CUSTOMER_RETURN','PLATFORM','production','platform-internal',$5,'CREATING',$6) RETURNING *`,
-    [shipmentId,order.id,order.store_id,request.id,code,{from:order.address_snapshot,to:destination}]);
+    [shipmentId,order.id,order.store_id,request.id,code,{from:order.address_snapshot,to:destination,items,purpose}]);
   await manager.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CREATE')",[operationId,shipmentId]);
   await manager.query('UPDATE order_return_request SET version=version+1,updated_at=now() WHERE id=$1',[request.id]);
   return row;

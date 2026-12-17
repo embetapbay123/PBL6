@@ -6,7 +6,8 @@ import {ApiError,request} from '../../api/client';
 import type {OperationOutputs} from '../../api/operations.generated';
 import {Button} from '../../components/ui/Button';
 import {ErrorView,Loading,Pagination} from '../../bootstrap/components';
-import {useStoreAccess} from '../../live/useLiveData';
+import {formatMoney,useStoreAccess} from '../../live/useLiveData';
+import {listAllVouchers} from '../../live/listAllVouchers';
 import {StorefrontSections} from '../customer/StorefrontSections';
 type Draft=OperationOutputs['getOwnStorefront'];
 type Content=Draft['content'];
@@ -34,8 +35,20 @@ function StorefrontForm({initial}:{initial:Draft}){
  const selectedIds=[...new Set([...content.groups.flatMap(g=>g.product_ids),...(content.banner?.product_id?[content.banner.product_id]:[])])];
  const selected=useQuery({queryKey:['storefront-selected',initial.store_id,selectedIds.join(',')],queryFn:({signal})=>callOperation('listProducts',{query:{ids:selectedIds.join(','),size:100}},{signal}),enabled:selectedIds.length>0});
  const names=new Map([...(selected.data?.items??[]),...(products.data?.items??[])].map(p=>[p.id,p.title]));
- const vouchers=useQuery({queryKey:['storefront-vouchers',initial.store_id],queryFn:({signal})=>callOperation('listStoreVouchers',{query:{size:100}},{signal}),enabled:!!content.campaign});
- const accept=(value:Draft)=>{setSaved(value);setContent(value.content);setPreview(undefined);setPending(undefined);setCanReplay(false);setError(undefined);};
+ const vouchers=useQuery({queryKey:['storefront-vouchers',initial.store_id],queryFn:({signal})=>listAllVouchers('STORE',signal),enabled:!!content.campaign});
+ const selectedVoucher=vouchers.data?.find(v=>v.id===content.campaign?.voucher_id);
+ const hiddenCampaign=useRef<Content['campaign']>(undefined);
+ const customSchedule=useRef(!!initial.content.campaign);
+ const campaignError=content.campaign&&(
+   Date.parse(content.campaign.ends_at)<=Date.parse(content.campaign.starts_at)?'Chọn giờ kết thúc sau giờ bắt đầu.':
+   selectedVoucher&&(Date.parse(content.campaign.starts_at)<Date.parse(selectedVoucher.starts_at)||Date.parse(content.campaign.ends_at)>Date.parse(selectedVoucher.ends_at))?
+    'Lịch ưu đãi nằm ngoài thời hạn mã. Hãy chỉnh thời gian hoặc dùng thời hạn của mã.':undefined
+ );
+ const pickerGroup=content.groups.find(g=>g.id===picker&&g.kind==='CURATED');
+ useEffect(()=>{
+  if(picker&&(picker==='banner'?content.banner?.link_type!=='PRODUCT':!pickerGroup))setPicker(undefined);
+ },[picker,pickerGroup,content.banner?.link_type]);
+ const accept=(value:Draft)=>{hiddenCampaign.current=undefined;customSchedule.current=!!value.content.campaign;setPicker(undefined);setSaved(value);setContent(value.content);setPreview(undefined);setPending(undefined);setCanReplay(false);setError(undefined);};
  async function read(){
   if(flight.current)return;flight.current=true;setBusy(true);setError(undefined);
   try{const value=await callOperation('getOwnStorefront');if(!mounted.current)return;
@@ -49,7 +62,7 @@ function StorefrontForm({initial}:{initial:Draft}){
  async function command(kind:'save'|'publish',replay=false){
   if(flight.current)return;if(!replay&&pending)return;
   if(!replay&&kind==='save'){
-   const problem=content.campaign&&!content.campaign.voucher_id?'Chọn mã ưu đãi cho chương trình.':content.banner?.link_type==='PRODUCT'&&!content.banner.product_id?'Chọn sản phẩm đích cho banner.':content.groups.some(g=>!g.title.trim())?'Nhập tên nhóm sản phẩm.':content.groups.some(g=>g.kind==='CURATED'&&!g.product_ids.length)?'Chọn ít nhất một sản phẩm cho mỗi nhóm chọn tay.':content.banner&&!content.banner.title.trim()?'Nhập tiêu đề banner.':undefined;
+   const problem=campaignError??(content.campaign&&!content.campaign.voucher_id?'Chọn mã ưu đãi cho chương trình.':content.banner?.link_type==='PRODUCT'&&!content.banner.product_id?'Chọn sản phẩm đích cho banner.':content.groups.some(g=>!g.title.trim())?'Nhập tên nhóm sản phẩm.':content.groups.some(g=>g.kind==='CURATED'&&!g.product_ids.length)?'Chọn ít nhất một sản phẩm cho mỗi nhóm chọn tay.':content.banner&&!content.banner.title.trim()?'Nhập tiêu đề banner.':undefined);
    if(problem){setError(new ApiError(422,'STOREFRONT_INCOMPLETE',problem));return;}
   }
   const intent=replay?pending!:{kind,version:saved.version,content:structuredClone(content)};flight.current=true;setBusy(true);setError(undefined);setNotice('');setCanReplay(false);
@@ -95,12 +108,25 @@ function StorefrontForm({initial}:{initial:Draft}){
     </>}
    </fieldset>
    <fieldset disabled={blocked}><legend>Ưu đãi theo lịch</legend>
-    <label className="storefront-check"><input type="checkbox" checked={!!content.campaign} onChange={e=>{if(e.target.checked)change({...content,campaign:{title:'Ưu đãi dành cho bạn',voucher_id:'',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+86400000).toISOString()}});else{const {campaign,...rest}=content;change(rest);}}}/>Thêm ưu đãi</label>
+    <label className="storefront-check"><input type="checkbox" checked={!!content.campaign} onChange={e=>{if(e.target.checked)change({...content,campaign:hiddenCampaign.current??{title:'Ưu đãi dành cho bạn',voucher_id:'',starts_at:new Date().toISOString(),ends_at:new Date(Date.now()+86400000).toISOString()}});else{const {campaign,...rest}=content;hiddenCampaign.current=campaign;change(rest);}}}/>Thêm ưu đãi</label>
     {content.campaign&&<><label>Tên chương trình<input maxLength={90} value={content.campaign.title} onChange={e=>change({...content,campaign:{...content.campaign!,title:e.target.value}})}/></label>
-     <label>Mã ưu đãi<select value={content.campaign.voucher_id} onChange={e=>{const v=vouchers.data?.items.find(v=>v.id===e.target.value);if(v)change({...content,campaign:{...content.campaign!,voucher_id:v.id!,starts_at:v.starts_at,ends_at:v.ends_at}});}}><option value="">Chọn mã của gian hàng</option>{vouchers.data?.items.filter(v=>v.status==='ACTIVE').map(v=><option key={v.id} value={v.id}>{v.code}</option>)}</select></label>
-     {vouchers.error&&<ErrorView error={vouchers.error} onRetry={()=>void vouchers.refetch()}/>}<Link to="/seller/vouchers">Quản lý mã ưu đãi →</Link>
-     <div className="storefront-two-fields"><label>Bắt đầu<input type="datetime-local" value={localTime(content.campaign.starts_at)} onChange={e=>{if(e.target.value)change({...content,campaign:{...content.campaign!,starts_at:new Date(e.target.value).toISOString()}});}}/></label><label>Kết thúc<input type="datetime-local" value={localTime(content.campaign.ends_at)} onChange={e=>{if(e.target.value)change({...content,campaign:{...content.campaign!,ends_at:new Date(e.target.value).toISOString()}});}}/></label></div>
-     <small>Mức giảm, điều kiện và lượt còn lại lấy từ mã hiện tại. Khách vẫn được kiểm tra điều kiện tại bước thanh toán.</small>
+     <label>Mã ưu đãi<select value={content.campaign.voucher_id} onChange={e=>{
+       const voucher=vouchers.data?.find(v=>v.id===e.target.value);
+       change({...content,campaign:{...content.campaign!,voucher_id:voucher?.id??'',
+         ...(!customSchedule.current&&voucher?{starts_at:voucher.starts_at,ends_at:voucher.ends_at}:{})}});
+     }}><option value="">Chọn mã của gian hàng</option>{vouchers.data?.filter(v=>v.status==='ACTIVE'||v.id===content.campaign?.voucher_id).map(v=><option key={v.id} value={v.id}>{v.code}{v.status!=='ACTIVE'?' (đã dừng)':''}</option>)}</select></label>
+     {selectedVoucher&&<p>Giảm {selectedVoucher.discount_type==='FIXED'?formatMoney(selectedVoucher.discount_value):selectedVoucher.discount_value+'%'}
+       {selectedVoucher.discount_type==='PERCENT'&&selectedVoucher.max_discount_vnd!=null&&' · Tối đa '+formatMoney(selectedVoucher.max_discount_vnd)}
+       {' · Đơn từ '+formatMoney(selectedVoucher.min_goods_vnd??0)}
+       {selectedVoucher.usage_summary&&' · Còn '+selectedVoucher.usage_summary.remaining_count+' lượt'}
+       <br/>{new Date(selectedVoucher.starts_at).toLocaleString('vi-VN')} – {new Date(selectedVoucher.ends_at).toLocaleString('vi-VN')}</p>}
+     {vouchers.error&&<ErrorView error={vouchers.error} onRetry={()=>void vouchers.refetch()}/>}<Link to="/seller/vouchers" target="_blank" rel="noopener">Quản lý mã ưu đãi (mở tab mới)</Link>
+     <div className="storefront-two-fields"><label>Bắt đầu<input type="datetime-local" value={localTime(content.campaign.starts_at)} onChange={e=>{if(e.target.value){customSchedule.current=true;change({...content,campaign:{...content.campaign!,starts_at:new Date(e.target.value).toISOString()}});}}}/></label><label>Kết thúc<input type="datetime-local" value={localTime(content.campaign.ends_at)} onChange={e=>{if(e.target.value){customSchedule.current=true;change({...content,campaign:{...content.campaign!,ends_at:new Date(e.target.value).toISOString()}});}}}/></label></div>
+     {campaignError&&<p role="alert">{campaignError}</p>}
+     {selectedVoucher&&<Button variant="secondary" onClick={()=>{
+       customSchedule.current=false;
+       change({...content,campaign:{...content.campaign!,starts_at:selectedVoucher.starts_at,ends_at:selectedVoucher.ends_at}});
+     }}>Dùng thời hạn mã</Button>}
     </>}
    </fieldset>
    <fieldset disabled={blocked}><legend>Nhóm sản phẩm</legend>
@@ -109,7 +135,7 @@ function StorefrontForm({initial}:{initial:Draft}){
      {group.kind==='CURATED'?<><ul className="storefront-selected-products">{group.product_ids.map((id,n)=><li key={id}><span>{names.get(id)??(selected.isLoading?'Đang đọc sản phẩm…':'Sản phẩm không còn công khai')}</span><div><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' lên'} disabled={n===0} onClick={()=>moveProduct(group,n,-1)}>↑</Button><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' xuống'} disabled={n===group.product_ids.length-1} onClick={()=>moveProduct(group,n,1)}>↓</Button><Button variant="secondary" size="sm" onClick={()=>groupChange(group.id,{product_ids:group.product_ids.filter(p=>p!==id)})}>Bỏ</Button></div></li>)}</ul><Button variant="secondary" onClick={()=>setPicker(group.id)}>Chọn sản phẩm ({group.product_ids.length}/12)</Button></>:<small>{group.kind==='NEW'?'Chỉ hiện sản phẩm có ngày xuất bản được ghi nhận.':'Theo số lượng đơn hoàn tất trong 30 ngày, trừ hàng trả đã nhận. Không có dữ liệu thì ẩn nhóm.'}</small>}
     </div>)}
     <Button variant="secondary" disabled={content.groups.length>=4} onClick={()=>change({...content,groups:[...content.groups,{id:crypto.randomUUID(),title:'Gian hàng gợi ý',kind:'CURATED',product_ids:[]}]})}>Thêm nhóm</Button>
-    {picker&&<div className="storefront-product-picker"><header><h3>{picker==='banner'?'Chọn đích banner':'Chọn sản phẩm cho nhóm'}</h3><Button variant="secondary" onClick={()=>setPicker(undefined)}>Xong</Button></header><label>Tìm sản phẩm<input type="search" maxLength={200} value={search} onChange={e=>setSearch(e.target.value)}/></label>
+    {(pickerGroup||picker==='banner'&&content.banner?.link_type==='PRODUCT')&&<div className="storefront-product-picker"><header><h3>{picker==='banner'?'Chọn đích banner':'Chọn sản phẩm cho nhóm '+(pickerGroup?.title||'chưa đặt tên')}</h3><Button variant="secondary" onClick={()=>setPicker(undefined)}>Xong</Button></header><label>Tìm sản phẩm<input type="search" maxLength={200} value={search} onChange={e=>setSearch(e.target.value)}/></label>
      {products.error?<ErrorView error={products.error} onRetry={()=>void products.refetch()}/>:products.isLoading?<Loading/>:<><div className="storefront-pick-list">{products.data?.items.map(product=>{const group=content.groups.find(g=>g.id===picker),chosen=picker==='banner'?content.banner?.product_id===product.id:group?.product_ids.includes(product.id!);return <button type="button" key={product.id} aria-pressed={!!chosen} disabled={product.status!=='ACTIVE'||product.moderation_status!=='VISIBLE'||!chosen&&picker!=='banner'&&(group?.product_ids.length??0)>=12} onClick={()=>{if(picker==='banner'){change({...content,banner:{...content.banner!,product_id:product.id}});setPicker(undefined);}else if(group)groupChange(group.id,{product_ids:chosen?group.product_ids.filter(id=>id!==product.id):[...group.product_ids,product.id!]});}}><span>{product.title}</span><span>{chosen?'✓ Đã chọn':product.status==='ACTIVE'&&product.moderation_status==='VISIBLE'?'Chọn':'Chưa công khai'}</span></button>;})}</div>{!products.data?.items.length&&<p>Không tìm thấy sản phẩm.</p>}{products.data&&<Pagination page={page} size={products.data.size} total={products.data.total} onPage={setPage}/>}</>}
     </div>}
    </fieldset>

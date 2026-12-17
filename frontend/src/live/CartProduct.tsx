@@ -17,6 +17,7 @@ export function CartProduct({
   metadataLoading = false,
   metadataError,
   hideInlinePrices = false,
+  checkAvailability = false,
   renderVariant,
 }: {
   metadata?: OperationOutputs["getProduct"];
@@ -27,6 +28,7 @@ export function CartProduct({
   variantId: string;
   quantity?: number;
   hideInlinePrices?: boolean;
+  checkAvailability?: boolean;
   renderVariant?: (label: string) => React.ReactNode;
   quotedLine?: {
     product_title?: string;
@@ -85,6 +87,12 @@ export function CartProduct({
         <div className="text-xs text-slate-500">
           {renderVariant ? renderVariant(label) : label}
         </div>
+        {checkAvailability && <small>
+          {variant?.sku ? "SKU " + variant.sku : label}
+          {variant?.available_quantity === 0 ? " · Hết hàng" :
+            variant?.available_quantity != null && quantity && variant.available_quantity < quantity
+              ? " · Chỉ còn " + variant.available_quantity : ""}
+        </small>}
         {!hideInlinePrices && (
           <div className="flex flex-wrap items-baseline gap-x-3 text-xs mt-1">
             {(quotedLine || variant) && (

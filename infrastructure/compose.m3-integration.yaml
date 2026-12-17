@@ -1,6 +1,17 @@
 # Opt-in overlay for the backend's isolated M3 PostgreSQL/HTTP integration suite.
 # Keep this out of the normal demo stack; tests get their own disposable database.
 services:
+  # All HTTP fixtures share the same gateway IP during this isolated run.
+  # Keep per-account limits in M3 and the normal demo edge settings intact.
+  edge-guard:
+    environment:
+      EDGE_API_BURST: '300'
+      EDGE_API_PER_MINUTE: '1200'
+      EDGE_LOGIN_BURST: '80'
+      EDGE_LOGIN_PER_MINUTE: '300'
+      EDGE_SEARCH_BURST: '60'
+      EDGE_SEARCH_PER_MINUTE: '240'
+
   m3-test-postgres:
     image: pgvector/pgvector:0.8.0-pg16
     profiles: [m3-integration]

@@ -10,7 +10,7 @@ export function PasswordField(
       <button
         type="button"
         className="password-toggle"
-        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        aria-label={(visible ? "Ẩn " : "Hiện ") + (props["aria-label"] ?? "Mật khẩu").toLocaleLowerCase("vi-VN")}
         aria-pressed={visible}
         disabled={props.disabled}
         onClick={() => setVisible((v) => !v)}

@@ -17,6 +17,7 @@ export class DeliveryApi {
     const address=(prefix:string)=>({name:body[prefix+'_name'],phone:body[prefix+'_phone'],address:[body[prefix+'_address'],body[prefix+'_ward_name'],body[prefix+'_district_name'],body[prefix+'_province_name']].filter(Boolean).join(', ')});
     const convert=(value:any)=>({name:value.recipient_name,phone:value.phone,address:[value.line1,value.ward,value.district,value.city].filter(Boolean).join(', ')});
     const parcel:CreateParcel={client_reference:reference,pickup:body.from?convert(body.from):address('from'),destination:body.to?convert(body.to):address('to'),cod_amount:body.cod_amount??0,contents:body.items?.map((item:any)=>item.name+' × '+item.quantity).join(', ').slice(0,2000)||'Kiện hàng gửi trả',weight:body.weight??500};
+    if(body.purpose)parcel.contents=(body.purpose+' · '+parcel.contents).slice(0,2000);
     if(body.handling_note)parcel.handling_note=body.handling_note;
     return this.request('parcels',parcel);
   }

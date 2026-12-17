@@ -41,3 +41,42 @@ test('D-194 top-up accepts only decimal digits',async({page})=>{
  await input.fill('50000')
  await expect(create).toBeEnabled()
 })
+
+test('D-203 D-324 D-334 modal focus and bank cancellation',async({page})=>{
+ await setup(page)
+ const opener=page.getByRole('button',{name:/Nạp tiền qua SePay/})
+ await opener.click()
+ const modal=page.getByRole('dialog',{name:/Nạp tiền/})
+ for(let i=0;i<14;i++){
+   await page.keyboard.press('Tab')
+   expect(await modal.evaluate(d=>d.contains(document.activeElement))).toBe(true)
+ }
+ await page.keyboard.press('Escape')
+ await expect(opener).toBeFocused()
+ await page.getByRole('button',{name:/Ngân hàng liên kết/}).click()
+ const bank=page.getByRole('button',{name:'Thêm tài khoản ngân hàng'})
+ await expect(bank).toHaveCount(1)
+ for(const close of ['Hủy','Đóng','Escape']){
+   await bank.click()
+   const number=page.getByPlaceholder('Ví dụ: 0123456789'),owner=page.getByPlaceholder('Ví dụ: NGUYEN VAN A')
+   await expect(number).toHaveValue('')
+   await expect(owner).toHaveValue('')
+   await number.fill('0123456789')
+   await owner.fill('NGUYEN VAN A')
+   if(close==='Escape') await page.keyboard.press(close)
+   else await page.getByRole('dialog').getByRole('button',{name:close,exact:true}).click()
+   await expect(bank).toBeFocused()
+ }
+})
+test('D-302 D-219 D-299 D-348 wallet reference links to full order with consistent public code',async({page})=>{
+ await setup(page)
+ const id='abcdef12-0000-4000-8000-123456789012'
+ await page.route('**/api/v1/me/wallet',r=>r.fulfill({json:{balance_vnd:101000,status:'ACTIVE',bank_links:[],transactions:[{id:'1',type:'REFUND',status:'COMPLETED',order_id:id,reference_code:'WALLETREFUND'+id,created_at:new Date().toISOString(),description:'Hoàn tiền đơn hàng #ABCDEF12',amount_vnd:1000,balance_after_vnd:101000}]}}))
+ await page.setViewportSize({width:360,height:820})
+ await page.reload()
+ await expect(page.getByRole('heading',{name:'Ví của tôi',exact:true})).toHaveCount(1)
+ await expect(page.getByText(/101\.000/).first()).toBeInViewport()
+ await expect(page.getByRole('link',{name:'Đơn #56789012'})).toHaveAttribute('href','/customer/orders/'+id)
+ await expect(page.getByText(/ABCDEF12$/)).toHaveCount(0)
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+})

@@ -1,3 +1,4 @@
+import {orderEvidence,type OrderEvidence} from '../order/order-evidence';
 import {orderSearch,type OrderSearch} from './order-search';
 import { EntityManager } from 'typeorm';
 import { OwnedRepository } from '../../../shared/src/repository';
@@ -60,7 +61,8 @@ const latestClosureHistory = `CASE WHEN o.status IN ('CANCELLED', 'EXPIRED') THE
   ) closure
 ) END AS status_history`;
 
-export interface OrderRow {
+export interface OrderRow extends OrderEvidence {
+  purchase_group_size?:number;
   cancel_request?: {status:string;reason:string;created_at:string;respond_by:string;decision_note?:string|null;decided_at?:string|null}|null;
   shipping_mode?: 'LEGACY_MANUAL'|'GHN'|'PLATFORM';
   shipping_delivered_at?: Date|string|null;
@@ -336,6 +338,7 @@ export class OrderRepository extends OwnedRepository {
               (SELECT h.created_at FROM order_status_history h WHERE h.order_id=o.id AND h.to_status='COMPLETED' ORDER BY h.created_at,h.id LIMIT 1) AS completed_at,
               (SELECT jsonb_agg(jsonb_build_object('from_status',h.from_status,'to_status',h.to_status,'actor_user_id',h.actor_user_id,'created_at',h.created_at,'reason',h.reason,'cancellation_actor_kind',h.cancellation_actor_kind) ORDER BY h.created_at,h.id) FROM order_status_history h WHERE h.order_id=o.id) AS status_history,
               p.status AS payment_status, p.refunded_vnd AS refunded_vnd, (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -387,9 +390,11 @@ export class OrderRepository extends OwnedRepository {
     const offset = (page - 1) * size;
     const orders: OrderRow[] = await this.manager.query(
       `SELECT o.id, o.purchase_group_id, o.customer_user_id, o.store_id, o.address_snapshot,
+              (SELECT count(*)::int FROM "order" sibling WHERE sibling.purchase_group_id=o.purchase_group_id AND sibling.customer_user_id=o.customer_user_id) AS purchase_group_size,
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               ${latestClosureHistory}, p.status AS payment_status, p.refunded_vnd AS refunded_vnd, (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -443,6 +448,7 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               p.status AS payment_status, p.refunded_vnd AS refunded_vnd, (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -483,7 +489,15 @@ export class OrderRepository extends OwnedRepository {
   ): Promise<{ items: Array<OrderRow & { items: OrderItemRow[] }>; total: number }> {
     // BR-45: a Store's "all orders" view leaves out orders whose payment expired; they never
     // needed the Store's work and are still listed under their own EXPIRED filter.
-    const args:unknown[]=[storeId],extra=orderSearch(filters,args)+(filters.status?'':` AND o.status<>'EXPIRED'`);
+    const lookup=filters.q?.trim().replace(/^#\s*/,'').toLowerCase()??'';
+    const args:unknown[]=[storeId];
+    let extra=orderSearch(filters,args);
+    if(!filters.status){
+      if(/^(?:[a-f0-9]{8}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/.test(lookup)){
+        args.push(lookup);
+        extra+=` AND (o.status<>'EXPIRED' OR right(o.id::text,length($${args.length}::text))=$${args.length})`;
+      }else extra+=" AND o.status<>'EXPIRED'";
+    }
     const [countRow] = await this.manager.query(`SELECT count(*)::int AS total FROM "order" o WHERE o.store_id = $1${extra}`,args);
     const offset = (page - 1) * size;
     const orders: OrderRow[] = await this.manager.query(
@@ -491,6 +505,7 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               ${latestClosureHistory}, p.status AS payment_status, p.refunded_vnd AS refunded_vnd, (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o
@@ -544,6 +559,7 @@ export class OrderRepository extends OwnedRepository {
               o.shipping_mode, o.shipping_delivered_at, o.return_policy_snapshot, o.status, o.payment_method, o.payment_expires_at, o.goods_vnd, o.store_discount_vnd,
               o.platform_discount_vnd, o.shipping_vnd, o.payable_vnd, o.version, o.created_at,
               p.status AS payment_status, p.refunded_vnd AS refunded_vnd, (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
               r.status AS refund_status,
               (SELECT row_to_json(c) FROM order_cancel_request c WHERE c.order_id=o.id ORDER BY c.created_at DESC LIMIT 1) AS cancel_request
        FROM "order" o

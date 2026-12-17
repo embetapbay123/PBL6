@@ -247,7 +247,7 @@ export class WalletService {
 
       // 4. Record wallet transaction
       const refCode = 'WALLETPAY' + orderId.replace(/-/g, '').toUpperCase();
-      const desc = `Thanh toán đơn hàng #${orderId.slice(0, 8).toUpperCase()} bằng Ví số dư`;
+      const desc = `Thanh toán đơn hàng #${orderId.slice(-8).toUpperCase()} bằng Ví số dư`;
 
       await manager.query(
         `INSERT INTO wallet_transaction (user_id, type, amount_vnd, balance_after_vnd, reference_code, order_id, description, status)

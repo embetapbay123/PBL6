@@ -49,7 +49,7 @@ test('an ambiguous create freezes mutation and uses GET-only manual reconciliati
  const s=await model(page);s.lost=true;await page.goto('/customer/addresses');await fillAddress(page);await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Mất phản hồi');await expect(page.getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeDisabled();await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('region',{name:'Đối chiếu thao tác địa chỉ',exact:true})).toContainText('trước khi gửi lại');await expect(page.locator('main')).toContainText('ĐIỂM CUỐI');await page.getByRole('button',{name:'Đã kiểm tra',exact:true}).click();await expect(page.getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeEnabled();expect(s.writes).toHaveLength(1);expect(s.addresses).toHaveLength(2);
 });
 test('a newly added non-default address is explicitly selected on checkout return without losing the payment choice',async({page})=>{
- const s=await model(page);await page.goto('/cart');await page.getByRole('button',{name:'Thanh toán',exact:true}).click();await expect(page.getByRole('button',{name:'Đặt hàng',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Chuyển khoản qua SePay',exact:true}).click();await page.getByRole('button',{name:'Thay đổi',exact:true}).click();await page.getByRole('link',{name:'Quản lý địa chỉ',exact:true}).click();await fillAddress(page);await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await expect(page.getByLabel('Tên người nhận',{exact:true})).toHaveCount(0);const card=page.getByRole('article',{name:'Địa chỉ Người nhận mới',exact:true});await card.getByRole('link',{name:'Giao đến địa chỉ này',exact:true}).click();await expect(page.getByRole('button',{name:'Đặt hàng',exact:true})).toBeEnabled();await expect(page.locator('#checkout-address')).toContainText('ĐIỂM CUỐI');await expect(page.getByRole('button',{name:'Chuyển khoản qua SePay',exact:true})).toHaveAttribute('aria-pressed','true');expect(s.quotes.at(-1).address_id).toBe(s.addresses[1].id);expect(s.addresses[0].is_default).toBe(true);expect(s.addresses[1].is_default).toBe(false);
+ const s=await model(page);await page.goto('/cart');await page.getByRole('button',{name:'Thanh toán',exact:true}).click();await expect(page.getByRole('button',{name:'Đặt hàng',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Chuyển khoản qua SePay',exact:true}).click();await page.getByRole('link',{name:'Quản lý địa chỉ',exact:true}).click();await fillAddress(page);await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await expect(page.getByLabel('Tên người nhận',{exact:true})).toHaveCount(0);const card=page.getByRole('article',{name:'Địa chỉ Người nhận mới',exact:true});await card.getByRole('link',{name:'Giao đến địa chỉ này',exact:true}).click();await expect(page.getByRole('button',{name:'Đặt hàng',exact:true})).toBeEnabled();await expect(page.locator('#checkout-address')).toContainText('ĐIỂM CUỐI');await expect(page.getByRole('button',{name:'Chuyển khoản qua SePay',exact:true})).toHaveAttribute('aria-pressed','true');expect(s.quotes.at(-1).address_id).toBe(s.addresses[1].id);expect(s.addresses[0].is_default).toBe(true);expect(s.addresses[1].is_default).toBe(false);
 });
 test('dirty address and profile fields can reject SPA navigation without losing their values',async({page})=>{
  await model(page);let prompts=0;page.on('dialog',async d=>{const answer=['dismiss','accept','dismiss'][prompts++];if(answer==='accept')await d.accept();else await d.dismiss();});await page.goto('/customer/addresses');await page.getByRole('button',{name:'Thêm địa chỉ mới',exact:true}).click();await page.getByLabel('Tên người nhận',{exact:true}).fill('Chưa lưu');await page.getByRole('complementary').getByRole('link',{name:'Đơn hàng',exact:true}).click();await expect.poll(()=>prompts).toBe(1);await expect(page.getByLabel('Tên người nhận',{exact:true})).toHaveValue('Chưa lưu');await page.getByRole('complementary').getByRole('link',{name:'Thông tin cá nhân',exact:true}).click();await page.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.getByLabel('Tên hiển thị',{exact:true}).fill('Tên chưa lưu');await page.getByRole('complementary').getByRole('link',{name:'Đơn hàng',exact:true}).click();await expect.poll(()=>prompts).toBe(3);await expect(page.getByLabel('Tên hiển thị',{exact:true})).toHaveValue('Tên chưa lưu');
@@ -94,7 +94,7 @@ test('D-291 hides payment actions on read failure',async({page})=>{
 })
 test('D-156 cart voucher opt-out overrides an earlier draft',async({page})=>{
  const s=await model(page)
- await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:(r.request().postDataJSON().mode==='AUTO'||r.request().postDataJSON().platform_voucher_code)?{platform_voucher_code:'TEST30'}:{},discount_total_vnd:0,net_goods_total_vnd:200000}}))
+ await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:(r.request().postDataJSON().mode==='AUTO'||r.request().postDataJSON().platform_voucher_code)?{platform_voucher_code:'TEST30'}:{},discount_total_vnd:0,goods_total_vnd:200000,net_goods_total_vnd:200000}}))
  await page.goto('/cart');await page.locator('.cart-voucher-trigger').click();await btn(page,'Áp dụng').click()
  await btn(page,'Thanh toán').click();await expect(btn(page,'Đặt hàng')).toBeEnabled()
  expect(s.quotes.at(-1).platform_voucher_code).toBe('TEST30')
@@ -111,7 +111,7 @@ test('D-171 repeated purple',async({page})=>{
  await btn(page,'Màu Purple').click()
  await expect(btn(page,'Mua ngay')).toBeDisabled();await btn(page,'Size S').click();await expect(btn(page,'Mua ngay')).toBeEnabled()
 })
-test('D-290 interrupted before create, recovery',async({page})=>{
+test('D-209 D-294 D-290 interrupted before create, recovery',async({page})=>{
  await model(page)
  const order={id:id(51),purchase_group_id:id(52),store_id:id(6),payment_method:'SANDBOX',status:'AWAITING_PAYMENT',amounts:{goods_vnd:200000,shipping_vnd:20000,payable_vnd:220000,platform_discount_vnd:0,store_discount_vnd:0},version:0}
  let count=0,pay=0,read=0
@@ -119,9 +119,21 @@ test('D-290 interrupted before create, recovery',async({page})=>{
  await page.route('**/api/v1/me/orders/'+id(51),r=>{read++;return r.fulfill({json:{...order,status:'CANCELLED'}})})
  await page.route('**/api/v1/me/wallet/pay-order',r=>{pay++;return r.abort()})
  await page.goto('/cart');await btn(page,'Thanh toán').click();await page.getByRole('button',{name:/Ví số dư/}).click();await btn(page,'Đặt hàng').click()
+ await expect(page.locator('.checkout-page')).toContainText('Bấm Kiểm tra đơn đã gửi')
  await btn(page,'Kiểm tra đơn đã gửi').click()
  await expect(page.locator('.checkout-page')).toContainText(/Đã hủy/)
+ await expect(page.locator('.checkout-page')).toContainText('Còn phải trả 0')
  expect(read).toBe(1)
+ await page.reload()
+ await expect(page.getByRole('heading',{name:'Đã hủy đơn hàng'})).toBeVisible()
+ await expect(page.locator('.checkout-page')).toContainText('chưa tải lại được trạng thái mới')
+ await page.route('**/api/v1/orders/batches/'+id(52),r=>r.fulfill({json:{
+   purchase_group_id:id(52),orders:[{...order,status:'CANCELLED'}],order_ids:[order.id],payable_total_vnd:220000
+ }}))
+ await page.reload()
+ await expect(page.getByRole('heading',{name:'Đã hủy đơn hàng'})).toBeVisible()
+ await expect(page.locator('.checkout-page')).not.toContainText('Đặt hàng thành công')
+ await expect(page.locator('.checkout-page')).toContainText('Còn phải trả 0')
  expect(pay).toBe(0);expect(count).toBe(1)
 })
 async function twoStoreCheckout(page:Page){
@@ -153,13 +165,13 @@ test('D-197 two stores',async({page})=>{
  await page.locator('.checkout-store-breakdown summary').click()
  await expect(choices.first().locator('option:checked')).toHaveText('SePay');await expect(page.getByText(/Trừ ví/)).toHaveCount(0)
  await btn(page,'Đặt hàng').click()
- await expect(page.getByText(/Đã đặt 2 đơn hàng/)).toBeVisible()
+ await expect(page.getByText(/Trạng thái 2 đơn hàng/)).toBeVisible()
  await expect(page.getByText(/Đang kiểm tra trạng thái/)).toHaveCount(0)
  await expect(page.locator('a[href$="/pay"]')).toHaveCount(2);expect(pays.length).toBe(0)
 })
 test('D-293 revoked voucher at confirm',async({page})=>{
  await model(page)
- await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:{platform_voucher_code:'SALE30'},discount_total_vnd:30000,net_goods_total_vnd:170000}}))
+ await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:{platform_voucher_code:'SALE30'},discount_total_vnd:30000,goods_total_vnd:200000,net_goods_total_vnd:170000}}))
  await page.route('**/api/v1/checkout/quotes',r=>{
  const won=!!r.request().postDataJSON().platform_voucher_code,payable=won?190000:220000
  return r.fulfill({json:{quote_id:id(77),stores:[{store_id:id(6),items:[{product_id:id(4),variant_id:id(5),product_title:'Áo',quantity:2,unit_price_vnd:100000,line_total_vnd:200000}],amounts:{goods_vnd:200000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:won?30000:0,payable_vnd:payable}}],payable_total_vnd:payable,expires_at:new Date(Date.now()+600000).toISOString()}})})
@@ -202,3 +214,65 @@ test('D-290 missing attempt requires separate explicit resend with the same key'
  expect(calls[0].key).toBeTruthy()
  expect(new Set(calls.map(c=>c.key)).size).toBe(1)
 })
+
+test('D-325 dirty new address can survive switching to an existing one', async({page})=>{
+ const s=await model(page);
+ await page.goto('/customer/addresses');await fillAddress(page);
+ await btn(page,'Cập nhật').click();
+ const dialog=page.getByRole('dialog');
+ await expect(dialog).toContainText('Bỏ thay đổi địa chỉ');
+ await dialog.getByRole('button',{name:'Quay lại',exact:true}).click();
+ await expect(page.getByLabel('Tên người nhận',{exact:true})).toHaveValue('Người nhận mới');
+ await expect(page.getByLabel('Số điện thoại',{exact:true})).toHaveValue('0901234568');
+ expect(s.writes).toEqual([]);
+});
+test('D-165 D-333 D-340 D-326 checkout shows one address link, current wallet amount and no stale voucher error',async({page})=>{
+ await model(page);
+ await page.goto('/cart');await btn(page,'Thanh toán').click();
+ await expect(page.getByRole('link',{name:'Quản lý địa chỉ'})).toBeVisible();
+ await expect(page.getByLabel('Tóm tắt thanh toán').getByText(/Trả khi nhận 220.000/)).toBeInViewport();
+ await page.getByRole('button',{name:/Ví số dư/}).click();
+ const summary=page.getByLabel('Tóm tắt thanh toán');
+ await expect(summary).toContainText('Trừ ví 220.000');
+ await expect(summary.getByRole('link',{name:'Đổi phương thức'})).toHaveAttribute('href','#checkout-payment');
+ await expect(page.locator('#checkout-payment')).not.toContainText('Các gian hàng đang chọn thanh toán khi nhận hàng');
+ await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({status:422,json:{code:'BAD_CODE',message:'Mã cũ không tồn tại'}}));
+ const field=page.locator('#checkout-voucher-code');
+ await field.fill('OLDCODE');await field.press('Enter');
+ await expect(page.getByText('Mã cũ không tồn tại')).toBeVisible();
+ await field.fill('NEWCODE');
+ await expect(page.getByText('Mã cũ không tồn tại')).toHaveCount(0);
+});
+test('D-295 D-296 retry missing selection or stock uses a fresh read and provides a way back',async({page})=>{
+ const s=await model(page);
+ await page.goto('/cart');await btn(page,'Thanh toán').click();
+ await expect(btn(page,'Đặt hàng')).toBeEnabled();
+ await page.route('**/api/v1/cart/items**',r=>r.fulfill({json:{items:[],total:0,page:1,size:100}}));
+ await page.reload();
+ await expect(page.getByRole('link',{name:'Xem các đơn vừa đặt'})).toBeVisible();
+ await page.unroute('**/api/v1/cart/items**');
+ await page.route('**/api/v1/checkout/quotes',r=>r.fulfill({status:409,json:{code:'INSUFFICIENT_STOCK',message:'Đã hết tồn kho'}}));
+ await btn(page,'Thử lại').click();
+ await expect(page.getByRole('alert').filter({hasText:'Đã hết tồn kho'})).toContainText('Áo giữ lựa chọn');
+ const before=s.quotes.length;
+ await page.unroute('**/api/v1/checkout/quotes');
+ await btn(page,'Kiểm tra lại tồn').click();
+ await expect.poll(()=>s.quotes.length).toBeGreaterThan(before);
+ await expect(btn(page,'Đặt hàng')).toBeEnabled();
+});
+test('D-308 D-338 D-362 D-368 compact settings, no empty application history and invalid entries never submit',async({page})=>{
+ await model(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/customer/settings');
+ await expect(page.getByRole('heading',{name:'Cài đặt quyền riêng tư'})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.goto('/customer/store-applications');
+ await expect(page.getByText('Hồ sơ của bạn')).toHaveCount(0);
+ const name=page.getByLabel(/Tên cửa hàng/),contact=page.getByLabel(/Email hoặc số điện thoại liên hệ/);
+ await name.fill('   ');await contact.fill('abc');
+ await btn(page,'Gửi hồ sơ').click();
+ await expect(name).toHaveAttribute('aria-invalid','true');
+ await expect(contact).toHaveAttribute('aria-invalid','true');
+ await expect(name).toBeFocused();
+ await name.fill('Shop QA');await btn(page,'Gửi hồ sơ').click();await expect(contact).toBeFocused();
+});

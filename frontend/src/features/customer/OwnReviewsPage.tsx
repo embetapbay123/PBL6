@@ -1,3 +1,7 @@
+import {pendingReviews} from './order-history';
+import {OrderItemIdentity} from '../../components/OrderPresentation';
+import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
+import {useAuth} from '../../api/auth-context';
 import { Modal } from "../../components/Modal";
 import { useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -38,15 +42,17 @@ export function OwnReviewsPage() {
       }),
   });
 
-  const pendingOrdersQuery = useQuery({
-    queryKey: ["own-orders-completed-for-reviews"],
-    enabled: tab === "PENDING",
-    queryFn: () =>
-      callOperation("listOwnOrders", {
-        query: { status: "COMPLETED", size: 20 },
-      }),
+  const [pendingPage,setPendingPage]=useState(1);
+  const {session}=useAuth();
+  const pendingOrdersQuery=useQuery({
+    queryKey:['own-orders-completed-for-reviews',session?.context?.user_id,product],
+    enabled:tab==='PENDING',
+    queryFn:({signal})=>pendingReviews(product,signal),
   });
-
+  const pending=pendingOrdersQuery.data??[];
+  const currentPage=Math.min(pendingPage,Math.max(1,Math.ceil(pending.length/20)));
+  const rows=pending.slice((currentPage-1)*20,currentPage*20);
+  const images=useCurrentOrderImages(rows.map(row=>row.item));
   async function refresh() {
     await cache.invalidateQueries(
       { queryKey: ["own-reviews"] },
@@ -168,28 +174,16 @@ export function OwnReviewsPage() {
             <ErrorView error={pendingOrdersQuery.error} onRetry={() => void pendingOrdersQuery.refetch()} />
           ) : (
             <div className="space-y-3">
-              {!pendingOrdersQuery.data?.items.length ? (
-                <Empty>Bạn chưa có đơn hàng hoàn tất nào cần đánh giá.</Empty>
-              ) : (
-                pendingOrdersQuery.data.items.map((order) => (
-                  <div key={order.id} className="p-4 bg-white border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <span className="text-xs font-mono font-medium text-slate-500">
-                        Đơn #{order.id.slice(-8).toUpperCase()}
-                      </span>
-                      <p className="text-sm font-medium text-slate-800 mt-1">
-                        {order.items?.length ?? 1} sản phẩm đã giao thành công
-                      </p>
-                    </div>
-                    <Link
-                      to={`/customer/orders/${order.id}`}
-                      className="ui-button ui-button-primary order-btn-highlight text-xs"
-                    >
-                      Đánh giá ngay
-                    </Link>
+              {!pending.length?<Empty>Bạn chưa có sản phẩm nào cần đánh giá.</Empty>:rows.map(({item,orderId})=>(
+                <article key={String(item.id)} className="p-4 bg-white border border-slate-200 rounded-lg">
+                  <OrderItemIdentity item={item} currentImage={images.get(String(item.variant_id))}/>
+                  <div className="ui-actions">
+                    <Link to={'/customer/orders/'+orderId}>Xem đơn #{orderId.slice(-8).toUpperCase()}</Link>
+                    <Link className="ui-button ui-button-primary" to={'/customer/orders/'+orderId+'?review='+String(item.id)}>Đánh giá ngay</Link>
                   </div>
-                ))
-              )}
+                </article>
+              ))}
+              <Pagination page={currentPage} size={20} total={pending.length} onPage={setPendingPage}/>
             </div>
           )}
         </>

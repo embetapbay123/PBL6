@@ -5,7 +5,7 @@ import bundle from '../../shared/src/contracts.runtime.generated.json';
 const base = process.env.TEST_API_URL ?? 'http://gateway/api/v1';
 const m3 = 'http://m3:3103';
 const requestId = randomUUID();
-const addressBody = { recipient_name: 'Customer', phone: '0900000000', line1: '1 Main', ward: 'Ward', district: 'District', city: 'Hue', is_default: true };
+const addressBody = { recipient_name: 'Customer', phone: '0900000000', line1: '1 Main', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: true };
 async function login(email: string) {
   const response = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: process.env.SEED_PASSWORD, client_type: 'MOBILE' }) });
   expect(response.status).toBe(200);
@@ -31,7 +31,7 @@ test('Profile and Address HTTP writes preserve ownership, strict schemas and con
     for (const response of creates) { expect(response.status).toBe(201); const address = await response.json() as any; schema('createAddress', address); ids.push(address.id); }
     const count = await source.query("SELECT count(*)::int total FROM address WHERE customer_user_id=$1 AND status='ACTIVE' AND is_default", [profile.user_id]);
     expect(count[0].total).toBe(1);
-    const update = await fetch(base + '/me/addresses/' + ids[0], { method: 'PATCH', headers: headers(token), body: JSON.stringify({ city: 'Da Nang', is_default: true }) });
+    const update = await fetch(base + '/me/addresses/' + ids[0], { method: 'PATCH', headers: headers(token), body: JSON.stringify({ city: 'Thành phố Đà Nẵng', ward: 'Phường Hải Châu', is_default: true }) });
     expect(update.status).toBe(200); schema('updateAddress', await update.json());
     for (const method of ['PATCH', 'DELETE']) expect((await fetch(base + '/me/addresses/' + ids[0], { method, headers: headers(other), ...(method === 'PATCH' ? { body: JSON.stringify({ city: 'Other' }) } : {}) })).status).toBe(404);
     const list = await fetch(base + '/me/addresses?size=100', { headers: headers(token) }); expect(list.status).toBe(200); schema('listAddresses', await list.json());
@@ -67,11 +67,13 @@ test('Internal checkout and AI scope validate tokens, snapshots, caller allowlis
   const ownerContext = await (await fetch(base + '/me/context', { headers: headers(owner) })).json() as any;
   schema('getAuthContext', context);
   expect(context.access_token).toBeUndefined();
-  const [store] = await source.query("SELECT id FROM store WHERE id=$1 AND status='ACTIVE'", [ownerContext.store_membership.store_id]);
+  const [store] = await source.query("SELECT id,return_address FROM store WHERE id=$1 AND status='ACTIVE'", [ownerContext.store_membership.store_id]);
   const [membership] = await source.query("SELECT id,status FROM store_membership WHERE store_id=$1 AND user_id=$2 AND role='OWNER' AND status='ACTIVE' LIMIT 1", [store.id, ownerContext.user_id]);
   const id = randomUUID();
   try {
-    await source.query("INSERT INTO address(id,customer_user_id,recipient_name,phone,line1,ward,district,city,is_default,status) VALUES($1,$2,'A','0900000000','L','W','D','C',false,'ACTIVE')", [id, context.user_id]);
+    await source.query("INSERT INTO address(id,customer_user_id,recipient_name,phone,line1,ward,district,city,is_default,status) VALUES($1,$2,'A','0900000000','L','Phường Ba Đình','','Thành phố Hà Nội',false,'ACTIVE')", [id, context.user_id]);
+    const { is_default, ...returnAddress } = addressBody;
+    await source.query('UPDATE store SET return_address=$2 WHERE id=$1', [store.id, returnAddress]);
     const body = { token: customer, address_id: id, store_ids: [store.id] };
     const result = await internal('/internal/checkout/context', 'M2', body);
     expect(result.status).toBe(200); schema('ResolveCheckoutContext', await result.json());
@@ -110,7 +112,7 @@ test('Internal checkout and AI scope validate tokens, snapshots, caller allowlis
     await source.query("UPDATE address SET status='DELETED' WHERE id=$1", [id]);
     expect((await internal('/internal/checkout/context', 'M2', body)).status).toBe(404);
   } finally {
-    await source.query("UPDATE store SET status='ACTIVE' WHERE id=$1", [store.id]);
+    await source.query("UPDATE store SET status='ACTIVE', return_address=$2 WHERE id=$1", [store.id, store.return_address]);
     await source.query('UPDATE store_membership SET status=$2 WHERE id=$1', [membership.id, membership.status]);
     await source.query('DELETE FROM address WHERE id=$1', [id]); await source.destroy();
   }

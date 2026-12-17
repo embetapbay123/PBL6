@@ -98,8 +98,9 @@ test('ownership/version/expiry/config guard and audit failure do not create an a
   await source.query('UPDATE "order" SET payment_expires_at=now()-interval \'1 second\' WHERE id=$1',[id]);
   await expect(s.createPaymentAttempt(id,{expected_order_version:0},{user_id:user},'guard')).rejects.toMatchObject({status:409});
 });
-// NOT_RUN: gateway does not use this suite's private schema. Restore through a tagged HTTP fixture after runtime deployment; never treat this as a PASS.
-test.skip('live HTTP guard/DTO/ownership and concurrent COD use the real shared Payment transaction',async()=>{
+// The gateway reads the shared schema. A confirmed COD entry creates an immutable
+// journal record, so run this fixture only on the disposable integration stack.
+(process.env.PBL6_REQUIRE_M3_INTEGRATION === '1' ? test : test.skip)('live HTTP guard/DTO/ownership and concurrent COD use the real shared Payment transaction',async()=>{
   const base=process.env.TEST_API_URL ?? 'http://gateway/api/v1';
   async function login(email:string){
     const r=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:process.env.SEED_PASSWORD,client_type:'MOBILE'})});expect(r.status).toBe(200);return (await r.json() as any).access_token;
@@ -108,8 +109,15 @@ test.skip('live HTTP guard/DTO/ownership and concurrent COD use the real shared 
   const h=(token:string)=>({'Content-Type':'application/json',Authorization:'Bearer '+token,'X-Correlation-Id':'payment-http-test'});
   const ownerContext=await (await fetch(base+'/me/context',{headers:h(owner)})).json() as any;
   const customerContext=await (await fetch(base+'/me/context',{headers:h(customer)})).json() as any;
-  const id=await order(),p=await create(id);
-  await source.query('UPDATE "order" SET customer_user_id=$2,store_id=$3,status=\'SHIPPED\' WHERE id=$1',[id,customerContext.user_id,ownerContext.store_membership.store_id]);
+  const id=randomUUID();
+  const p=await root.transaction(async manager=>{
+    await manager.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,
+      goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd)
+      VALUES($1,$1,$2,$3,'PREPARING','COD',100,0,0,0,100)`,[id,customerContext.user_id,ownerContext.store_membership.store_id]);
+    const payment=await new PaymentService(manager).createForOrder({order_id:id,method:'COD',payable_vnd:100n,operation_id:randomUUID()});
+    await manager.query(`UPDATE "order" SET status='SHIPPED',shipping_mode='LEGACY_MANUAL' WHERE id=$1`,[id]);
+    return payment;
+  });
   const read=await fetch(base+'/payments/'+p.id,{headers:h(customer)});expect(read.status).toBe(200);expect(schemaErrors(await read.json(),bundle.operations.getPayment.responses['200'])).toEqual([]);
   expect((await fetch(base+'/payments/'+p.id,{headers:h(other)})).status).toBe(404);
   expect((await fetch(base+'/orders/not-uuid/payment-attempts',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).status).toBe(401);
@@ -118,7 +126,8 @@ test.skip('live HTTP guard/DTO/ownership and concurrent COD use the real shared 
   expect((await cod(99)).status).toBe(422);
   const responses=await Promise.all([cod(),cod()]);expect(responses.map(x=>x.status).sort()).toEqual([200,409]);
   const data=await responses.find(x=>x.status===200)!.json();expect(schemaErrors(data,bundle.operations.collectCod.responses['200'])).toEqual([]);
-  expect((await source.query('SELECT version,status FROM "order" WHERE id=$1',[id]))[0]).toEqual({version:1,status:'SHIPPED'});
-  expect(await source.query('SELECT * FROM payment_event WHERE payment_id=$1',[p.id])).toHaveLength(1);
-  expect((await source.query('SELECT request_id FROM m2_audit WHERE target_id=$1 AND action=\'COD_COLLECT\'',[p.id]))[0].request_id).toBe('payment-http-test');
+  expect((await root.query('SELECT version,status FROM "order" WHERE id=$1',[id]))[0]).toEqual({version:1,status:'SHIPPED'});
+  expect(await root.query('SELECT * FROM payment_event WHERE payment_id=$1',[p.id])).toHaveLength(1);
+  expect((await root.query('SELECT request_id FROM m2_audit WHERE target_id=$1 AND action=\'COD_COLLECT\'',[p.id]))[0].request_id).toBe('payment-http-test');
+  expect(await root.query('SELECT amount_vnd FROM money_movement WHERE payment_id=$1',[p.id])).toEqual([{amount_vnd:'100'}]);
 });

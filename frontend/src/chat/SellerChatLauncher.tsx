@@ -7,15 +7,16 @@ import { MessagesWorkspace } from './ConversationWorkspace';
 export function SellerChatLauncher({ unread }: { unread?: number }) {
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState('');
+  const [filters,setFilters] = useState("");
   const launcher = useRef<HTMLButtonElement>(null);
   return <div className="seller-chat-launcher">
-    <button ref={launcher} type="button" aria-expanded={open} aria-controls="seller-chat-panel" onClick={() => setOpen(value => !value)}>
-      <MessageCircle size={19} aria-hidden="true" /> Tin nhắn khách hàng
+    <button aria-label="Tin nhắn khách hàng" ref={launcher} type="button" aria-expanded={open} aria-controls="seller-chat-panel" onClick={() => setOpen(value => !value)}>
+      <MessageCircle size={19} aria-hidden="true" /> <span className="seller-chat-label">Tin nhắn khách hàng</span>
       {!!unread && <span className="chat-unread-badge" aria-label={`${unread} tin chưa đọc`}>{unread > 99 ? '99+' : unread}</span>}
     </button>
     <section id="seller-chat-panel" className="seller-chat-panel" aria-label="Hộp thư Shop" hidden={!open}>
-      <header><strong>Tin nhắn khách hàng</strong><div><Link to={selected ? `/seller/messages/${selected}` : '/seller/messages'} onClick={() => setOpen(false)}>Mở toàn màn hình</Link><button type="button" aria-label="Thu nhỏ tin nhắn" onClick={() => { setOpen(false); launcher.current?.focus(); }}><Minus size={18}/></button></div></header>
-      <MessagesWorkspace scope="STORE" id={selected || undefined} compact active={open} onSelect={setSelected}/>
+      <header><strong>Tin nhắn khách hàng</strong><div><Link to={(selected ? `/seller/messages/${selected}` : '/seller/messages') + filters} onClick={() => setOpen(false)}>Mở toàn màn hình</Link><button type="button" aria-label="Thu nhỏ tin nhắn" onClick={() => { setOpen(false); launcher.current?.focus(); }}><Minus size={18}/></button></div></header>
+      <MessagesWorkspace scope="STORE" id={selected || undefined} compact active={open} onSelect={setSelected} onFilters={setFilters}/>
     </section>
   </div>;
 }

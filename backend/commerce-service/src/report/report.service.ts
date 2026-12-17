@@ -11,10 +11,12 @@ import { InternalClients } from '../../../shared/src/internal-clients';
 import { accessToken, requireStorePermission } from '../scope';
 import { IdentityStatsClient, IdentityStats } from '../identity-stats-client';
 import {readReturnPolicy} from '../returns/return-policy';
+import {publicEvidence} from '../order/order-evidence';
 import {orderTimelineEvent} from '../order/order-timeline';
 
 export function adminOrderResponse(row: OrderAdminRow) {
   return {
+    ...publicEvidence(row),
     id: row.id,
     ...(row.created_at?{created_at:new Date(row.created_at).toISOString()}:{}),
     ...(row.address_snapshot?{address_snapshot:row.address_snapshot}:{}),
@@ -128,7 +130,7 @@ export class ReportService {
     const lowStockIds:string[]=[];
     let page=1,total=0;
     do {
-      const result=await this.clients().call('ListLowStockVariants',{token:accessToken(auth),store_id:storeId,threshold:5,page,size:100},correlation);
+      const result=await this.clients().call('ListLowStockVariants',{token:accessToken(auth),store_id:storeId,threshold:4,page,size:100},correlation);
       if ((!result.items.length && lowStockIds.length<result.total) || page>100) throw new ApiError(503,'DEPENDENCY_CONTRACT_INVALID','Low-stock pagination không thể hoàn tất.');
       lowStockIds.push(...result.items.map(item=>item.variant_id));total=result.total;page++;
     } while(lowStockIds.length<total);

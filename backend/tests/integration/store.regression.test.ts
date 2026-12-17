@@ -21,7 +21,7 @@ describePostgres('Store PostgreSQL regressions', () => {
   const approvedApplicationId = randomUUID();
   const rejectApplicationId = randomUUID();
   const corr = `store-regression-${randomUUID()}`;
-  const repository = new StoreRepository();
+  let repository: StoreRepository;
   let app: Awaited<ReturnType<typeof NestFactory.create>>;
 
   beforeAll(async () => {
@@ -29,6 +29,7 @@ describePostgres('Store PostgreSQL regressions', () => {
     process.env.M3_DATABASE_URL = testUrl;
     source = new DataSource({ type: 'postgres', url: testUrl });
     await source.initialize();
+    repository = new StoreRepository(source);
     await initializeDatabase();
     await source.query(
       `INSERT INTO "user"(id,email,password_hash,status,created_at,version)
@@ -149,7 +150,7 @@ describePostgres('Store PostgreSQL regressions', () => {
     const results = await Promise.all([1, 2].map(index => supertest(app.getHttpServer())
       .post('/api/v1/me/store-applications')
       .set('X-Correlation-Id', `${corr}-race-${index}`)
-      .send({ proposed_name: `Concurrent ${index}`, contact: 'test' })));
+      .send({ proposed_name: `Concurrent ${index}`, contact: 'owner@example.test' })));
     expect(results.map(result => result.status).sort()).toEqual([201, 409]);
     const conflict = results.find(result => result.status === 409)!;
     expect(conflict.body.code).toBe('DUPLICATE_APPLICATION');

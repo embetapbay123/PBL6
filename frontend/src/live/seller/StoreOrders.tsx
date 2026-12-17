@@ -1,7 +1,7 @@
 import { StoreShippingPanel } from '../../features/shipping/ShippingPanel';
 import { StoreOrderQueue, confirmStoreOrder } from "./StoreOrderQueue";
 import { beforeHandover, canCancelOrder, codToCollect } from "../../components/order-actions";
-import { OrderListFilters, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts, paymentMethodLabel, paymentStatusLabel, refundStatusLabel } from "../../components/OrderListTools";
+import { OrderListFilters, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts, paymentMethodLabel, orderPaymentLabel, refundStatusLabel } from "../../components/OrderListTools";
 import { OrderPackingSheet, OrderClosureDetails, OrderNextStep, OrderProgressTracker, OrderTimeline, orderStatusWithCancellation, refundLabel } from "../../components/OrderPresentation";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -42,7 +42,7 @@ export function StoreOrders() {
   // Older links pass the order to open in history state; the order now has its own page.
   useEffect(() => {
     if (canReadOrders && typeof linkedOrderId === "string" && linkedOrderId === filters.query.q)
-      navigate("/seller/orders/" + linkedOrderId, { replace: true, state: { from: location.search } });
+      navigate("/seller/orders/" + linkedOrderId, { replace: true, state: { from: location.search, fromReport:location.state?.fromReport } });
   }, [linkedOrderId, canReadOrders]);
   useEffect(() => {
     if (
@@ -91,7 +91,7 @@ export function StoreOrders() {
             canConfirm={access.can("order.store.read_status_cancel")}
             sort={filters.query.sort}
             onSort={(value) => filters.set("sort", value)}
-            onOpen={(id) => navigate("/seller/orders/" + id, { state: { from: location.search } })}
+            onOpen={(id) => navigate("/seller/orders/" + id, { state: { from: location.search, fromReport:location.state?.fromReport } })}
             onConfirmed={() => {
               void data.refetch();
               refreshCounts();
@@ -117,6 +117,7 @@ export function StoreOrderDetail() {
     cache = useQueryClient();
   const from = typeof location.state?.from === "string" ? (location.state.from as string) : "";
   const back = "/seller/orders" + from;
+  const goBack = useNavigate();
   const canRead = access.can("order.store.read_status_cancel");
   const order = useQuery({
     queryKey: ["store-order", id],
@@ -128,8 +129,8 @@ export function StoreOrderDetail() {
     return <ErrorView error={new ApiError(403, "FORBIDDEN", "Bạn chưa có quyền xem và xử lý đơn hàng.")} />;
   return (
     <section className="seller-order-page">
-      <Link className="seller-order-back" to={back}>
-        <ChevronLeft size={16} aria-hidden="true" /> Danh sách đơn hàng
+      <Link className="seller-order-back" to={back} onClick={event=>{if(location.state?.fromReport){event.preventDefault();goBack(-1);}}}>
+        <ChevronLeft size={16} aria-hidden="true" /> {location.state?.fromReport ? "Quay lại báo cáo" : "Danh sách đơn hàng"}
       </Link>
       {order.error ? (
         <ErrorView error={order.error} onRetry={() => void order.refetch()} />
@@ -169,15 +170,31 @@ function StoreOrderActions({
     PENDING: "CONFIRMED",
     CONFIRMED: "PROCESSING",
   };
+  async function confirmCancellation(){
+    const fresh=await callOperation('getStoreOrder',{path:{id:order.id}});
+    if(fresh.version!==order.version||fresh.status!==order.status){
+      updated(fresh);
+      command.setNotice('Đơn vừa thay đổi. Kiểm tra lại trước khi hủy.');
+      return false;
+    }
+    const collected = fresh.collected_vnd;
+    const destination = fresh.cancellation_refund_destination;
+    const effect = collected != null && collected > 0
+      ? 'Đã thu '+formatMoney(collected)+'. '+(destination === 'WALLET'
+          ? 'Khi hủy thành công, tiền sẽ hoàn vào ví PBL6.'
+          : destination === 'PROVIDER' ? 'Khi hủy thành công, yêu cầu hoàn sẽ gửi tới nhà cung cấp thanh toán.'
+          : 'Cần kiểm tra nơi nhận hoàn.')
+      : fresh.payment_status === 'UNKNOWN' || (collected == null && fresh.payment_status === 'SUCCEEDED')
+        ? 'Chưa xác định khoản thu. Cần đối soát thanh toán.'
+        : 'Chưa thu tiền, không phát sinh hoàn tiền.';
+    return window.confirm('Hủy đơn #'+order.id.slice(-8).toUpperCase()+'? '+effect+' Đơn đã hủy không thể mở lại.');
+  }
   const decide = (accept: boolean) =>
     void command.run(async () => {
       if (!accept && !rejectNote.trim()) return;
-      const paid = ["SUCCEEDED", "UNKNOWN"].includes(order.payment_status ?? "");
-      if (accept && !window.confirm(paid
-        ? "Đồng ý hủy đơn? Khách được hoàn tiền vào ví và đơn không thể mở lại."
-        : "Đồng ý hủy đơn? Đơn không thể mở lại.")) return;
       try {
-        updated(await callOperation("decideStoreOrderCancellation", {
+        if(accept&&!await confirmCancellation())return;
+                updated(await callOperation("decideStoreOrderCancellation", {
           path: { id: order.id },
           body: { expected_version: order.version, accept, ...(accept ? {} : { note: rejectNote.trim() }) },
         }));
@@ -201,7 +218,7 @@ function StoreOrderActions({
         }
         else if (kind === "cancel") {
           if (!cancelReason || !canCancelOrder(order, true) || stale) return;
-          if (!window.confirm("Hủy đơn #" + order.id.slice(-8).toUpperCase() + "? Khách được hoàn tiền và đơn không thể mở lại.")) return;
+          if (!await confirmCancellation())return;
           result = await callOperation("cancelStoreOrder", {
             path: { id: order.id },
             body: { reason: cancelReason, expected_version: order.version },
@@ -226,7 +243,7 @@ function StoreOrderActions({
   const closed = ["CANCELLED", "EXPIRED"].includes(order.status);
   const codSettled = isCod && (total === 0 || closed ||
     ["SUCCEEDED", "REFUNDED", "CANCELLED"].includes(order.payment_status ?? ""));
-  const paymentStatus = paymentStatusLabel(order.payment_status, total, order.payment_method, order.refunded_vnd);
+  const paymentStatus = orderPaymentLabel(order);
   return (
     <div className="seller-order-detail" role="region" aria-label="Xử lý đơn Store">
       <header className="seller-order-page-header">
@@ -250,7 +267,7 @@ function StoreOrderActions({
             ) : (
               <span>
                 {isCod ? "COD" : paymentMethodLabel(order.payment_method, order.paid_via)}
-                {" · "}{total === 0 ? "Không cần thu tiền" : closed && isCod ? "Đơn đã đóng, không thu tiền" : paymentStatus}
+                {" · "}{order.carrier_cod_exception_vnd ? paymentStatus : total === 0 ? "Không cần thu tiền" : closed && isCod && !order.collected_vnd ? "Đơn đã đóng, không thu tiền" : paymentStatus}
               </span>
             )}
             {recipientName(order) && (
@@ -354,7 +371,7 @@ function StoreOrderActions({
           </form>
         </div>
       )}
-      {order.status === "SHIPPED" && (
+      {(order.status === "SHIPPED"||order.has_delivery_return) && (
         <Link to={"/seller/delivery-returns?order_id=" + order.id}>
           Theo dõi chuyển hoàn
         </Link>
@@ -392,12 +409,16 @@ function OrderMoney({ order }: { order: StoreOrder }) {
           </div>
         ))}
         <div className="is-total">
-          <dt>Khách trả</dt>
+          <dt>{["CANCELLED","EXPIRED"].includes(order.status)?"Giá trị ban đầu":"Khách trả"}</dt>
           <dd>{formatMoney(a.payable_vnd)}</dd>
         </div>
+        {["CANCELLED","EXPIRED"].includes(order.status)&&<>
+          <div><dt>{order.carrier_cod_exception_vnd ? "Sàn đã hạch toán" : "Đã thu"}</dt><dd>{order.collected_vnd != null ? formatMoney(order.collected_vnd) : ["SUCCEEDED","REFUNDED"].includes(order.payment_status??"")?formatMoney(a.payable_vnd):order.payment_status==="UNKNOWN"?"Đang đối soát":formatMoney(0)}</dd></div>
+          <div><dt>Còn phải thu</dt><dd>{formatMoney(0)}</dd></div>
+        </>}
         {!!order.refunded_vnd && (
           <div className="is-refund">
-            <dt>Đã hoàn cho khách</dt>
+            <dt>Đã hoàn cho khách{order.refund_to_wallet?" vào ví PBL6":""}</dt>
             <dd>−{formatMoney(order.refunded_vnd)}</dd>
           </div>
         )}

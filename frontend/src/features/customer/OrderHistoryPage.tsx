@@ -1,13 +1,15 @@
+import {orderCode} from "./order-code";
+import {orderHistory,reviewedLines,repurchase} from './order-history';
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search, X, Store } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { useAuth } from "../../api/auth-context";
 import { Empty, ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import {
-  paymentStatusLabel,
-  OrderListIdentity,
+  paymentStatusLabel, orderPaymentLabel,
+  OrderListIdentity,OrderListFilters,
   OrderStoreLabel,
   useOrderListFilters,
   refundStatusLabel,
@@ -41,43 +43,12 @@ export function OrderHistoryPage() {
     if (!order.items?.length) return;
     setRepurchasingId(order.id);
     setRepurchaseNotice(null);
-    let addedCount = 0;
-    const addedIds: string[] = [];
-    // D-07: checkout from this re-buy selects only the lines just added, not everything already in the cart.
-    const selectOnlyAdded = () => {
-      if (!userId || !addedIds.length) return;
-      try {
-        sessionStorage.setItem("pbl6_checkout_selection_" + userId, JSON.stringify(addedIds));
-        sessionStorage.removeItem("pbl6_cart_seen_" + userId);
-      } catch {
-        /* The cart still opens; the buyer can choose lines by hand. */
-      }
-    };
     try {
-      for (const item of order.items) {
-        if (item.product_id && item.variant_id) {
-          const line = await callOperation("addCartItem", {
-            body: {
-              product_id: String(item.product_id),
-              variant_id: String(item.variant_id),
-              quantity: typeof item.quantity === "number" && item.quantity > 0 ? item.quantity : 1,
-            },
-          });
-          addedCount++;
-          if (line?.id) addedIds.push(String(line.id));
-        }
-      }
-      selectOnlyAdded();
-      await cache.invalidateQueries({ queryKey: ["cart-summary"] });
-      navigate("/cart");
-    } catch {
-      if (addedCount > 0) {
-        selectOnlyAdded();
-        await cache.invalidateQueries({ queryKey: ["cart-summary"] });
-        navigate("/cart");
-      } else {
-        setRepurchaseNotice("Một số sản phẩm trong đơn đã hết hàng hoặc ngừng kinh doanh.");
-      }
+      const result=await repurchase(order,userId);
+      if(result.open){
+        await cache.invalidateQueries({queryKey:['cart-summary']});
+        navigate('/cart',{state:{repurchaseMessage:result.message}});
+      }else setRepurchaseNotice(result.message);
     } finally {
       setRepurchasingId(null);
     }
@@ -85,16 +56,15 @@ export function OrderHistoryPage() {
 
   // D-15: hide "Đánh giá" once every line of an order is reviewed.
   const reviewed = useQuery({
-    queryKey: ["own-reviewed-items"],
-    queryFn: ({ signal }) => callOperation("listOwnReviews", { query: { size: 100 } }, { signal }),
-    staleTime: 60000,
+    queryKey: ["own-reviewed-items",userId],
+    queryFn: ({signal})=>reviewedLines(signal),
   });
-  const reviewedIds = new Set((reviewed.data?.items ?? []).map((row) => String(row.order_item_id)));
+  const reviewedIds = reviewed.data??new Set<string>();
+  const group=new URLSearchParams(location.search).get('group');
   const query = useQuery({
-    queryKey: ["customer-orders", filters.query],
+    queryKey: ["customer-orders",userId,filters.query,group],
     staleTime: 0,
-    queryFn: ({ signal }) =>
-      callOperation("listOwnOrders", { query: filters.query }, { signal }),
+    queryFn: ({ signal }) => orderHistory(filters.query,group,signal),
   });
 
   useEffect(() => {
@@ -127,12 +97,11 @@ export function OrderHistoryPage() {
 
   return (
     <>
-      {/* Shopee-style Inline Search Bar */}
-      <form
+      {group?<Link className="ui-button ui-button-secondary" to="/customer/orders">Tất cả đơn hàng</Link>:<form
         className="order-inline-search-bar"
         onSubmit={(e) => {
           e.preventDefault();
-          filters.set("q", searchQuery.trim());
+          filters.set("q", searchQuery.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,''));
         }}
       >
         <div className="order-search-input-wrap">
@@ -162,8 +131,12 @@ export function OrderHistoryPage() {
         <button type="submit" className="ui-button ui-button-primary order-search-submit-btn">
           Tìm đơn hàng
         </button>
-      </form>
+      </form>}
 
+      {!group&&<details className="order-advanced-filters" open={!!(payment_status||refund_status)}>
+        <summary>Lọc thanh toán và hoàn tiền</summary>
+        <OrderListFilters filters={filters} fieldsOnly/>
+      </details>}
       {repurchaseNotice && (
         <div role="status" className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3 py-2 rounded-lg my-2">
           {repurchaseNotice}
@@ -208,31 +181,25 @@ export function OrderHistoryPage() {
                   status={orderStatusWithCancellation(order).toUpperCase()}
                   statusCode={order.status}
                   amount={order.amounts.payable_vnd}
-                  amountLabel={totalQuantity === undefined ? "Tổng thanh toán" : `Tổng thanh toán (${totalQuantity} sản phẩm)`}
+                  amountLabel={order.carrier_cod_exception_vnd ? "Giá trị đơn ban đầu" : totalQuantity === undefined ? "Tổng thanh toán" : `Tổng thanh toán (${totalQuantity} sản phẩm)`}
                   heading={<>
                       <OrderStoreLabel id={order.store_id} compact />
                       <ContactStoreButton storeId={order.store_id} orderId={order.id} compact />
-                      <Link
-                        to={`/stores/${order.store_id}`}
-                        className="order-view-store-link"
-                      >
-                        <Store size={13} />
-                        <span>Xem Shop</span>
-                      </Link>
                   </>}
                   note={<>
+                      {!group&&(order.purchase_group_size??0)>1&&<Link className="ui-button ui-button-secondary" to={'/customer/orders?group='+order.purchase_group_id}>Cùng lần đặt · {order.purchase_group_size} đơn</Link>}
                       <span className="text-xs text-slate-500">
-                        Đơn #{order.id.slice(-8).toUpperCase()}
+                        Đơn #{orderCode(order.id)}
                         {order.created_at ? " · " + new Date(order.created_at).toLocaleDateString("vi-VN") : ""}
                       </span>
-                      {order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 && order.status === "AWAITING_PAYMENT" && (
+                      {(order.carrier_cod_exception_vnd != null || (order.payment_method === "SANDBOX" && order.amounts.payable_vnd > 0 && order.status === "AWAITING_PAYMENT")) && (
                         <p className="order-microcopy-hint">
-                          Thanh toán: {paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd)}
+                          Thanh toán: {orderPaymentLabel(order)}
                         </p>
                       )}
                       {order.status === "SHIPPED" ? (
                         <p className="order-microcopy-hint">
-                          Đơn đang được giao đến bạn.
+                          {order.awaiting_return_inspection?'Hãng đã trả kiện về Shop.':'Đơn đang được giao đến bạn.'}
                         </p>
                       ) : order.status === "CANCELLED" ? (
                         <>
@@ -268,15 +235,15 @@ export function OrderHistoryPage() {
                           <button
                             type="button"
                             className="ui-button ui-button-primary order-btn-highlight"
-                            disabled={repurchasingId === order.id}
+                            disabled={!!repurchasingId}
                             onClick={() => handleRepurchase(order)}
                           >
                             {repurchasingId === order.id ? "Đang thêm giỏ..." : "Mua lại"}
                           </button>
-                          {!(order.items ?? []).every((item) => reviewedIds.has(String(item.id))) && (
+                          {reviewed.data&&(order.items??[]).some(item=>!!item.id&&!reviewedIds.has(String(item.id))) && (
                           <Link
                             state={state}
-                            to={`/customer/orders/${order.id}#order-items`}
+                            to={'/customer/orders/'+order.id+'?review='+String(order.items?.find(item=>!!item.id&&!reviewedIds.has(String(item.id)))?.id)}
                             className="ui-button ui-button-secondary"
                           >
                             Đánh giá
@@ -299,7 +266,7 @@ export function OrderHistoryPage() {
                           <button
                             type="button"
                             className="ui-button ui-button-primary order-btn-highlight"
-                            disabled={repurchasingId === order.id}
+                            disabled={!!repurchasingId}
                             onClick={() => handleRepurchase(order)}
                           >
                             {repurchasingId === order.id ? "Đang thêm giỏ..." : "Mua lại"}

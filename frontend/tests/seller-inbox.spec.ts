@@ -41,3 +41,32 @@ test('Seller can minimize the inbox and return to an unsent draft without leavin
  await expect(panel).toBeHidden(); await expect(page).toHaveURL(/\/seller\/inventory$/);
  await launch.click(); await expect(panel.getByLabel('Nội dung tin nhắn')).toHaveValue('Tôi đang kiểm tra đơn của bạn.');
 });
+
+for(const draft of ['Bình QA','']){
+ test('D-379 fullscreen uses the visible draft before debounce, including clear ['+draft+']',async({page})=>{
+  await setup(page);
+  await page.goto('/seller/inventory');
+  await page.getByRole('button',{name:/Tin nhắn khách hàng/}).click();
+  const panel=page.locator('#seller-chat-panel');
+  const search=panel.getByLabel('Tìm khách hàng');
+  await search.fill('Nguyễn An');
+  await search.press('Enter');
+  const expand=panel.getByRole('link',{name:'Mở toàn màn hình'});
+  await expect(expand).toHaveAttribute('href',/q=Nguy/);
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+1000));
+  await search.fill(draft);
+  await expand.click();
+  await page.clock.resume();
+  await expect(page).toHaveURL(u=>u.pathname==='/seller/messages' && u.searchParams.get('q')===(draft||null));
+  await expect(page.getByLabel('Tìm khách hàng')).toHaveValue(draft);
+ });
+}
+
+test('D-320 empty inbox does not prompt selection',async({page})=>{
+ await setup(page);
+ await page.route('**/api/v1/store/conversations**',r=>r.fulfill({json:{items:[],page:1,size:20,total:0,unread_total:0}}));
+ await page.reload();
+ await expect(page.getByText('Chưa có hội thoại.',{exact:true})).toBeVisible();
+ await expect(page.getByText('Chọn hội thoại để xem và gửi tin nhắn.')).toHaveCount(0);
+});

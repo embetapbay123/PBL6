@@ -1928,6 +1928,9 @@ export class SendStoreConversationMessageHeadersDto {
 export class ListNotificationsPathDto {
 }
 export class ListNotificationsQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "enum": ["ORDER_STATUS", "PAYMENT_EVENT", "RETURN_STATUS"]}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["ORDER_STATUS", "PAYMENT_EVENT", "RETURN_STATUS"]},false),defaultMessage:()=> 'Invalid contract field'}})
+  "kind"?: "ORDER_STATUS" | "PAYMENT_EVENT" | "RETURN_STATUS";
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 1000000, "default": 1}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 1000000, "default": 1},false),defaultMessage:()=> 'Invalid contract field'}})
   "page": number = 1;
@@ -2362,6 +2365,9 @@ export class ListStoreDeliveryReturnsHeadersDto {
 export class ListAdminDeliveryReturnsPathDto {
 }
 export class ListAdminDeliveryReturnsQueryDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "order_id"?: string;
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 2147483647, "default": 1}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647, "default": 1},false),defaultMessage:()=> 'Invalid contract field'}})
   "page": number = 1;

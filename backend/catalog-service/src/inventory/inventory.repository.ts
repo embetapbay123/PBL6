@@ -8,7 +8,7 @@ const inventoryJoins=' FROM inventory i LEFT JOIN product_variant v ON v.id=i.va
 function inventoryPredicate(store:string,filters:InventoryFilters){
  const values:unknown[]=[store],conditions=['i.store_id=$1'];
  for(const [column,value] of [['v.product_id',filters.product_id],['i.variant_id',filters.variant_id]] as const){if(value){values.push(value);conditions.push(column+'=$'+values.length);}}
- const pattern=searchPattern(filters.q);if(pattern){values.push(pattern);const arg='$'+values.length;conditions.push(`(marketplace_search(p.title) LIKE ${arg} OR marketplace_search(v.sku) LIKE ${arg} OR marketplace_search(v.variant_values_json::text) LIKE ${arg})`);}
+ const pattern=searchPattern(filters.q);if(pattern){values.push(pattern);const arg='$'+values.length;conditions.push(`(marketplace_search(p.title) LIKE ${arg} OR marketplace_search(v.sku) LIKE ${arg} OR EXISTS(SELECT 1 FROM variant_sku_history h WHERE h.store_id=i.store_id AND h.variant_id=i.variant_id AND marketplace_search(h.sku) LIKE ${arg}) OR marketplace_search(v.variant_values_json::text) LIKE ${arg})`);}
  return {values,where:' WHERE '+conditions.join(' AND ')};
 }
 
@@ -43,6 +43,10 @@ export interface InventoryIdentity {
   product_id?: string | null;
   product_title?: string | null;
   sku?: string | null;
+  product_status?: string;
+  variant_status?: string;
+  moderation_status?: string;
+  sku_snapshot?: string | null;
   variant_values?: Record<string, string> | null;
 }
 
@@ -129,18 +133,24 @@ export class InventoryRepository extends OwnedRepository {
 
   /* ------------------------------ INV-01: store inventory read, adjust, movements */
 
-  async pageInventory(storeId: string, page: number, size: number,filters:InventoryFilters={}): Promise<{ items: InventoryBalanceRow[]; total: number }> {
+  async pageInventory(storeId: string, page: number, size: number,filters:InventoryFilters={}): Promise<{ items: InventoryBalanceRow[]; total: number; low_count:number; in_stock_count:number; out_count:number }> {
     const {values,where:baseWhere}=inventoryPredicate(storeId,filters);
     const where=baseWhere+(filters.stock==='OUT'?' AND i.quantity-i.reserved_quantity<=0':filters.stock==='LOW'?' AND i.quantity-i.reserved_quantity BETWEEN 1 AND 4':filters.stock==='IN_STOCK'?' AND i.quantity-i.reserved_quantity>0':'');
     const order = filters.sort === 'NAME_ASC' ? 'p.title ASC NULLS LAST, i.variant_id' : filters.sort === 'NAME_DESC' ? 'p.title DESC NULLS LAST, i.variant_id' : filters.sort === 'AVAILABLE_ASC' ? 'greatest(i.quantity-i.reserved_quantity,0) ASC, i.variant_id' : filters.sort === 'AVAILABLE_DESC' ? 'greatest(i.quantity-i.reserved_quantity,0) DESC, i.variant_id' : 'i.variant_id';
-    const [count] = await this.manager.query('SELECT count(*)::int AS total'+inventoryJoins+where,values);
+    const [counts] = await this.manager.query(`SELECT
+      count(*) FILTER(WHERE i.quantity-i.reserved_quantity<=0)::int AS out_count,
+      count(*) FILTER(WHERE i.quantity-i.reserved_quantity BETWEEN 1 AND 4)::int AS low_count,
+      count(*) FILTER(WHERE i.quantity-i.reserved_quantity>0)::int AS in_stock_count
+      ${inventoryJoins}${baseWhere}`, values);
+    const total = filters.stock==='OUT'?counts.out_count:filters.stock==='LOW'?counts.low_count:
+      filters.stock==='IN_STOCK'?counts.in_stock_count:counts.out_count+counts.in_stock_count;
     const items = await this.manager.query(
       `SELECT i.variant_id, i.quantity, i.reserved_quantity,
               greatest(i.quantity-i.reserved_quantity,0) AS available_quantity, i.version,
-              p.id AS product_id, p.title AS product_title, v.sku, v.variant_values_json AS variant_values
+              p.id AS product_id, p.title AS product_title, p.status AS product_status, p.moderation_status, v.status AS variant_status, v.sku, v.variant_values_json AS variant_values
          ${inventoryJoins}${where} ORDER BY ${order} LIMIT $${values.length+1} OFFSET $${values.length+2}`,
       [...values, size, (page - 1) * size]);
-    return { items, total: count.total };
+    return { items, total, ...counts };
   }
 
   /**
@@ -159,20 +169,22 @@ export class InventoryRepository extends OwnedRepository {
     await this.manager.query('UPDATE inventory SET quantity=$2, version=version+1 WHERE id=$1', [inventoryId, quantity]);
   }
 
-  async pageMovements(storeId: string, page: number, size: number,filters:InventoryFilters={}): Promise<{ items: StockMovementRow[]; total: number }> {
+  async pageMovements(storeId: string, page: number, size: number,filters:InventoryFilters={}): Promise<{ items: StockMovementRow[]; total: number; total_in:number; total_out:number; variant_count:number }> {
     const predicate=inventoryPredicate(storeId,filters),values=predicate.values,joins=inventoryJoins+' JOIN stock_movement m ON m.inventory_id=i.id';
     let where=predicate.where;
     for(const [operator,value] of [['>=',filters.from],['<',filters.to]] as const)if(value){values.push(value);where+=` AND coalesce(m.recorded_at,m.created_at) ${operator} $${values.length}::timestamptz`;}
     const [count] = await this.manager.query(
-      'SELECT count(*)::int AS total'+joins+where, values);
+      `SELECT count(*)::int AS total,count(DISTINCT i.variant_id)::int AS variant_count,
+        coalesce(sum(greatest(m.delta_quantity,0)),0)::float8 AS total_in,
+        coalesce(sum(greatest(-m.delta_quantity::bigint,0)),0)::float8 AS total_out`+joins+where, values);
     const items = await this.manager.query(
       `SELECT m.id, i.variant_id, m.order_id, m.delta_quantity, m.delta_reserved, m.reason, m.created_at AS occurred_at,
               m.recorded_at, m.receipt_id, m.operation_id, m.actor_user_id, m.quantity_before, m.quantity_after,
-              m.reserved_before, m.reserved_after, m.inventory_version,
-              p.id AS product_id, p.title AS product_title, v.sku, v.variant_values_json AS variant_values
+              m.reserved_before, m.reserved_after, m.inventory_version, m.sku_snapshot,
+              p.id AS product_id, p.title AS product_title, p.status AS product_status, p.moderation_status, v.status AS variant_status, v.sku, v.variant_values_json AS variant_values
          ${joins}${where} ORDER BY coalesce(m.recorded_at,m.created_at) DESC, m.inventory_version DESC NULLS LAST, m.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,
       [...values, size, (page - 1) * size]);
-    return { items, total: count.total };
+    return { items, ...count };
   }
 
   async reconciliationMovements(storeId:string,variantId:string):Promise<StockMovementRow[]>{
@@ -183,10 +195,10 @@ export class InventoryRepository extends OwnedRepository {
   async pageLowStock(storeId: string, threshold: number, page: number, size: number): Promise<{ items: LowStockRow[]; total: number }> {
     const [count] = await this.manager.query(
       `SELECT count(*)::int AS total FROM inventory
-        WHERE store_id=$1 AND greatest(quantity-reserved_quantity,0) <= $2`, [storeId, threshold]);
+        WHERE store_id=$1 AND quantity-reserved_quantity BETWEEN 1 AND $2`, [storeId, threshold]);
     const items = await this.manager.query(
       `SELECT variant_id, greatest(quantity-reserved_quantity,0) AS available_quantity
-         FROM inventory WHERE store_id=$1 AND greatest(quantity-reserved_quantity,0) <= $2
+         FROM inventory WHERE store_id=$1 AND quantity-reserved_quantity BETWEEN 1 AND $2
         ORDER BY available_quantity, variant_id LIMIT $3 OFFSET $4`,
       [storeId, threshold, size, (page - 1) * size]);
     return { items, total: count.total };

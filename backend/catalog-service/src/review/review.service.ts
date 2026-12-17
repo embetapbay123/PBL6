@@ -35,10 +35,12 @@ export class ReviewService {
   }
   async listAdmin(query:{page?:number;size?:number;status?:string;product_id?:string}){
     const page=query.page ?? 1,size=query.size ?? 20,args=[query.status ?? null,query.product_id ?? null];
-    const where=' WHERE ($1::text IS NULL OR status=$1) AND ($2::uuid IS NULL OR product_id=$2)';
+    const where=' WHERE ($1::text IS NULL OR r.status=$1) AND ($2::uuid IS NULL OR r.product_id=$2)';
     const [count]=await database.manager.query('SELECT count(*)::int AS total FROM review r'+where,args);
-    const rows=await database.manager.query('SELECT * FROM review'+where+' ORDER BY created_at DESC,id LIMIT $3 OFFSET $4',[...args,size,(page-1)*size]);
-    return {items:rows.map(map),page,size,total:count.total};
+    const rows=await database.manager.query('SELECT r.*,p.title AS product_title,p.store_id FROM review r LEFT JOIN product p ON p.id=r.product_id'+where+' ORDER BY r.created_at DESC,r.id LIMIT $3 OFFSET $4',[...args,size,(page-1)*size]);
+    return {items:rows.map((row:any)=>({...map(row),store_id:row.store_id,created_at:row.created_at,
+      ...(row.status==='HIDDEN' && row.hidden_reason ? {hidden_reason:row.hidden_reason,hidden_at:row.updated_at}:{}),
+    })),page,size,total:count.total};
   }
   async listOwn(user:string,query:{page?:number;size?:number;product_id?:string;order_item_id?:string}){
     if(!user)throw new ApiError(401,'UNAUTHENTICATED','Vui lòng đăng nhập.');

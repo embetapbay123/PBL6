@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { MessageCircle, Package } from "lucide-react";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { callOperation } from "../../api/operations";
-import { paymentMethodLabel, paymentStatusLabel } from "../../components/OrderListTools";
+import { paymentMethodLabel, orderPaymentLabel } from "../../components/OrderListTools";
 import { beforeHandover } from "../../components/order-actions";
 import { orderClosureReason, orderStatusWithCancellation } from "../../components/OrderPresentation";
 import { SortHeader } from "../../components/SortHeader";
@@ -219,7 +219,7 @@ function Paid({ order }: { order: Order }) {
       </strong>
       <span className="store-order-muted">{order.payment_method === "COD" ? "COD" : paymentMethodLabel(order.payment_method, order.paid_via)}</span>
       <span className="store-order-muted">
-        {paymentStatusLabel(order.payment_status, a.payable_vnd, order.payment_method, order.refunded_vnd)}
+        {orderPaymentLabel(order)}
       </span>
     </span>
   );
@@ -311,7 +311,7 @@ export function StoreOrderQueue({
   if (!orders.length) return <p>Không có đơn hàng phù hợp.</p>;
   const action = (order: Order) => (
     <span className="store-order-actions">
-      {canConfirm && order.status === "PENDING" && (
+      {canConfirm && !chosen.length && order.status === "PENDING" && (
         <button
           type="button"
           className="ui-button ui-button-primary"
@@ -350,6 +350,7 @@ export function StoreOrderQueue({
             />
             Chọn tất cả đơn chờ xác nhận ({pending.length})
           </label>
+          {!!chosen.length&&<button type="button" disabled={busy} onClick={()=>setPicked(new Set())}>Bỏ chọn</button>}
           {chosen.length > 0 && (
             <button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={() => void confirm(chosen)}>
               {busy ? "Đang xác nhận…" : "Xác nhận " + chosen.length + " đơn"}

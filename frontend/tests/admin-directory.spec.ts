@@ -23,22 +23,22 @@ async function model(page:Page,{conflict=false,lostAck=false,readbackFails=false
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();return {users,stores,writes,reads,state,pending,release:async()=>{for(const item of pending)await item.route.fulfill({json:item.data}).catch(()=>{});}};
 }
 test('Admin identifies an account outside the first page, checks effect, cancels, then confirms once',async({page},info)=>{
- const m=await model(page);await page.goto('/admin?tab=users');await page.getByRole('searchbox',{name:'Tìm tài khoản theo tên, email hoặc ID',exact:true}).fill('account30@example.test');await page.getByRole('button',{name:'Tìm tài khoản',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();let dialog=page.getByRole('dialog');await expect(dialog).toContainText(m.users[30].id);await expect(dialog).toContainText('không tự khóa Store');await expect(dialog.getByRole('button',{name:'Xác nhận khóa',exact:true})).toBeDisabled();await dialog.getByRole('button',{name:'Hủy',exact:true}).click();expect(m.writes).toEqual([]);
+ const m=await model(page);await page.goto('/admin?tab=users');await page.getByRole('searchbox',{name:'Tìm tài khoản theo tên, email hoặc ID',exact:true}).fill('account30@example.test');await page.getByRole('button',{name:'Tìm tài khoản',exact:true}).click();await expect(page.locator('tbody tr')).toHaveCount(1);await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();let dialog=page.getByRole('dialog');await expect(dialog).toContainText(m.users[30].id);await expect(dialog).toContainText('không tự khóa Store');await expect(dialog.getByRole('button',{name:/^Xác nhận khóa /})).toBeDisabled();await dialog.getByRole('button',{name:'Hủy',exact:true}).click();expect(m.writes).toEqual([]);
  await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();dialog=page.getByRole('dialog');await dialog.getByRole('textbox',{name:'Lý do quyết định',exact:true}).fill('Đã xác minh phản ánh đúng tài khoản này');
  for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390])){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('account-decision-'+width+'.png'),fullPage:true});}
- await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).dblclick();await expect(page.getByRole('dialog')).toHaveCount(0);expect(m.writes).toHaveLength(1);expect(m.writes[0]).toMatchObject({path:'/admin/users/'+m.users[30].id,body:{expected_version:2,status:'LOCKED'}});await expect(page.locator('tbody')).toContainText('Đã khóa');
+ await dialog.getByRole('button',{name:/^Xác nhận khóa /}).dblclick();await expect(page.getByRole('dialog')).toHaveCount(0);expect(m.writes).toHaveLength(1);expect(m.writes[0]).toMatchObject({path:'/admin/users/'+m.users[30].id,body:{expected_version:2,status:'LOCKED'}});await expect(page.locator('tbody')).toContainText('Đã khóa');
 });
 test('Store dialog identifies Owner and preserves the distinction between Store and account lock',async({page})=>{
- const m=await model(page);await page.goto('/admin?tab=stores&q=account29@example.test');await expect(page.locator('tbody')).toContainText(m.stores[29].owner_user_id!);await page.getByRole('button',{name:'Khóa Store',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('không khóa tài khoản Owner');await expect(dialog).toContainText(m.stores[29].id);await dialog.getByLabel('Lý do quyết định').fill('Store cần tạm dừng để xác minh');await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);expect(m.writes[0]).toMatchObject({path:'/admin/stores/'+m.stores[29].id,body:{expected_version:3,status:'LOCKED'}});
+ const m=await model(page);await page.goto('/admin?tab=stores&q=account29@example.test');await expect(page.locator('tbody')).toContainText(m.stores[29].owner_user_id!);await page.getByRole('button',{name:'Khóa Store',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('không khóa tài khoản Owner');await expect(dialog).toContainText(m.stores[29].id);await dialog.getByLabel('Lý do quyết định').fill('Store cần tạm dừng để xác minh');await dialog.getByRole('button',{name:/^Xác nhận khóa /}).click();await expect(page.getByRole('dialog')).toHaveCount(0);expect(m.writes[0]).toMatchObject({path:'/admin/stores/'+m.stores[29].id,body:{expected_version:3,status:'LOCKED'}});
 });
 test('409 preserves reason and requires readback of the exact ID before version8 can be confirmed',async({page})=>{
- const m=await model(page,{conflict:true});await page.goto('/admin?tab=users&q=account30@example.test');await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Lý do quyết định').fill('Lý do cần giữ sau xung đột');await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).click();await expect(dialog.getByRole('button',{name:'Làm mới',exact:true})).toBeVisible();await expect(dialog.getByLabel('Lý do quyết định')).toHaveValue('Lý do cần giữ sau xung đột');await dialog.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(dialog).toContainText('phiên bản 8');expect(m.writes).toHaveLength(1);expect(m.reads.some(path=>new URL('http://fixture'+path).searchParams.get('q')===m.users[30].id)).toBe(true);await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).click();expect(m.writes[1].body.expected_version).toBe(8);
+ const m=await model(page,{conflict:true});await page.goto('/admin?tab=users&q=account30@example.test');await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Lý do quyết định').fill('Lý do cần giữ sau xung đột');await dialog.getByRole('button',{name:/^Xác nhận khóa /}).click();await expect(dialog.getByRole('button',{name:'Làm mới',exact:true})).toBeVisible();await expect(dialog.getByLabel('Lý do quyết định')).toHaveValue('Lý do cần giữ sau xung đột');await dialog.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(dialog).toContainText('phiên bản 8');expect(m.writes).toHaveLength(1);expect(m.reads.some(path=>new URL('http://fixture'+path).searchParams.get('q')===m.users[30].id)).toBe(true);await dialog.getByRole('button',{name:/^Xác nhận khóa /}).click();expect(m.writes[1].body.expected_version).toBe(8);
 });
 test('503 after commit reconciles state and never issues another PATCH',async({page})=>{
- const m=await model(page,{lostAck:true});await page.goto('/admin?tab=users&q=account30@example.test');await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Lý do quyết định').fill('Quyết định cần đối chiếu sau mất phản hồi');await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).click();await dialog.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByText(/Đã đối chiếu:/)).toBeVisible();expect(m.writes).toHaveLength(1);
+ const m=await model(page,{lostAck:true});await page.goto('/admin?tab=users&q=account30@example.test');await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByLabel('Lý do quyết định').fill('Quyết định cần đối chiếu sau mất phản hồi');await dialog.getByRole('button',{name:/^Xác nhận khóa /}).click();await dialog.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByText(/Đã đối chiếu:/)).toBeVisible();expect(m.writes).toHaveLength(1);
 });
 test('GET failure after an acknowledged decision stays a list error without reopening or replaying the mutation',async({page})=>{
- const m=await model(page,{readbackFails:true});await page.goto('/admin?tab=stores&q=Store%20Đỏ%2030');await page.getByRole('button',{name:'Khóa Store',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('Chưa có nhãn Owner');await dialog.getByLabel('Lý do quyết định').fill('Dừng bán để xác minh');await dialog.getByRole('button',{name:'Xác nhận khóa',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('alert')).toContainText('Đọc lại thất bại');expect(m.writes).toHaveLength(1);
+ const m=await model(page,{readbackFails:true});await page.goto('/admin?tab=stores&q=Store%20Đỏ%2030');await page.getByRole('button',{name:'Khóa Store',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('Chủ Shop · Chưa rõ');await dialog.getByLabel('Lý do quyết định').fill('Dừng bán để xác minh');await dialog.getByRole('button',{name:/^Xác nhận khóa /}).click();await expect(page.getByRole('dialog')).toHaveCount(0);await expect(page.getByRole('alert')).toContainText('Đọc lại thất bại');expect(m.writes).toHaveLength(1);
 });
 test('server query/status/page context survives reload and Back/Forward',async({page})=>{
  const m=await model(page);await page.goto('/admin?tab=users');await page.getByRole('button',{name:'Trang sau',exact:true}).click();await expect(page).toHaveURL(/page=2/);await expect(page.locator('tbody')).toContainText('account30@example.test');await page.getByRole('searchbox',{name:'Tìm tài khoản theo tên, email hoặc ID',exact:true}).fill('account30@example.test');await page.getByRole('button',{name:'Tìm tài khoản',exact:true}).click();await expect(page).not.toHaveURL(/page=2/);await page.reload();await expect(page.getByRole('searchbox',{name:'Tìm tài khoản theo tên, email hoặc ID',exact:true})).toHaveValue('account30@example.test');await page.goBack();await expect(page).toHaveURL(/page=2/);await page.goForward();await expect(page.getByRole('searchbox',{name:'Tìm tài khoản theo tên, email hoặc ID',exact:true})).toHaveValue('account30@example.test');await page.getByLabel('Trạng thái tài khoản').selectOption('LOCKED');await expect.poll(()=>m.reads.some(path=>path.includes('status=LOCKED'))).toBe(true);await expect(page.getByText('Không có tài khoản phù hợp bộ lọc.',{exact:true})).toBeVisible();
@@ -56,10 +56,75 @@ for(const kind of ['users','stores'] as const){
   await page.goto('/admin?tab='+kind+'&page=2');await expect(page).toHaveURL(/page=1/);await expect(page.locator('tbody tr')).toHaveCount(20);await expect(page.locator('.boot-pagination')).toHaveCount(0);
   m.users.push(users[0]);m.stores.push(stores[0]);
   await page.getByRole('banner').getByRole('link',{name:'Trang chủ PBL6',exact:true}).click();
-  await expect(page.getByRole('heading',{name:/Chọn món bạn thích/})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Áo thun nhiều màu/})).toBeVisible();
   await page.goBack();
   await expect(page.locator('.boot-pagination')).toContainText('Trang 1 · 21 kết quả');
   m.state.holdPage=2;await page.getByRole('button',{name:'Trang sau',exact:true}).click();await expect.poll(()=>m.pending.length).toBe(1);await expect(page).toHaveURL(/page=2/);await m.release();
   await expect(page.locator('.boot-pagination')).toContainText('Trang 2 · 21 kết quả');await expect(page.locator('tbody tr')).toHaveCount(1);
  });
 }
+
+test('D-315 narrow Admin menu gives keyboard focus to the active link and returns it on Escape', async ({page})=>{
+ await model(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/admin?tab=users');
+ const menu=page.getByRole('button',{name:'Mở menu',exact:true});
+ await menu.press('Enter');
+ const active=page.locator('#admin-sidebar [aria-current="page"]');
+ await expect(active).toBeFocused();
+ await expect(active).toBeInViewport();
+ await page.keyboard.press('Escape');
+ await expect(menu).toBeFocused();
+ await expect(menu).toHaveAttribute('aria-expanded','false');
+ await menu.click();
+ await expect(active).toBeVisible();
+});
+
+test('D-358 D-359 D-329 D-330 D-370 directory actions honor the typed ID, owner and unfinished reason',async({page})=>{
+ const m=await model(page);
+ await page.goto('/admin?tab=stores');
+ await page.getByRole('searchbox').last().fill('#'+m.stores[5].id);
+ await page.getByLabel('Trạng thái Store').selectOption('ACTIVE');
+ await expect(page.locator('tbody tr')).toHaveCount(1);
+ await expect(page).toHaveURL(u=>u.searchParams.get('q')===m.stores[5].id);
+ await page.locator('tbody').getByRole('link',{name:m.users[5].display_name}).click();
+ await expect(page).toHaveURL(u=>u.searchParams.get('q')===m.users[5].id);
+ await page.getByRole('button',{name:'Khóa tài khoản',exact:true}).click();
+ const dlg=page.getByRole('dialog');
+ await dlg.getByLabel('Lý do quyết định').fill('Lý do chưa gửi');
+ await page.mouse.click(4,4);
+ await expect(dlg.getByLabel('Lý do quyết định')).toHaveValue('Lý do chưa gửi');
+ await expect(dlg.getByRole('button',{name:'Hủy'})).toHaveClass(/secondary/);
+ await expect(dlg.getByRole('button',{name:/^Xác nhận khóa/})).toHaveClass(/primary/);
+ await dlg.getByRole('button',{name:'Hủy'}).click();
+ expect(m.writes).toEqual([]);
+});
+test('D-189 D-371 role switch confirmation preserves unsaved permissions, no unchanged save',async({page})=>{
+ await model(page);
+ await page.route('**/api/v1/admin/roles',r=>r.fulfill({json:{roles:['ADMIN','CUSTOMER'].map((name,n)=>({id:id(n+1),name,version:1,permission_ids:[]})),permissions:[{id:id(4),code:'order.read',name:'Đọc đơn'}]}}));
+ await page.goto('/admin?tab=roles');
+ const save=page.getByRole('button',{name:'Lưu quyền'});
+ await expect(save).toBeDisabled();
+ const field=page.getByRole('checkbox').first();
+ await field.check();
+ await expect(save).toBeEnabled();
+ page.once('dialog',dialog=>dialog.dismiss());
+ const select=page.getByRole('combobox',{name:/Vai trò/});
+ await select.selectOption(id(2));
+ await expect(select).toHaveValue(id(1));
+ await expect(field).toBeChecked();
+ await field.uncheck();
+ await expect(save).toBeDisabled();
+});
+
+test('D-351 AI panel retries the failed metrics request in place',async({page})=>{
+ await model(page);
+ let reads=0, fail=true;
+ await page.route('**/api/v1/ai/metrics',r=>{reads++;return r.fulfill(fail?{status:503,json:{code:'DOWN',message:'Tạm lỗi'}}:{json:{mode:'mock',evaluation_status:'NOT_RUN'}});} );
+ await page.goto('/admin?tab=ai');
+ await expect(page.getByText('Chưa tải được chỉ số AI.')).toBeVisible();
+ const before=reads; fail=false;
+ await page.getByRole('button',{name:'Thử lại',exact:true}).click();
+ await expect(page.getByText('Chưa có lượt đánh giá.',{exact:false})).toBeVisible();
+ expect(reads).toBe(before+1);
+});

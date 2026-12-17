@@ -60,7 +60,9 @@ export const AddressPage: React.FC = () => {
   const navigate = useNavigate();
   const returnTo =
     params.get("returnTo") === "/checkout" ? "/checkout" : undefined;
-  const addingForCheckout = !!returnTo && params.get("add") === "1";
+  const orderPath = params.get("returnTo") ?? "";
+  const backToOrder = /^\/customer\/orders\/[0-9a-f-]{36}$/i.test(orderPath) ? orderPath : undefined;
+  const addingForCheckout = !!(backToOrder || returnTo) && params.get("add") === "1";
   const checkoutSelection = ownsCheckoutState(userId, state) ? state : undefined;
   const returnState = (addressId?: string) => addressId && userId
     ? { ...checkoutSelection, ...checkoutAddressState(userId, addressId) }
@@ -236,7 +238,7 @@ export const AddressPage: React.FC = () => {
       if (ok) {
         if (resumeCheckout) {
           releaseUnsaved();
-          navigate("/checkout", { replace: true, state: returnState(newAddressId) });
+          navigate(backToOrder ?? "/checkout", { replace: true, state: backToOrder ? undefined : returnState(newAddressId) });
           return;
         }
         setEditorOpen(false);
@@ -250,7 +252,11 @@ export const AddressPage: React.FC = () => {
       }
     }
   };
-  const editAddress = (addr: Address) => {
+  const editAddress = async (addr: Address) => {
+    if (editorOpen && dirty && !await confirm({
+      title:"Bỏ thay đổi địa chỉ?",description:"Nội dung chưa lưu sẽ bị xóa khi mở địa chỉ khác.",
+      confirmLabel:"Bỏ thay đổi",danger:true
+    })) return;
     if (locked || flight.current) return;
     setEditorOpen(true);
     setEditing(addr.id);
@@ -361,6 +367,7 @@ export const AddressPage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-1">Quản lý địa chỉ nhận hàng để trải nghiệm mua sắm nhanh chóng</p>
         </div>
         <div className="flex items-center gap-2">
+          {backToOrder && <Link to={backToOrder}>Quay lại đơn hàng</Link>}
           {returnTo && (
             <Link className="ui-button ui-button-secondary text-xs" to={returnTo} state={returnState()}>
               Quay lại thanh toán

@@ -1213,6 +1213,7 @@
 /* Voucher Input Bar */
 .shopee-voucher-input-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 14px 24px;
@@ -1226,13 +1227,15 @@
   white-space: nowrap;
 }
 .shopee-voucher-input-wrap {
-  flex: 1;
+  min-width: 0;
+  flex: 1 1 320px;
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .shopee-voucher-text-input {
   flex: 1;
+  min-width: 0;
   height: 38px;
   padding: 0 12px;
   font-size: 13.5px;
@@ -1401,6 +1404,12 @@
 }
 
 /* Modal Footer */
+.shopee-voucher-footer > div { min-width: 0; overflow-wrap: anywhere; }
+@media(max-width: 540px) {
+  .shopee-voucher-dialog .shopee-voucher-input-bar { padding: 8px 12px; gap: 6px; }
+  .shopee-voucher-dialog .shopee-voucher-footer { flex-wrap: wrap; padding: 8px 12px; }
+  .shopee-voucher-dialog .shopee-voucher-footer > div:not(:empty) { flex-basis: 100%; }
+}
 .shopee-voucher-footer {
   display: flex;
   justify-content: flex-end;

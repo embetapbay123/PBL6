@@ -136,11 +136,15 @@ export async function startDeliveryServer() {
           );
           return reply(res, 200, { authenticated: false });
         }
+        const operation = url.pathname.match(/^\/ops\/api\/operations\/([^/]+)$/);
+        if (operation && req.method === 'GET') return reply(res, 200, await service.operation(operation[1]));
         if (url.pathname === '/ops/api/parcels' && req.method === 'GET') {
           const page = Number(url.searchParams.get('page') ?? 1);
           if (!Number.isSafeInteger(page) || page < 1 || page > 100000)
             throw new DeliveryError(422, 'INVALID_PAGE', 'Trang chưa hợp lệ.');
-          return reply(res, 200, await service.list(page));
+          const code = (url.searchParams.get('tracking') ?? '').trim().replace(/^#/, '');
+          if (code.length > 100) throw new DeliveryError(422, 'INVALID_CODE', 'Mã vận đơn quá dài.');
+          return reply(res, 200, await service.list(page, code, url.searchParams.get('cod') === 'pending'));
         }
         const action = url.pathname.match(/^\/ops\/api\/parcels\/([^/]+)\/actions$/);
         if (action && req.method === 'POST')

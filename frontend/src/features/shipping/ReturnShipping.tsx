@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {useQuery} from '@tanstack/react-query';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {callOperation} from '../../api/operations';
 import type {ReturnRequest} from '../returns/ReturnRequestView';
 import {ErrorView} from '../../bootstrap/components';
@@ -16,7 +16,28 @@ export function useCustomerReturnShipping(request:ReturnRequest,enabled:boolean)
   });
 }
 
-export function ReturnShipping({request,scope,refresh}:{request:ReturnRequest;scope:'CUSTOMER'|'STORE'|'ADMIN';refresh:()=>Promise<unknown>}){
+export function ConfirmExchangeButton({request}:{request:ReturnRequest}){
+  const shipping=useCustomerReturnShipping(request,true);
+  const cache=useQueryClient(),flight=useRef(false);
+  const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
+  const delivered=shipping.data?.items.some(item=>item.return_request_id===request.id&&item.leg==='EXCHANGE_OUTBOUND'&&item.status==='DELIVERED');
+  if(['GHN','PLATFORM'].includes(request.shipping_mode??'')&&!delivered)return null;
+  async function confirm(){
+    if(flight.current)return;
+    flight.current=true;setBusy(true);setError(undefined);
+    try{
+      await callOperation('confirmExchangeReceived',{path:{id:request.id},body:{expected_version:request.version}});
+    }catch(e){setError(e);}
+    finally{
+      await Promise.all(['return-requests','notifications'].map(key=>cache.invalidateQueries({queryKey:[key]})));
+      flight.current=false;setBusy(false);
+    }
+  }
+  return <><button type="button" disabled={busy} onClick={()=>void confirm()}>Đã nhận hàng</button>
+    {error!=null&&<ErrorView error={error}/>}</>;
+}
+
+export function ReturnShipping({request,scope,refresh,embedded}:{embedded?:boolean;request:ReturnRequest;scope:'CUSTOMER'|'STORE'|'ADMIN';refresh:()=>Promise<unknown>}){
   const {session}=useAuth();
   const order=useQuery({queryKey:['return-shipping-order',session?.context?.user_id,session?.context?.store_membership?.store_id,request.order_id,request.version],queryFn:({signal})=>callOperation('getStoreOrder',{path:{id:request.order_id}},{signal}),enabled:scope==='STORE'&&['GHN','PLATFORM'].includes(request.shipping_mode??'')});
   const own=useCustomerReturnShipping(request,scope==='CUSTOMER');
@@ -32,7 +53,10 @@ export function ReturnShipping({request,scope,refresh}:{request:ReturnRequest;sc
   const items=own.data?.items.filter(s=>s.return_request_id===request.id)??[];
   return <section className="shipping-panel"><h3>Gửi và nhận hàng trả / đổi</h3>
     {own.error&&<ErrorView error={own.error} onRetry={()=>void own.refetch()}/>}
-    {items.map(s=><ShippingTimeline shipment={s} key={s.id}/>)}
+    {items.map(s=>embedded?<a key={s.id} href={'#parcel-'+s.id} onClick={()=>{
+      const details=document.getElementById('parcel-'+s.id)?.querySelector('details');
+      if(details)details.open=true;
+    }}>Đến hành trình {s.tracking_code??s.id.slice(-8)}</a>:<ShippingTimeline shipment={s} key={s.id}/>)}
     {own.data&&request.shipping_mode==='PLATFORM'&&request.status==='APPROVED'&&!items.some(s=>s.leg==='CUSTOMER_RETURN'&&!['CANCELLED','RETURNED'].includes(s.status))&&<div>
       {request.fault_party==='DISPUTED'?<p role="status">Chờ Admin chốt bên chịu phí. Sau đó hệ thống đặt lịch lấy hàng trả.</p>:<>
       {/* D-211: say "no pickup yet" when there is none, and let the customer book it. */}

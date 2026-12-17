@@ -6,6 +6,7 @@ export function StorefrontSections({data,bannerUrl,preview=false}:{data:Operatio
  const {content,products}=data;if(!content.enabled)return null;
  const banner=content.banner,voucher=data.campaign_voucher;
  const chosen=new Map(products.curated.map(p=>[p.id,p]));
+ const displayedSets = new Set<string>();
  const hasGroups=content.groups.some(g=>g.kind==='CURATED'?g.product_ids.some(id=>chosen.has(id)):g.kind==='NEW'?products.newest.length:products.bestsellers_complete&&products.bestsellers.length);
  if(!banner&&!(content.campaign&&voucher)&&!hasGroups)return null;
  return <div className="storefront-sections">
@@ -22,6 +23,11 @@ export function StorefrontSections({data,bannerUrl,preview=false}:{data:Operatio
   {content.groups.map(group=>{
    const items=group.kind==='CURATED'?group.product_ids.flatMap(id=>chosen.has(id)?[chosen.get(id)!]:[]):group.kind==='NEW'?products.newest:products.bestsellers;
    if(!items.length||group.kind==='BEST_SELLING'&&!products.bestsellers_complete)return null;
+   if(group.kind!=='CURATED'){
+    const key=items.slice(0,12).map(p=>p.id).sort().join(',');
+    if(displayedSets.has(key))return null;
+    displayedSets.add(key);
+   }
    return <section key={group.id} className="storefront-product-group" aria-label={group.title}>
     <header><h2>{group.kind==='NEW'?'Mới lên kệ':group.kind==='BEST_SELLING'?'Bán chạy 30 ngày':group.title}</h2><Link to="#store-products">Xem tất cả →</Link></header>
     {group.kind==='BEST_SELLING'&&<p className="storefront-group-note">Theo số lượng trong đơn hoàn tất, trừ hàng trả đã xác nhận nhận.</p>}

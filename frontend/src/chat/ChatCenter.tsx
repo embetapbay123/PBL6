@@ -139,7 +139,7 @@ export function ChatCenter() {
       hidden={excluded}
     >
       {/* Shopee-style Bottom Right Docked Chat Tab */}
-      {!open && (
+      {!open && !/^\/customer\/(orders|reviews|notifications)(\/|$)/.test(location.pathname) && (
         <div className={`shopee-chat-dock ${dockCollapsed ? "is-collapsed" : ""}`}>
           <button
             type="button"
@@ -204,13 +204,13 @@ export function ChatCenter() {
             )}
           </div>
           <div className="chat-header-actions">
-            {customer && (
+            {customer && ui.tab === "store" && (
               <Link
                 to="/customer/messages"
                 onClick={close}
                 className="chat-header-btn"
-                title="Mở toàn màn hình"
-                aria-label="Mở toàn màn hình"
+                title="Mở hộp thư gian hàng"
+                aria-label="Mở hộp thư gian hàng"
               >
                 <ExternalLink size={15} />
               </Link>

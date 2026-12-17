@@ -18,7 +18,7 @@ async function model(page:Page,{batchFailure=false}={}){
    if(ids){calls.batches.push(ids.split(','));if(batchFailure&&!failed){failed=true;return route.fulfill({status:503,json:{code:'DOWN',message:'Gợi ý đang tạm lỗi.',details:[]}});}return route.fulfill({json:paged(products.filter(x=>ids.split(',').includes(x.id)),100)});}
    await new Promise(r=>setTimeout(r,180));return route.fulfill({json:paged(batchFailure?[]:products.slice(0,20),20,batchFailure?0:40)});
   }
-  if(p==='/recommendations/for-you'){calls.personal++;return route.fulfill({json:{source:'BASELINE',product_ids:(batchFailure?products.slice(20,22):products).map(p=>p.id),recently_viewed_product_ids:[]}});}
+  if(p==='/recommendations/for-you'){return route.fulfill({json:{source:'BASELINE',product_ids:(batchFailure?products.slice(20,22):products).map(p=>p.id),recently_viewed_product_ids:[]}});}
   if(p.startsWith('/products/')){calls.details.push(p);return route.fulfill({json:products.find(x=>p.endsWith(x.id))});}
   if(p==='/stores/'+store)return route.fulfill({json:{id:store,name:'Gian hàng thử sort',shipping_fee_vnd:15000}});
   if(p==='/stores/'+store+'/products'){
@@ -30,20 +30,22 @@ async function model(page:Page,{batchFailure=false}={}){
   }
   return route.fulfill({json:paged([])});
  });
+ // Strict Mode can cancel an initial request before the response is consumed.
+ page.on('requestfinished',request=>{if(new URL(request.url()).pathname.endsWith('/recommendations/for-you'))calls.personal++;});
  page.on('pageerror',e=>calls.errors.push(e.message));return calls;
 }
 
 test('Store sort resets page, keeps search, persists in URL and uses server order across pages',async({page})=>{
  const calls=await model(page);await page.goto('/stores/'+store+'?page=2&q=Áo');
  await expect(page.locator('.market-product-grid .product-card')).toHaveCount(1);
- await page.getByRole('button',{name:'Giá thấp đến cao',exact:true}).click();
+ await page.locator('.store-sort select').selectOption('price_asc');
  await expect(page).toHaveURL(/sort=price_asc/);expect(new URL(page.url()).searchParams.has('page')).toBe(false);expect(new URL(page.url()).searchParams.get('q')).toBe('Áo');
  await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 21');
- expect(calls.store.at(-1)?.searchParams.get('sort')).toBe('price_asc');
- await page.getByRole('button',{name:'2',exact:true}).click();await expect(page.locator('.market-product-grid .product-card')).toHaveCount(1);await expect(page.locator('.market-product-grid')).toContainText('Áo 20');
- await page.reload();await expect(page.getByRole('button',{name:'Giá thấp đến cao',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.locator('.market-product-grid')).toContainText('Áo 20');
- await page.getByRole('button',{name:'Đánh giá cao',exact:true}).click();await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 21');
- await page.getByRole('button',{name:'Giá cao đến thấp',exact:true}).click();await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 20');expect(calls.errors).toEqual([]);
+ await expect.poll(()=>calls.store.some(u=>u.searchParams.get('size')==='20'&&u.searchParams.get('sort')==='price_asc')).toBe(true);
+ await page.getByRole('button',{name:'Trang sau',exact:true}).click();await expect(page.locator('.market-product-grid .product-card')).toHaveCount(1);await expect(page.locator('.market-product-grid')).toContainText('Áo 20');
+ await page.reload();await expect(page.locator('.store-sort select')).toHaveValue('price_asc');await expect(page.locator('.market-product-grid')).toContainText('Áo 20');
+ await page.locator('.store-sort select').selectOption('rating');await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 21');
+ await page.locator('.store-sort select').selectOption('price_desc');await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 20');expect(calls.errors).toEqual([]);
 });
 
 test('Home batches recommendations, avoids per-product fanout and does not reload feed when catalog exclusions arrive',async({page})=>{
@@ -57,4 +59,21 @@ test('Home batches recommendations, avoids per-product fanout and does not reloa
 test('failed recommendation batch stays an error and explicit retry recovers without refetching personal IDs',async({page})=>{
  const calls=await model(page,{batchFailure:true});await page.goto('/');const feed=page.getByRole('region',{name:'Dành cho bạn',exact:true});await expect(feed.getByRole('alert')).toContainText('Gợi ý đang tạm lỗi.');
  await feed.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(feed).toContainText('Áo 21');expect(calls.personal).toBe(1);expect(calls.details).toHaveLength(0);expect(calls.errors).toEqual([]);
+});
+
+test('D-208 D-300 D-349 clearing search keeps focus and the selected shop sort', async ({page}) => {
+  await model(page);
+  await page.goto('/stores/'+store+'?q=Áo');
+  const field = page.getByRole('searchbox',{name:'Tìm trong gian hàng'});
+  await field.fill('abcd');
+  await page.waitForURL(/q=abcd/);
+  await field.fill('');
+  await expect(page).toHaveURL(new RegExp(store+'$'));
+  await expect(field).toBeFocused();
+  await expect(field).toBeInViewport();
+  await expect(page.getByRole('heading',{name:'Dành cho bạn'})).toHaveCount(0);
+  await page.locator('.store-sort select').selectOption('price_desc');
+  await expect(page.locator('.market-product-grid .product-card').first()).toContainText('Áo 20');
+  await expect(page.locator('.product-store-link')).toHaveCount(0);
+  await expect(page).toHaveURL(/sort=price_desc/);
 });

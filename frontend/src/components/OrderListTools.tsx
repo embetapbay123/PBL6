@@ -52,6 +52,13 @@ export const paymentStatusLabel = (value?: string, payable?: number, method?: st
       ? "Thu khi giao hàng"
       : (payments[value as keyof typeof payments] ??
       "Chưa có trạng thái thu tiền");
+export function orderPaymentLabel(order: OperationOutputs["getOwnOrder"]) {
+  const amount = order.carrier_cod_exception_vnd;
+  if (amount != null) {
+    return `Hãng báo đã thu ${amount.toLocaleString("vi-VN")} ₫ COD, sàn đang đối soát. Không trả thêm.`;
+  }
+  return paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd);
+}
 /** D-252: once paid, name the channel that really collected the money (wallet vs bank transfer). */
 export const paymentMethodLabel = (value: string, paidVia?: string) =>
   value === "COD"
@@ -86,7 +93,7 @@ export function useOrderListFilters(storeScope = false) {
   const set = (key: string, value: string, options?: { replace?: boolean }) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
-      if (key !== "page") next.delete("page");
+      if (key !== "page") {next.delete("page");next.delete("group");}
       value ? next.set(key, value) : next.delete(key);
       return next;
     }, options);
@@ -140,8 +147,8 @@ export function OrderStatusTabs({
         ["", "Tất cả"],
         ["AWAITING_PAYMENT", "Chờ thanh toán"],
         ["PENDING", "Chờ xác nhận"],
-        ["CONFIRMED", "Chờ lấy hàng"],
-        ["PROCESSING", "Đang đóng gói"],
+        ["CONFIRMED", "Đã xác nhận"],
+        ["PROCESSING", "Đang chuẩn bị"],
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
         ["CANCELLED", "Đã hủy"],
@@ -160,10 +167,10 @@ export function OrderStatusTabs({
         {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
         {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns" aria-current={returnsActive ? "page" : undefined}>Trả hàng / Hoàn tiền</Link>}
         {returnsActive ? (
-          <Link to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
+          <Link to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{returnsActive&&!value?'Tất cả đơn hàng':label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
         ) : (
           <button type="button" aria-pressed={(filters.query.status ?? "") === value}
-            onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
+            onClick={() => filters.set("status", value)}>{returnsActive&&!value?'Tất cả đơn hàng':label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
         )}
         </Fragment>
       ))}
@@ -171,8 +178,9 @@ export function OrderStatusTabs({
   );
 }
 export function OrderListFilters({
-  filters,
+  filters,admin=false,fieldsOnly=false,
 }: {
+  admin?:boolean;fieldsOnly?:boolean;
   filters: ReturnType<typeof useOrderListFilters>;
 }) {
   const [search, setSearch] = useState(filters.query.q ?? "");
@@ -228,18 +236,19 @@ export function OrderListFilters({
             ))}
           </select>
         </label>
-        {!store && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
+        {!store&&!admin && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
           Bỏ bộ lọc đơn
         </button>}
       </div>
   );
+  if(fieldsOnly)return fields;
   return (
     <div className={"order-filter-panel" + (store ? " store-order-filters" : "")}>
       <form
         className="admin-moderation-search"
         onSubmit={(event) => {
           event.preventDefault();
-          filters.set("q", search.trim());
+          filters.set("q", search.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,""));
         }}
       >
         <label>
@@ -254,13 +263,18 @@ export function OrderListFilters({
         </label>
         <button className="ui-button ui-button-primary">Tìm đơn</button>
       </form>
-      {store ? (
+      {store||admin ? (
         <>
           <details className="store-order-extra-filters">
             <summary>Bộ lọc thêm{extraCount > 0 ? ` (${extraCount})` : ""}</summary>
             {fields}
           </details>
-          {hasFilters && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>Xóa bộ lọc</button>}
+          {hasFilters && <div className="order-filter-chips">
+            {filters.query.payment_status&&<button type="button" onClick={()=>filters.set("payment_status","")}>{payments[filters.query.payment_status]} ×</button>}
+            {filters.query.refund_status&&<button type="button" onClick={()=>filters.set("refund_status","")}>{refundStatusLabel(filters.query.refund_status)} ×</button>}
+            {admin&&filters.query.status&&<button type="button" onClick={()=>filters.set("status","")}>{orderStatusLabel(filters.query.status)} ×</button>}
+            <button type="button" onClick={filters.reset}>Xóa tất cả</button>
+          </div>}
         </>
       ) : fields}
     </div>

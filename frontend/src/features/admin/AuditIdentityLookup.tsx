@@ -6,11 +6,13 @@ import { callOperation } from "../../api/operations";
 import { ErrorView, Pagination } from "../../bootstrap/components";
 export function AuditIdentityLookup({
   kind,
-  onPick,
+  onPick, selected,
 }: {
   kind: "user" | "store";
+  selected?:string;
   onPick: (id: string) => void;
 }) {
+  const [choice,setChoice]=useState<{id:string;label:string}>();
   const [draft, setDraft] = useState(""),
     [search, setSearch] = useState(""),
     [page, setPage] = useState(1);
@@ -26,6 +28,7 @@ export function AuditIdentityLookup({
   });
   return (
     <div className="audit-lookup">
+      {choice && selected===choice.id && <p>Đã chọn {choice.label} · #{choice.id.slice(-8)}</p>}
       <label>
         {kind === "user"
           ? "Tìm người theo tên hoặc email"
@@ -57,7 +60,7 @@ export function AuditIdentityLookup({
               <UiButton
                 type="button"
                 variant="secondary"
-                onClick={() => onPick(item.id)}
+                onClick={() => {setChoice({id:item.id,label:"email" in item?item.email:item.name});onPick(item.id);}}
               >
                 {"email" in item ? item.display_name || item.email : item.name}
                 <small>#{item.id.slice(-8).toUpperCase()}</small>

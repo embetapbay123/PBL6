@@ -17,7 +17,7 @@ async function setup(page:Page,{failId}:{failId?:string}={}){
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();
  return s;
 }
-test('Store confirms several new orders at once and sees the work counts',async({page})=>{
+test('D-343 Store confirms several new orders at once and sees the work counts',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  const s=await setup(page);await page.goto('/seller/orders');
  const menu=page.getByRole('complementary',{name:'Menu Shop'});
@@ -29,6 +29,8 @@ test('Store confirms several new orders at once and sees the work counts',async(
  await expect(table).toContainText('2 món · 3 sản phẩm');
  await expect(table).toContainText(/Đặt \d+ ngày, chưa giao xong/);
  await table.getByRole('checkbox',{name:'Chọn đơn #'+id(1).slice(-8).toUpperCase()}).check();
+ await expect(page.getByRole('button',{name:'Xác nhận 1 đơn',exact:true})).toBeVisible();
+ await expect(table.getByRole('button',{name:/^Xác nhận đơn/})).toHaveCount(0);
  await table.getByRole('checkbox',{name:'Chọn đơn #'+id(2).slice(-8).toUpperCase()}).check();
  await page.getByRole('button',{name:'Xác nhận 2 đơn',exact:true}).click();
  await expect(page.getByRole('status').filter({hasText:'Đã xác nhận 2 đơn.'})).toBeVisible();

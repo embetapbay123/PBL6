@@ -21,6 +21,18 @@ test('short desktop viewport keeps every catalog filter reachable and search foc
   expect(await filters.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
   await filters.getByRole('button', { name: 'Áp dụng', exact: true }).focus();
   await expect(filters.getByRole('button', { name: 'Áp dụng', exact: true })).toBeInViewport();
+  const upper = filters.getByLabel('Giá đến');
+  await upper.fill('12345678');
+  await upper.blur();
+  await expect(upper).toHaveValue('12.345.678');
+  expect(await upper.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await filters.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await expect(page).toHaveURL(/max=12345678/);
+  await expect(page.getByRole('button', { name: 'Xóa bộ lọc', exact: true })).toBeInViewport();
+  await expect.poll(() => page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).evaluate(el => {
+    const bounds=el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2));
+  })).toBe(true);
   const search = page.getByRole('searchbox', { name: 'Tìm kiếm toàn sàn' });
   await search.focus();
   expect(await search.evaluate(el => getComputedStyle(el).outlineStyle)).toBe('none');

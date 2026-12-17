@@ -2,7 +2,6 @@ import { isOpenDispute } from "./dispute";
 import { OrderListIdentity, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts } from "../../components/OrderListTools";
 import {Link,useLocation,useNavigate,useSearchParams,useParams} from "react-router-dom";
 import { ReturnActions } from "./ReturnActions";
-import {useCustomerReturnShipping} from '../shipping/ReturnShipping';
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
@@ -14,7 +13,7 @@ import {
   Loading,
   Pagination,
 } from "../../bootstrap/components";
-import { canInspectReturn, customerReturnUrl, ReturnRequestView, returnStatus, type ReturnRequest } from "./ReturnRequestView";
+import { canInspectReturn, customerReturnUrl, ReturnRequestView, requestLabel, refundAmount, confirmedRefund, type ReturnRequest } from "./ReturnRequestView";
 import { useAdminParties } from "../admin/AdminParties";
 import { AdminReturnContext } from "./AdminReturnContext";
 import { CustomerOrderCard } from "../customer/CustomerOrderCard";
@@ -33,13 +32,6 @@ type ReturnListView = {
   tableLeft: number;
 };
 
-function ConfirmExchangeButton({request,busy,onConfirm}:{request:ReturnRequest;busy:boolean;onConfirm:()=>void}){
-  const shipping=useCustomerReturnShipping(request,true);
-  const delivered=shipping.data?.items.some(item=>item.return_request_id===request.id&&item.leg==='EXCHANGE_OUTBOUND'&&item.status==='DELIVERED');
-  if(['GHN','PLATFORM'].includes(request.shipping_mode??'')&&!delivered)return null;
-  return <button disabled={busy} onClick={onConfirm}>Đã nhận hàng</button>;
-}
-
 function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
   const { search } = useLocation();
   const products = useProductBatch(requests.flatMap(request => request.items ?? []).map(item => item.product_id));
@@ -57,15 +49,17 @@ function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
           <CustomerOrderCard
             key={request.id}
             heading={<><strong>{exchange ? "Đổi hàng" : "Trả hàng"}</strong><span>Đơn #{orderNumber}</span></>}
-            status={returnStatus[request.status] ?? request.status}
+            status={requestLabel(request)}
             statusCode={request.status}
-            amount={request.amount_vnd}
-            amountLabel={exchange ? "Giá trị yêu cầu" : "Số tiền yêu cầu hoàn"}
+            amount={refundAmount(request)}
+            amountLabel={exchange ? "Giá trị yêu cầu" : request.refund_status==='SUCCEEDED'?'Đã hoàn':request.fee_payer?'Dự kiến hoàn':"Số tiền yêu cầu hoàn"}
             note={<>
               <p>Ngày gửi <time dateTime={request.created_at}>
                 {new Date(request.created_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
               </time></p>
-              {request.conversion_status === "PROPOSED" && <p className="order-microcopy-refund">Chờ bạn phản hồi</p>}
+              {request.refund_status==='SUCCEEDED'&&<p>{confirmedRefund(request)}</p>}
+              {refundAmount(request)<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>{request.amount_vnd.toLocaleString('vi-VN')} ₫ trừ {(request.amount_vnd-refundAmount(request)).toLocaleString('vi-VN')} ₫ {request.amount_vnd-refundAmount(request)===request.shipping_vnd?'phí giao hàng':''}</details>}
+              {!isOpenDispute(request)&&exchange&&request.conversion_status === "PROPOSED" && <p className="order-microcopy-refund">Chờ bạn phản hồi</p>}
             </>}
             actions={<Link className="ui-button ui-button-secondary" to={customerReturnUrl(request)}
               state={{ customerReturnsSearch: search }} aria-label={`Xem chi tiết đơn ${orderNumber}`}>
@@ -84,8 +78,7 @@ function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
 export function ReturnsPage({ scope }: { scope: Scope }) {
   const { session } = useAuth(),
     cache = useQueryClient(),
-    [error, setError] = useState<unknown>(),
-    [busy, setBusy] = useState("");
+    [ruling, setRuling] = useState<ReturnRequest>();
   const member = session?.context?.store_membership;
   const allowed =
     scope === "CUSTOMER"
@@ -332,26 +325,6 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
     query.data?.items.map((r) => r.admin_context?.customer_user_id) ?? [],
     scope === "ADMIN" && allowed && !query.error,
   );
-  async function confirm(request: ReturnRequest) {
-    if (busy) return;
-    setBusy(request.id);
-    setError(undefined);
-    try {
-      await callOperation("confirmExchangeReceived", {
-        path: { id: request.id },
-        body: { expected_version: request.version },
-      });
-      await Promise.all([
-        cache.invalidateQueries({ queryKey: ["return-requests"] }),
-        cache.invalidateQueries({ queryKey: ["notifications"] }),
-      ]);
-    } catch (e) {
-      setError(e);
-      if (e instanceof ApiError && e.status === 409) await query.refetch();
-    } finally {
-      setBusy("");
-    }
-  }
   if (!allowed)
     return (
       <ErrorView
@@ -460,7 +433,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         <>
           {scope === "STORE" ? (
             <SellerPageHeader
-              title="Đơn hàng"
+              title="Trả hàng và hoàn tiền"
               headingRef={listHeading}
               actions={<SellerRefreshButton busy={query.isFetching || waiting.isFetching} onClick={() => { setPolling(true); void query.refetch(); void waiting.refetch(); }} />}
             />
@@ -561,7 +534,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         label="Lọc trạng thái đổi trả"
         value={statusFilter ?? ""}
         onChange={(value) => setParams((current) => { const next = new URLSearchParams(current); next.delete("page"); next.delete("dispute"); value ? next.set("status", value) : next.delete("status"); return next; })}
-        items={returnStatusTabs.map(([value, label]) => ({ value, label, count: value === "REQUESTED" ? waiting.data?.total : undefined }))}
+        items={returnStatusTabs.map(([value, label]) => ({ value, label:value?label:"Tất cả yêu cầu", count: value === "REQUESTED" ? waiting.data?.total : undefined }))}
       /></div>}
       {scope === "ADMIN" && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{returnStatusTabs.map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
         {scope === "ADMIN" && <button type="button" aria-pressed={disputeFilter} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('status');next.set('dispute','1');return next;});}}>Tranh chấp</button>}</nav>}
@@ -569,7 +542,11 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
       {query.error && (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />
       )}
-      {error !== undefined && <ErrorView error={error} />}
+      {scope==='ADMIN'&&ruling&&<p className="ui-alert" role="status">
+        Đã lưu phán quyết #{ruling.id.slice(-8).toUpperCase()} · {requestLabel(ruling)}.
+        {ruling.status==='REJECTED'?' Không hoàn tiền.':ruling.status==='APPROVED'?' Chờ nhận và kiểm hàng.':ruling.type==='EXCHANGE'?' Tiếp tục xử lý đổi hàng.':' Chờ xử lý hoàn tiền.'}
+        {' '}<Link to={'/admin?tab=returns&order_id='+ruling.order_id+'&return_id='+ruling.id}>Xem hồ sơ</Link>
+      </p>}
       {scope === "ADMIN" && parties.error && (
         <ErrorView
           error={parties.error}
@@ -655,7 +632,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                         </td>
                         <td>
                           <span className="market-badge">
-                            {labelMap[r.status] ?? r.status}
+                            {isOpenDispute(r)||r.exchange_dispatch?requestLabel(r):labelMap[r.status] ?? r.status}
                           </span>
                         </td>
                         <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
@@ -767,27 +744,11 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                         </td>
                         <td>
                           <span className="market-badge">
-                            {labelMap[r.status] ?? r.status}
+                            {isOpenDispute(r)||r.exchange_dispatch?requestLabel(r):labelMap[r.status] ?? r.status}
                           </span>
                         </td>
                         <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                          <button
-                            type="button"
-                            className="audit-sub-btn"
-                            onClick={() => setSelectedReturnId(r.id)}
-                            style={{
-                              padding: "5px 14px",
-                              fontSize: '13px',
-                              fontWeight: 600,
-                              borderRadius: 6,
-                              cursor: "pointer",
-                              background: isSelected ? "#ea580c" : "#ffffff",
-                              color: isSelected ? "#ffffff" : "#0f172a",
-                              border: isSelected ? "1px solid #ea580c" : "1px solid #94a3b8",
-                            }}
-                          >
-                            {isSelected ? "Đang xem" : "Xem hồ sơ"}
-                          </button>
+                          {isSelected?<span aria-current="true">Đang xem</span>:<button type="button" className="audit-sub-btn" onClick={()=>setSelectedReturnId(r.id)}>Xem hồ sơ</button>}
                         </td>
                       </tr>
                     );
@@ -802,8 +763,8 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             (() => {
               const request =
                 (selectedReturnId ? query.data.items.find((x) => x.id === selectedReturnId) : undefined) ??
-                (adminOrderId ? query.data.items.find((x) => x.order_id === adminOrderId) : undefined) ??
                 (params.get("return_id") ? query.data.items.find((x) => x.id === params.get("return_id")) : undefined) ??
+                (adminOrderId ? query.data.items.find((x) => x.order_id === adminOrderId) : undefined) ??
                 query.data.items[0];
               if (!request) return null;
               return (
@@ -822,7 +783,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #fed7aa", paddingBottom: 12, marginBottom: 16 }}>
                     <div>
                       <span style={{ fontSize: '13px', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
-                        Hồ sơ đổi trả đang xử lý
+                        Hồ sơ #{request.id.slice(-8).toUpperCase()} · {requestLabel(request)}
                       </span>
                       <h2 style={{ margin: "4px 0 2px", fontSize: "18px", color: "#0f172a" }}>
                         {request.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"} · Đơn #{request.order_id.slice(-8).toUpperCase()}
@@ -831,9 +792,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                         Gian hàng: <strong>{(request.admin_context?.store_id && parties.stores.get(request.admin_context.store_id)?.name) || request.admin_context?.store_id || "—"}</strong> · Khách: {(request.admin_context?.customer_user_id && parties.users.get(request.admin_context.customer_user_id)?.email) || request.admin_context?.customer_user_id || "—"} · Số tiền: <strong style={{ color: "#b91c1c" }}>{request.amount_vnd.toLocaleString("vi-VN")} ₫</strong>
                       </p>
                     </div>
-                    <span className="market-badge" style={{ fontSize: "13px" }}>
-                      {returnStatus[request.status] ?? request.status}
-                    </span>
+
                   </div>
                   <ReturnRequestView
                     request={request}
@@ -850,6 +809,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                       <ReturnActions
                         key={request.id}
                         request={request}
+                        onRuling={setRuling}
                         scope={scope}
                         refresh={async () => {
                           await cache.invalidateQueries(
@@ -871,10 +831,6 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                 scope={scope}
                 showOrderLink={true}
               >
-                {request.type === "EXCHANGE" &&
-                  request.status === "EXCHANGE_SENT" && (
-                    <ConfirmExchangeButton request={request} busy={!!busy} onConfirm={() => void confirm(request)} />
-                  )}
                 <ReturnActions
                   key={request.id}
                   request={request}

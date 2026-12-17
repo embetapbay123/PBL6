@@ -169,7 +169,7 @@ test('same-product return lines expose original size and quantity next to distin
 test('a return revision preserves the unsent Owner COD receipt and submits the current request version',async({page})=>{
  const order:any={...fixtures.getOwnOrder.response,id:id(2),status:'COMPLETED',version:4,payment_method:'COD',payment_status:'SUCCEEDED',amounts:{...fixtures.getOwnOrder.response.amounts,payable_vnd:220000}},commands:any[]=[];
  await page.route('**/api/v1/store/orders/'+id(2),route=>route.fulfill({json:order}));
- const {row}=await model(page,'STORE','RECEIVED',{type:'REFUND',original_type:'REFUND',inventory_status:'APPLIED'});
+ const {row}=await model(page,'STORE','RECEIVED',{type:'REFUND',original_type:'REFUND',inventory_status:'APPLIED',manual_cod_refund:true});
  // Register after the broad route so this form receives its matching order fixture.
  await page.route('**/api/v1/store/orders/'+id(2),route=>route.fulfill({json:order}));await page.reload();
  await page.route('**/api/v1/store/orders/'+id(2)+'/cod-refund',route=>{commands.push(route.request().postDataJSON());order.payment_status='REFUNDED';return route.fulfill({status:201,json:fixtures.confirmCodRefund.response});});
@@ -182,7 +182,7 @@ test('a return revision preserves the unsent Owner COD receipt and submits the c
 
 test('an uncertain COD receipt keeps its original body and operation when the return revision changes',async({page})=>{
  const order:any={...fixtures.getOwnOrder.response,id:id(2),status:'COMPLETED',version:4,payment_method:'COD',payment_status:'SUCCEEDED',amounts:{...fixtures.getOwnOrder.response.amounts,payable_vnd:220000}},commands:any[]=[];
- const {row}=await model(page,'STORE','RECEIVED',{type:'REFUND',original_type:'REFUND',inventory_status:'APPLIED'});
+ const {row}=await model(page,'STORE','RECEIVED',{type:'REFUND',original_type:'REFUND',inventory_status:'APPLIED',manual_cod_refund:true});
  await page.route('**/api/v1/store/orders/'+id(2),route=>route.fulfill({json:order}));await page.reload();
  await page.route('**/api/v1/store/orders/'+id(2)+'/cod-refund',route=>{
   commands.push(route.request().postDataJSON());if(commands.length===1)return route.fulfill({status:503,json:{code:'ACK_LOST',message:'Biên nhận đã ghi nhưng mất phản hồi'}});
@@ -219,8 +219,10 @@ test('Customer history keeps the inspection milestone without inventory details'
  await expect(history.getByText('Đã ghi biên bản kiểm hàng',{exact:true})).toBeVisible();
  await expect(history.getByRole('list',{name:'Kiểm hàng tại bước này',exact:true})).toHaveCount(0);
 });
-test('Admin resolves fees explicitly and cannot bypass inventory with a sent status',async({page})=>{
- const {writes}=await model(page,'ADMIN','RECEIVED',{inventory_status:'APPLIED',fault_party:'DISPUTED',fee_payer:undefined,admin_context:{store_id:id(8),customer_user_id:id(9),order_created_at:'2026-10-30T00:00:00Z',order_status:'COMPLETED',payment_status:'SUCCEEDED',collected_vnd:220000,refunded_vnd:0}});await expect(page.getByRole('table').getByText('Store kiểm thử',{exact:true})).toBeVisible();await page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true}).fill('Đã kiểm tra bằng chứng Store gửi sai');await page.getByRole('combobox',{name:'Kết luận bên chịu phí',exact:true}).selectOption('STORE');await page.getByRole('button',{name:'Lưu kết luận',exact:true}).click();expect(writes[0].body).toMatchObject({action:'RESOLVE',fault_party:'STORE'});await expect(page.getByRole('button',{name:'Chuẩn bị hàng đổi',exact:true})).toHaveCount(0);
+test('D-250 D-251 Admin resolves fees explicitly and cannot bypass inventory with a sent status',async({page})=>{
+ const {writes}=await model(page,'ADMIN','RECEIVED',{inventory_status:'APPLIED',fault_party:'DISPUTED',fee_payer:undefined,admin_context:{store_id:id(8),customer_user_id:id(9),order_created_at:'2026-10-30T00:00:00Z',order_status:'COMPLETED',payment_status:'SUCCEEDED',collected_vnd:220000,refunded_vnd:0}});await expect(page.getByRole('table').getByText('Store kiểm thử',{exact:true})).toBeVisible();await page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true}).fill('Đã kiểm tra bằng chứng Store gửi sai');await page.getByRole('radio',{name:/Khách đúng.*Shop chịu phí/}).check();await expect(page.getByRole('link',{name:'Xem đơn nguồn để hỗ trợ'})).toHaveAttribute('target','_blank');
+ await expect(page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true})).toHaveValue('Đã kiểm tra bằng chứng Store gửi sai');
+ page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Lưu phán quyết',exact:true}).click();await expect(page.getByText(/Đã lưu phán quyết/)).toBeVisible();expect(writes[0].body).toMatchObject({action:'RESOLVE',fault_party:'STORE'});await expect(page.getByRole('button',{name:'Chuẩn bị hàng đổi',exact:true})).toHaveCount(0);
 });
 test('inspection stays readable at four widths',async({page})=>{
  await model(page,'STORE');for(const width of (process.env.CORE_FIX_SKIP_MOBILE==='1'?[1440,1024,768]:[1440,1024,768,390])){await page.setViewportSize({width,height:900});await page.evaluate(()=>window.scrollTo(0,0));expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:test.info().outputPath('after-sale-'+width+'.png'),fullPage:true});}
@@ -265,5 +267,64 @@ test('exchange requires explicit eligible selection and unavailable metadata can
 });
 
 test('Customer sees replacement snapshot separately from original; legacy handoff admits missing identity',async({page})=>{
- const {row}=await model(page,'CUSTOMER','EXCHANGE_SENT',{exchange_status:'APPLIED',exchange_dispatch:{dispatched_at:'2026-11-01T00:00:00Z',items:[{original_variant_id:id(5),variant_id:id(6),product_id:id(4),store_id:id(8),sku_snapshot:'SENT-L',unit_price_vnd:100000,quantity:2,product_snapshot:{title:'Áo đúng lúc gửi đổi',variant_values:{size:'L'}}}]}});await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Phân loại: L');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Áo đúng lúc gửi đổi');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).not.toContainText('SKU:');await expect(page.getByRole('button',{name:'Đã nhận hàng',exact:true})).toBeVisible();await page.getByText('Chi tiết yêu cầu',{exact:true}).click();await expect(page.getByText('Hàng đã mua ban đầu',{exact:true})).toBeVisible();delete row.exchange_dispatch;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByText('Lần đổi cũ chưa lưu tên và phân loại hàng đã bàn giao.',{exact:false})).toBeVisible();await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toHaveCount(0);
+ const {row}=await model(page,'CUSTOMER','EXCHANGE_SENT',{exchange_status:'APPLIED',exchange_dispatch:{dispatched_at:'2026-11-01T00:00:00Z',items:[{original_variant_id:id(5),variant_id:id(6),product_id:id(4),store_id:id(8),sku_snapshot:'SENT-L',unit_price_vnd:100000,quantity:2,product_snapshot:{title:'Áo đúng lúc gửi đổi',variant_values:{size:'L'}}}]}});await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Phân loại: L');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Áo đúng lúc gửi đổi');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).not.toContainText('SKU:');await expect(page.getByRole('button',{name:'Đã nhận hàng',exact:true})).toBeVisible();await page.getByText('Chi tiết yêu cầu',{exact:true}).click();await expect(page.getByText('Hàng yêu cầu trả',{exact:true})).toBeVisible();delete row.exchange_dispatch;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByText('Lần đổi cũ chưa lưu tên và phân loại hàng đã bàn giao.',{exact:false})).toBeVisible();await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toHaveCount(0);
+});
+
+test('D-159 D-221 collection and fee guidance are based on this request',async({page})=>{
+ await model(page,'CUSTOMER','APPROVED',{shipping_mode:'PLATFORM',return_shipment_status:'READY_FOR_PICKUP',type:'REFUND',shipping_vnd:20000});
+ await expect(page.getByText(/Đóng gói và chờ PBL6 Delivery/)).toBeVisible();
+ await expect(page.getByText(/Gửi về kho kiểm thử/)).toHaveCount(0);
+ await expect(page.getByText(/Dự kiến hoàn 200.000/)).toBeVisible();
+ await expect(page.getByText('Bạn chịu phí gửi trả.')).toBeVisible();
+});
+
+test('D-286 D-260 customer dispute supersedes proposal',async({page})=>{
+ await model(page,'CUSTOMER','RECEIVED',{conversion_status:'PROPOSED',fault_party:'DISPUTED',fee_payer:undefined,disputed_at:'2026-11-01T00:00:00Z',dispute_note:'Không đồng ý mức hoàn'});
+ await expect(page.getByText('Không đồng ý mức hoàn')).toBeVisible();
+ await expect(page.getByText('Chờ Admin phân xử')).toBeVisible();
+ await expect(page.getByText(/Phản hồi đề nghị hoàn tiền/)).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/Đồng ý hoàn/})).toHaveCount(0);
+});
+
+test('D-222 preparing a replacement is not a carrier handoff',async({page})=>{
+ await model(page,'CUSTOMER','RECEIVED',{shipping_mode:'PLATFORM',exchange_shipment_status:'READY_FOR_PICKUP',exchange_dispatch:{dispatched_at:'2026-11-01T00:00:00Z',items:[]}});
+ await expect(page.getByRole('heading',{name:'Hàng đổi đã chuẩn bị'})).toBeVisible();
+ await expect(page.getByText(/Gửi lúc|Hãng lấy lúc|Xuất kho lúc/)).toHaveCount(0);
+});
+
+for(const status of [undefined,'READY_FOR_PICKUP','IN_TRANSIT','DELIVERED']){
+ test('D-86 inspection requires the physical return, status '+status,async({page})=>{
+  const {writes}=await model(page,'STORE','APPROVED',{shipping_mode:'PLATFORM',return_shipment_status:status});
+  await expect(page.locator('main')).toContainText('Áo đã mua');
+  const save=page.getByRole('button',{name:'Lưu kiểm hàng',exact:true});
+  if(status==='DELIVERED')await expect(save).toBeVisible();
+  else {
+    await expect(save).toHaveCount(0);
+    await expect(page.locator('main')).toContainText(status?'Kiểm hàng sau khi':'Chưa có lịch lấy hàng trả');
+  }
+  expect(writes).toHaveLength(0);
+ });
+}
+test('D-213 D-158 dispute leaves fees open and identifies the requested goods',async({page})=>{
+ await model(page,'STORE','REQUESTED',{fault_party:'DISPUTED',disputed_at:'2026-11-01T00:00:00Z'});
+ const main=page.locator('main');
+ await expect(main).toContainText('Hàng yêu cầu trả');
+ await expect(main).toContainText('Chờ Admin');
+ await expect(main).not.toContainText(/Khách chịu phí|Khách đổi ý|Hàng đã mua ban đầu/);
+});
+for(const role of ['ADMIN','STORE'] as const){
+ test('D-285 D-337 settled exchange refund has no stale response request '+role,async({page})=>{
+  await model(page,role,'COMPLETED',{type:'REFUND',conversion_status:'ACCEPTED',refund_status:'SUCCEEDED',
+    refunded_vnd:220000,wallet_refund:{amount_vnd:220000,reference_code:'CREDIT-TEST',created_at:'2026-11-01T00:00:00Z'}});
+  const main=page.locator('main');
+  await expect(main).toContainText('CREDIT-TEST');
+  await expect(main).not.toContainText(/Chờ khách phản hồi|Yêu cầu đang được xử lý/);
+  await expect(main.getByRole('button',{name:'Đang xem'})).toHaveCount(0);
+ });
+}
+
+test('D-312 seller can distinguish return requests from all orders',async({page})=>{
+ await model(page,'STORE','REQUESTED');
+ await page.goto('/seller/returns');
+ await expect(page.getByText('Tất cả yêu cầu',{exact:true})).toBeVisible();
 });

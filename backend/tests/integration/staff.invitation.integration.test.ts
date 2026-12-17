@@ -13,11 +13,12 @@ if (!process.env.M3_TEST_DATABASE_URL) {
   let database: any;
   let ownerId: string, recipientId: string, secondRecipientId: string, applicationId: string, storeId: string;
   const transientUserIds: string[] = [];
-  const repository = new StaffRepository();
+  let repository: InstanceType<typeof StaffRepository>;
   const requestId = `staff-test-${randomUUID()}`;
 
   beforeAll(async () => {
     await dbModule.initializeDatabase(); database = dbModule.database;
+    repository = new StaffRepository(database);
     ownerId = randomUUID(); recipientId = randomUUID(); secondRecipientId = randomUUID();
     applicationId = randomUUID(); storeId = randomUUID();
     await database.query(`INSERT INTO "user"(id,email,email_verified_at,password_hash,status,created_at,version)

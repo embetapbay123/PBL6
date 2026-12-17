@@ -1,7 +1,7 @@
 import {Button as UiButton} from '../components/ui/Button';
 import { RouteFocus } from "../components/RouteFocus";
 import { UnsavedChangesBoundary } from "../components/UnsavedChangesBoundary";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   createBrowserRouter,
   RouterProvider,
@@ -404,6 +404,23 @@ const adminTabTitles: Record<string, string> = {
 function Market() {
   const { session } = useAuth(),
     location = useLocation();
+  const [mobileNav,setMobileNav] = useState(false);
+  const adminSidebar = useRef<HTMLElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => setMobileNav(false),[location.key]);
+  useEffect(() => {
+    if (!mobileNav) return;
+    const aside = adminSidebar.current;
+    (aside?.querySelector<HTMLElement>('[aria-current="page"]') ?? aside?.querySelector("a"))?.focus();
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNav(false);
+        menuButton.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  },[mobileNav]);
   const [collapsed, setCollapsed] = useState(false);
   const roles = session?.context?.roles ?? [],
     membership = session?.context?.store_membership;
@@ -434,19 +451,25 @@ function Market() {
         (collapsed ? "sidebar-collapsed" : "")
       }
     >
-      <MarketplaceHeader />
+      <MarketplaceHeader>
+      {portal === 'seller' && membership?.status === 'ACTIVE' && membership.store_id && can('order.store.read_status_cancel') && !/^\/seller\/(?:messages|orders)(?:\/|$)/i.test(location.pathname) && <SellerChatLauncher key={`${session?.context?.user_id}:${membership.store_id}`} unread={unreadMessages.data?.unread_total}/>}
+      </MarketplaceHeader>
       {portal === "admin" && (
         <div className="workspace-topbar market-width">
-          {hasSidebar && (
-            <UiButton
-              variant="secondary" type="submit"
+          {hasSidebar && <>
+            <button ref={menuButton} type="button" className="admin-narrow-toggle ui-button ui-button-secondary"
+              aria-expanded={mobileNav} aria-controls="admin-sidebar" onClick={() => setMobileNav(!mobileNav)}>
+              <Menu size={18}/>{mobileNav ? "Đóng menu" : "Mở menu"}
+            </button>
+            <UiButton className="admin-wide-toggle"
+              variant="secondary" type="button"
               aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
               onClick={() => setCollapsed((value) => !value)}
             >
               <Menu size={18} />
               <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
             </UiButton>
-          )}
+          </>}
           <nav aria-label="Breadcrumb">
             <Link to="/">PBL6 Market</Link>
             <span>/</span>
@@ -542,7 +565,7 @@ function Market() {
           </aside>
         )}
         {portal === "admin" && admin && (
-          <aside className="market-sidebar" aria-label="Menu quản trị">
+          <aside ref={adminSidebar} id="admin-sidebar" className={"market-sidebar" + (mobileNav ? " is-open" : "")} aria-label="Menu quản trị">
             <p className="text-xs font-bold tracking-widest text-slate-400 mb-2">
               QUẢN TRỊ NỀN TẢNG
             </p>
@@ -624,7 +647,6 @@ function Market() {
         </main>
       </div>
       <ChatCenter />
-      {portal === 'seller' && membership?.status === 'ACTIVE' && membership.store_id && can('order.store.read_status_cancel') && !/^\/seller\/(?:messages|orders)(?:\/|$)/i.test(location.pathname) && <SellerChatLauncher key={`${session?.context?.user_id}:${membership.store_id}`} unread={unreadMessages.data?.unread_total}/>}
       <footer className="border-t border-slate-200 bg-white mt-16">
         <div className="market-width py-8 flex flex-wrap justify-between gap-4">
           <div>

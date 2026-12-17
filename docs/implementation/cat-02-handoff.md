@@ -12,7 +12,7 @@
 | [catalog.controller.ts](../../backend/catalog-service/src/catalog/catalog.controller.ts) | Route `POST /store/products` |
 | [catalog.skeleton.controller.ts](../../backend/catalog-service/src/catalog/catalog.skeleton.controller.ts) | Gỡ stub `createProduct` |
 | [unit test](../../backend/tests/unit/catalog-write.test.ts) · [integration test](../../backend/tests/integration/catalog-write.test.ts) | 6 + 8 test |
-| [ProductEdit.tsx](../../frontend/src/bootstrap/ProductEdit.tsx) | Form sửa gửi thêm `status` (Nháp / Đang bán / Dừng bán) |
+| [ProductEdit.tsx](../../frontend/src/features/seller/ProductForm.tsx) | Form sửa gửi thêm `status` (Nháp / Đang bán / Dừng bán) |
 
 ## Đã làm được gì
 

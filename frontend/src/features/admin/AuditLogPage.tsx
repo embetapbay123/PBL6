@@ -1,7 +1,7 @@
 import { Button as UiButton } from "../../components/ui/Button";
 import { SourceNavigation } from "../../components/SourceNavigation";
 import { AuditIdentityLookup } from "./AuditIdentityLookup";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
@@ -16,6 +16,10 @@ import {
 import { AuditActor, useAuditActorLabels } from "./AuditActors";
 import { ShieldAlert, Activity } from "lucide-react";
 const actionLabels: Record<string, string> = {
+  STORE_STATE_UPDATED:"Đổi trạng thái gian hàng",
+  USER_STATE_UPDATED:"Đổi trạng thái tài khoản",
+  ROLE_PERMISSIONS_UPDATED:"Đổi quyền vai trò",
+  STORE_APPLICATION_REVIEWED:"Xét duyệt hồ sơ gian hàng",
   CREATE: "Tạo mới",
   UPDATE: "Cập nhật",
   ADJUST: "Điều chỉnh kho",
@@ -75,22 +79,24 @@ export function AuditLogPage() {
   const appliedFilters = fields
     .map((key) => params.get(key) ?? "")
     .join("\u0000");
-  // Changing source/page must not overwrite a reasoned filter edit made just after navigation.
-  const keepDraft = useRef(false);
   useEffect(() => {
-    if (keepDraft.current) {
-      keepDraft.current = false;
-      return;
-    }
     setDraft(draftFrom(params));
     setValidation("");
-  }, [appliedFilters]);
+  }, [source,appliedFilters]);
   const filters = Object.fromEntries(
     fields.flatMap((key) => (params.get(key) ? [[key, params.get(key)!]] : [])),
   );
+  const short = source==="commerce" && /^#?[0-9a-f]{8}$/i.test(draft.target_id.trim())
+    ? draft.target_id.trim().replace(/^#/,"").toLowerCase() : "";
+  const [lookupPage,setLookupPage] = useState(1);
   const allowed =
     !!session?.context?.roles.includes("ADMIN") &&
     !!session.context.role_permissions?.includes("platform.admin");
+  const matches = useQuery({
+    queryKey:["audit-order-lookup",short,lookupPage],
+    enabled:allowed && !!short,
+    queryFn:({signal})=>callOperation("listAllOrders",{query:{q:short,page:lookupPage,size:20}},{signal})
+  });
   const query = useQuery({
     queryKey: ["admin-audit", source, page, filters],
     enabled: allowed,
@@ -116,6 +122,7 @@ export function AuditLogPage() {
     event.preventDefault();
     const next = new URLSearchParams(params);
     next.delete("page");
+    if(short){setValidation("Chọn đơn theo mã đầy đủ trong kết quả tra cứu.");return;}
     const values = { ...draft };
     try {
       for (const key of ["from", "to"] as const)
@@ -168,9 +175,6 @@ export function AuditLogPage() {
       <SourceNavigation
         value={source}
         onChange={(value) => {
-          // The submitted filters belong to the old source and are dropped; what the
-          // admin is still typing stays, to be applied to the new source.
-          if (appliedFilters.replace(/\u0000/g, "")) keepDraft.current = true;
           setValidation("");
           setParams((current) => {
             const next = new URLSearchParams(current);
@@ -240,7 +244,7 @@ export function AuditLogPage() {
               onPick={(id) => change("actor_user_id", id)}
             />
             <AuditIdentityLookup
-              kind="store"
+              kind="store" selected={draft.store_id}
               onPick={(id) => change("store_id", id)}
             />
             <label>
@@ -255,10 +259,10 @@ export function AuditLogPage() {
             <label>
               Mã đối tượng
               <input
-                pattern={uuid}
-                maxLength={36}
+                pattern={source==="commerce" ? "(?:"+uuid+"|#?[0-9a-fA-F]{8})" : uuid}
+                maxLength={37}
                 value={draft.target_id}
-                onChange={(e) => change("target_id", e.target.value)}
+                onChange={e=>{setLookupPage(1);change("target_id",e.target.value.trim().replace(/^#(?=[a-f0-9-]{36}$)/i,""));}}
               />
             </label>
             <label>
@@ -271,12 +275,18 @@ export function AuditLogPage() {
               />
             </label>
           </div>
-          <p>
-            Mã đối tượng là định danh chính xác từ đơn/sản phẩm hoặc nhật ký;
-            không tìm theo tên trong trường này.
-          </p>
+          {source==="commerce" && <p>Dán mã đầy đủ hoặc 8 ký tự cuối mã đơn rồi chọn đơn cần tra.</p>}
+          {!!short && (matches.error ? <ErrorView error={matches.error} onRetry={()=>void matches.refetch()} /> :
+            !matches.data ? <Loading/> : <>
+              {!matches.data.total && <p>Không tìm thấy đơn khớp mã.</p>}
+              {matches.data.items.map(order=><button type="button" key={order.id} onClick={()=>{
+                setDraft(current=>({...current,target_id:order.id,target_type:"Order"}));setValidation("");
+              }}>Đơn {order.id} · Shop #{order.store_id.slice(-8)} · {order.amounts.payable_vnd.toLocaleString("vi-VN")} ₫</button>)}
+              {matches.data.total>matches.data.size && <Pagination page={lookupPage} size={matches.data.size} total={matches.data.total} onPage={setLookupPage}/>}
+            </>)}
         </details>
         {validation && <p role="alert">{validation}</p>}
+        {fields.some(key=>draft[key]!==draftFrom(params)[key]) && <span>Chưa áp dụng</span>}
         <button>Lọc</button>
         <UiButton
           type="button"
@@ -358,9 +368,13 @@ export function AuditLogPage() {
                           ) : (
                             <Activity size={17} aria-hidden="true" />
                           )}
-                          {actionLabels[entry.action] ?? entry.action}
+                          {entry.previous_status && entry.next_status && entry.previous_status!==entry.next_status && ["ACTIVE","LOCKED"].includes(entry.next_status)
+                            ? (entry.next_status==="LOCKED"?"Khóa ":"Mở khóa ")+(entry.target_type==="Store"?"gian hàng":"tài khoản")
+                            : actionLabels[entry.action] ?? entry.action}
                         </span>
-                        <small>{entry.action}</small>
+                        {entry.previous_status && entry.next_status && <p>{entry.previous_status} → {entry.next_status}</p>}
+                        {entry.decision_reason && <p>Lý do · {entry.decision_reason}</p>}
+                        <details><summary>Mã sự kiện</summary><code>{entry.action}</code></details>
                       </td>
                       <td>
                         {entry.target_type}

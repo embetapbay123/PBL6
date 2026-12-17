@@ -1,3 +1,6 @@
+import {Modal} from "../../components/Modal";
+import {Link} from "react-router-dom";
+import {orderCode} from "./order-code";
 import React, { useEffect, useState } from "react";
 import { CustomerSubNav } from "./CustomerSubNav";
 import { useWallet, TopupQrResponse } from "./walletService";
@@ -15,7 +18,6 @@ import {
   Eye,
   EyeOff,
   History,
-  ShieldCheck,
   Sparkles,
   QrCode,
   Trash2,
@@ -115,6 +117,20 @@ export function WalletPage() {
     }
   };
 
+  function closeBank() {
+    setNewAccountNumber("");
+    setNewAccountHolder("");
+    setNewBankCode(VIETNAM_BANKS[0].code);
+    setNewIsDefault(true);
+    setBankLinkError("");
+    setShowAddBankModal(false);
+  }
+
+  function closeTopup() {
+    setShowTopupModal(false);
+    setCustomAmountText("");
+  }
+
   // Handle Add Bank Link
   const handleAddBankSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,9 +148,7 @@ export function WalletPage() {
         account_holder: newAccountHolder.trim().toUpperCase(),
         is_default: newIsDefault,
       });
-      setNewAccountNumber("");
-      setNewAccountHolder("");
-      setShowAddBankModal(false);
+      closeBank();
     } catch (err: any) {
       setBankLinkError(err?.message || "Lỗi liên kết tài khoản ngân hàng.");
     } finally {
@@ -151,11 +165,8 @@ export function WalletPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 flex items-center gap-2 m-0">
             <Wallet className="text-purple-600" size={26} />
-            Ví Điện Tử & Số Dư Của Tôi
+            Ví của tôi
           </h1>
-          <p className="text-xs text-slate-500 mt-1 m-0">
-            Quản lý số dư, nạp tiền tự động qua SePay VietQR, liên kết tài khoản ngân hàng và thanh toán đơn hàng.
-          </p>
         </div>
         <button
           type="button"
@@ -179,7 +190,7 @@ export function WalletPage() {
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <CreditCard size={15} /> Số dư & Giao dịch
+          <CreditCard size={15} /> Giao dịch
         </button>
         <button
           type="button"
@@ -190,7 +201,7 @@ export function WalletPage() {
               : "border-transparent text-slate-500 hover:text-slate-800"
           }`}
         >
-          <Building size={15} /> Tài khoản & Ngân hàng liên kết ({bank_links.length})
+          <Building size={15} /> Ngân hàng liên kết ({bank_links.length})
         </button>
       </div>
 
@@ -205,26 +216,6 @@ export function WalletPage() {
               <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-48 h-48 bg-pink-500/15 rounded-full blur-3xl pointer-events-none" />
 
               {/* Card Header */}
-              <div className="flex items-center justify-between relative z-10">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center backdrop-blur-sm">
-                    <CreditCard size={18} className="text-purple-300" />
-                  </div>
-                  <div>
-                    <span className="text-[11px] tracking-wider text-purple-200 font-semibold uppercase block">
-                      Ví Số Dư PBL6 (E-Wallet)
-                    </span>
-                    <span className="text-[10px] text-emerald-400 font-medium flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Ví PBL6
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 text-xs bg-white/10 px-2.5 py-1 rounded-full backdrop-blur-sm text-purple-200">
-                  <ShieldCheck size={14} className="text-emerald-400" />
-                  <span>Bảo mật</span>
-                </div>
-              </div>
-
               {/* Balance */}
               <div className="my-4 relative z-10">
                 <div className="flex items-center gap-2 text-xs text-purple-200 mb-1">
@@ -318,11 +309,11 @@ export function WalletPage() {
               <div className="flex items-center gap-2">
                 <History size={18} className="text-slate-600" />
                 <h3 className="text-base font-bold text-slate-900 m-0">Lịch sử giao dịch ví</h3>
-                <span className="text-xs text-slate-400">({transactions.length} bản ghi)</span>
+                <span className="text-xs text-slate-400">({filteredTransactions.length}/{transactions.length} giao dịch)</span>
               </div>
 
               {/* Filter Tabs */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium self-start sm:self-auto overflow-x-auto">
+              <div className="flex items-center flex-wrap gap-1 bg-slate-100 p-1 rounded-lg text-xs font-medium self-start sm:self-auto overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => setActiveFilter("ALL")}
@@ -383,7 +374,7 @@ export function WalletPage() {
                   return (
                     <div
                       key={tx.id}
-                      className="py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/50 rounded-lg px-2 transition"
+                      className="py-3.5 flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50 rounded-lg px-2 transition"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
@@ -404,22 +395,23 @@ export function WalletPage() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 m-0 truncate">
-                            {tx.description}
+                          <p className="text-xs font-bold text-slate-900 m-0" style={{overflowWrap:"anywhere"}}>
+                            {tx.order_id && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(tx.order_id) ? <>
+                              {tx.description.replace(/#(?:[a-f\d-]{8,36})\b/i, "").trim()}{" "}
+                              <Link className="underline" target="_blank" rel="noopener" to={"/customer/orders/" + tx.order_id}>
+                                Đơn #{orderCode(tx.order_id)}
+                              </Link>
+                            </> : tx.description}
                           </p>
-                          <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-400">
-                            <span>
-                              Mã: <code className="bg-slate-100 px-1 py-0.2 rounded text-slate-600">{tx.reference_code}</code>
-                            </span>
-                            <span>·</span>
-                            <span>Số dư sau: {tx.balance_after_vnd.toLocaleString("vi-VN")} ₫</span>
-                            <span>·</span>
+                          <div className="flex flex-col gap-1 mt-1 text-xs text-slate-600" style={{overflowWrap:"anywhere"}}>
+                            <span>Số dư sau {tx.balance_after_vnd.toLocaleString("vi-VN")} ₫</span>
                             <span>{new Date(tx.created_at).toLocaleString("vi-VN")}</span>
+                            <span>Mã giao dịch <code style={{whiteSpace:"normal",userSelect:"all"}}>{tx.reference_code}</code></span>
                           </div>
                         </div>
                       </div>
 
-                      <div className="text-right shrink-0">
+                      <div className="flex flex-wrap gap-2 items-center sm:block sm:text-right shrink-0">
                         <span
                           className={`text-sm font-extrabold ${
                             isPositive ? "text-emerald-600" : "text-rose-600"
@@ -465,7 +457,7 @@ export function WalletPage() {
                 Rút tiền về ngân hàng chưa khả dụng.
               </p>
             </div>
-            <button
+            {bank_links.length > 0 && <button
               type="button"
               onClick={() => {
                 setBankLinkError("");
@@ -474,7 +466,7 @@ export function WalletPage() {
               className="flex items-center gap-1.5 px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-xs font-bold cursor-pointer transition shadow-xs border-0"
             >
               <Plus size={15} /> Thêm tài khoản ngân hàng
-            </button>
+            </button>}
           </div>
 
           {bank_links.length === 0 ? (
@@ -488,7 +480,7 @@ export function WalletPage() {
                 onClick={() => setShowAddBankModal(true)}
                 className="text-xs font-bold text-purple-600 hover:underline bg-transparent border-0 cursor-pointer"
               >
-                + Bấm vào đây để liên kết tài khoản ngân hàng đầu tiên
+                Thêm tài khoản ngân hàng
               </button>
             </div>
           ) : (
@@ -544,16 +536,16 @@ export function WalletPage() {
 
       {/* MODAL 1: NẠP TIỀN QUA SEPAY (VIETQR CHUẨN) */}
       {showTopupModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <Modal label="Nạp tiền vào ví" busy={topupLoading} onClose={closeTopup}>
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 m-0">
                 <QrCode size={18} className="text-purple-600" /> Nạp tiền vào ví qua SePay VietQR
               </h3>
               <button
                 type="button"
-                onClick={() => { setShowTopupModal(false); setCustomAmountText(""); }}
-                className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
+                disabled={topupLoading} onClick={closeTopup}
+                aria-label="Đóng" className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
               >
                 ✕
               </button>
@@ -624,7 +616,7 @@ export function WalletPage() {
                 <div className="flex justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => { setShowTopupModal(false); setCustomAmountText(""); }}
+                    disabled={topupLoading} onClick={closeTopup}
                     className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 cursor-pointer"
                   >
                     Hủy
@@ -724,21 +716,21 @@ export function WalletPage() {
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* MODAL 2: THÊM TÀI KHOẢN NGÂN HÀNG LIÊN KẾT */}
       {showAddBankModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <Modal label="Thêm tài khoản ngân hàng" busy={bankLinkLoading} onClose={closeBank}>
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 m-0">
                 <Building size={18} className="text-purple-600" /> Thêm tài khoản ngân hàng liên kết
               </h3>
               <button
                 type="button"
-                onClick={() => setShowAddBankModal(false)}
-                className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
+                disabled={bankLinkLoading} onClick={closeBank}
+                aria-label="Đóng" className="text-slate-400 hover:text-slate-600 bg-transparent border-0 cursor-pointer text-lg font-bold"
               >
                 ✕
               </button>
@@ -803,7 +795,7 @@ export function WalletPage() {
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
                   type="button"
-                  onClick={() => setShowAddBankModal(false)}
+                  disabled={bankLinkLoading} onClick={closeBank}
                   className="px-3 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-50 cursor-pointer"
                 >
                   Hủy
@@ -818,7 +810,7 @@ export function WalletPage() {
               </div>
             </form>
           </div>
-        </div>
+        </Modal>
       )}
 
     </div>

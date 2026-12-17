@@ -80,8 +80,12 @@ export function VoucherPicker({
   }, [contextKey]);
 
   useEffect(() => {
-    void run(dirty.current ? 'MANUAL' : 'AUTO', dirty.current ? chosen.current : {});
-    return () => flight.current?.abort();
+    // A discarded mount must not submit a second suggestion request.
+    let active = true;
+    queueMicrotask(() => {
+      if (active) void run(dirty.current ? 'MANUAL' : 'AUTO', dirty.current ? chosen.current : {});
+    });
+    return () => { active = false; flight.current?.abort(); };
   }, [run]);
 
   const ids = [...storeIds].sort().join(",");
@@ -181,11 +185,11 @@ export function VoucherPicker({
         )}
         <div className="voucher-suggestion-summary" aria-live="polite" aria-busy={pending}>
           {pending ? <p>Đang tính ưu đãi…</p> : result && resolvedContext === contextKey && <>
-            <p><strong>{result.optimality === 'OPTIMAL' ? 'Ưu đãi tốt nhất' : result.optimality === 'LIMITED' ? 'Gợi ý ưu đãi' : 'Ưu đãi đã chọn'}</strong> · Tiết kiệm {money(result.discount_total_vnd)}</p>
+            <p><strong>{!totalSelectedCount ? 'Chưa chọn voucher nào' : result.optimality === 'OPTIMAL' ? 'Ưu đãi tốt nhất' : result.optimality === 'LIMITED' ? 'Gợi ý ưu đãi' : 'Ưu đãi đã chọn'}</strong> · Tiết kiệm {money(result.discount_total_vnd)}</p>
             <p>{result.quote ? 'Tổng thanh toán' : 'Tiền hàng sau giảm'}: <strong>{money(result.quote?.payable_total_vnd ?? result.net_goods_total_vnd)}</strong>{!result.quote && ' (chưa gồm phí giao hàng)'}</p>
           </>}
           {error && <p role="alert">{error} <button type="button" disabled={pending || committing} onClick={() => {const retry = lastRequest.current; void run(retry.mode, retry.vouchers, retry.code);}}>Thử lại</button></p>}
-          <button type="button" disabled={pending || committing} onClick={() => {dirty.current = true; setInputNotice(null); void run('MANUAL', {});}}>Bỏ tất cả</button>
+          {totalSelectedCount > 0 && <button type="button" disabled={pending || committing} onClick={() => {dirty.current = true; setInputNotice(null); void run('MANUAL', {});}}>Bỏ tất cả</button>}
           <details><summary>Điều kiện áp dụng</summary><p>Tối đa một mã sàn và một mã mỗi gian hàng. Mã sàn tính trên tiền hàng sau giảm của gian hàng. Lượt dùng được kiểm tra lại khi đặt hàng.</p></details>
         </div>
 
@@ -373,10 +377,9 @@ export function VoucherPicker({
                 {Object.keys(selectedStoreVouchers).length > 0
                   ? ` (Shop: ${Object.values(selectedStoreVouchers).join(", ")})`
                   : ""}
+                {result && !pending && resolvedContext === contextKey && " · Giảm " + money(result.discount_total_vnd)}
               </span>
-            ) : (
-              <span>Chưa chọn voucher nào</span>
-            )}
+            ) : null}
           </div>
           <button
             type="button"

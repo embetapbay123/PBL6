@@ -1,3 +1,5 @@
+import { ApiError } from '../../../shared/src/errors';
+import { normalizePhone } from '../../../shared/src/vietnam-address';
 import { StoreRepository } from './store.repository';
 import { UpdateOwnStoreBodyDto } from '../../../shared/src/dtos.generated';
 
@@ -14,7 +16,10 @@ export class StoreService {
   }
 
   submitStoreApplication(userId: string, input: { proposed_name: string; contact: string }, correlationId: string) {
-    return this.repository.submitStoreApplication(userId, input, correlationId);
+    const proposed_name = input.proposed_name.trim(), contact = input.contact.trim();
+    if(proposed_name.length < 2) throw new ApiError(422,'VALIDATION_FAILED','Tên gian hàng cần ít nhất 2 ký tự.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) normalizePhone(contact);
+    return this.repository.submitStoreApplication(userId, {proposed_name,contact}, correlationId);
   }
 
   listOwnStoreApplications(userId: string, page: number, size: number) {

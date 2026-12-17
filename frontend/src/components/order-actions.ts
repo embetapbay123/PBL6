@@ -43,6 +43,7 @@ export function returnWindowOpen(order: Order, now = Date.now()) {
   return canRequestOrderReturn(order) && order.refund_status !== 'SUCCEEDED' && (deadline === undefined || now <= deadline);
 }
 export function orderNextStep(order:Order,store=false){
+ if(order.carrier_cod_exception_vnd)return 'Đang đối soát COD với hãng. Không thu lại.';
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='PROCESSING')return store?'Đóng gói và đặt lịch lấy hàng.':'Chờ cửa hàng bàn giao cho hãng vận chuyển.';
  if(['GHN','PLATFORM'].includes(order.shipping_mode??'')&&order.status==='SHIPPED')return order.shipping_delivered_at?'Đã giao hàng, đang xác nhận thanh toán.':'Theo dõi hành trình giao hàng bên dưới.';
  if(order.status==='PREPARING')return 'Đang xác nhận đơn. Vui lòng chờ, không đặt lại.';

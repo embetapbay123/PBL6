@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, ChevronRight, Sparkles } from "lucide-react";
@@ -53,18 +52,15 @@ export function SellerOverview() {
     enabled: access.owner,
     queryFn: () => callOperation('listStoreVouchers', { query: { page: 1, size: 1 } }),
   });
-  const salesFrom = useMemo(() => {
-    const day = new Date();
-    day.setHours(0, 0, 0, 0);
-    day.setDate(day.getDate() - 6);
-    return day.toISOString();
-  }, []);
+  const vietnamDate = (offset:number) => new Date(Date.now()+7*3600000+offset*86400000).toISOString().slice(0,10);
+  const from = vietnamDate(-6), to = vietnamDate(1);
+  const salesFrom = from + "T00:00:00+07:00";
   const sales = useQuery({
     queryKey: ["seller-overview", "sales-7d", salesFrom],
     enabled: access.owner,
     queryFn: () =>
       callOperation("getStoreReport", {
-        query: { from: salesFrom, to: new Date().toISOString(), granularity: "DAY" },
+        query: { from: salesFrom, to: to + "T00:00:00+07:00", granularity: "DAY" },
       }),
   });
   const count = (query: { data?: { total: number }; error: unknown; isPending: boolean }) =>
@@ -79,8 +75,7 @@ export function SellerOverview() {
   ].filter((cell) => cell.enabled);
   // The report lists only days with orders; show all 7 days so gaps read as zero.
   const series = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(salesFrom);
-    day.setDate(day.getDate() + index);
+    const day = new Date(Date.parse(salesFrom)+index*86400000);
     const key = day.toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
     const point = sales.data?.revenue_series?.find(
       (entry) => new Date(entry.bucket_start).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) === key,
@@ -134,7 +129,7 @@ export function SellerOverview() {
                 <header className="seller-panel-head">
                   <h2 id="seller-sales-title">Phân tích bán hàng</h2>
                   <span>7 ngày gần nhất</span>
-                  <Link to="/seller/reports">Xem báo cáo</Link>
+                  <Link to={"/seller/reports?from="+from+"&to="+to+"&granularity=DAY"}>Xem báo cáo</Link>
                 </header>
                 {sales.error ? (
                   <ErrorView error={sales.error} onRetry={() => void sales.refetch()} />
@@ -145,20 +140,20 @@ export function SellerOverview() {
                     <dl className="seller-sales-kpis">
                       <div><dt>Giá trị đơn</dt><dd>{formatMoney(sales.data.order_value_vnd)}</dd></div>
                       <div><dt>Số đơn</dt><dd>{sales.data.order_count.toLocaleString("vi-VN")}</dd></div>
-                      <div><dt>Hàng đã giao xong</dt><dd>{formatMoney(sales.data.completed_goods_revenue_vnd)}</dd></div>
+                      <div><dt>Tiền hàng hoàn tất chưa hoàn tiền</dt><dd>{formatMoney(sales.data.completed_goods_revenue_vnd)}</dd></div>
                       <div><dt>Đã hoàn tiền</dt><dd>{formatMoney(sales.data.refunded_vnd)}</dd></div>
                     </dl>
                     {peak > 0 && (
                       <figure className="seller-sales-chart">
                         <div className="seller-sales-bars" role="img" aria-label="Giá trị hàng đã giao xong theo ngày đặt">
                           {series.map((point) => (
-                            <span key={point.day.toISOString()} title={point.day.toLocaleDateString("vi-VN") + ": " + formatMoney(point.value)}>
+                            <span key={point.day.toISOString()} title={point.day.toLocaleDateString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}) + ": " + formatMoney(point.value)}>
                               <i style={{ height: Math.max(2, (point.value / peak) * 100) + "%" }} />
-                              <small>{point.day.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" })}</small>
+                              <small>{point.day.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", timeZone:"Asia/Ho_Chi_Minh" })}</small>
                             </span>
                           ))}
                         </div>
-                        <figcaption>Hàng đã giao xong, theo ngày đặt</figcaption>
+                        <figcaption>Tiền hàng hoàn tất chưa hoàn tiền, theo ngày đặt</figcaption>
                       </figure>
                     )}
                   </div>

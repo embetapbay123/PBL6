@@ -1,3 +1,4 @@
+import { CopyButton } from "../../components/CopyButton";
 import { Button as UiButton } from "../../components/ui/Button";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -568,9 +569,6 @@ function AdminStoreApplicationPage() {
             >
               <X size={18} />
             </button>
-            <p className="store-app-eyebrow">
-              CHI TIẾT HỒ SƠ · {dataMode === "fixture" ? "FIXTURE" : "API"}
-            </p>
             <h2 id="detail-title">{selected.proposed_name}</h2>
             <dl className="store-app-detail-list">
               <div>
@@ -578,13 +576,6 @@ function AdminStoreApplicationPage() {
                 <dd>
                   {selected.applicant_display_name ?? "Chưa có tên"} ·{" "}
                   {selected.applicant_email ?? selected.contact}
-                </dd>
-              </div>
-              <div>
-                <dt>Tài khoản nộp hồ sơ</dt>
-                <dd>
-                  {selected.applicant_user_id ?? "Đơn cũ chưa có mã tài khoản"}{" "}
-                  · {selected.applicant_status ?? "Chưa rõ trạng thái"}
                 </dd>
               </div>
               <div>
@@ -601,17 +592,12 @@ function AdminStoreApplicationPage() {
                 <dt>Lý do từ chối</dt>
                 <dd>{selected.decision_reason || "—"}</dd>
               </div>
-              <div>
-                <dt>Mã hồ sơ</dt>
-                <dd>
-                  <code>{selected.id}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Phiên bản</dt>
-                <dd>{selected.version ?? 0}</dd>
-              </div>
-            </dl>
+              </dl>
+              <details><summary>Thông tin đối soát</summary>
+                <p>Nguồn {dataMode === "fixture" ? "Dữ liệu mẫu" : "API"} · Phiên bản {selected.version ?? "chưa rõ"}</p>
+                <p>Hồ sơ {selected.id} {selected.id && <CopyButton value={selected.id} compact label="Chép mã hồ sơ"/>}</p>
+                <p>Tài khoản {selected.applicant_user_id ?? "chưa rõ"} {selected.applicant_user_id && <CopyButton value={selected.applicant_user_id} compact label="Chép mã tài khoản"/>} · {selected.applicant_status}</p>
+              </details>
             <div className="store-app-dialog-actions">
               <UiButton
                 type="button"

@@ -17,7 +17,9 @@ type DataType =
 export function AttributeDefinitions({
   types,
   reload,
+  onSaved,
 }: {
+  onSaved: (notice:string) => void;
   types: ProductType[];
   reload: () => Promise<void>;
 }) {
@@ -115,6 +117,7 @@ export function AttributeDefinitions({
               typeId={typeId}
               definition={definition}
               reload={reload}
+              onSaved={onSaved}
               close={() => setFormOpen(false)}
             />
           )}
@@ -127,8 +130,10 @@ function DefinitionForm({
   typeId,
   definition,
   reload,
+  onSaved,
   close,
 }: {
+  onSaved: (notice:string) => void;
   close: () => void;
   typeId: string;
   definition?: Definition;
@@ -145,7 +150,8 @@ function DefinitionForm({
     );
   const { confirm, dialog } = useConfirm();
   const [optionDraft, setOptionDraft] = useState("");
-  const dirty =
+  const invalidCode = !!code && !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(code);
+  const dirty = !!optionDraft.trim() ||
     JSON.stringify([name, code, dataType, required, axis, unit, options]) !==
     JSON.stringify([
       definition?.name ?? "",
@@ -187,7 +193,7 @@ function DefinitionForm({
       unit: unit.trim(),
       allowed_values: [
         ...new Set(
-          options
+          (options+"\n"+optionDraft)
             .split("\n")
             .map((value) => value.trim())
             .filter(Boolean),
@@ -221,6 +227,7 @@ function DefinitionForm({
             product_type_id: typeId,
           },
         });
+      onSaved((definition ? "Đã sửa thuộc tính " : "Đã tạo thuộc tính ") + name.trim() + ".");
       await reload();
       close();
     } catch (e) {
@@ -256,12 +263,15 @@ function DefinitionForm({
               <input
                 required
                 maxLength={200}
-                pattern="[a-zA-Z][a-zA-Z0-9_]*"
+                pattern="[a-zA-Z][a-zA-Z0-9_]*" aria-invalid={invalidCode} aria-describedby="attribute-code-rule"
                 readOnly={!!definition}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}
               />
             </label>
+            {!definition && <p id="attribute-code-rule" role={invalidCode ? "alert" : undefined}>
+              {invalidCode && "Mã không hợp lệ. "}Bắt đầu bằng chữ Latin không dấu, tiếp theo chỉ dùng chữ không dấu, số hoặc gạch dưới. Ví dụ mau_sac.
+            </p>}
             {definition && (
               <p>
                 Mã thuộc tính là định danh cố định, không thể đổi sau khi tạo.
@@ -331,6 +341,7 @@ function DefinitionForm({
               >
                 Thêm giá trị
               </button>
+              {optionDraft.trim() && <p>Giá trị sẽ lưu cùng danh sách · {optionDraft.trim()}</p>}
               <ul>
                 {options
                   .split("\n")
@@ -357,7 +368,7 @@ function DefinitionForm({
               </ul>
               <p>Để trống nếu không giới hạn danh sách. Tối đa 100 giá trị.</p>
             </div>
-            <button disabled={!name.trim() || !code.trim()}>
+            <button disabled={invalidCode || !name.trim() || !code.trim()}>
               {busy
                 ? "Đang lưu…"
                 : definition

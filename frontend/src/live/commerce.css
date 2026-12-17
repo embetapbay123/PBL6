@@ -5667,3 +5667,63 @@ workspaces retain table density. */
     padding-bottom: 96px;
   }
 }
+
+@media (max-width: 600px) {
+  .product-detail-page .market-detail-image {
+    max-height: min(34svh, 280px);
+    width: 100%;
+    aspect-ratio: auto;
+    height: 68vw;
+  }
+  .product-detail-page .product-gallery-main img { object-fit: contain; }
+  .product-detail-page .market-detail-thumbnails { margin: 6px 0; }
+  .product-detail-page .product-buy-panel { padding-top: 10px; }
+}
+
+.market-native-dialog:has(.admin-order-sticky) {padding-top:0;scroll-padding-top:76px}
+.admin-order-sticky {position:sticky;top:0;z-index:3;background:white;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #e2e8f0;margin-bottom:12px}
+.admin-order-sticky h2 {margin:0;font-size:18px}
+.order-filter-chips {display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.order-filter-chips button {padding:5px 10px;color:#334155;border:1px solid #cbd5e1;background:#f8fafc;border-radius:6px}
+.seller-order-detail .seller-order-commands:has(>h2:only-child){display:none}
+.seller-order-detail .seller-order-layout:has(.seller-order-commands>h2:only-child){grid-template-columns:minmax(0,1fr)}
+
+.workspace-topbar .admin-narrow-toggle { display:none; }
+@media (max-width: 1023px) {
+  .seller-chat-label { display:none; }
+}
+@media (max-width: 767px) {
+  .workspace-topbar .admin-narrow-toggle { display:inline-flex; flex-shrink:0; }
+  .workspace-topbar .admin-wide-toggle, .workspace-shell #admin-sidebar { display:none; }
+  .workspace-shell #admin-sidebar.is-open { display:grid; grid-template-columns:1fr; max-height:65dvh; overflow:auto; }
+  .workspace-shell #admin-sidebar a > span { display:inline; }
+}
+
+.landing-home .market-discovery { grid-template-columns: minmax(0, 1fr); }
+.landing-home .market-discovery .discovery-main { min-height: 0; height: clamp(132px, 15vw, 195px); }
+.landing-home .market-discovery .discovery-main > img { height: 100%; min-height: 0; object-fit: cover; }
+.landing-home .market-discovery .discovery-copy { padding: 12px 0 12px clamp(14px, 4vw, 48px); }
+.live-content .market-discovery .discovery-copy h1 { margin: 0 0 10px; font-size: clamp(18px, 2.1vw, 30px); }
+.catalog-price-filter > div { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+.live-content .catalog-price-filter input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.catalog-active-filters, #store-products { scroll-margin-top: 8px; }
+
+.landing-home .market-intro { display:grid; gap:20px; grid-template-columns:minmax(0, 43fr) minmax(0,57fr); margin-bottom:20px; }
+.landing-home .market-intro > section { margin:0; min-width:0; }
+.landing-home .market-intro .discovery-main { height:170px; }
+.landing-home .market-intro .discovery-copy { padding:14px 0 14px 24px; }
+.landing-home .market-intro .section-heading { margin:0 0 8px; }
+.live-content .market-intro .section-heading h2, .live-content .catalog-toolbar .catalog-feed-title { margin:0; font-size:18px; line-height:1.35; }
+.landing-home .market-intro .discovery-category-grid { gap:8px; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); max-height:136px; overflow:auto; }
+.landing-home .market-intro .discovery-category-grid > a { padding:7px; grid-template-columns:44px minmax(0,1fr) 16px; gap:8px; }
+.landing-home .market-intro .discovery-category-grid :is(img,.category-placeholder) { width:44px; height:44px; }
+.landing-home .market-intro .discovery-category-grid strong { overflow-wrap:anywhere; }
+@media(max-width: 900px) {
+  .landing-home .market-intro { grid-template-columns:minmax(0,1fr); gap:12px; margin-bottom:14px; }
+  .landing-home .market-intro .discovery-main { height:116px; }
+  .landing-home .market-intro .discovery-copy { padding:10px 0 10px 14px; }
+  .landing-home .market-intro .discovery-category-grid { display:flex; overflow-x:auto; }
+  .landing-home .market-intro .discovery-category-grid > a { flex:0 0 162px; grid-template-columns:36px minmax(0,1fr) 12px; }
+  .landing-home .market-intro .discovery-category-grid :is(img,.category-placeholder) { width:36px; height:36px; }
+  .landing-home .catalog-feed-title { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; }
+}

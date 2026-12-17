@@ -1,5 +1,4 @@
 import { useConfirm } from "../../components/ConfirmDialog";
-import { PermissionPresets } from "./PermissionPresets";
 import { Modal } from "../../components/Modal";
 import { ActionMenu } from "../../components/ActionMenu";
 import { Button } from "../../components/ui/Button";
@@ -258,11 +257,8 @@ export function StaffPage() {
           <fieldset disabled={locked}>
             <legend>Quyền được cấp</legend>
             <StaffPermissionScope />
-            <PermissionPresets
-              disabled={locked}
-              onChange={setInvitePermissions}
-            />
-            {sellerPermissions.map(([code, label]) => (
+            <p>Nhân viên nhận các quyền đã chọn sau khi chấp nhận lời mời. Hãng vận chuyển thu COD.</p>
+            {sellerPermissions.filter(([code]) => code !== "cod.store.collect").map(([code, label]) => (
               <label key={code} className="permission-option">
                 <input
                   type="checkbox"
@@ -288,9 +284,8 @@ export function StaffPage() {
         <>
           {tab === "staff" && (
             <>
-              <h3>Nhân viên</h3>
               {staff.length === 0 ? (
-                <div className="seller-empty-state"><p>Chưa có nhân viên.</p></div>
+                <div className="seller-empty-state"><p>{inviteTotal ? "Chưa có nhân viên. Xem lời mời đang chờ phản hồi." : "Mời nhân viên và chọn quyền họ sẽ nhận khi chấp nhận."}</p></div>
               ) : (
                 <div className="market-table-scroll seller-staff-table-scroll">
                   <table className="seller-staff-table">
@@ -375,7 +370,6 @@ export function StaffPage() {
           )}
           {tab === "invitations" && (
             <>
-              <h3>Lời mời</h3>
               {invitations.length === 0 ? (
                 <div className="seller-empty-state"><p>Chưa có lời mời.</p></div>
               ) : (
@@ -489,11 +483,7 @@ function PermissionEditor({
       <fieldset disabled={busy || error != null}>
         <legend>Quyền trong Shop</legend>
         <StaffPermissionScope />
-        <PermissionPresets
-          disabled={busy || error != null}
-          onChange={setDraft}
-        />
-        {sellerPermissions.map(([code, label]) => (
+        {sellerPermissions.filter(([code]) => code !== "cod.store.collect" || member.permissions.includes(code)).map(([code, label]) => (
           <label className="permission-option" key={code}>
             <input
               type="checkbox"
@@ -515,7 +505,7 @@ function PermissionEditor({
           Bỏ thay đổi
         </button>
         <button
-          disabled={busy || error != null}
+          disabled={busy || error != null || (draft.length === member.permissions.length && draft.every(code => member.permissions.includes(code)))}
           onClick={() => void save(draft)}
         >
           Lưu quyền

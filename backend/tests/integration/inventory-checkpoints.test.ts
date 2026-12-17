@@ -124,4 +124,18 @@ suite('commercial inventory metadata and movement checkpoints', () => {
     const [balance]=await db.query('SELECT quantity,reserved_quantity FROM inventory WHERE variant_id=$1',[variant]);expect(balance).toEqual({quantity:9,reserved_quantity:0});
     expect((await db.query("SELECT count(*)::int AS n FROM stock_movement WHERE order_id=$1 AND reason='RETURN_RECEIVED'",[order]))[0].n).toBe(1);
   });
+  test('D-234 D-237 preserves SKU at each movement, totals across pages, and searches both codes',async()=>{
+    const variant_id = variants[218];
+    const [before] = await db.query('SELECT version FROM inventory WHERE variant_id=$1',[variant_id]);
+    await service.adjustInventory({operation_id:randomUUID(),variant_id,delta_quantity:5,expected_version:before.version,reason:'incoming stock'},context,randomUUID());
+    await db.query("UPDATE product_variant SET sku='RENAMED-218' WHERE id=$1",[variant_id]);
+    await service.adjustInventory({operation_id:randomUUID(),variant_id,delta_quantity:-2,expected_version:before.version+1,reason:'damaged goods'},context,randomUUID());
+    for(const q of ['OPAQUE-218-0','RENAMED-218']){
+      const result=await service.listStockMovements({q,page:2,size:1},context);
+      expect(result).toMatchObject({total:2,total_in:5,total_out:2,variant_count:1,
+        items:[{variant_id,sku_snapshot:'OPAQUE-218-0',sku:'RENAMED-218',product_status:'ACTIVE',variant_status:'ACTIVE'}]});
+    }
+    const other={...context,store_membership:{...context.store_membership,store_id:otherStore}};
+    expect((await service.listStockMovements({q:'OPAQUE-218-0',page:1,size:1},other)).total).toBe(0);
+  });
 });

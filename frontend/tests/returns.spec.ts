@@ -23,11 +23,13 @@ test('return details restore the filter, page, scroll and keyboard opener',async
  await page.getByRole('button',{name:'Trang sau',exact:true}).click();
  await expect(page).toHaveURL(/status=APPROVED&page=2/);
  const table=page.locator('.seller-returns-summary-table');
+ await expect(table.getByRole('link',{name:/Xem chi tiết/})).toHaveCount(20);
  const opener=table.getByRole('link',{name:/Xem chi tiết/}).last();
  await opener.focus();
+ await expect(opener).toBeFocused();
  const before=await table.evaluate(element=>({top:element.scrollTop,left:element.scrollLeft,windowY:window.scrollY}));
- expect(before.top).toBeGreaterThan(0);
- await page.keyboard.press('Enter');
+ expect(before.top+before.windowY).toBeGreaterThan(0);
+ await opener.press('Enter');
  await expect(page.getByRole('heading',{name:'Đổi hàng #'+approved.at(-1)!.id.slice(-8),exact:true})).toBeVisible();
  const back=page.getByRole('link',{name:/Danh sách trả hàng/});
  await expect(back).toBeFocused();
@@ -157,7 +159,7 @@ test('CR-007: pending online refund updates by GET only, polling is bounded and 
  await page.route('**/api/v1/store/orders/*/refund-recovery',route=>route.fulfill({json:{order_id:order,order_version:0,refund_id:id,refund_version:0,status,amount_vnd:100000,can_retry_known_failure:false}}));
  await page.route('**/api/v1/store/returns?*',route=>{gets++;return fail?route.fulfill({status:503,json:{code:'OFFLINE',message:'Đọc trạng thái tạm lỗi'}}):route.fulfill({json:{items:[{...request,type:'REFUND',status:'RECEIVED',payment_method:'SANDBOX',refund_status:status}],page:1,size:20,total:1}});});
  await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeDisabled();await page.clock.runFor(3100);await expect.poll(()=>gets).toBeGreaterThan(0);expect(writes).toEqual([]);
- status='SUCCEEDED';await page.clock.runFor(3100);await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();await expect(page.getByText('Đã hoàn 100.000 ₫ vào ví khách.',{exact:true})).toBeVisible();expect(writes).toEqual([]);
+ status='SUCCEEDED';await page.clock.runFor(3100);await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();await expect(page.getByText('Đã xác nhận hoàn 100.000 ₫ · đang đối chiếu nơi nhận.',{exact:true})).toBeVisible();expect(writes).toEqual([]);
  await page.clock.runFor(61000);const stopped=gets;await page.clock.runFor(10000);expect(gets).toBe(stopped);await expect(page.getByText('Đã dừng tự làm mới sau 60 giây', {exact:false})).toBeVisible();
  fail=true;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Đọc trạng thái tạm lỗi');expect(writes).toEqual([]);fail=false;
  await page.getByRole('alert').getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();expect(writes).toEqual([]);

@@ -45,17 +45,19 @@ function RolesManagement() {
       const result = await callOperation('listRoles', {});
       setRoles(result.roles as unknown as AdminRole[]); setPermissions(result.permissions as unknown as AdminPermission[]);
       setSelectedId(current => result.roles.some(role => role.id === current) ? current : result.roles[0]?.id ?? '');
-      const currentId = selectedId || result.roles[0]?.id;
-      setSelectedPermissionIds(result.roles.find(role => role.id === currentId)?.permission_ids ?? []);
+
     } catch (e) { setError(e); }
     finally { setLoading(false); }
-  }, [selectedId]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setSelectedPermissionIds(selectedRole?.permission_ids ?? []); }, [selectedId, roles]);
 
+  const added = selectedPermissionIds.filter(id=>!selectedRole?.permission_ids.includes(id)).length;
+  const removed = selectedRole?.permission_ids.filter(id=>!selectedPermissionIds.includes(id)).length ?? 0;
+  const dirty = added + removed > 0;
   const save = async () => {
-    if (!selectedRole) return;
+    if (!selectedRole || busy || loading || !dirty || selectedRole.name==='CUSTOMER') return;
     const losingAdmin = selectedRole.name === 'ADMIN' && !selectedPermissionIds.some(id => permissions.find(p => p.id === id)?.code === 'platform.admin');
     if (losingAdmin && typeof window !== 'undefined' && !window.confirm('CẢNH BÁO: Bạn đang bỏ quyền quản trị toàn hệ thống (platform.admin) của vai trò ADMIN. Thành viên vai trò này sẽ mất quyền truy cập các chức năng quản trị. Bạn có chắc chắn muốn lưu?')) {
       return;
@@ -80,7 +82,10 @@ function RolesManagement() {
     {error !== undefined && <ErrorView error={error} />}
     {notice && <p role="status">{notice}</p>}
     {loading ? <Loading /> : <>
-      <label>Vai trò <select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+      <label>Vai trò <select value={selectedId} disabled={busy || loading} onChange={event => {
+        if(dirty && !window.confirm("Bỏ thay đổi chưa lưu của vai trò " + selectedRole?.name + " để chuyển vai trò?")) return;
+        setNotice(""); setError(undefined); setSelectedId(event.target.value);
+      }}>
         {roles.map(role => <option key={role.id} value={role.id}>{role.name}</option>)}
       </select></label>
       {selectedRole && <>
@@ -92,7 +97,7 @@ function RolesManagement() {
           {permissions.map(permission => {
             const lockedForCustomer = selectedRole.name === 'CUSTOMER';
             const lockedPlatformAdmin = permission.code === 'platform.admin' && (selectedRole.name === 'ADMIN' || !selectedPermissionIds.includes(permission.id));
-            const disabled = lockedForCustomer || lockedPlatformAdmin;
+            const disabled = busy || loading || lockedForCustomer || lockedPlatformAdmin;
             return <label key={permission.id} style={{ display: 'flex', gap: '.6rem', alignItems: 'flex-start', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', background: disabled ? '#f1f5f9' : '#f8fafc', opacity: disabled ? 0.78 : 1 }}>
               <input type="checkbox" style={{ marginTop: '3px' }} checked={selectedPermissionIds.includes(permission.id)} disabled={disabled}
                 onChange={event => setSelectedPermissionIds(current => event.target.checked
@@ -105,7 +110,10 @@ function RolesManagement() {
             </label>;
           })}
         </div>
-        <button disabled={busy || selectedRole.name === 'CUSTOMER'} onClick={save}>
+        {dirty && <p role="status">Thêm {added} quyền · Bỏ {removed} quyền
+          <button type="button" disabled={busy} onClick={()=>setSelectedPermissionIds(selectedRole.permission_ids)}>Bỏ thay đổi</button>
+        </p>}
+        <button disabled={busy || loading || !dirty || selectedRole.name === 'CUSTOMER'} onClick={save}>
           {busy ? 'Đang lưu…' : 'Lưu quyền'}
         </button>
         {selectedRole.name === 'CUSTOMER' && <p>Không chỉnh trực tiếp quyền CUSTOMER trên màn quản trị.</p>}
@@ -135,7 +143,7 @@ function AdminDashboard() {
   const value = params.get('tab') ?? 'dashboard';
   const tab = ['users','stores','roles','catalog','orders','shipping','returns','delivery-returns','vouchers','dashboard','ai','audit','reports'].includes(value) ? value : 'dashboard';
 
-  const showShellHeading = ['dashboard', 'users', 'stores', 'roles', 'catalog', 'orders', 'ai'].includes(tab);
+  const showShellHeading = ['dashboard', 'users', 'stores', 'roles', 'catalog', 'ai'].includes(tab);
 
   return (
     <section className="admin-workspace">

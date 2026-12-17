@@ -213,6 +213,18 @@ describe('CartService Business Logic & Ownership Isolation (BR-05)', () => {
 
 
 
+  test.each([1, 3, 4])('D-292 stale quantity 2 cannot overwrite a locked quantity of 5 with %i', async quantity => {
+    const line = { id: 'line', variant_id: 'v', store_id: 's', cart_id: 'cart', quantity: 2 };
+    const service = new CartService();
+    jest.spyOn(service, 'quoteItems').mockResolvedValue([{ ...line, available_quantity: 5 }] as any);
+    mockQuery.mockResolvedValueOnce([line])
+      .mockResolvedValueOnce([{ id: line.cart_id }])
+      .mockResolvedValueOnce([{ ...line, quantity: 5 }]);
+    await expect(service.update(line.id, { quantity, expected_quantity: 2 }, customerA, correlation))
+      .rejects.toMatchObject({ status: 409, response: { code: 'CART_ITEM_CHANGED' } });
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
   // --- removeCartItem Tests ---
   test('remove rejects when item does not exist or belongs to another customer', async () => {
     const service = new CartService();

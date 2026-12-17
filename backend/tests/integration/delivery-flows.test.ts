@@ -1,3 +1,4 @@
+import {ReportService} from '../../commerce-service/src/report/report.service';
 import {StockCommitmentsService} from '../../commerce-service/src/order/stock-commitments.service';
 import {OrderService} from '../../commerce-service/src/order/order.service';
 import {randomUUID} from 'node:crypto';
@@ -141,6 +142,8 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
     const reverse=await platform.requestReturnPickup(request,input,buyer);
     expect((await platform.requestReturnPickup(request,input,buyer)).id).toBe(reverse.id);
     await worker.processCommand(pickupOperation);const row=await local(reverse.id),parcel=await api.lookup(row.client_order_code);
+    expect(parcel.contents).toContain('Lấy hàng đổi #'+request.slice(-8).toUpperCase());
+    expect(parcel.contents).toContain(' × 1');
     expect(parcel.pickup.name).toBe(address.recipient_name);expect(parcel.destination.name).toBe(warehouse.recipient_name);expect(parcel.cod_amount).toBe(0);
     const returns=new ReturnsService(db),inspection={operation_id:randomUUID(),expected_version:1,status:'RECEIVED' as const,inspection_note:'Nhận đủ và nguyên vẹn',inspection:[{order_item_id:item.id,received_quantity:1,resellable_quantity:1,damaged_quantity:0,pending_quantity:0}]};
     await expect(returns.transition(request,inspection,owner,'STORE','test')).rejects.toMatchObject({response:{code:'RETURN_PICKUP_NOT_DELIVERED'}});
@@ -151,6 +154,7 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
     await db.query("UPDATE order_return_request SET inventory_status='APPLIED',exchange_status='APPLIED',exchange_dispatch_snapshot=$2 WHERE id=$1",[request,{items}]);
     const exchange=await book(id,request);await worker.processCommand(exchange.operation);const outgoing=await local(exchange.result.id);
     expect((await api.lookup(outgoing.client_order_code)).cod_amount).toBe(0);
+    expect((await api.lookup(outgoing.client_order_code)).contents).toContain('Giao hàng thay thế #'+request.slice(-8).toUpperCase()+' · Hàng đổi × 1');
     expect(outgoing.tracking_code).not.toBe(row.tracking_code);
     await dispatch(outgoing.client_order_code);await reconcile(outgoing.id);
     const [current]=await db.query('SELECT version,status FROM order_return_request WHERE id=$1',[request]);expect(current.status).toBe('EXCHANGE_SENT');
@@ -219,7 +223,17 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
         await dispatch(row.client_order_code);const delivery=await act(row.client_order_code,'DELIVER',{note:'ok',collected_vnd:120000});const remit=await act(row.client_order_code,'REMIT_COD',{note:'test'})
         for(const event of [remit,delivery,remit])await worker.apply(event)
         expect((await local(row.id)).last_error).toBe('COD_ON_CLOSED_ORDER')
-        expect((await local(row.id)).cod_remitted_at).toBeTruthy()
+        const evidence={carrier_cod_exception_vnd:120000,payment_status:'CANCELLED',collected_vnd:0}
+        expect(await orders.getOwnOrder(id,buyer,'test')).toMatchObject(evidence)
+        expect(await orders.getStoreOrder(id,owner,'test')).toMatchObject(evidence)
+        const page=await new ReportService(undefined,undefined,db).listAllOrders({q:id},admin,'test')
+        expect(page.items.find(item=>item.id===id)).toMatchObject(evidence)
+        expect(await db.query('SELECT status,collected_vnd::int,refunded_vnd::int FROM payment WHERE order_id=$1',[id]))
+          .toEqual([{status:'CANCELLED',collected_vnd:0,refunded_vnd:0}])
+        const recorded=await local(row.id)
+        expect(recorded.cod_collected_at.toISOString()).toBe(delivery.updated_at)
+        expect(recorded.cod_remitted_at.toISOString()).toBe(remit.remitted_at)
+        expect(recorded.cod_collected_recorded_at.getTime()).toBeLessThanOrEqual(recorded.cod_remitted_recorded_at.getTime())
         expect(await db.query('SELECT * FROM shipping_cod_evidence WHERE shipment_id=$1 AND amount_vnd=120000',[row.id])).toHaveLength(1)
         return
       }

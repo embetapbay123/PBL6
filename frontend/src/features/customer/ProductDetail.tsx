@@ -60,7 +60,8 @@ export function ProductDetail() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string>();
+  const rememberedQuantities = useRef(new Map<string, number>());
   const [uncertain, setUncertain] = useState(false);
   const favorite = useFavorite(id ?? ""),
     favoriteSaved = favorite.saved,
@@ -89,10 +90,12 @@ export function ProductDetail() {
     setProduct(undefined);
     setVariantId("");
     setQuantity(1);
+    setQuantityCapped(null);
+    resumedAdd.current = false;
     setImageIndex(0);
     setTryOnOpen(false);
     setError(undefined);
-    setSuccess(false);
+    setSuccess(undefined);
     setUncertain(false);
     setFavoriteError(undefined);
     setStoreProductIds([]);
@@ -159,6 +162,7 @@ export function ProductDetail() {
           remembered?.variant_id ?? targetVariant?.id ?? "",
         );
         if (remembered) setQuantity(remembered.quantity);
+        else if (targetVariant?.id) setQuantity(rememberedQuantities.current.get(targetVariant.id) ?? 1);
       })
       .catch((value) => {
         if (active) setError(value);
@@ -170,7 +174,9 @@ export function ProductDetail() {
       active = false;
       if (generation.current === current) generation.current++;
     };
-  }, [id, retry, location.state, location.search, returnTo]);
+  // The URL and entry state also track local selection changes. They must not reset
+  // the editor or start another product request when a quantity or size changes.
+  }, [id, retry]);
 
   const variant = product?.variants?.find((item) => item.id === variantId);
   const images = (product?.images ?? []).filter(
@@ -264,21 +270,62 @@ export function ProductDetail() {
     }
   }
 
+  function saveSelection(nextId: string, units: number) {
+    if (!id) return;
+    const params = new URLSearchParams(location.search);
+    params.delete("variant_id");
+    if (nextId) params.set("variant", nextId);
+    else params.delete("variant");
+    const {addToCart, buyNow, variant_id, ...rest} = location.state ?? {};
+    if (nextId) rememberedQuantities.current.set(nextId, units);
+    navigate({pathname: location.pathname, search: params.toString(), hash: location.hash}, {
+      replace: true, preventScrollReset: true,
+      state: {...rest, ...(nextId && {buyNow: {product_id:id,variant_id:nextId,quantity:units}})},
+    });
+  }
+  function chooseQuantity(next: number) {
+    setQuantityCapped(next > maximum ? next : null);
+    const units = Math.min(maximum, next);
+    setQuantity(units);
+    saveSelection(variantId, units);
+  }
+  function chooseVariant(next: string) {
+    if (variantId) rememberedQuantities.current.set(variantId,quantity);
+    const nextVariant=product?.variants?.find(v=>v.id===next);
+    const limit=availableUnits(nextVariant);
+    const units=Math.min(rememberedQuantities.current.get(next) ?? quantity, limit || MAX_PURCHASE_QUANTITY);
+    setQuantityCapped(null);
+    setQuantity(units);
+    setVariantId(next);
+    saveSelection(next,units);
+  }
+
   // D-12: finish the add-to-cart the shopper started before signing in, once.
   const resumedAdd = useRef(false);
   useEffect(() => {
     const state = location.state as { addToCart?: boolean; buyNow?: unknown } | null;
-    if (!state?.addToCart || resumedAdd.current || !session || !customer || !product) return;
+    if (!state?.addToCart || resumedAdd.current || !session || !customer || product?.id !== id || !product) return;
     if (!isBuyNow(state.buyNow) || state.buyNow.product_id !== id) return;
     resumedAdd.current = true;
     const line = state.buyNow;
-    navigate(location.pathname + location.search, { replace: true, state: null });
+    saveSelection(line.variant_id,line.quantity);
+    const chosen = product.variants?.find(v => v.id === line.variant_id);
+    if (!chosen || !variantCanOrder(chosen) || (availableUnits(chosen) ?? Infinity) < line.quantity) {
+      setError(new Error("Phân loại vừa chọn không đủ hàng. Hãy kiểm tra lại số lượng."));
+      return;
+    }
+    setBusy(true);
+    inFlight.current=true;
     void callOperation("addCartItem", { body: line })
       .then(async () => {
-        setSuccess(true);
+        setSuccess(variantLabel(chosen.variant_values) + " × " + line.quantity);
         await cache.invalidateQueries({ queryKey: ["cart-summary"] });
       })
-      .catch(setError);
+      .catch(error => {
+        setError(error);
+        if (!(error instanceof ApiError) || !error.status || error.status === 408 || error.status >= 500) setUncertain(true);
+      })
+      .finally(()=>{inFlight.current=false;setBusy(false);});
   }, [location.state, location.pathname, location.search, session, customer, product, id, navigate, cache]);
   const add = async (buyNow = false) => {
     if (
@@ -294,7 +341,7 @@ export function ProductDetail() {
     inFlight.current = true;
     setBusy(true);
     setError(undefined);
-    setSuccess(false);
+    setSuccess(undefined);
     try {
       if (buyNow) {
         const intent = {
@@ -309,7 +356,7 @@ export function ProductDetail() {
       const result = await callOperation("addCartItem", {
         body: { product_id: product.id, variant_id: variant.id, quantity },
       });
-      setSuccess(true);
+      setSuccess(variantLabel(variant.variant_values) + " × " + quantity);
       cache.setQueryData(["product", product.id], product);
       await cache.invalidateQueries({ queryKey: ["cart-summary"] });
     } catch (value) {
@@ -352,6 +399,11 @@ export function ProductDetail() {
         <Link to={returnTo}>Quay lại kết quả</Link>
       </section>
     );
+  const hasStock = product.variants?.some(variantCanOrder);
+  const attributes = Object.entries({
+    ...product.attributes,
+    ...Object.fromEntries(Object.entries(variant?.variant_values ?? {}).filter(([key]) => key !== "_display_name")),
+  });
 
   return (
     <section className="product-detail-page">
@@ -389,7 +441,7 @@ export function ProductDetail() {
               </button>
             </div>
           </div>
-          <div className="market-detail-thumbnails">
+          {images.length > 1 && <div className="market-detail-thumbnails">
             {images.map((image, index) => (
               <button
                 className="market-image-thumb"
@@ -405,25 +457,17 @@ export function ProductDetail() {
                 />
               </button>
             ))}
-          </div>
+          </div>}
         </div>
         <div className="product-buy-panel">
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
             <span className="market-badge" style={{ margin: 0 }}>
               {product.status === "ACTIVE" ? "Đang bán" : product.status}
             </span>
-            {product.review_summary && (
-              <a href="#reviews" className="product-rating-summary" style={{ margin: 0 }}>
-                {product.review_summary.count ? (
-                  <StarRating
-                    rating={product.review_summary.average}
-                    count={product.review_summary.count}
-                  />
-                ) : (
-                  "Chưa có đánh giá"
-                )}
-              </a>
-            )}
+            {product.review_summary && (product.review_summary.count ?
+              <a href="#reviews" className="product-rating-summary" style={{margin:0}}>
+                <StarRating rating={product.review_summary.average} count={product.review_summary.count}/>
+              </a> : <span>Chưa có đánh giá</span>)}
             <span style={{ fontSize: "13px", color: "#64748b" }}>
               • Đã bán {product.sold_count?.toLocaleString("vi-VN") ?? 0}
             </span>
@@ -469,7 +513,7 @@ export function ProductDetail() {
             axes={product.variant_axes}
             value={variantId}
             disabled={busy || checkingStock}
-            onChange={setVariantId}
+            onChange={chooseVariant}
           />
           {variant && (product.variants?.length ?? 0) > 1 && (
             <p className="product-selection-summary">
@@ -483,14 +527,14 @@ export function ProductDetail() {
               <ArrowUpRight size={17} aria-hidden="true" />
             </button>
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "8px 0 10px" }}>
+          {hasStock && <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "8px 0 10px" }}>
             <label htmlFor="purchase-quantity" style={{ margin: 0, fontWeight: 500, fontSize: "13px" }}>Số lượng</label>
             <div className="cart-qty-control purchase-quantity-control">
               <button
                 type="button"
                 aria-label="Giảm số lượng"
                 disabled={!available || busy || quantity <= 1}
-                onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                onClick={() => chooseQuantity(Math.max(1, quantity - 1))}
               >
                 −
               </button>
@@ -503,31 +547,31 @@ export function ProductDetail() {
                 disabled={!available || busy}
                 onChange={(event) => {
                   const typed = Math.max(1, Number.parseInt(event.target.value, 10) || 1);
-                  setQuantityCapped(typed > maximum ? typed : null);
-                  setQuantity(Math.min(maximum, typed));
+                  chooseQuantity(typed);
                 }}
               />
               <button
                 type="button"
                 aria-label="Tăng số lượng"
                 disabled={!available || busy || quantity >= (maximum)}
-                onClick={() =>
-                  setQuantity((value) => Math.min(maximum, value + 1))
-                }
+                onClick={() => chooseQuantity(quantity + 1)}
               >
                 +
               </button>
             </div>
-          </div>
+          </div>}
           {quantityCapped !== null && (
             <p className="purchase-hint" role="status">
-              Chỉ còn {maximum} sản phẩm; đã đổi số lượng từ {quantityCapped} thành {maximum}.
+              {stock !== undefined && stock < MAX_PURCHASE_QUANTITY
+                ? `Chỉ còn ${maximum} sản phẩm.`
+                : `Mỗi lần mua tối đa ${maximum} sản phẩm.`} Đã đổi số lượng từ {quantityCapped} thành {maximum}.
             </p>
           )}
           {session && (!canSubmit || !customer) && (
             <p className="purchase-hint">
               {!customer
                 ? "Mua hàng cần tài khoản khách hàng."
+                : !hasStock ? "Sản phẩm tạm hết hàng."
                 : !variant
                   ? "Chọn màu và kích cỡ trước khi mua."
                   : stock === 0
@@ -535,6 +579,7 @@ export function ProductDetail() {
                     : "Chọn số lượng phù hợp với hàng còn sẵn để tiếp tục."}
             </p>
           )}
+          {!session && canSubmit && <p className="purchase-hint">Đăng nhập để tiếp tục</p>}
           <div className="purchase-actions">
             {session ? (
               <>
@@ -562,6 +607,7 @@ export function ProductDetail() {
             ) : canSubmit ? (
               <>
                 <Link
+                  aria-label="Đăng nhập để thêm vào giỏ hàng"
                   className="ui-button ui-button-secondary"
                   to="/login"
                   onClick={() =>
@@ -575,9 +621,10 @@ export function ProductDetail() {
                     })
                   }
                 >
-                  Đăng nhập để thêm vào giỏ hàng
+                  Thêm vào giỏ hàng
                 </Link>
                 <Link
+                  aria-label="Đăng nhập để mua ngay"
                   className="ui-button ui-button-primary"
                   to="/login"
                   onClick={() =>
@@ -590,11 +637,11 @@ export function ProductDetail() {
                     })
                   }
                 >
-                  Đăng nhập để mua ngay
+                  Mua ngay
                 </Link>
               </>
             ) : (
-              <p>Chọn phân loại và số lượng còn khả dụng trước khi tiếp tục.</p>
+              <p>{hasStock ? "Chọn phân loại và số lượng còn khả dụng trước khi tiếp tục." : "Sản phẩm tạm hết hàng."}</p>
             )}
           </div>
           {uncertain && (
@@ -603,7 +650,7 @@ export function ProductDetail() {
               trước khi thêm lại.
             </p>
           )}
-          {success && <p role="status">Đã thêm sản phẩm vào giỏ hàng.</p>}
+          {success && <p role="status"><span>Đã thêm sản phẩm vào giỏ hàng.</span> {success} · <Link to="/cart">Xem giỏ</Link></p>}
           {product.store_id && (
             <div className="product-store-actions mt-3 pt-3 border-t border-slate-100 flex items-center gap-2">
               <StoreLabel
@@ -652,7 +699,7 @@ export function ProductDetail() {
           {error != null && <ErrorView error={error} />}
         </div>
       </div>
-      <div className="product-information-grid">
+      <div className="product-information-grid" style={attributes.length ? undefined : {gridTemplateColumns:"1fr"}}>
         <section className="boot-card product-description">
           <h2>Mô tả sản phẩm</h2>
           <p>
@@ -660,15 +707,11 @@ export function ProductDetail() {
               "Gian hàng chưa bổ sung mô tả cho sản phẩm này."}
           </p>
         </section>
-        <section className="boot-card">
-          {" "}
+        {attributes.length > 0 && <section className="boot-card">
           <div className="product-attributes">
             <h3>Thông số sản phẩm</h3>
             <dl>
-              {Object.entries({
-                ...product.attributes,
-                ...Object.fromEntries(Object.entries(variant?.variant_values ?? {}).filter(([key]) => key !== "_display_name")),
-              }).map(([key, value]) => (
+              {attributes.map(([key, value]) => (
                 <div className="flex gap-3" key={key}>
                   <dt>{attributeName(key)}</dt>
                   <dd>
@@ -678,7 +721,7 @@ export function ProductDetail() {
               ))}
             </dl>
           </div>
-        </section>
+        </section>}
       </div>
       {tryOnOpen && (
         <Suspense fallback={null}>
@@ -829,7 +872,7 @@ function StoreProductsSection({
   }, [products.data?.items, onLoadedIds]);
   const items = (products.data?.items ?? []).filter(
     (p) => p.id !== currentProductId,
-  );
+  ).sort((a,b) => Number(!!b.variants?.some(variantCanOrder)) - Number(!!a.variants?.some(variantCanOrder)));
   if (products.error)
     return (
       <section>
@@ -864,6 +907,7 @@ function StoreProductsSection({
               </div>
             )}
             <h4 className="font-medium text-sm line-clamp-2">{p.title}</h4>
+            {!p.variants?.some(variantCanOrder) && <p>Tạm hết hàng</p>}
             {p.variants?.[0]?.price_vnd && (
               <p className="text-emerald-600 font-bold text-sm mt-1">
                 {new Intl.NumberFormat("vi-VN", {

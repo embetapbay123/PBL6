@@ -19,11 +19,11 @@ export interface ProductQuery {
 
 export class CatalogRepository extends OwnedRepository {
   async pageAdmin(query:{page?:number;size?:number;q?:string;status?:string;moderation_status?:string}){
-    const page=query.page ?? 1,size=query.size ?? 20,args=[searchPattern(query.q)??null,query.status ?? null,query.moderation_status ?? null];
-    const where=' WHERE ($1::text IS NULL OR marketplace_search(p.title) LIKE $1 OR EXISTS(SELECT 1 FROM product_variant v WHERE v.product_id=p.id AND marketplace_search(v.sku) LIKE $1)) AND ($2::text IS NULL OR p.status=$2) AND ($3::text IS NULL OR p.moderation_status=$3)';
+    const page=query.page ?? 1,size=query.size ?? 20,args=[searchPattern(query.q?.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,''))??null,query.status ?? null,query.moderation_status ?? null];
+    const where=' WHERE ($1::text IS NULL OR p.id::text LIKE $1 OR marketplace_search(p.title) LIKE $1 OR EXISTS(SELECT 1 FROM product_variant v WHERE v.product_id=p.id AND marketplace_search(v.sku) LIKE $1)) AND ($2::text IS NULL OR p.status=$2) AND ($3::text IS NULL OR p.moderation_status=$3)';
     const [count]=await this.manager.query('SELECT count(*)::int AS total FROM product p'+where,args);
     const rows=await this.manager.query(`SELECT ${PRODUCT_COLUMNS} FROM product p`+where+' ORDER BY p.title,p.id LIMIT $4 OFFSET $5',[...args,size,(page-1)*size]);
-    return {items:await this.withRelations(await this.withModerationDecisions(rows)),total:count.total,page,size};
+    return {items:await this.withRelations(await this.withModerationDecisions(rows),true),total:count.total,page,size};
   }
   async lockProduct(id:string,store:string) {
     const [row]=await this.manager.query('SELECT id,title,description,version FROM product WHERE id=$1 AND store_id=$2 FOR UPDATE',[id,store]);return row;
@@ -152,14 +152,14 @@ export class CatalogRepository extends OwnedRepository {
   }
 
   /** Variants/available stock, images and axis names are batched for the whole page. */
-  async withRelations(rows:any[]) {
+  async withRelations(rows:any[],includeStopped=false) {
     if(!rows.length) return [];
     const ids=rows.map(row=>row.id);
     const variants=await this.manager.query(
       `SELECT v.id,v.product_id,v.sku,v.price_vnd,v.variant_values_json AS variant_values,v.is_default,v.status,
               greatest(coalesce(i.quantity-i.reserved_quantity,0),0)::int AS available_quantity
          FROM product_variant v LEFT JOIN inventory i ON i.variant_id=v.id AND i.store_id=v.store_id
-        WHERE v.product_id=ANY($1::uuid[]) AND v.status='ACTIVE'`,[ids]);
+        WHERE v.product_id=ANY($1::uuid[]) ${includeStopped?'':"AND v.status='ACTIVE'"} ORDER BY v.sku,v.id`,[ids]);
     const images=await this.manager.query(
       `SELECT id,product_id,variant_id,url AS image_url,position
          FROM product_image WHERE product_id=ANY($1::uuid[]) AND status='ACTIVE' ORDER BY position,id`,[ids]);
@@ -177,10 +177,10 @@ export class CatalogRepository extends OwnedRepository {
    * from the request — this is the view that must stay invisible to another Store.
    */
   async pageOwnStore(storeId:string,page:number,size:number,query:{q?:string;status?:string;sort?:string}={}) {
-    const sorts:Record<string,string>={NAME_ASC:'p.title ASC',NAME_DESC:'p.title DESC',PRICE_ASC:'(SELECT min(price_vnd) FROM product_variant sv WHERE sv.product_id=p.id) ASC NULLS LAST',PRICE_DESC:'(SELECT min(price_vnd) FROM product_variant sv WHERE sv.product_id=p.id) DESC NULLS LAST'}; const sort=sorts[query.sort??'NAME_ASC']??'p.title ASC';
+    const sorts:Record<string,string>={NAME_ASC:'p.title ASC',NAME_DESC:'p.title DESC',PRICE_ASC:'(SELECT min(price_vnd) FROM product_variant sv WHERE sv.product_id=p.id AND sv.status=\'ACTIVE\') ASC NULLS LAST',PRICE_DESC:'(SELECT min(price_vnd) FROM product_variant sv WHERE sv.product_id=p.id AND sv.status=\'ACTIVE\') DESC NULLS LAST'}; const sort=sorts[query.sort??'NAME_ASC']??'p.title ASC';
     if(query.q||query.status||query.sort){
-      const args=[storeId,searchPattern(query.q)??null,query.status??null];
-      const where=' WHERE p.store_id=$1 AND ($2::text IS NULL OR marketplace_search(p.title) LIKE $2 OR EXISTS(SELECT 1 FROM product_variant v WHERE v.product_id=p.id AND v.store_id=$1 AND marketplace_search(v.sku) LIKE $2)) AND ($3::text IS NULL OR p.status=$3)';
+      const args=[storeId,searchPattern(query.q?.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,''))??null,query.status??null];
+      const where=' WHERE p.store_id=$1 AND ($2::text IS NULL OR p.id::text LIKE $2 OR marketplace_search(p.title) LIKE $2 OR EXISTS(SELECT 1 FROM product_variant v WHERE v.product_id=p.id AND v.store_id=$1 AND marketplace_search(v.sku) LIKE $2)) AND ($3::text IS NULL OR p.status=$3)';
       const [count]=await this.manager.query('SELECT count(*)::int AS total FROM product p'+where,args);
       const rows=await this.manager.query(`SELECT ${PRODUCT_COLUMNS} FROM product p`+where+` ORDER BY ${sort},p.id LIMIT $4 OFFSET $5`,[...args,size,(page-1)*size]);
       return {items:await this.withAllVariants(rows),total:count.total,page,size};

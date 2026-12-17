@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, Package, Search, Store, Truck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -22,27 +22,6 @@ const storeSorts: { value: Sort; label: string }[] = [
   { value: "price_desc", label: "Giá cao đến thấp" },
 ];
 
-function StoreShelf({ id, title, sort }: { id: string; title: string; sort: Sort }) {
-  const products = useQuery({
-    queryKey: ["store-shelf", id, sort],
-    queryFn: ({ signal }) => callOperation("listStoreProducts", { path: { id }, query: { size: 4, sort } }, { signal }),
-  });
-  if (products.isPending) return <Loading />;
-  if (products.error) return <ErrorView error={products.error} onRetry={() => void products.refetch()} />;
-  const items = products.data.items.filter(product => sort !== "best_selling" || (product.sold_count ?? 0) > 0);
-  return items.length > 0 && (
-    <section className="store-shelf">
-      <div className="store-section-heading">
-        <h2>{title}</h2>
-        <Link to={`?sort=${sort}#store-products`}>Xem tất cả</Link>
-      </div>
-      <div className="market-product-grid">
-        {items.map(product => <CatalogCard key={product.id} product={product} />)}
-      </div>
-    </section>
-  );
-}
-
 export function StorePage() {
   const { id = "" } = useParams<{ id: string }>();
   const [params, setParams] = useSearchParams();
@@ -55,13 +34,19 @@ export function StorePage() {
   const showShelves = !query && !category && !params.has("sort") && page === 1;
   const [input, setInput] = useState(query);
 
-  useEffect(() => setInput(query), [query]);
+  // A navigation submitted here can finish after the next keystroke.
+  const submittedQuery = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (submittedQuery.current !== query) setInput(query);
+    submittedQuery.current = undefined;
+  }, [query]);
   useEffect(() => {
     try { sessionStorage.setItem("lastMarketplaceSearch", location.pathname + location.search); }
     catch { /* Storage is optional. */ }
   }, [location.pathname, location.search]);
 
   const update = (changes: Record<string, string>) => {
+    if (changes.q !== undefined && changes.q !== query) submittedQuery.current = changes.q;
     setParams(current => {
       const next = new URLSearchParams(current);
       next.delete("page");
@@ -76,7 +61,7 @@ export function StorePage() {
     if (input.trim() === query) return;
     const timer = setTimeout(() => update({ q: input.trim() }), 350);
     return () => clearTimeout(timer);
-  }, [input, query]);
+  }, [input, query, location.search]);
   const profile = useQuery({
     queryKey: ["public-store", id], enabled: !!id,
     queryFn: () => callOperation("getPublicStore", { path: { id } }),
@@ -102,7 +87,6 @@ export function StorePage() {
     }, { signal }),
   });
   const publishedStorefront = storefront.data?.content?.enabled ? storefront.data : undefined;
-  const publishedGroups = publishedStorefront?.content.groups ?? [];
   const categories = overview.data?.categories ?? [];
   const coverProduct = overview.data?.items.find(product => product.images?.[0]?.image_url);
   const cover = coverProduct?.images?.[0]?.image_url;
@@ -175,24 +159,12 @@ export function StorePage() {
               )}
             </section>
           )}
-          {showShelves && (
-            <>
-              <StoreShelf id={id} title="Dành cho bạn" sort="title" />
-              {publishedStorefront && <StorefrontSections data={publishedStorefront} />}
-              {!storefront.isPending && (
-                <>
-                  {!publishedGroups.some(group => group.kind === "CURATED") && <StoreShelf id={id} title="Sản phẩm nổi bật" sort="rating" />}
-                  {!publishedGroups.some(group => group.kind === "NEW") && <StoreShelf id={id} title="Sản phẩm mới" sort="newest" />}
-                  {!publishedGroups.some(group => group.kind === "BEST_SELLING") && <StoreShelf id={id} title="Sản phẩm bán chạy" sort="best_selling" />}
-                </>
-              )}
-            </>
-          )}
           <section className="store-catalog" id="store-products">
             <div className="store-section-heading">
               <h2>{categories.find(item => item.id === category)?.name ?? "Sản phẩm của gian hàng"}</h2>
               <form role="search" className="store-inline-search" onSubmit={event => {
                 event.preventDefault();
+                event.currentTarget.querySelector("input")?.focus();
                 update({ q: input.trim() });
               }}>
                 <input type="search" aria-label="Tìm trong gian hàng" placeholder="Tìm trong gian hàng"
@@ -205,6 +177,7 @@ export function StorePage() {
                 {storeSorts.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </label>
+            {showShelves && publishedStorefront && <StorefrontSections data={publishedStorefront} />}
             {products.isLoading && <Loading />}
             {products.error && <ErrorView error={products.error} onRetry={() => void products.refetch()} />}
             {products.data && (

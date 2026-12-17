@@ -174,6 +174,7 @@ function StoreSettingsForm({
         aria-label="Thông tin gian hàng hiện tại"
       >
         <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Shop của bạn</p><UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
+        <UiButton variant="secondary" type="button" onClick={() => setEditing('all')}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa gian hàng</UiButton>
         <dl className="read-only-fields">
           <div>
             <dt>Tên Shop</dt>
@@ -187,7 +188,7 @@ function StoreSettingsForm({
           <div>
             <dt>Phí giao hàng</dt>
             <dd>
-              <strong>{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
+              <strong className="store-fee">{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
               <p className="text-xs text-slate-500 m-0 mt-0.5">Phí cố định cho đơn cùng tỉnh với Shop; đơn khác tỉnh cộng thêm phụ phí. Shop cần bàn giao hàng trong 72 giờ sau khi xác nhận đơn.</p>
             </dd>
             <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
@@ -224,7 +225,6 @@ function StoreSettingsForm({
             <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
           </div>
         </dl>
-        <UiButton variant="secondary" type="button" onClick={() => setEditing('all')}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa gian hàng</UiButton>
         {command.notice && <p role="status">{command.notice}</p>}
         {editing === 'shipping' && (
           <Modal labelledBy={feeTitle} onClose={closeFee} busy={command.busy}>
@@ -262,14 +262,14 @@ function StoreSettingsForm({
       {editing==='all' && feeField}
       {(editing==='all'||editing==='address')&&
       <fieldset disabled={command.busy || stale || reading}>
-        <legend>Địa chỉ nhận hàng trả</legend>
+        {editing==='all' && <legend>Địa chỉ nhận hàng trả</legend>}
         <p>
-          Cần hoàn thiện trước khi nhận đơn mới. Thay đổi địa chỉ này không áp dụng cho đơn đang mở.
+          {!store.return_address && "Cần thêm địa chỉ trước khi nhận đơn mới. "}Thay đổi địa chỉ này không áp dụng cho đơn đang mở.
         </p>
         {Object.entries({
-          recipient_name: "Người nhận hàng trả",
-          phone: "Điện thoại nhận trả",
-          line1: "Địa chỉ nhận trả",
+          recipient_name: "Người nhận",
+          phone: "Điện thoại",
+          line1: "Địa chỉ",
         }).map(([key, label]) => (
           <label key={key}>
             {label}

@@ -11,8 +11,8 @@ test('notification reads return grouped items with update_count and unread_count
     occurred_at:new Date('2026-10-28T00:00:00Z'),read:false,update_count:3,unread_count:2
   }]);
   const result=await new NotificationService().list('buyer',1,20);
-  expect(mockQuery.mock.calls[0][1]).toEqual(['buyer']);
-  expect(mockQuery.mock.calls[1][1]).toEqual(['buyer',20,0]);
+  expect(mockQuery.mock.calls[0][1]).toEqual(['buyer',null]);
+  expect(mockQuery.mock.calls[1][1]).toEqual(['buyer',20,0,null]);
   expect(result.items[0]).toMatchObject({
     id:'ORDER_STATUS:'+event,kind:'ORDER_STATUS',order_id:orderId,
     event_status:'CANCELLED',read:false,update_count:3,unread_count:2

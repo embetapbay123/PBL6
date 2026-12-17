@@ -43,7 +43,7 @@ function publishLogoutNotice(failed: boolean) {
   }
   window.dispatchEvent(new CustomEvent(logoutNoticeEvent, { detail: failed }));
 }
-export function MarketplaceHeader() {
+export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
   const chat = useChat();
   const { session, logout, restoring } = useAuth(),
     location = useLocation(),
@@ -301,6 +301,7 @@ export function MarketplaceHeader() {
                 )}
               </>
             )}
+            {children}
             <div ref={root} className="account-menu">
               <button
                 ref={trigger}
@@ -364,14 +365,14 @@ export function MarketplaceHeader() {
                 </nav>
               )}
             </div>
-            <button
+            {!portal && <button
               className="market-menu-toggle"
               aria-label={mobile ? "Đóng menu" : "Mở menu"}
               aria-expanded={mobile}
               onClick={() => setMobile(!mobile)}
             >
               {mobile ? <X /> : <Menu />}
-            </button>
+            </button>}
           </div>
         </div>
         {!portal && (location.pathname === "/" || location.state?.marketNavigation || mobile) && (

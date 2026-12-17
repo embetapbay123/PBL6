@@ -66,7 +66,10 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
       async function act(action:string,extra={}){
         const body={operation_id:randomUUID(),expected_version:snapshot.version,action,...extra};
         const send=()=>fetch(base+'/ops/api/parcels/'+local.client_order_code+'/actions',{method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(body)});
+        const check=()=>fetch(base+'/ops/api/operations/'+body.operation_id,{headers:{Cookie:cookie}}).then(r=>r.json());
+        expect(await check()).toEqual({parcel:null});
         const response=await send();expect(response.status).toBe(200);snapshot=await response.json();
+        expect(await check()).toEqual({parcel:snapshot});
         const replay=await send();expect(replay.status).toBe(200);expect((await replay.json()).version).toBe(snapshot.version);
       }
       await act('ASSIGN',{courier_name:'Nhân viên giao hàng'});await act('PICK_UP');await act('OUT_FOR_DELIVERY');await act('FAIL',{note:'Không gặp khách'});await act('REDELIVER');await act('OUT_FOR_DELIVERY');await act('DELIVER',{note:'Khách nhận đủ',collected_vnd:120000});
@@ -79,11 +82,23 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
       await expect(sync.receive(receipt.body,receipt.timestamp,'tampered')).rejects.toMatchObject({status:401});
       expect(await m2.query("SELECT id FROM outbox WHERE event_type='OrderCompleted' AND payload->>'order_id'=$1",[order])).toHaveLength(1);
       expect((await m2.query('SELECT carrier_version FROM shipping_shipment WHERE id=$1',[shipment.id]))[0].carrier_version).toBe(snapshot.version);
+      const collectedAt=snapshot.updated_at;
+      const pendingList=()=>fetch(base+'/ops/api/parcels?cod=pending',{headers:{Cookie:cookie}}).then(r=>r.json());
+      expect(await pendingList()).toMatchObject({total:1,pending_count:1,pending_vnd:120000,items:[{
+        collected_at:snapshot.updated_at,attempts:[{note:'Không gặp khách',at:expect.any(String)}],
+      }]});
       await act('REMIT_COD',{note:'receipt-52'});
+      expect(await pendingList()).toMatchObject({total:0,pending_count:0,pending_vnd:0,items:[]});
+      const match=await fetch(base+'/ops/api/parcels?tracking='+snapshot.tracking_code.slice(-8),{headers:{Cookie:cookie}});
+      expect(await match.json()).toMatchObject({total:1,items:[{note:'receipt-52',remitted_at:expect.any(String)}]});
       await worker.apply(snapshot);
-      const [review]=await m2.query('SELECT s.last_error,s.cod_remitted_at,e.source,p.collected_vnd FROM shipping_shipment s JOIN shipping_cod_evidence e ON e.shipment_id=s.id JOIN payment p ON p.order_id=s.order_id WHERE s.id=$1',[shipment.id]);
+      const [review]=await m2.query('SELECT s.last_error,s.cod_collected_at,s.cod_collected_recorded_at,s.cod_remitted_recorded_at,s.cod_remitted_at,e.source,p.collected_vnd FROM shipping_shipment s JOIN shipping_cod_evidence e ON e.shipment_id=s.id JOIN payment p ON p.order_id=s.order_id WHERE s.id=$1',[shipment.id]);
       expect(review).toMatchObject({last_error:null,source:'DELIVERY_API',collected_vnd:'120000'});
-      expect(review.cod_remitted_at).toBeTruthy();
+      expect(snapshot.collected_at).toBe(collectedAt);
+      expect(review.cod_collected_at.toISOString()).toBe(collectedAt);
+      expect(review.cod_remitted_at.toISOString()).toBe(snapshot.remitted_at);
+      expect(review.cod_collected_at.getTime()).toBeLessThanOrEqual(review.cod_remitted_at.getTime());
+      expect(review.cod_collected_recorded_at.getTime()).toBeLessThanOrEqual(review.cod_remitted_recorded_at.getTime());
       const rejected=randomUUID();
       await m2.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CANCEL')",[rejected,shipment.id]);
       await worker.processCommand(rejected);

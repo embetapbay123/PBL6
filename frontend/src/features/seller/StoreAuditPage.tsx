@@ -121,30 +121,31 @@ function EntryDestination({ entry }: { entry: Entry }) {
     );
   return null;
 }
-function Changes({
-  title,
-  value,
-}: {
-  title: string;
-  value: Record<string, unknown>;
-}) {
-  return (
-    <div>
-      <h4>{title}</h4>
-      {Object.keys(value).length ? (
-        <dl>
-          {Object.entries(value).map(([key, item]) => (
-            <div key={key}>
-              <dt>{labels[key] ?? key}</dt>
-              <dd>{text(item, key)}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p>Không có trường nghiệp vụ được cung cấp trong bản đọc này.</p>
-      )}
-    </div>
-  );
+function QuantityChange({entry}:{entry:Entry}) {
+  const before=entry.before.quantity, after=entry.after.quantity;
+  if(entry.target_type!=="Inventory" || typeof before!=="number" || typeof after!=="number") return null;
+  const delta=after-before;
+  return <strong> · {before} → {after} ({delta>0?"+":""}{delta})</strong>;
+}
+
+function Changes({entry}:{entry:Entry}) {
+  const keys=Array.from(new Set([...Object.keys(entry.before),...Object.keys(entry.after)]));
+  const technical=keys.filter(key=>key==="id" || key.endsWith("_id") || key==="version");
+  const business=keys.filter(key=>!technical.includes(key));
+  function values(fields:string[]) {
+    return <table><thead><tr><th>Trường</th><th>Trước</th><th>Sau</th></tr></thead>
+      <tbody>{fields.map(key=><tr key={key}>
+        <th scope="row">{labels[key] ?? key}</th>
+        <td>{key in entry.before ? text(entry.before[key],key) : "—"}</td>
+        <td>{key in entry.after ? text(entry.after[key],key) : "—"}</td>
+      </tr>)}</tbody></table>;
+  }
+  return <>
+    {business.length ? values(business) : <p>Không có trường nghiệp vụ trong bản đọc này.</p>}
+    <details><summary>Mã kỹ thuật</summary>{entry.target_type} · {entry.target_id} · Mã truy vết {entry.request_id}
+      {!!technical.length && values(technical)}
+    </details>
+  </>;
 }
 export function StoreAuditPage() {
   const { session } = useAuth(),
@@ -345,13 +346,14 @@ export function StoreAuditPage() {
         <div style={{ display: 'flex', gap: '8px' }}>
           <button style={{ height: 38, padding: '0 14px', borderRadius: 6, background: '#ea580c', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}>Áp dụng bộ lọc</button>
           <button type="button" onClick={() => setParams({ source })} style={{ height: 38, padding: '0 12px', borderRadius: 6, background: '#fff', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 500, cursor: 'pointer' }}>
-            Bỏ bộ lọc
+            Xóa tất cả bộ lọc
           </button>
         </div>
       </form>
+      {filters.action && <button onClick={()=>patch("action","")}>{actions[filters.action] ?? filters.action} ×</button>}
       {params.get("actor_user_id") && (
         <p>
-          Đang lọc người thao tác: {params.get("actor_user_id")}{" "}
+          Đang lọc người thao tác · {actors.labels.get(params.get("actor_user_id")!) || params.get("actor_user_id")}{" "}
           <button onClick={() => patch("actor_user_id", "")}>
             Bỏ lọc
           </button>
@@ -407,7 +409,7 @@ export function StoreAuditPage() {
                             error={actors.error}
                           />
                           {entry.actor_kind === "ACCOUNT" &&
-                            entry.actor_user_id && (
+                            entry.actor_user_id && entry.actor_user_id !== filters.actor_user_id && (
                               <button
                                 type="button"
                                 className="audit-sub-btn"
@@ -427,18 +429,18 @@ export function StoreAuditPage() {
                             <span className="market-badge" style={{ marginRight: 6, display: 'inline-block' }}>
                               {actions[entry.action] ?? entry.action}
                             </span>
-                            <strong style={{ color: '#0f172a' }}>{entry.target_label}</strong>
+                            <strong style={{ color: '#0f172a' }}>{entry.target_label}<QuantityChange entry={entry}/></strong>
                           </div>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 2 }}>
                             <EntryDestination entry={entry} />
-                            <button
+                            {filters.action !== entry.action && <button
                               type="button"
                               className="audit-sub-btn"
                               style={{ fontSize: '13px', fontWeight: 600, padding: '4px 10px', borderRadius: 6, background: '#ffffff', color: '#0f172a', border: '1px solid #94a3b8', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                               onClick={() => patch("action", entry.action)}
                             >
                               Lọc thao tác
-                            </button>
+                            </button>}
                           </div>
                           <small style={{ color: '#64748b', fontSize: '13px', marginTop: 2 }}>
                             {entry.target_type} · {entry.target_id}
@@ -451,11 +453,7 @@ export function StoreAuditPage() {
                           style={{ maxWidth: 360, overflowWrap: "anywhere", background: '#f8fafc', padding: '6px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}
                         >
                           <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#0369a1', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 6, padding: '4px 10px', display: 'inline-block' }}>🔍 Xem thay đổi</summary>
-                          <small style={{ display: 'block', color: '#64748b', margin: '4px 0', fontSize: '13px' }}>
-                            Mã vết đầy đủ: <code>{entry.request_id}</code>
-                          </small>
-                          <Changes title="Trước" value={entry.before} />
-                          <Changes title="Sau" value={entry.after} />
+                          <Changes entry={entry} />
                         </details>
                       </td>
                     </tr>
@@ -483,7 +481,7 @@ export function StoreAuditPage() {
                   </time>
                   <h3>
                     {actions[entry.action] ?? entry.action} ·{" "}
-                    {entry.target_label}
+                    {entry.target_label}<QuantityChange entry={entry}/>
                   </h3>
                   <p>
                     <EntryActor
@@ -493,9 +491,9 @@ export function StoreAuditPage() {
                       error={actors.error}
                     />
                   </p>
-                  <button type="button" className="audit-sub-btn" onClick={() => patch("action", entry.action)}>
+                  {filters.action !== entry.action && <button type="button" className="audit-sub-btn" onClick={() => patch("action", entry.action)}>
                     Lọc thao tác
-                  </button>
+                  </button>}
                   <p>
                     <small>
                       {entry.target_type} · {entry.target_id}
@@ -503,7 +501,7 @@ export function StoreAuditPage() {
                       Mã truy vết: {entry.request_id}
                     </small>
                   </p>
-                  {entry.actor_kind === "ACCOUNT" && entry.actor_user_id && (
+                  {entry.actor_kind === "ACCOUNT" && entry.actor_user_id && entry.actor_user_id !== filters.actor_user_id && (
                     <button
                       type="button"
                       className="audit-sub-btn"
@@ -517,8 +515,7 @@ export function StoreAuditPage() {
                   <EntryDestination entry={entry} />
                   <details>
                     <summary>Xem thay đổi</summary>
-                    <Changes title="Trước" value={entry.before} />
-                    <Changes title="Sau" value={entry.after} />
+                    <Changes entry={entry} />
                   </details>
                 </article>
               ))}

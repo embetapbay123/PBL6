@@ -74,6 +74,41 @@ test('checkout uses one code field and accepts the server quote for auto and man
  await input.fill('INVALID');
  await vouchers.getByRole('button',{name:'Áp dụng',exact:true}).click();
  await expect(vouchers.getByRole('alert')).toContainText('Mã vừa hết lượt');
+ // D-326: editing also supersedes a response that arrives after the input changes.
+ await input.fill('NEXT');await expect(vouchers.getByRole('alert')).toHaveCount(0);
+ state.hold=true;await vouchers.getByRole('button',{name:'Áp dụng',exact:true}).click();
+ await expect.poll(()=>!!state.pending).toBe(true);await input.fill('NEW');
+ await state.pending!.fulfill({status:422,json:{code:'VOUCHER_OUT_OF_QUOTA',message:'Mã vừa hết lượt.'}});
+ await expect(vouchers.getByRole('button',{name:'Áp dụng',exact:true})).toBeEnabled();
+ await expect(vouchers.getByRole('alert')).toHaveCount(0);
  await expect(vouchers).toContainText('OFF-PAGE-STORE');
  expect(state.errors).toEqual([]);
+});
+
+for(const width of [360,390,430]) test('D-204 D-205 D-206 D-307 cart savings, empty voucher state and over-limit quantities '+width,async({page})=>{
+ await page.setViewportSize({width,height:844});
+ await model(page);const picker=page.getByRole('dialog');
+ const input=picker.getByRole('textbox',{name:'Mã giảm giá'});
+ await expect(input).toBeInViewport();
+ await expect(picker.getByRole('button',{name:'Bỏ tất cả'})).toBeVisible();
+ await picker.getByRole('button',{name:'Bỏ tất cả'}).click();
+ await expect(picker.getByText('Chưa chọn voucher nào')).toHaveCount(1);
+ await expect(picker.getByRole('button',{name:'Bỏ tất cả'})).toHaveCount(0);
+ await picker.getByRole('button',{name:'Tự chọn lại'}).click();
+ await picker.getByRole('button',{name:'Áp dụng',exact:true}).click();
+ await expect(page.locator('.shopee-cart-total-price')).toContainText('130.000');
+ await expect(page.locator('.cart-summary-total')).toContainText('Giảm 70.000');
+ await expect(page.locator('.shopee-cart-store-footer a')).toContainText('Xem gian hàng');
+ const writes:number[]=[];
+ await page.route('**/cart/items/'+line,async route=>{
+   writes.push(route.request().postDataJSON().quantity);
+   await route.fulfill({json:{id:line,store_id:store,product_id:product,variant_id:variant,quantity:5}});
+ });
+ const quantity=page.getByRole('spinbutton',{name:'Số lượng sản phẩm'});
+ await quantity.fill('999');await quantity.press('Tab');
+ await expect(page.getByText(/Giỏ vẫn giữ 2/)).toBeVisible();expect(writes).toEqual([]);
+ await expect(page.locator('.shopee-cart-checkout-btn')).toBeDisabled();
+ await page.getByRole('button',{name:'Dùng 5'}).click();
+ await expect.poll(()=>writes).toEqual([5]);
+ await expect(page.locator('.shopee-cart-total-price')).not.toContainText('130.000');
 });

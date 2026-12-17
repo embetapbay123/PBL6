@@ -65,6 +65,7 @@ export function refundLabel(order: Pick<Order, "refunded_vnd" | "amounts">) {
 }
 
 export function orderStatusWithCancellation(order: Order) {
+  if('awaiting_return_inspection' in order&&order.awaiting_return_inspection)return 'Đã về Shop, chờ kiểm hàng';
   const event = order.status === 'CANCELLED' ? closureEvent(order) : undefined;
   if (event) return cancellationLabels[event.actor_kind];
   if (beforeHandover(order) && order.cancel_request?.status === 'REQUESTED') return orderStatusLabel(order.status) + ' · Khách yêu cầu hủy';
@@ -114,6 +115,8 @@ function text(value: unknown) {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 function collectionInstruction(order: Order) {
+  if (order.carrier_cod_exception_vnd)
+    return `Hãng báo đã thu ${money(order.carrier_cod_exception_vnd)} COD, sàn đang đối soát. Không thu lại.`;
   if (order.amounts.payable_vnd === 0)
     return "Đơn 0đ, không cần thu tiền.";
   if (order.payment_status === "REFUNDED")

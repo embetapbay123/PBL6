@@ -112,7 +112,7 @@ export class InventoryService {
   async listStoreInventory(query: { page: number; size: number }&InventoryFilters, context: any): Promise<OperationOutputs['listStoreInventory']> {
     const { storeId } = this.requireStoreScope(context);
     const page = await new InventoryRepository(this.db.manager).pageInventory(storeId, query.page, query.size,query);
-    return { items: page.items.map(inventoryView), total: page.total, page: query.page, size: query.size };
+    return { ...page, items: page.items.map(inventoryView), page: query.page, size: query.size };
   }
 
   /**
@@ -158,7 +158,7 @@ export class InventoryService {
     const { storeId } = this.requireStoreScope(context);
     const filters={...query,...(query.from?{from:new Date(query.from).toISOString()}:{}),...(query.to?{to:new Date(query.to).toISOString()}:{})};
     const page = await new InventoryRepository(this.db.manager).pageMovements(storeId, query.page, query.size,filters);
-    return { items: page.items.map(stockMovementView), total: page.total, page: query.page, size: query.size };
+    return { ...page, items: page.items.map(stockMovementView), page: query.page, size: query.size };
   }
 
   async getInventoryReconciliation(query:OperationInputs['getInventoryReconciliation']['query'],context:any):Promise<OperationOutputs['getInventoryReconciliation']>{

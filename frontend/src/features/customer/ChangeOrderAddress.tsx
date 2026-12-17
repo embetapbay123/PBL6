@@ -1,3 +1,4 @@
+import { readAddressBook } from "./address-book";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -15,23 +16,30 @@ export function ChangeOrderAddress({ order, onChanged }: { order: Order; onChang
     [error, setError] = useState<unknown>();
   const addresses = useQuery({
     queryKey: ["order-address-options"],
-    queryFn: ({ signal }) => callOperation("listAddresses", { query: { page: 1, size: 50 } }, { signal }),
-    enabled: open,
+    queryFn: readAddressBook,
+    enabled: ["AWAITING_PAYMENT", "PENDING"].includes(order.status),
   });
   if (!["AWAITING_PAYMENT", "PENDING"].includes(order.status)) return null;
+  const current = order.address_snapshot;
+  const normalize = (value:unknown) => String(value ?? "").trim().toLocaleLowerCase("vi").replace(/\s+/g," ");
+  const items = (addresses.data ?? []).filter(item => !current ||
+    (["recipient_name","phone","line1","ward","district","city"] as const).some(key => normalize(item[key]) !== normalize(current[key])));
+  const canSave = !busy && !addresses.isFetching && !addresses.error && items.some(item => item.id === addressId);
+  const add = <Link to={"/customer/addresses?add=1&returnTo="+encodeURIComponent("/customer/orders/"+order.id)}>Thêm địa chỉ mới</Link>;
+  if (!busy && addresses.isSuccess && !addresses.isFetching && !items.length)
+    return <p>{add} · Chỉ đổi được khi phí giao không đổi.</p>;
   if (!open)
     return (
       <button type="button" className="ui-button ui-button-secondary text-xs mt-2" onClick={() => setOpen(true)}>
         Đổi địa chỉ
       </button>
     );
-  const items = addresses.data?.items ?? [];
   return (
     <form
       className="space-y-2 mt-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!addressId || busy) return;
+        if (!canSave) return;
         setBusy(true);
         setError(undefined);
         try {
@@ -57,11 +65,11 @@ export function ChangeOrderAddress({ order, onChanged }: { order: Order; onChang
         </select>
       </label>
       <p className="text-xs text-slate-600">
-        Chỉ đổi được khi phí giao không đổi. <Link to="/customer/addresses">Thêm địa chỉ mới</Link>
+        Chỉ đổi được khi phí giao không đổi. {add}
       </p>
       {error != null && <ErrorView error={error} />}
       <div className="flex gap-2">
-        <button className="ui-button ui-button-primary text-xs" disabled={busy || !addressId}>{busy ? "Đang lưu..." : "Lưu địa chỉ"}</button>
+        <button className="ui-button ui-button-primary text-xs" disabled={!canSave}>{busy ? "Đang lưu..." : "Lưu địa chỉ"}</button>
         <button type="button" className="ui-button ui-button-secondary text-xs" disabled={busy} onClick={() => setOpen(false)}>Đóng</button>
       </div>
     </form>

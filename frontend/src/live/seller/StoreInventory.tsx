@@ -1,16 +1,14 @@
 import { Button as UiButton } from "../../components/ui/Button";
-import { ActionMenu } from "../../components/ActionMenu";
 import { variantLabel } from "../../components/variant-identity";
 import { useCurrentOrderImages } from "../../components/useCurrentOrderImages";
 import { ProductImage } from "../../components/ProductImage";
 import { SortHeader } from '../../components/SortHeader';
-import { InventoryReconciliation, inventoryPeriod } from "../../features/seller/InventoryReconciliation";
+import { InventoryReconciliation, inventoryPeriod, inventoryToday } from "../../features/seller/InventoryReconciliation";
 import { StockCommitments } from "../../features/seller/StockCommitments";
 import { AuditActor, useAuditActorLabels } from "../../features/admin/AuditActors";
 import { FormEvent, useId, useRef, useState } from "react";
 import { Link, useSearchParams, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Store } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { ApiError } from "../../api/client";
 import type { OperationInputs, OperationOutputs } from "../../api/operations.generated";
@@ -67,7 +65,8 @@ export function StoreInventory() {
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.set("history_page", String(value));
-      next.set("view", "history");
+      next.set("view",view);
+      requestAnimationFrame(() => document.querySelector<HTMLElement>("#inventory-stats h2, #stock-history h2")?.focus());
       return next;
     });
   const filters = {
@@ -79,10 +78,11 @@ export function StoreInventory() {
       ? { variant_id: params.get("variant_id")! }
       : {}),
   };
-  const historyPeriod = inventoryPeriod(
-    params.get("stock_from"),
-    params.get("stock_to"),
-  );
+  const day = inventoryToday();
+  const statFrom = params.get("stock_from") ?? day.slice(0,7) + "-01";
+  const statTo = params.get("stock_to") ?? day;
+  const historyPeriod = view === "stats" ? inventoryPeriod(statFrom,statTo) :
+    inventoryPeriod(params.get("stock_from"),params.get("stock_to"));
   const access = useStoreAccess(),
     [adjustmentNotice, setAdjustmentNotice] = useState(""),
     [selected, setSelected] =
@@ -137,6 +137,23 @@ export function StoreInventory() {
       ? `${item.product_title} · ${values || "Phân loại tiêu chuẩn"}${item.sku ? ` · SKU: ${item.sku}` : ""}`
       : `Chưa tải được thông tin phân loại (${item.variant_id})`;
   };
+  const focused = filters.variant_id && inventory.data?.items.find(item => item.variant_id === filters.variant_id);
+  const published = (item: Partial<InventoryRow>) => item.product_status === "ACTIVE" && item.moderation_status === "VISIBLE";
+  const links = (item: Partial<InventoryRow>) => <span className="inventory-item-links">
+    {item.product_id && published(item) && <Link to={"/products/"+item.product_id}>Xem sản phẩm</Link>}
+    {item.variant_id && <Link to={"/seller/inventory?variant_id="+item.variant_id}>Xem tồn hiện tại</Link>}
+  </span>;
+  const movementIdentity = (item: OperationOutputs["listStockMovements"]["items"][number]) => <>
+    {!focused && variantName(item)}
+    {item.sku_snapshot && item.sku_snapshot !== item.sku && <span> · SKU lúc ghi {item.sku_snapshot}</span>}
+    {!focused && links(item)}
+    {focused && (!item.sku_snapshot || item.sku_snapshot === item.sku) && (item.sku || "—")}
+  </>;
+  const counts: Record<string, number|undefined> = {
+    IN_STOCK: inventory.data?.in_stock_count, LOW: inventory.data?.low_count, OUT:inventory.data?.out_count,
+    "":inventory.data?.out_count !== undefined && inventory.data?.in_stock_count !== undefined
+      ? inventory.data.out_count + inventory.data.in_stock_count : undefined
+  };
   if (!access.can("inventory.store.read_adjust"))
     return (
       <ErrorView
@@ -177,60 +194,9 @@ export function StoreInventory() {
       {view === "inventory" && (
         <details className="inventory-explanation">
           <summary>Cách tính tồn</summary>
-          <p>Có thể bán = tồn kho − hàng đang giữ cho đơn chưa giao.</p>
+          <p>Tồn khả dụng = tồn kho trừ hàng đang giữ. Chỉ phân loại đang mở bán mới nhận đơn.</p>
         </details>
       )}
-      {view === "inventory" && inventory.data?.items && (() => {
-        const outOfStockCount = inventory.data.items.filter(i => i.available_quantity === 0).length;
-        const lowStockCount = inventory.data.items.filter(i => i.available_quantity > 0 && i.available_quantity < 5).length;
-        if (outOfStockCount === 0 && lowStockCount === 0 && stock !== 'LOW' && stock !== 'OUT') return null;
-        return (
-          <div style={{
-            background: '#fffbeb',
-            border: '1px solid #fde68a',
-            borderRadius: '8px',
-            padding: '12px 16px',
-            marginBottom: '14px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '20px' }}>⚠️</span>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: '13.5px', color: '#92400e' }}>
-                  Cảnh báo tồn kho thấp
-                </div>
-                <div style={{ fontSize: '13px', color: '#78350f', marginTop: '2px' }}>
-                  {outOfStockCount > 0 && <span style={{ color: '#dc2626', fontWeight: 600 }}>• Có {outOfStockCount} phân loại đã hết hàng. </span>}
-                  {lowStockCount > 0 && <span style={{ color: '#d97706', fontWeight: 600 }}>• Có {lowStockCount} phân loại sắp hết hàng (tồn &lt; 5). </span>}
-                  Kịp thời nhập hàng để tránh đơn bị hủy do hết hàng.
-                </div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="ui-button ui-button-secondary text-xs"
-                onClick={() => setInventoryFilter("stock", "LOW")}
-                style={{ borderColor: '#f59e0b', color: '#b45309' }}
-              >
-                Lọc phân loại sắp hết
-              </button>
-              <button
-                type="button"
-                className="ui-button ui-button-secondary text-xs"
-                onClick={() => setInventoryFilter("stock", "OUT")}
-                style={{ borderColor: '#ef4444', color: '#b91c1c' }}
-              >
-                Lọc phân loại hết hàng
-              </button>
-            </div>
-          </div>
-        );
-      })()}
       <div className="inventory-filter-bar">
         <form
           key={JSON.stringify(filters)}
@@ -243,6 +209,7 @@ export function StoreInventory() {
               const next = new URLSearchParams(current);
               next.delete("page");
               next.delete("history_page");
+              if(view==="reconciliation") next.delete("variant_id");
               next.delete("commitments_page");
               if (q) next.set("q", q);
               else next.delete("q");
@@ -259,7 +226,7 @@ export function StoreInventory() {
           />
           <button type="submit">Tìm</button>
           {Object.keys(filters).length > 0 && (
-            <Link to="/seller/inventory">Bỏ lọc</Link>
+            <Link to={"/seller/inventory?view="+view}>Bỏ lọc</Link>
           )}
         </form>
         {view === "inventory" && (
@@ -267,7 +234,7 @@ export function StoreInventory() {
             {[
               ["", "Tất cả", ""],
               ["IN_STOCK", "Còn hàng", "is-ok"],
-              ["LOW", "Sắp hết", "is-low"],
+              ["LOW", "Sắp hết (1–4)", "is-low"],
               ["OUT", "Hết hàng", "is-out"],
             ].map(([value, label, cls]) => (
               <button
@@ -277,7 +244,7 @@ export function StoreInventory() {
                 aria-pressed={(stock ?? "") === value}
                 onClick={() => setInventoryFilter("stock", value)}
               >
-                {label}
+                {label}{counts[value] !== undefined && " · "+counts[value]}
               </button>
             ))}
           </div>
@@ -298,7 +265,7 @@ export function StoreInventory() {
           aria-current={view === "inventory" ? "page" : undefined}
           to={sectionLink("inventory")}
         >
-          Tồn có thể bán
+          Tồn khả dụng
         </Link>
         <span className="workspace-sections-divider" aria-hidden="true" style={{ color: '#cbd5e1', margin: '0 4px' }}>|</span>
         {[
@@ -337,7 +304,7 @@ export function StoreInventory() {
                       <SortHeader label="Sản phẩm / phân loại" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
                       <th style={{ width: '12%' }}>Tồn kho</th>
                       <th style={{ width: '12%' }}>Đang giữ cho đơn</th>
-                      <SortHeader label="Có thể bán" value={sort} ascending="AVAILABLE_ASC" descending="AVAILABLE_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
+                      <SortHeader label="Tồn khả dụng" value={sort} ascending="AVAILABLE_ASC" descending="AVAILABLE_DESC" onChange={value=>setInventoryFilter('sort',value)}/>
                       <th style={{ width: '22%', textAlign: 'right' }}>Thao tác</th>
                     </tr>
                   </thead>
@@ -347,6 +314,9 @@ export function StoreInventory() {
                     const mayContinue =
                       inventory.data.total > inventory.data.items.length && (index === 0 || index === groups.length - 1);
                     const image = group.map((item) => inventoryImages.get(item.variant_id)).find(Boolean);
+                    const selling = group.filter(item => published(item) && item.variant_status==="ACTIVE")
+                      .reduce((sum,item) => sum+item.available_quantity,0);
+                    const partial = !!stock || !!filters.variant_id || !!filters.q || mayContinue;
                     const total = group.reduce((sum, item) => sum + item.available_quantity, 0);
                     const out = group.filter((item) => item.available_quantity === 0).length;
                     return (
@@ -360,18 +330,18 @@ export function StoreInventory() {
                               <span className="inv-product-text">
                                 <strong>{first.product_title ?? "Chưa tải được tên sản phẩm"}</strong>
                                 <span className="inv-product-meta">
-                                  {group.length} phân loại{mayContinue ? " trên trang này" : ""} · Có thể bán {total.toLocaleString("vi-VN")}
+                                  {partial && "Trong kết quả trên trang · "}{group.length} phân loại · Tồn khả dụng {total.toLocaleString("vi-VN")} · Đang mở bán {selling.toLocaleString("vi-VN")}
+                                  {first.product_status === "DRAFT" ? " · Bản nháp" : first.product_status === "STOPPED" ? " · Dừng bán" : first.moderation_status==="HIDDEN" ? " · Bị ẩn" : ""}
+                                  {partial && first.product_id && <Link to={"/seller/inventory?product_id="+first.product_id}> · Xem toàn bộ phân loại</Link>}
                                   {out > 0 && <span className="inv-out"> · {out} hết hàng</span>}
                                 </span>
                               </span>
                               {first.product_id && (
                                 <span className="inv-product-links">
                                   {access.can("product.store.read_write") && (
-                                    <Link to={"/seller/products/" + first.product_id + "/edit"}>Sửa sản phẩm</Link>
+                                    <Link to={"/seller/products/" + first.product_id + "/edit"}>{first.product_status==="DRAFT"?"Tiếp tục chỉnh sửa":"Sửa sản phẩm"}</Link>
                                   )}
-                                  <Link to={"/products/" + first.product_id} target="_blank" rel="noopener">
-                                    Xem trên gian hàng
-                                  </Link>
+                                  {published(first) && <Link to={"/products/" + first.product_id} target="_blank" rel="noopener">Xem trên gian hàng</Link>}
                                 </span>
                               )}
                             </div>
@@ -384,12 +354,13 @@ export function StoreInventory() {
                               <td>
                                 <span className="inv-variant">
                                   <span>{item.product_title ? values || "Phân loại tiêu chuẩn" : variantName(item)}</span>
+                                  {item.variant_status === "STOPPED" && <strong>Dừng bán</strong>}
                                   {item.sku && <span className="inv-sku">SKU: {item.sku}</span>}
                                 </span>
                               </td>
                               <td className="inv-num" data-label="Tồn kho">{item.quantity}</td>
                               <td className="inv-num inv-muted" data-label="Đang giữ">{item.reserved_quantity}</td>
-                              <td className="inv-num" data-label="Có thể bán">
+                              <td className="inv-num" data-label="Tồn khả dụng">
                                 <strong className={item.available_quantity === 0 ? "inv-out" : item.available_quantity < 5 ? "inv-low" : undefined}>
                                   {item.available_quantity}
                                 </strong>
@@ -407,7 +378,6 @@ export function StoreInventory() {
                                 >
                                   Điều chỉnh
                                 </UiButton>
-                                <ActionMenu label={`Thao tác khác cho ${variantName(item)}`} triggerText="Khác">
                                   <Link
                                     className="ui-button ui-button-secondary"
                                     to={`/seller/inventory?variant_id=${item.variant_id}&view=history#stock-history`}
@@ -420,7 +390,6 @@ export function StoreInventory() {
                                   >
                                     Đối chiếu kỳ
                                   </Link>
-                                </ActionMenu>
                               </td>
                             </tr>
                           );
@@ -443,12 +412,31 @@ export function StoreInventory() {
             </>
           )}
           {view === "reconciliation" && (
-            <InventoryReconciliation variantId={filters.variant_id} />
+            <>
+              {!filters.variant_id && <>
+                <label>Chọn SKU để đối chiếu
+                  <select value="" onChange={event => {
+                    const id = event.target.value;
+                    setParams(current => {
+                      const next = new URLSearchParams(current);
+                      next.delete("page");next.delete("history_page");next.delete("q");
+                      next.set("variant_id",id);next.set("view","reconciliation");return next;
+                    });
+                  }}>
+                    <option disabled value="">Chọn phân loại</option>
+                    {inventory.data.items.map(item => <option value={item.variant_id} key={item.variant_id}>{variantName(item)}</option>)}
+                  </select>
+                </label>
+                <Pagination page={page} size={inventory.data.size} total={inventory.data.total} onPage={setPage}/>
+              </>}
+              <InventoryReconciliation variantId={filters.variant_id} published={!!focused && published(focused)} />
+            </>
           )}
           {view === "commitments" && <StockCommitments filters={filters} />}
           {view === "history" && (
             <div id="stock-history" className="boot-card mt-4">
-              <h2>Lịch sử biến động kho</h2>
+              <h2 tabIndex={-1}>Lịch sử biến động kho</h2>
+              {focused && <p>{variantName(focused)} {links(focused)}</p>}
               <form key={(params.get("stock_from")??"")+":"+(params.get("stock_to")??"")} className="stock-period-filter" onSubmit={event=>{event.preventDefault();const data=new FormData(event.currentTarget),from=String(data.get('from')??''),to=String(data.get('to')??'');const end=event.currentTarget.elements.namedItem('to') as HTMLInputElement;end.setCustomValidity(!inventoryPeriod(from,to)?'Chọn kỳ hợp lệ: ngày kết thúc không trước ngày bắt đầu, tối đa 366 ngày.':'');if(!event.currentTarget.reportValidity())return;setParams(current=>{const next=new URLSearchParams(current);next.set('stock_from',from);next.set('stock_to',to);next.set('history_page','1');return next;});}}><label>Từ ngày<input name="from" type="date" required defaultValue={params.get('stock_from')??''}/></label><label>Đến hết ngày<input name="to" type="date" required defaultValue={params.get('stock_to')??''} onChange={event=>event.target.setCustomValidity('')}/></label><button type="submit">Lọc lịch sử</button><button type="button" onClick={()=>setParams(current=>{const next=new URLSearchParams(current);next.delete('stock_from');next.delete('stock_to');next.set('history_page','1');return next;})}>Bỏ lọc ngày</button></form>
               {filters.variant_id &&
                 inventory.data?.items.some(
@@ -517,7 +505,7 @@ export function StoreInventory() {
                                 </p>
                               )}
                             </td>
-                            <td>{variantName(m)}{m.product_id&&<span className="inventory-item-links"><Link to={'/products/'+m.product_id}>Xem sản phẩm</Link><Link to={'/seller/inventory?variant_id='+m.variant_id}>Xem tồn hiện tại</Link></span>}</td>
+                            <td>{movementIdentity(m)}</td>
                             <td
                               style={{
                                 color:
@@ -583,31 +571,15 @@ export function StoreInventory() {
             </div>
           )}
           {view === "stats" && (() => {
-            const day = (() => {
-              const parts = Object.fromEntries(
-                new Intl.DateTimeFormat("en", {
-                  timeZone: "Asia/Ho_Chi_Minh",
-                  year: "numeric", month: "2-digit", day: "2-digit",
-                }).formatToParts(new Date()).map((p) => [p.type, p.value]),
-              );
-              return parts.year + "-" + parts.month + "-" + parts.day;
-            })();
-            const defaultFrom = day.slice(0, 7) + "-01";
-            const defaultTo = day;
-            const statFrom = params.get("stock_from") ?? defaultFrom;
-            const statTo = params.get("stock_to") ?? defaultTo;
             const items = movements.data?.items ?? [];
-            const totalIn = items
-              .filter((m) => m.delta_quantity > 0)
-              .reduce((s, m) => s + m.delta_quantity, 0);
-            const totalOut = items
-              .filter((m) => m.delta_quantity < 0)
-              .reduce((s, m) => s + Math.abs(m.delta_quantity), 0);
-            const net = totalIn - totalOut;
-            const uniqueVariants = new Set(items.map((m) => m.variant_id)).size;
+            const totalIn = movements.data?.total_in;
+            const totalOut = movements.data?.total_out;
+            const uniqueVariants = movements.data?.variant_count;
+            const net = (totalIn ?? 0) - (totalOut ?? 0);
             return (
               <div className="boot-card mt-4" id="inventory-stats">
-                <h2>Thống kê theo kỳ</h2>
+                <h2 tabIndex={-1}>Thống kê theo kỳ</h2>
+                {focused && <p>{variantName(focused)} {links(focused)}</p>}
                 <form
                   className="inventory-stats-period"
                   key={statFrom + ":" + statTo}
@@ -661,9 +633,10 @@ export function StoreInventory() {
                 {movements.data && (
                   <>
                     <p role="note" style={{ fontSize: 13, color: "#64748b", marginBottom: 12 }}>
-                      Tổng hợp trên {items.length.toLocaleString("vi-VN")} bút toán ở trang {movementsPage} (tổng {movements.data.total.toLocaleString("vi-VN")} bút toán trong kỳ). Chuyển trang bên dưới để xem thêm.
+                      Từ {statFrom} đến hết {statTo} · Trang {movementsPage}
                     </p>
-                    <dl className="inventory-stats-grid">
+                    {totalIn === undefined || totalOut === undefined || uniqueVariants === undefined
+                      ? <p role="alert">Chưa đọc được tổng toàn kỳ.</p> : <dl className="inventory-stats-grid">
                       <div className="inv-stat-card is-in">
                         <dt>Tổng nhập kho</dt>
                         <dd>+{totalIn.toLocaleString("vi-VN")}</dd>
@@ -684,7 +657,7 @@ export function StoreInventory() {
                         <dt>Phân loại có biến động</dt>
                         <dd>{uniqueVariants.toLocaleString("vi-VN")}</dd>
                       </div>
-                    </dl>
+                    </dl>}
                     <div className="market-table-scroll mt-4">
                       <table>
                         <thead>
@@ -704,13 +677,7 @@ export function StoreInventory() {
                                   : "—"}
                               </td>
                               <td>
-                                {variantName(m)}
-                                {m.product_id && (
-                                  <span className="inventory-item-links">
-                                    <Link to={"/products/" + m.product_id}>Xem sản phẩm</Link>
-                                    <Link to={"/seller/inventory?variant_id=" + m.variant_id}>Xem tồn</Link>
-                                  </span>
-                                )}
+                                {movementIdentity(m)}
                               </td>
                               <td>
                                 <span className={m.delta_quantity > 0 ? "inv-delta-pos" : "inv-delta-neg"}>
@@ -880,7 +847,7 @@ function StockAdjustment({
             disabled={uncertain || stale || command.busy}
             onChange={(e) => {
               setMode(e.target.value as typeof mode);
-              setAmount(1);
+              setAmount(e.target.value === "DELTA" ? delta : Math.abs(amount));
             }}
           >
             <option value="ADD">Nhập thêm</option>
@@ -934,7 +901,7 @@ function StockAdjustment({
         <div className="inventory-adjust-footer">
           <p role="status" className="inventory-adjust-preview">
             {!uncertain && !stale && !amountError && (
-              <>Có thể bán {item.available_quantity} → {nextQuantity - item.reserved_quantity} · Đang giữ {item.reserved_quantity}</>
+              <>Tồn khả dụng {item.available_quantity} → {nextQuantity - item.reserved_quantity} · Đang giữ {item.reserved_quantity}</>
             )}
           </p>
           <div className="ui-actions">
@@ -942,7 +909,7 @@ function StockAdjustment({
               Đóng
             </UiButton>
             <UiButton type="submit" disabled={command.busy || stale || (!uncertain && !!amountError) || !reason.trim()}>
-              {uncertain ? "Thử lại điều chỉnh" : "Lưu điều chỉnh"}
+              {uncertain ? "Thử lại điều chỉnh" : amountError ? "Lưu điều chỉnh" : "Lưu điều chỉnh · " + (delta > 0 ? "Thêm " : "Trừ ") + Math.abs(delta)}
             </UiButton>
           </div>
         </div>

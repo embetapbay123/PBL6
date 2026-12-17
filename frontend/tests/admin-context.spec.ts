@@ -49,18 +49,18 @@ test('Admin changing filter synchronizes table active row and detail card',async
   const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả hệ thống'});
 
   // Initial selection is first row
-  await expect(table.getByRole('button',{name:'Đang xem'})).toHaveCount(1);
+  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
   const card=page.locator('article');
   await expect(card).toContainText('An Nhiên Hà Nội');
 
   // Click second row to view profile
   await table.getByRole('button',{name:'Xem hồ sơ'}).click();
-  await expect(table.getByRole('button',{name:'Đang xem'})).toHaveCount(1);
+  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
   await expect(card).toContainText('An Nhiên Huế');
 
   // Change status tab to 'Chờ duyệt'
   await page.getByRole('button',{name:'Chờ duyệt',exact:true}).click();
   // Form and active row are in sync
-  await expect(table.getByRole('button',{name:'Đang xem'})).toHaveCount(1);
+  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
   await expect(card).toContainText('An Nhiên Hà Nội');
 });

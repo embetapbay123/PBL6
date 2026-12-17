@@ -24,7 +24,7 @@ suite(
       store_membership: {
         store_id: store,
         role: "OWNER",
-        status: "ACTIVE",
+        status: "ACTIVE",store_status:"ACTIVE",
         permissions: [],
       },
     };
@@ -182,8 +182,8 @@ suite(
       const owned = await order(),
         foreign = await order(other);
       for (const [o, user] of [
-        [owned, buyer],
-        [foreign, other],
+        [owned, randomUUID()],
+        [foreign, randomUUID()],
       ])
         await db.query(
           "INSERT INTO order_status_history(order_id,to_status,actor_user_id,operation_id) VALUES($1,'PENDING',$2,$3)",
@@ -192,13 +192,20 @@ suite(
       const service = new NotificationService(db);
       const before = await service.list(buyer);
       expect(before.unread).toBe(1);
+      expect(await service.list(buyer,1,20,'RETURN_STATUS')).toMatchObject({total:0,items:[],unread:1});
+      expect(await service.list(buyer,1,20,'ORDER_STATUS')).toMatchObject({total:1,items:[{order_id:owned}]});
       expect(await service.markAllRead(buyer)).toEqual({ updated: 1 });
       expect(await service.markAllRead(buyer)).toEqual({ updated: 0 });
       expect((await service.list(buyer)).unread).toBe(0);
       expect((await service.list(other)).unread).toBe(1);
       await db.query(
         "INSERT INTO order_status_history(order_id,from_status,to_status,actor_user_id,operation_id) VALUES($1,'PENDING','CONFIRMED',$2,$3)",
-        [owned, buyer, randomUUID()],
+        [owned, randomUUID(), randomUUID()],
+      );
+      expect((await service.list(buyer)).unread).toBe(1);
+      await db.query(
+        "INSERT INTO order_status_history(order_id,from_status,to_status,actor_user_id,operation_id) VALUES($1,'CONFIRMED','CANCELLED',$2,$3)",
+        [owned,buyer,randomUUID()],
       );
       expect((await service.list(buyer)).unread).toBe(1);
     });

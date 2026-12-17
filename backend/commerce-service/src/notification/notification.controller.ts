@@ -8,8 +8,8 @@ export class NotificationController {
 
   @Get('me/notifications')
   list(@Req() request:any){
-    const {page,size}=request.contract.query;
-    return this.service.list(request.auth.user_id,page,size);
+    const {page,size,kind}=request.contract.query;
+    return this.service.list(request.auth.user_id,page,size,kind);
   }
 
   @Get('me/notifications/group')

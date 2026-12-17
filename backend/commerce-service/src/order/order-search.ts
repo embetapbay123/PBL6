@@ -4,7 +4,7 @@ export type OrderSearch={q?:string;status?:string;payment_status?:string;refund_
 export function orderSearch(query:OrderSearch,args:unknown[]):string{
  const conditions:string[]=[];
  if(query.q?.trim()){
-  args.push(searchPattern(query.q));const n=args.length;
+  args.push(searchPattern(query.q.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,'')));const n=args.length;
   conditions.push(`(marketplace_search(concat_ws(' ',o.id::text,o.purchase_group_id::text,o.store_id::text,o.address_snapshot->>'recipient_name',o.address_snapshot->>'phone')) LIKE $${n} OR EXISTS(SELECT 1 FROM order_item search_item WHERE search_item.order_id=o.id AND marketplace_search(concat_ws(' ',search_item.sku_snapshot,search_item.product_snapshot->>'title',search_item.product_snapshot->>'variant_title',(search_item.product_snapshot->'variant_values')::text)) LIKE $${n}))`);
  }
  if(query.status){args.push(query.status);conditions.push(`o.status=$${args.length}`);}

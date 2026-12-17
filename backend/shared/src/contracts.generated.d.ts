@@ -4295,6 +4295,16 @@ export interface components {
              * @default null
              */
             cancel_request: components["schemas"]["OrderCancelRequest"] | null;
+            collected_vnd?: number;
+            /** @description COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections. */
+            carrier_cod_exception_vnd?: number;
+            /** @enum {string} */
+            cancellation_refund_destination?: "WALLET" | "PROVIDER";
+            purchase_group_size?: number;
+            has_delivery_return?: boolean;
+            has_return_request?: boolean;
+            awaiting_return_inspection?: boolean;
+            refund_to_wallet?: boolean;
             /**
              * @description D-252: kênh thực thu sau khi thanh toán thành công; khác payment_method là phương thức chọn lúc đặt.
              * @enum {string}
@@ -4412,6 +4422,23 @@ export interface components {
             /** @description Phiên bản hiện tại mà client đã đọc. */
             version: number;
             product_title?: string;
+            /**
+             * Format: uuid
+             * @description Admin moderation read only.
+             */
+            store_id?: string;
+            /**
+             * Format: date-time
+             * @description Admin moderation read only.
+             */
+            created_at?: string;
+            /** @description Admin moderation read only. */
+            hidden_reason?: string;
+            /**
+             * Format: date-time
+             * @description Admin moderation read only.
+             */
+            hidden_at?: string;
         };
         StoreApplication: {
             /** Format: uuid */
@@ -4578,6 +4605,9 @@ export interface components {
             variant_values?: {
                 [key: string]: string;
             };
+            product_status?: string;
+            variant_status?: string;
+            moderation_status?: string;
         };
         CartItem: {
             /** Format: uuid */
@@ -4900,6 +4930,10 @@ export interface components {
             receipt_id?: string;
             /** Format: date-time */
             recorded_at?: string;
+            sku_snapshot?: string;
+            product_status?: string;
+            variant_status?: string;
+            moderation_status?: string;
         };
         UserSummary: {
             /** Format: uuid */
@@ -5000,12 +5034,18 @@ export interface components {
             total: number;
             page: number;
             size: number;
+            out_count?: number;
+            low_count?: number;
+            in_stock_count?: number;
         };
         PageStockMovements: {
             items: components["schemas"]["StockMovement"][];
             total: number;
             page: number;
             size: number;
+            total_in?: number;
+            total_out?: number;
+            variant_count?: number;
         };
         PageCartItems: {
             items: components["schemas"]["CartItem"][];
@@ -5384,6 +5424,14 @@ export interface components {
             id: string;
         };
         OrderReturnRequest: {
+            manual_cod_refund?: boolean;
+            expected_refund_vnd?: number;
+            /** Format: date-time */
+            exchange_picked_up_at?: string;
+            exchange_shipment_status?: string;
+            /** Format: date-time */
+            disputed_at?: string;
+            dispute_note?: string;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -5560,6 +5608,12 @@ export interface components {
              * @description Recorded Store scope or provable immutable catalogue target scope. Omitted for global or unresolved history; never inferred from current membership.
              */
             store_id?: string;
+            /** @description Only for Admin User/Store state transitions. */
+            previous_status?: string;
+            /** @description Only for Admin User/Store state transitions. */
+            next_status?: string;
+            /** @description Only for Admin User/Store state transitions. */
+            decision_reason?: string;
         };
         PageAdminAudit: {
             items: components["schemas"]["AdminAuditEntry"][];
@@ -5751,6 +5805,9 @@ export interface components {
             expected_version: number;
         };
         DeliveryReturnCase: {
+            carrier_returned?: boolean;
+            tracking_code?: string;
+            pending_refund_vnd?: number;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -17887,6 +17944,7 @@ export interface operations {
     listNotifications: {
         parameters: {
             query?: {
+                kind?: "ORDER_STATUS" | "PAYMENT_EVENT" | "RETURN_STATUS";
                 page?: number;
                 size?: number;
             };
@@ -19879,6 +19937,7 @@ export interface operations {
     listAdminDeliveryReturns: {
         parameters: {
             query?: {
+                order_id?: string;
                 page?: number;
                 size?: number;
             };

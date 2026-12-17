@@ -154,7 +154,7 @@ async function model(
   ).toBeVisible();
   return { reads, requests, entries, gaps, store, summary };
 }
-test("Owner sees event cash separately from zero orders created in period and can inspect source and both timestamps", async ({
+test("D-242 Owner sees event cash separately from zero orders created in period and can inspect source and both timestamps", async ({
   page,
 }, info) => {
   const m = await model(page);
@@ -176,6 +176,7 @@ test("Owner sees event cash separately from zero orders created in period and ca
   });
   await expect(events).toContainText("00:15:00 1/11/2026");
   await expect(events).toContainText("không phải ngân hàng kiểm chứng");
+  await expect(events.locator("details").first().locator("summary")).toContainText("Hoàn COD");
   await events.locator("details").first().locator("summary").click();
   await expect(events).toContainText("RECEIPT-0");
   await expect(events).toContainText("Hệ thống ghi nhận lúc");
@@ -232,7 +233,7 @@ test("cash chart and CSV use the selected event period rather than order creatio
   expect(content).toContain('"1/11/2026","120000","120000"');
   expect(content).not.toContain("ví");
 });
-test("historical unknown dates are lazy, outside selected period and independently paginated beyond20", async ({
+test("D-353 historical unknown dates load on tab selection, outside selected period and independently paginated beyond20", async ({
   page,
 }) => {
   const m = await model(page);
@@ -241,11 +242,7 @@ test("historical unknown dates are lazy, outside selected period and independent
   await expect(
     page.getByText("Đã thu chưa rõ ngày: 25.000 ₫", { exact: false }),
   ).toBeVisible();
-  expect(m.reads.some((path) => path.includes("unresolved-money"))).toBe(false);
-  await page.getByRole("button", {name:"Khoản chưa rõ ngày",exact:true}).click();
-  await page
-    .getByRole("button", { name: "Xem khoản chưa rõ ngày", exact: true })
-    .click();
+  await expect.poll(()=>m.reads.some((path) => path.includes("unresolved-money"))).toBe(true);
   const gaps = page.getByRole("region", {
     name: "Khoản lịch sử chưa rõ ngày",
     exact: true,
@@ -308,9 +305,6 @@ test("Admin scope and Vietnam half-open range are sent consistently to summary a
     page.getByRole("combobox", { name: "Nhóm theo", exact: true }),
   ).toHaveValue("MONTH");
   await page.getByRole("button", {name:"Khoản chưa rõ ngày",exact:true}).click();
-  await page
-    .getByRole("button", { name: "Xem khoản chưa rõ ngày", exact: true })
-    .click();
   await expect
     .poll(() =>
       m.requests.some(
@@ -431,13 +425,13 @@ test("submitting unchanged report filters reloads the summary and source pages a
   ).toContainText("22 kết quả");
 });
 
-test("CR014 default month/day uses Vietnam dates at month and year boundaries regardless of browser timezone", async ({
+test("default 30-day window uses Vietnam dates at month and year boundaries regardless of browser timezone", async ({
   browser,
 }) => {
   for (const [zone, instant, from, to] of [
-    ["America/Los_Angeles", "2026-10-31T17:01:00Z", "2026-11-01", "2026-11-02"],
-    ["UTC", "2026-10-31T23:59:00Z", "2026-11-01", "2026-11-02"],
-    ["Asia/Ho_Chi_Minh", "2026-12-31T17:01:00Z", "2027-01-01", "2027-01-02"],
+    ["America/Los_Angeles", "2026-10-31T17:01:00Z", "2026-10-03", "2026-11-02"],
+    ["UTC", "2026-10-31T23:59:00Z", "2026-10-03", "2026-11-02"],
+    ["Asia/Ho_Chi_Minh", "2026-12-31T17:01:00Z", "2026-12-03", "2027-01-02"],
   ]) {
     const context = await browser.newContext({
       baseURL: process.env.WEB_TEST_URL ?? "http://127.0.0.1:3109",
@@ -499,3 +493,61 @@ test('D-183 monthly CSV uses Vietnamese months and date range',async({page})=>{
  expect(text).toContain('Tháng phát sinh')
  expect(text).toMatch(/"(tháng 11, 2026|11\/2026)"/)
 })
+
+test('D-191 closing an order restores the exact money row and report period',async({page})=>{
+  const m=await model(page);
+  const path='/seller/reports?from=2026-11-01&to=2026-11-02&tab=entries';
+  await page.goto(path);
+  const row=m.entries[8];
+  const opener=page.getByRole('link',{name:'Đối chiếu đơn #'+row.order_id.slice(-8).toUpperCase(),exact:true});
+  await page.route('**/store/orders/'+row.order_id,route=>route.fulfill({json:{...f.getStoreOrder.response,id:row.order_id}}));
+  await opener.click();
+  await expect(page).toHaveURL(new RegExp('/seller/orders/'+row.order_id));
+  await page.getByRole('link',{name:'Quay lại báo cáo'}).click();
+  await expect(page).toHaveURL(url=>url.pathname+url.search===path);
+  await expect(opener).toBeFocused();
+  await expect(opener).toBeInViewport();
+});
+
+test('D-116 D-184 D-241 D-303 quick dates preserve unapplied report scope and block outdated CSV',async({page})=>{
+ const m=await model(page,'ADMIN');
+ await page.goto('/admin?tab=reports&from=2026-11-01&to=2026-11-02');
+ const csv=page.getByRole('button',{name:/Xuất tổng hợp CSV/});
+ await expect(csv).toBeEnabled();
+ await expect(page.locator('main')).toContainText('Loại cả đơn nếu đã hoàn một phần');
+ await expect(page.locator('.shopee-settlement-card:is(.is-refund,.is-pending,.is-settled)')).toHaveCount(3);
+ await expect(page.locator('.shopee-settlement-card:is(.is-refund,.is-pending,.is-settled) .shopee-settlement-badge')).toHaveCount(0);
+ const field=page.getByLabel('Mã Store (để trống xem toàn sàn)',{exact:true});
+ await field.fill(m.store);
+ const grouping=page.getByRole('combobox',{name:'Nhóm theo'});
+ await grouping.selectOption('MONTH');
+ await page.getByRole('button',{name:'7 ngày qua',exact:true}).click();
+ await expect(field).toHaveValue(m.store);
+ await expect(grouping).toHaveValue('MONTH');
+ await expect(csv).toBeDisabled();
+ await expect(page.locator('main')).toContainText('Bộ lọc chưa áp dụng');
+});
+
+test('D-169 D-185 D-350 D-310 D-345 seller overview follows the same week and settings fit a phone',async({page})=>{
+ const m=await model(page);
+ await page.route('**/api/v1/store',r=>r.fulfill({json:{id:m.store,name:'Shop kiểm tra',shipping_fee_vnd:22000,status:'ACTIVE',version:9}}));
+ await page.setViewportSize({width:1366,height:768});
+ await page.goto('/seller');
+ await expect(page.locator('.seller-todo-cell')).toHaveCount(6);
+ const columns=await page.locator('.seller-todo-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
+ expect([3,6]).toContain(columns);
+ await expect(page.getByText('Mở đơn để ghi nhận COD')).toHaveCount(0);
+ const link=page.getByRole('link',{name:'Xem báo cáo',exact:true});
+ await expect(link).toBeVisible();
+ const url=new URL(await link.getAttribute('href')!,page.url());
+ expect(Date.parse(url.searchParams.get('to')!)-Date.parse(url.searchParams.get('from')!)).toBe(7*86400000);
+ await link.click();
+ await expect(page.locator('.report-current-period')).toContainText(url.searchParams.get('from')!);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/seller/settings');
+ const all=page.getByRole('button',{name:'Chỉnh sửa gian hàng'});
+ await expect(all).toBeVisible();
+ await expect(page.locator('.store-fee')).toContainText('22.000');
+ expect((await all.boundingBox())!.y).toBeLessThan((await page.getByRole('button',{name:'Sửa tên gian hàng'}).boundingBox())!.y);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

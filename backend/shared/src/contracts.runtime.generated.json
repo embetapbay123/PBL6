@@ -5698,6 +5698,15 @@
                       "type": "string",
                       "maxLength": 200
                     }
+                  },
+                  "product_status": {
+                    "type": "string"
+                  },
+                  "variant_status": {
+                    "type": "string"
+                  },
+                  "moderation_status": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -5722,6 +5731,18 @@
             "size": {
               "type": "integer",
               "maximum": 9007199254740991
+            },
+            "out_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "low_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "in_stock_count": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
@@ -5843,6 +5864,15 @@
                 "type": "string",
                 "maxLength": 200
               }
+            },
+            "product_status": {
+              "type": "string"
+            },
+            "variant_status": {
+              "type": "string"
+            },
+            "moderation_status": {
+              "type": "string"
             }
           },
           "required": [
@@ -6012,6 +6042,18 @@
                   "recorded_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "sku_snapshot": {
+                    "type": "string"
+                  },
+                  "product_status": {
+                    "type": "string"
+                  },
+                  "variant_status": {
+                    "type": "string"
+                  },
+                  "moderation_status": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -6034,6 +6076,18 @@
             "size": {
               "type": "integer",
               "maximum": 9007199254740991
+            },
+            "total_in": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total_out": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "variant_count": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
@@ -7267,6 +7321,38 @@
                       }
                     ]
                   },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
+                  },
                   "paid_via": {
                     "type": "string",
                     "enum": [
@@ -7658,6 +7744,38 @@
                       }
                     ]
                   },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
+                  },
                   "paid_via": {
                     "type": "string",
                     "enum": [
@@ -8048,6 +8166,38 @@
                         }
                       }
                     ]
+                  },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
                   },
                   "paid_via": {
                     "type": "string",
@@ -8830,6 +8980,38 @@
                       }
                     ]
                   },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
+                  },
                   "paid_via": {
                     "type": "string",
                     "enum": [
@@ -9210,6 +9392,38 @@
                 }
               ]
             },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
+            },
             "paid_via": {
               "type": "string",
               "enum": [
@@ -9582,6 +9796,38 @@
                   }
                 }
               ]
+            },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
             },
             "paid_via": {
               "type": "string",
@@ -10005,6 +10251,38 @@
                       }
                     ]
                   },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
+                  },
                   "paid_via": {
                     "type": "string",
                     "enum": [
@@ -10389,6 +10667,38 @@
                   }
                 }
               ]
+            },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
             },
             "paid_via": {
               "type": "string",
@@ -10777,6 +11087,38 @@
                 }
               ]
             },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
+            },
             "paid_via": {
               "type": "string",
               "enum": [
@@ -11154,6 +11496,38 @@
                   }
                 }
               ]
+            },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
             },
             "paid_via": {
               "type": "string",
@@ -11534,6 +11908,38 @@
                   }
                 }
               ]
+            },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
             },
             "paid_via": {
               "type": "string",
@@ -13236,6 +13642,25 @@
                   "product_title": {
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Admin moderation read only."
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_reason": {
+                    "type": "string",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
                   }
                 },
                 "required": [
@@ -13360,6 +13785,25 @@
             "product_title": {
               "type": "string",
               "maxLength": 1000
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Admin moderation read only."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
+            },
+            "hidden_reason": {
+              "type": "string",
+              "description": "Admin moderation read only."
+            },
+            "hidden_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
             }
           },
           "required": [
@@ -13465,6 +13909,25 @@
                   "product_title": {
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Admin moderation read only."
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_reason": {
+                    "type": "string",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
                   }
                 },
                 "required": [
@@ -13599,6 +14062,25 @@
             "product_title": {
               "type": "string",
               "maxLength": 1000
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Admin moderation read only."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
+            },
+            "hidden_reason": {
+              "type": "string",
+              "description": "Admin moderation read only."
+            },
+            "hidden_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
             }
           },
           "required": [
@@ -13703,6 +14185,25 @@
             "product_title": {
               "type": "string",
               "maxLength": 1000
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Admin moderation read only."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
+            },
+            "hidden_reason": {
+              "type": "string",
+              "description": "Admin moderation read only."
+            },
+            "hidden_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
             }
           },
           "required": [
@@ -13807,6 +14308,25 @@
             "product_title": {
               "type": "string",
               "maxLength": 1000
+            },
+            "store_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Admin moderation read only."
+            },
+            "created_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
+            },
+            "hidden_reason": {
+              "type": "string",
+              "description": "Admin moderation read only."
+            },
+            "hidden_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Admin moderation read only."
             }
           },
           "required": [
@@ -14754,6 +15274,38 @@
                         }
                       }
                     ]
+                  },
+                  "collected_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carrier_cod_exception_vnd": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+                  },
+                  "cancellation_refund_destination": {
+                    "type": "string",
+                    "enum": [
+                      "WALLET",
+                      "PROVIDER"
+                    ]
+                  },
+                  "purchase_group_size": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "has_delivery_return": {
+                    "type": "boolean"
+                  },
+                  "has_return_request": {
+                    "type": "boolean"
+                  },
+                  "awaiting_return_inspection": {
+                    "type": "boolean"
+                  },
+                  "refund_to_wallet": {
+                    "type": "boolean"
                   },
                   "paid_via": {
                     "type": "string",
@@ -20169,6 +20721,14 @@
       "query": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ORDER_STATUS",
+              "PAYMENT_EVENT",
+              "RETURN_STATUS"
+            ]
+          },
           "page": {
             "type": "integer",
             "minimum": 1,
@@ -20459,6 +21019,27 @@
         "201": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -21074,6 +21655,27 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "manual_cod_refund": {
+                    "type": "boolean"
+                  },
+                  "expected_refund_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "exchange_picked_up_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "exchange_shipment_status": {
+                    "type": "string"
+                  },
+                  "disputed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dispute_note": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid"
@@ -21728,6 +22330,27 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "manual_cod_refund": {
+                    "type": "boolean"
+                  },
+                  "expected_refund_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "exchange_picked_up_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "exchange_shipment_status": {
+                    "type": "string"
+                  },
+                  "disputed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dispute_note": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid"
@@ -22475,6 +23098,27 @@
         "200": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -23090,6 +23734,27 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "manual_cod_refund": {
+                    "type": "boolean"
+                  },
+                  "expected_refund_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "exchange_picked_up_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "exchange_shipment_status": {
+                    "type": "string"
+                  },
+                  "disputed_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "dispute_note": {
+                    "type": "string"
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid"
@@ -23832,6 +24497,27 @@
         "200": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -24445,6 +25131,27 @@
         "201": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -25101,6 +25808,25 @@
                   "product_title": {
                     "type": "string",
                     "maxLength": 1000
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Admin moderation read only."
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_reason": {
+                    "type": "string",
+                    "description": "Admin moderation read only."
+                  },
+                  "hidden_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Admin moderation read only."
                   }
                 },
                 "required": [
@@ -25578,6 +26304,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Recorded Store scope or provable immutable catalogue target scope. Omitted for global or unresolved history; never inferred from current membership."
+                  },
+                  "previous_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "next_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "decision_reason": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
                   }
                 },
                 "required": [
@@ -25744,6 +26482,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Recorded Store scope or provable immutable catalogue target scope. Omitted for global or unresolved history; never inferred from current membership."
+                  },
+                  "previous_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "next_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "decision_reason": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
                   }
                 },
                 "required": [
@@ -25910,6 +26660,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "Recorded Store scope or provable immutable catalogue target scope. Omitted for global or unresolved history; never inferred from current membership."
+                  },
+                  "previous_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "next_status": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
+                  },
+                  "decision_reason": {
+                    "type": "string",
+                    "description": "Only for Admin User/Store state transitions."
                   }
                 },
                 "required": [
@@ -26537,6 +27299,16 @@
         "201": {
           "type": "object",
           "properties": {
+            "carrier_returned": {
+              "type": "boolean"
+            },
+            "tracking_code": {
+              "type": "string"
+            },
+            "pending_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -26775,6 +27547,16 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "carrier_returned": {
+                    "type": "boolean"
+                  },
+                  "tracking_code": {
+                    "type": "string"
+                  },
+                  "pending_refund_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid"
@@ -27016,6 +27798,10 @@
       "query": {
         "type": "object",
         "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
           "page": {
             "type": "integer",
             "minimum": 1,
@@ -27047,6 +27833,16 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "carrier_returned": {
+                    "type": "boolean"
+                  },
+                  "tracking_code": {
+                    "type": "string"
+                  },
+                  "pending_refund_vnd": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid"
@@ -27308,6 +28104,16 @@
         "200": {
           "type": "object",
           "properties": {
+            "carrier_returned": {
+              "type": "boolean"
+            },
+            "tracking_code": {
+              "type": "string"
+            },
+            "pending_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -27598,6 +28404,16 @@
         "201": {
           "type": "object",
           "properties": {
+            "carrier_returned": {
+              "type": "boolean"
+            },
+            "tracking_code": {
+              "type": "string"
+            },
+            "pending_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -27839,6 +28655,16 @@
         "201": {
           "type": "object",
           "properties": {
+            "carrier_returned": {
+              "type": "boolean"
+            },
+            "tracking_code": {
+              "type": "string"
+            },
+            "pending_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -28197,6 +29023,27 @@
         "200": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -28840,6 +29687,27 @@
         "200": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -29483,6 +30351,27 @@
         "200": {
           "type": "object",
           "properties": {
+            "manual_cod_refund": {
+              "type": "boolean"
+            },
+            "expected_refund_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "exchange_picked_up_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "exchange_shipment_status": {
+              "type": "string"
+            },
+            "disputed_at": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "dispute_note": {
+              "type": "string"
+            },
             "id": {
               "type": "string",
               "format": "uuid"
@@ -45311,6 +46200,38 @@
                 }
               ]
             },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
+            },
             "paid_via": {
               "type": "string",
               "enum": [
@@ -45694,6 +46615,38 @@
                 }
               ]
             },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
+            },
             "paid_via": {
               "type": "string",
               "enum": [
@@ -46068,6 +47021,38 @@
                   }
                 }
               ]
+            },
+            "collected_vnd": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carrier_cod_exception_vnd": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "COD reported by the carrier on a closed order, pending reconciliation. Separate from posted collections."
+            },
+            "cancellation_refund_destination": {
+              "type": "string",
+              "enum": [
+                "WALLET",
+                "PROVIDER"
+              ]
+            },
+            "purchase_group_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "has_delivery_return": {
+              "type": "boolean"
+            },
+            "has_return_request": {
+              "type": "boolean"
+            },
+            "awaiting_return_inspection": {
+              "type": "boolean"
+            },
+            "refund_to_wallet": {
+              "type": "boolean"
             },
             "paid_via": {
               "type": "string",

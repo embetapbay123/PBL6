@@ -41,12 +41,14 @@ test('Cart resolves the real Product/Store, serializes concurrent adds and emits
     await source.destroy();
   }
 });
-test('HTTP Order transitions and COD do not complete unpaid/cancelled orders',async()=>{
+test('Legacy manual HTTP Order transitions and COD do not complete unpaid/cancelled orders',async()=>{
   const source=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL});await source.initialize();
   const token=await login('owner@pbl6.test'),context=await (await fetch(base+'/me/context',{headers:headers(token)})).json() as any;
   const store=context.store_membership.store_id,id=randomUUID();
   try {
     await source.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd) VALUES($1,$1,$2,$3,'SHIPPED','COD',100000,0,0,0,100000)`,[id,context.user_id,store]);
+    // New inserts always use a carrier. Model a pre-migration manual journey explicitly.
+    await source.query(`UPDATE "order" SET shipping_mode='LEGACY_MANUAL' WHERE id=$1`,[id]);
     await source.query("INSERT INTO payment(order_id,method,status,payable_vnd,collectible_vnd) VALUES($1,'COD','PENDING',100000,100000)",[id]);
     await source.query("INSERT INTO shipment(order_id,status,shipped_at) VALUES($1,'SHIPPED',now())",[id]);
     const complete=await fetch(base+`/store/orders/${id}/status`,{method:'PATCH',headers:headers(token),body:JSON.stringify({to_status:'COMPLETED',expected_version:0})});
@@ -114,7 +116,7 @@ test('Store and platform Voucher updates return contract-shaped rows and reject 
   }
 });
 
-test('Seller transitions create one Shipment; a shipment failure rolls back Order/history/audit',async()=>{
+test('Legacy manual Seller transitions create one Shipment; a shipment failure rolls back Order/history/audit',async()=>{
   const source=new DataSource({type:'postgres',url:process.env.M2_DATABASE_URL});await source.initialize();
   const token=await login('owner@pbl6.test');
   const context=await (await fetch(base+'/me/context',{headers:headers(token)})).json() as any;
@@ -122,6 +124,8 @@ test('Seller transitions create one Shipment; a shipment failure rolls back Orde
   const transition=(to_status:string,expected_version:number)=>fetch(base+`/store/orders/${id}/status`,{method:'PATCH',headers:headers(token),body:JSON.stringify({to_status,expected_version})});
   try {
     await source.query(`INSERT INTO "order"(id,purchase_group_id,customer_user_id,store_id,status,payment_method,goods_vnd,store_discount_vnd,platform_discount_vnd,shipping_vnd,payable_vnd) VALUES($1,$1,$2,$3,'PENDING','COD',100000,0,0,0,100000)`,[id,context.user_id,store]);
+    // New inserts always use a carrier. Model a pre-migration manual journey explicitly.
+    await source.query(`UPDATE "order" SET shipping_mode='LEGACY_MANUAL' WHERE id=$1`,[id]);
     expect((await transition('CONFIRMED',0)).status).toBe(200);
     expect((await transition('PROCESSING',1)).status).toBe(200);
     const concurrent=await Promise.all([transition('SHIPPED',2),transition('SHIPPED',2)]);

@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { takeAuthReturn, peekAuthReturn, clearAuthReturn } from "./auth-return";
+import { isBuyNow, saveBuyNow } from "../checkout-intent";
 import { useAuth } from "../../../api/auth-context";
 import { ProtectedRoute } from "../../../bootstrap/components";
 import { LoginForm } from "./LoginForm";
@@ -36,7 +37,11 @@ export function AuthPage() {
     setPending(current);
     if (pathname === "/login" && auth.session && current && !current.expired) {
       const target = takeAuthReturn();
-      if (target) navigate(target.path, { state: target.state, replace: true });
+      const line = current.state?.buyNow;
+      if (target && isBuyNow(line) && !current.state?.addToCart &&
+          target.path.split("?")[0] === "/products/" + line.product_id && auth.session.context?.roles.includes("CUSTOMER")) {
+        navigate("/checkout", { state: saveBuyNow(auth.session.context.user_id, line), replace: true });
+      } else if (target) navigate(target.path, { state: target.state, replace: true });
     }
   }, [pathname, auth.session, navigate]);
   const resume = () => {
@@ -102,7 +107,7 @@ export function AuthPage() {
       ) : (
         (forms[pathname] ?? login)
       )}
-      {!auth.session && (
+      {!auth.session && pathname !== "/login" && (
         <nav className="auth-page-links" aria-label="Tài khoản">
           <Link to="/login">Đăng nhập</Link>
           <Link to="/register">Đăng ký tài khoản</Link>

@@ -36,3 +36,43 @@ test('a failed read keeps create frozen; an absent code permits only an explicit
 test('unsaved voucher draft stays inside its modal until a deliberate discard decision',async({page})=>{
  const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();const editor=page.getByRole('dialog',{name:'Sửa voucher',exact:true});await editor.getByRole('spinbutton',{name:'Mức giảm',exact:true}).fill('17000');await page.keyboard.press('Escape');const decision=page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true});await decision.getByRole('button',{name:'Quay lại',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:'Mức giảm',exact:true})).toHaveValue('17000');await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true}).getByRole('button',{name:'Bỏ bản nháp',exact:true}).click();await expect(editor).toHaveCount(0);expect(s.writes).toEqual([]);
 });
+
+for(const scope of ['STORE','PLATFORM'] as const) test('D-177 D-178 D-375 D-376 voucher draft and validation '+scope,async({page})=>{
+ const state=await model(page,scope);
+ await page.getByRole('button',{name:'Tạo voucher mới'}).click();
+ const dialog=page.getByRole('dialog',{name:'Tạo voucher mới'});
+ await dialog.getByLabel('Mã voucher',{exact:true}).fill('MAY20');
+ const type=dialog.getByLabel('Loại giảm'),amount=dialog.getByLabel('Mức giảm',{exact:true});
+ await amount.fill('44000');
+ await type.selectOption('PERCENT');await amount.fill('17');
+ await type.selectOption('FIXED');await expect(amount).toHaveValue('44000');
+ await type.selectOption('PERCENT');await expect(amount).toHaveValue('17');
+ const cap=dialog.getByLabel('Giảm tối đa (VND)',{exact:true}),submit=dialog.getByRole('button',{name:'Tạo voucher',exact:true});
+ await cap.fill('');await expect(cap).toHaveValue('');await expect(submit).toBeDisabled();
+ await expect(dialog.getByRole('alert')).toContainText('lớn hơn 0');
+ await cap.fill('0');await expect(submit).toBeDisabled();
+ await cap.fill('15000');await expect(submit).toBeEnabled();
+ await expect(dialog.getByText(/tất cả đơn dùng mã/)).toBeVisible();
+ const end=dialog.getByLabel('Kết thúc'),future=await end.inputValue();
+ await end.fill(await dialog.getByLabel('Bắt đầu').inputValue());
+ await expect(submit).toBeDisabled();await expect(dialog.getByRole('alert')).toContainText('sau giờ bắt đầu');
+ await end.fill(future);expect(state.writes).toHaveLength(0);
+ await submit.click();await expect.poll(()=>state.writes.length).toBe(1);
+ expect(state.writes[0].body).toMatchObject({discount_value:17,max_discount_vnd:15000});
+});
+test('D-176 D-238 D-239 D-240 D-336 D-344 filter before pagination, refresh inline, confirm stopping and undo',async({page})=>{
+ const state=await model(page);
+ const active={...state.items[0],usage_summary:{voucher_id:id(3),redeemed_count:1,reserved_count:0,remaining_count:0}};
+ state.items=[...Array.from({length:101},(_,n)=>({...active,id:id(100+n),code:'FUTURE'+n,starts_at:'2029-01-01T00:00:00Z'})),active];
+ await page.route('**/store/vouchers/*/usage',r=>r.fulfill({json:{voucher_id:id(3),redeemed_count:0,reserved_count:0,remaining_count:1}}));
+ await page.reload();await page.getByRole('button',{name:/Đang diễn ra/}).click();
+ const row=page.locator('tbody tr').filter({hasText:active.code});
+ await expect(row).toBeVisible();await expect(page.locator('tbody tr')).toHaveCount(1);
+ await row.getByText('Làm mới lượt dùng').click();await expect(row).toContainText('Còn 1 lượt');await expect(row).not.toContainText('Còn 0 lượt');
+ await row.getByText('Dừng voucher').click();await page.getByRole('button',{name:'Quay lại',exact:true}).click();
+ expect(state.writes).toHaveLength(0);
+ await row.getByText('Dừng voucher').click();await page.getByRole('button',{name:'Xác nhận dừng'}).click();
+ await expect(row).toHaveCount(0);await page.getByRole('button',{name:'Bật lại STORE-FIRST'}).click();
+ await expect(row).toBeVisible();expect(state.writes.map(w=>w.body.status)).toEqual(['STOPPED','ACTIVE']);
+ state.items=[];await page.reload();await expect(page.getByText('Chưa có voucher.')).toBeVisible();await expect(page.locator('table')).toHaveCount(0);
+});

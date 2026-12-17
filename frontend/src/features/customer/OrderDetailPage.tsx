@@ -1,7 +1,9 @@
+import {orderCode} from "./order-code";
+import {reviewedLines,repurchase} from './order-history';
 import { useCurrentOrderImages } from "../../components/useCurrentOrderImages";
 import { ContactStoreButton } from "./ContactStoreButton";
 import { ChangeOrderAddress } from "./ChangeOrderAddress";
-import { OwnDeliveryReturn } from "../returns/DeliveryReturnsPage";
+import { OwnDeliveryReturn,useOwnDeliveryReturn,caseLabel } from "../returns/DeliveryReturnsPage";
 import { CustomerShippingPanel } from '../shipping/ShippingPanel';
 import {
   OrderItemIdentity,
@@ -28,7 +30,7 @@ import { beforeHandover, canCancelOrder, canRequestOrderCancel, canStartOrderPay
 import {
   OrderStoreLabel,
   paymentMethodLabel,
-  paymentStatusLabel,
+  orderPaymentLabel,
   refundStatusLabel,
 } from "../../components/OrderListTools";
 import { ChevronLeft, MapPin, Truck, Store } from "lucide-react";
@@ -46,7 +48,7 @@ function Detail({ id }: { id?: string }) {
     candidate = location.state?.ordersReturnTo;
   const returnTo =
     typeof candidate === "string" &&
-    (candidate === "/customer/orders" ||
+    (candidate === "/customer/notifications" || candidate.startsWith('/customer/notifications?') || candidate === "/customer/orders" ||
       candidate.startsWith("/customer/orders?"))
       ? candidate
       : "/customer/orders";
@@ -66,8 +68,25 @@ function Detail({ id }: { id?: string }) {
   const [cancelReasonPreset, setCancelReasonPreset] = useState("");
   const cancelReason = cancelReasonPreset === "Khác" ? reason.trim() : cancelReasonPreset;
   const [reviewingItem, setReviewingItem] = useState<NonNullable<OperationOutputs["getOwnOrder"]["items"]>[number] | null>(null);
-  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewRating, setReviewRating] = useState(0);
+  const reviewDrafts=useRef(new Map<string,{rating:number;body:string}>());
+  const openedReview=useRef('');
+  const [reviewsReady,setReviewsReady]=useState(false);
+  function openReview(item:NonNullable<OperationOutputs["getOwnOrder"]["items"]>[number]){
+    const draft=reviewDrafts.current.get(String(item.id));
+    setReviewRating(draft?.rating??0);
+    setReviewBody(draft?.body??'');
+    setReviewError(null);
+    setReviewingItem(item);
+  }
+  function closeReview(){
+    if(reviewBusy||!reviewingItem)return;
+    reviewDrafts.current.set(String(reviewingItem.id),{rating:reviewRating,body:reviewBody});
+    setReviewingItem(null);
+  }
   const [reviewBody, setReviewBody] = useState("");
+  const deliveryReturn=useOwnDeliveryReturn(data);
+  const returned=data?.status==='SHIPPED'&&deliveryReturn.data?.carrier_returned&&deliveryReturn.data.status!=='CLOSED'?deliveryReturn.data:null;
   const [reviewBusy, setReviewBusy] = useState(false);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewedItemIds, setReviewedItemIds] = useState<Set<string>>(new Set());
@@ -102,13 +121,10 @@ function Detail({ id }: { id?: string }) {
           }
           callOperation("getOrderRefund", { path: { id } }).catch(() => {});
           if (v.status === "COMPLETED") {
-            callOperation("listOwnReviews", { query: { size: 100 } })
-              .then((res) => {
-                if (!active) return;
-                const ids = new Set((res.items ?? []).map((r) => String(r.order_item_id)));
-                if (ids.size) setReviewedItemIds((prev) => new Set([...prev, ...ids]));
-              })
-              .catch(() => {});
+            reviewedLines().then(ids=>{
+              if(!active)return;
+              setReviewedItemIds(ids);setReviewsReady(true);
+            }).catch(()=>{if(active)setNotice('Chưa kiểm tra được các đánh giá đã gửi. Hãy tải lại đơn.');});
           }
         }
       })
@@ -152,48 +168,25 @@ function Detail({ id }: { id?: string }) {
     setShowCancelModal(true);
   }, [location.key, loading, data]);
 
+  useEffect(()=>{
+    if(!reviewsReady||data?.status!=='COMPLETED'||openedReview.current===location.key)return;
+    const target=new URLSearchParams(location.search).get('review');
+    const item=target&&data.items?.find(line=>line.id===target);
+    if(!item)return;
+    openedReview.current=location.key;
+    if(reviewedItemIds.has(target))setNotice('Bạn đã đánh giá sản phẩm này.');
+    else openReview(item);
+  },[data,location.key,location.search,reviewsReady,reviewedItemIds]);
   const auth = useAuth();
   const handleRepurchase = async () => {
     if (!data?.items?.length) return;
     setRepurchasing(true);
-    let addedCount = 0;
-    const addedIds: string[] = [];
-    // D-07: open the cart with only this order's lines selected.
-    const selectOnlyAdded = () => {
-      const userId = auth.session?.context?.user_id;
-      if (!userId || !addedIds.length) return;
-      try {
-        sessionStorage.setItem("pbl6_checkout_selection_" + userId, JSON.stringify(addedIds));
-        sessionStorage.removeItem("pbl6_cart_seen_" + userId);
-      } catch {
-        /* Optional storage. */
-      }
-    };
     try {
-      for (const item of data.items) {
-        if (item.product_id && item.variant_id) {
-          const line = await callOperation("addCartItem", {
-            body: {
-              product_id: String(item.product_id),
-              variant_id: String(item.variant_id),
-              quantity: typeof item.quantity === "number" && item.quantity > 0 ? item.quantity : 1,
-            },
-          });
-          addedCount++;
-          if (line?.id) addedIds.push(line.id);
-        }
-      }
-      selectOnlyAdded();
-      await cache.invalidateQueries({ queryKey: ["cart-summary"] });
-      navigate("/cart");
-    } catch {
-      if (addedCount > 0) {
-        selectOnlyAdded();
-        await cache.invalidateQueries({ queryKey: ["cart-summary"] });
-        navigate("/cart");
-      } else {
-        setNotice("Một số sản phẩm trong đơn đã hết hàng hoặc ngừng kinh doanh.");
-      }
+      const result=await repurchase(data,auth.session?.context?.user_id);
+      if(result.open){
+        await cache.invalidateQueries({queryKey:['cart-summary']});
+        navigate('/cart',{state:{repurchaseMessage:result.message}});
+      }else setNotice(result.message);
     } finally {
       setRepurchasing(false);
     }
@@ -243,7 +236,7 @@ function Detail({ id }: { id?: string }) {
 
   const submitItemReview = async (e: FormEvent) => {
     e.preventDefault();
-    if (!reviewingItem || !reviewingItem.id || reviewBusy) return;
+    if (!reviewingItem || !reviewingItem.id || !reviewRating || !reviewBody.trim() || reviewBusy) return;
     setReviewBusy(true);
     setReviewError(null);
     try {
@@ -257,7 +250,9 @@ function Detail({ id }: { id?: string }) {
       setReviewedItemIds((prev) => new Set([...prev, String(reviewingItem.id)]));
       setReviewingItem(null);
       setReviewBody("");
-      setReviewRating(5);
+      reviewDrafts.current.delete(String(reviewingItem.id));
+      for(const key of ['own-reviews','own-reviewed-items','own-orders-completed-for-reviews','product-reviews'])void cache.invalidateQueries({queryKey:[key]});
+      setReviewRating(0);
       setNotice("Đã gửi đánh giá sản phẩm thành công! Cảm ơn bạn.");
     } catch (err: unknown) {
       setReviewError(err instanceof Error ? err.message : "Không thể gửi đánh giá lúc này.");
@@ -275,18 +270,18 @@ function Detail({ id }: { id?: string }) {
 
       {/* Shopee-style Top Bar */}
       <div className="order-detail-topbar">
-        <Link to={returnTo} className="order-detail-back-link" aria-label="Quay lại đơn hàng">
+        <Link to={returnTo} className="order-detail-back-link" aria-label={returnTo.startsWith("/customer/notifications")?"Quay lại thông báo":"Quay lại đơn hàng"}>
           <ChevronLeft size={22} aria-hidden="true" />
         </Link>
         <div className="order-detail-topbar-meta">
           <span className="order-detail-id-label">
-            MÃ ĐƠN HÀNG: #{id ? id.slice(-8).toUpperCase() : ""}
+            MÃ ĐƠN HÀNG: #{id ? orderCode(id) : ""}
           </span>
           {data && (
             <>
               <span className="text-slate-300">|</span>
               <span className={`order-status-tag status-${data.status.toLowerCase()}`}>
-                {orderStatusWithCancellation(data).toUpperCase()}
+                {(returned?caseLabel(returned):orderStatusWithCancellation(data)).toUpperCase()}
               </span>
             </>
           )}
@@ -303,7 +298,7 @@ function Detail({ id }: { id?: string }) {
         data && (
           <>
             {/* Step Progress Tracker */}
-            <OrderProgressTracker order={data} />
+            {returned?<p role="status">{caseLabel(returned)}{!!returned.pending_refund_vnd&&' · Chờ hoàn '+returned.pending_refund_vnd.toLocaleString('vi-VN')+' ₫'}</p>:<OrderProgressTracker order={data} />}
 
             {(data.payment_status === "UNKNOWN" || ["RECOVERING", "PREPARING"].includes(data.status)) && (
               <OrderNextStep order={data} />
@@ -379,12 +374,7 @@ function Detail({ id }: { id?: string }) {
                             <button
                               type="button"
                               className="ui-button ui-button-secondary text-xs"
-                              onClick={() => {
-                                setReviewingItem(item);
-                                setReviewRating(5);
-                                setReviewBody("");
-                                setReviewError(null);
-                              }}
+                              disabled={!reviewsReady} onClick={()=>openReview(item)}
                             >
                               Viết đánh giá
                             </button>
@@ -400,7 +390,7 @@ function Detail({ id }: { id?: string }) {
             </div>
 
             {/* Shopee-style Bill Summary Card at Bottom */}
-            <div className="order-detail-bill-card">
+            <div id="payment" tabIndex={-1} className="order-detail-bill-card" style={{scrollMarginTop:96}}>
               <div className="order-detail-bill-content">
                 <div className="order-bill-row">
                   <span className="order-bill-label">Tổng tiền hàng:</span>
@@ -423,7 +413,7 @@ function Detail({ id }: { id?: string }) {
                   <span className="order-bill-value">{money(data.amounts.shipping_vnd)}</span>
                 </div>
                 <div className="order-bill-row order-bill-total-row">
-                  <span className="order-bill-label font-medium">Tổng thanh toán:</span>
+                  <span className="order-bill-label font-medium">{data.carrier_cod_exception_vnd ? "Giá trị đơn ban đầu" : "Tổng thanh toán:"}</span>
                   <span className="order-total-price-highlight">
                     {money(data.amounts.payable_vnd)}
                   </span>
@@ -431,7 +421,9 @@ function Detail({ id }: { id?: string }) {
                 <div className="order-bill-row order-bill-payment-method">
                   <span className="order-bill-label">Phương thức thanh toán:</span>
                   <span className="order-bill-value text-slate-700">
-                    {paymentMethodLabel(data.payment_method, data.paid_via)} ({paymentStatusLabel(data.payment_status, data.amounts.payable_vnd, data.payment_method, data.refunded_vnd)})
+                    {data.carrier_cod_exception_vnd ? <>{orderPaymentLabel(data)}
+                      {data.collected_vnd != null && <span className="block">Sàn đã hạch toán {money(data.collected_vnd)}</span>}</>
+                      : <>{paymentMethodLabel(data.payment_method, data.paid_via)} ({orderPaymentLabel(data)})</>}
                   </span>
                 </div>
               </div>
@@ -442,7 +434,7 @@ function Detail({ id }: { id?: string }) {
               <div className="order-footer-microcopy">
                 {data.refund_status && (
                   <p className="order-microcopy-refund">
-                    Lệnh hoàn tiền: {refundStatusLabel(data.refund_status)}
+                    Lệnh hoàn tiền: {refundStatusLabel(data.refund_status)}{data.refund_to_wallet?" · vào ví PBL6":""}
                   </p>
                 )}
                 {data.status !== "COMPLETED" && (
@@ -509,7 +501,7 @@ function Detail({ id }: { id?: string }) {
               </div>
             </div>
 
-            <OwnDeliveryReturn order={data} />
+            <OwnDeliveryReturn order={data} data={deliveryReturn}/>
             {stale && !cancelModalOpen && !error && (
               <div className="text-xs text-amber-700 bg-amber-50 p-3 rounded-lg border border-amber-200 mt-3" role="alert">
                 <p>Đơn vừa thay đổi. Hãy tải lại trước khi tiếp tục.</p>
@@ -523,7 +515,7 @@ function Detail({ id }: { id?: string }) {
             {cancelModalOpen && (
               <Modal label="Hủy đơn hàng" busy={busy} onClose={closeCancelModal}>
                 <header className="modal-section-header">
-                  <h2>{requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"} #{data.id.slice(-8).toUpperCase()}</h2>
+                  <h2>{requestMode ? "Yêu cầu hủy đơn" : "Hủy đơn hàng"} #{orderCode(data.id)}</h2>
                 </header>
                 <form
                   onSubmit={cancel}
@@ -540,7 +532,7 @@ function Detail({ id }: { id?: string }) {
                   <p className="text-xs text-slate-600">
                     {data.amounts.payable_vnd > 0 && data.payment_status === "SUCCEEDED"
                       ? `Hoàn ${data.amounts.payable_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6. `
-                      : ""}
+                      : data.payment_status==='UNKNOWN'?'Đang đối soát khoản thu. ':'Chưa thu tiền, không phát sinh hoàn tiền. '}
                     Voucher đã dùng được trả lại khi mọi đơn dùng chung voucher đều hủy. Các đơn khác cùng lần đặt không bị ảnh hưởng.
                   </p>
                   {error != null && <ErrorView error={error} />}
@@ -603,7 +595,7 @@ function Detail({ id }: { id?: string }) {
 
             {/* In-page Review Modal */}
             {reviewingItem && (
-              <Modal label="Đánh giá sản phẩm" onClose={() => setReviewingItem(null)}>
+              <Modal label="Đánh giá sản phẩm" busy={reviewBusy} onClose={closeReview}>
                 <header className="modal-section-header">
                   <h2>Đánh giá sản phẩm đã mua</h2>
                 </header>
@@ -641,7 +633,7 @@ function Detail({ id }: { id?: string }) {
                     <button
                       type="button"
                       className="ui-button ui-button-secondary text-xs"
-                      onClick={() => setReviewingItem(null)}
+                      onClick={closeReview}
                       disabled={reviewBusy}
                     >
                       Hủy bỏ
@@ -649,7 +641,7 @@ function Detail({ id }: { id?: string }) {
                     <button
                       type="submit"
                       className="ui-button ui-button-primary text-xs"
-                      disabled={reviewBusy || !reviewBody.trim()}
+                      disabled={reviewBusy || !reviewRating || !reviewBody.trim()}
                     >
                       {reviewBusy ? "Đang gửi..." : "Gửi đánh giá"}
                     </button>

@@ -63,6 +63,23 @@ beforeAll(async () => {
 beforeEach(reset);
 afterAll(async () => { await reset(); await source.destroy(); });
 
+test('D-281 neither consumed SKU is sellable again without a physical return', async () => {
+  const variants = [VARIANT_A, VARIANT_B];
+  await reserveAndConsume(randomUUID(), variants.map(variant_id => ({ variant_id, quantity: 2 })));
+  for (const variant_id of variants) {
+    for (const quantity of [9, 10]) {
+      const order_id = randomUUID();
+      const result = await post('/reserve', track({
+        operation_id: randomUUID(), purchase_group_id: randomUUID(), expires_at: FUTURE,
+        items: [{ variant_id, store_id: STORE, order_id, quantity }],
+      }, order_id));
+      expect(result.status).toBe(409);
+      expect(await result.json()).toMatchObject({code:'INSUFFICIENT_STOCK'});
+      expect(await stock(variant_id)).toEqual([{ quantity: 8, reserved_quantity: 0 }]);
+    }
+  }
+});
+
 test('RestockOrder returns stock exactly once for a consumed Order', async () => {
   const orderId = randomUUID();
   await reserveAndConsume(orderId, [{ variant_id: VARIANT_A, quantity: 2 }, { variant_id: VARIANT_B, quantity: 3 }]);

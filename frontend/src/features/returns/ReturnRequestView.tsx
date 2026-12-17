@@ -1,3 +1,4 @@
+import { isOpenDispute } from "./dispute";
 import { AfterSaleHistory } from "./AfterSaleHistory";
 import { reasonText } from "./return-reasons";
 import { ReturnEvidence } from "./ReturnEvidence";
@@ -14,7 +15,7 @@ import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
 import "./customer-return.css";
 export type ReturnRequest =
   OperationOutputs["listOwnReturnRequests"]["items"][number];
-function confirmedRefund(request: ReturnRequest) {
+export function confirmedRefund(request: ReturnRequest) {
   const credit = request.wallet_refund;
   return credit && credit.amount_vnd === (request.refunded_vnd ?? request.amount_vnd)
     ? `Đã hoàn ${credit.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6 · mã ${credit.reference_code}.`
@@ -35,6 +36,29 @@ export const returnStatus: Record<string, string> = {
   EXCHANGE_SENT: "Đã gửi hàng đổi",
   COMPLETED: "Đã hoàn tất",
 };
+export function refundAmount(request:ReturnRequest) {
+  if(request.type!=='REFUND')return request.amount_vnd;
+  if(request.refund_status==='SUCCEEDED')return request.refunded_vnd??request.amount_vnd;
+  if(request.expected_refund_vnd!=null)return request.expected_refund_vnd;
+  const fee=request.shipping_vnd??0;
+  return !isOpenDispute(request)&&request.fee_payer==='CUSTOMER'&&request.amount_vnd>fee
+    ? request.amount_vnd-fee : request.amount_vnd;
+}
+export function requestLabel(request:ReturnRequest){
+  if(isOpenDispute(request))return 'Chờ Admin phân xử';
+  if(request.type==='EXCHANGE'&&request.status==='RECEIVED'&&request.exchange_dispatch){
+    if(request.exchange_returned)return 'Hàng đổi đã hoàn về';
+    return request.exchange_picked_up_at?'Đã bàn giao hàng đổi':request.exchange_shipment_status==='READY_FOR_PICKUP'?'Chờ lấy hàng đổi':'Đã chuẩn bị hàng đổi';
+  }
+  return returnStatus[request.status]??request.status;
+}
+function pickupMessage(request:ReturnRequest){
+  const status=request.return_shipment_status;
+  if(status==='READY_FOR_PICKUP')return 'Đóng gói và chờ PBL6 Delivery đến lấy hàng trả.';
+  if(status==='DELIVERED')return 'Đã về Shop, chờ kiểm hàng.';
+  if(status)return 'Kiện trả · '+shipmentStatusLabel('CUSTOMER_RETURN',status);
+  return 'Chờ xác nhận lịch lấy hàng trả.';
+}
 const customerNextStep: Record<string, string> = {
   REQUESTED: "Chờ cửa hàng xét duyệt.",
   APPROVED: "Gửi hàng theo hướng dẫn bên dưới.",
@@ -79,7 +103,13 @@ export function ReturnRequestView({
   const inspecting = canInspectReturn(request, scope);
   const images = useCurrentOrderImages(inspecting ? [] : request.items ?? []);
   const customer = scope === "CUSTOMER";
-  const converting = request.conversion_status === "PROPOSED";
+  const dispute=isOpenDispute(request);
+  const converting = !dispute && request.conversion_status === "PROPOSED" && request.type==='EXCHANGE' && ['APPROVED','RECEIVED'].includes(request.status);
+  const platformPickup=request.shipping_mode==='PLATFORM'&&request.status==='APPROVED';
+  const amount=refundAmount(request);
+  const pickupAt=request.exchange_picked_up_at;
+  const manual=request.shipping_mode==='LEGACY_MANUAL'||!request.shipping_mode;
+  const dispatchLabel=pickupAt||manual&&['EXCHANGE_SENT','COMPLETED'].includes(request.status)?'Hàng đổi đã bàn giao':'Hàng đổi đã chuẩn bị';
   const returnAddress = request.return_policy_snapshot?.return_address;
   const exchangeSent = ["EXCHANGE_SENT", "COMPLETED"].includes(request.status);
   const feeMessage = request.fault_party === "DISPUTED"
@@ -103,7 +133,7 @@ export function ReturnRequestView({
           {inspecting ? "Kiểm hàng trả" : request.type === "REFUND" ? "Trả hàng và hoàn tiền" : "Đổi hàng"}
         </Heading>
         <span className="market-badge">
-          {returnStatus[request.status] ?? request.status}
+          {requestLabel(request)}
         </span>
       </div>
       {inspecting && (
@@ -125,17 +155,20 @@ export function ReturnRequestView({
         <>
           <p className="customer-return-meta">
             <span>Đơn #{request.order_id.slice(-8).toUpperCase()}</span>
-            <strong>{request.amount_vnd.toLocaleString("vi-VN")} ₫</strong>
+            <strong>{request.type==='REFUND'&&(request.refund_status==='SUCCEEDED'?'Đã hoàn ':request.fee_payer?'Dự kiến hoàn ':'')}{amount.toLocaleString("vi-VN")} ₫</strong>
             {showOrderLink && <Link to={"/customer/orders/" + request.order_id}>Xem đơn hàng</Link>}
           </p>
-          {!['COMPLETED','REJECTED'].includes(request.status)&&<p role="status">{converting ? "Phản hồi đề nghị hoàn tiền của cửa hàng." :
+          {amount<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>Giá trị yêu cầu {request.amount_vnd.toLocaleString('vi-VN')} ₫ · {request.amount_vnd-amount===request.shipping_vnd?'Phí giao không hoàn':'Chênh lệch'} {(request.amount_vnd-amount).toLocaleString('vi-VN')} ₫</details>}
+          {dispute&&request.disputed_at&&<blockquote>Đã gửi tranh chấp lúc {new Date(request.disputed_at).toLocaleString('vi-VN')}<p>{request.dispute_note}</p></blockquote>}
+          {!['COMPLETED','REJECTED'].includes(request.status)&&<p role="status">{dispute?'Admin đang xem xét yêu cầu. Kết quả là quyết định cuối cùng.':converting ? "Phản hồi đề nghị hoàn tiền của cửa hàng." :
             request.status === "APPROVED" && !!request.inspection?.length
               ? "Cửa hàng đang kiểm tra hàng trả."
-              : request.status === "REQUESTED" && request.fault_party === "DISPUTED"
-                ? "Admin đang xem xét yêu cầu. Kết quả là quyết định cuối cùng."
+              : platformPickup ? pickupMessage(request)
+              : request.status==='RECEIVED'&&request.type==='EXCHANGE'&&request.exchange_dispatch ? requestLabel(request)
                 : customerNextStep[request.status]}</p>}
           {request.status === "REJECTED" && request.decision_note && <p>{request.decision_note}</p>}
-          {request.status === "APPROVED" && (
+          {platformPickup&&feeMessage&&<p>{feeMessage}</p>}
+          {request.status === "APPROVED" && !platformPickup && (
             request.inspection?.length ? (
               <div className="customer-return-post-inspection" style={{ margin: "12px 0" }}>
                 {feeMessage && <p className="customer-return-fee">{feeMessage}</p>}
@@ -171,17 +204,17 @@ export function ReturnRequestView({
             )
           )}
         </>
-      ) : inspecting || ['REJECTED','COMPLETED'].includes(request.status) ? null : scope === 'STORE' ? <p className="seller-return-next" role="status"><strong>Tiếp theo: </strong>{request.status === 'REQUESTED' ? 'Xét duyệt yêu cầu.' : request.status === 'APPROVED' ? 'Nhận và kiểm hàng trả.' : request.status === 'RECEIVED' ? (request.type === 'EXCHANGE' ? 'Chuẩn bị hàng đổi.' : 'Xử lý hoàn tiền.') : 'Chờ khách nhận hàng đổi.'}</p> : <ProgressSteps
+      ) : inspecting || ['REJECTED','COMPLETED'].includes(request.status) ? null : scope === 'STORE' ? <p className="seller-return-next" role="status"><strong>Tiếp theo: </strong>{dispute?'Chờ Admin phân xử.':converting?'Chờ khách phản hồi đề nghị hoàn tiền.':request.status === 'REQUESTED' ? 'Xét duyệt yêu cầu.' : request.status === 'APPROVED' ? 'Nhận và kiểm hàng trả.' : request.status === 'RECEIVED' ? (request.type === 'EXCHANGE' ? 'Chuẩn bị hàng đổi.' : 'Xử lý hoàn tiền.') : 'Chờ khách nhận hàng đổi.'}</p> : <ProgressSteps
         label="Tiến trình xử lý đổi trả"
         steps={[
           "Gửi yêu cầu",
-          "Cửa hàng xét duyệt",
+          dispute?"Chờ Admin phân xử":"Cửa hàng xét duyệt",
           "Nhận và kiểm hàng",
           request.type === "EXCHANGE" ? "Gửi hàng đổi" : "Xử lý hoàn tiền",
           "Kết thúc",
         ]}
         current={
-          request.status === "COMPLETED"
+          dispute ? 1 : request.status === "COMPLETED"
             ? 4
             : request.status === "EXCHANGE_SENT"
               ? 3
@@ -199,20 +232,12 @@ export function ReturnRequestView({
           Khách đã đồng ý chuyển đổi hàng sang hoàn tiền.
         </p>
       )}
-      {!customer && !inspecting && <><h3>Hàng đã mua ban đầu</h3>{purchasedItems}</>}
+      {!customer && !inspecting && <><h3>Hàng yêu cầu trả</h3>{purchasedItems}</>}
       {request.exchange_dispatch && (
-        <section aria-label="Hàng đổi đã bàn giao">
-          <h3>Hàng đổi đã bàn giao</h3>
-          <p>
-            {customer ? "Gửi lúc" : "Xuất kho lúc"}{" "}
-            <time dateTime={request.exchange_dispatch.dispatched_at}>
-              {new Date(request.exchange_dispatch.dispatched_at).toLocaleString(
-                "vi-VN",
-                { timeZone: "Asia/Ho_Chi_Minh" },
-              )}
-            </time>{" "}
-            (giờ Việt Nam).
-          </p>
+        <section aria-label={dispatchLabel}>
+          <h3>{dispatchLabel}</h3>
+          {pickupAt&&<p>Hãng lấy lúc <time dateTime={pickupAt}>{new Date(pickupAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</time> (giờ Việt Nam).</p>}
+          {!customer&&<p>Xuất kho lúc <time dateTime={request.exchange_dispatch.dispatched_at}>{new Date(request.exchange_dispatch.dispatched_at).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</time> (giờ Việt Nam).</p>}
           {request.exchange_dispatch.items.map((item) => (
             <OrderItemIdentity
               key={item.original_variant_id}
@@ -258,7 +283,7 @@ export function ReturnRequestView({
             <p><strong>Phản hồi của cửa hàng</strong><br />{request.decision_note}</p>
           )}
           {request.status !== "APPROVED" && feeMessage && <p>{feeMessage}</p>}
-          <h3>Hàng đã mua ban đầu</h3>
+          <h3>Hàng yêu cầu trả</h3>
           {purchasedItems}
         </details>
       ) : (
@@ -279,18 +304,8 @@ export function ReturnRequestView({
               <tr>
                 <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Trách nhiệm & Phí</th>
                 <td>
-                  <span className="market-badge" style={{ marginRight: '6px' }}>
-                    {request.fault_party === "DISPUTED"
-                      ? "Chờ Admin kết luận"
-                      : request.fee_payer === "STORE"
-                        ? "Store chịu phí"
-                        : "Khách chịu phí"}
-                  </span>
-                  <small style={{ color: '#64748b' }}>
-                    {request.fee_payer === "STORE"
-                      ? "Store chịu toàn bộ chi phí đổi/trả."
-                      : "Khách chịu phí đổi/trả do đổi ý hoặc chọn sai."}
-                  </small>
+                  <div><span className="market-badge">{dispute?'Chờ Admin kết luận':request.fee_payer==='STORE'?'Store chịu phí':request.fee_payer==='CUSTOMER'?'Khách chịu phí':'Chưa xác định bên chịu phí'}</span></div>
+                  {!dispute&&request.fee_payer&&<small>{request.fee_payer==='STORE'?'Store chịu toàn bộ chi phí đổi/trả.':'Khách chịu phí đổi/trả do đổi ý hoặc chọn sai.'}</small>}
                 </td>
               </tr>
             )}
@@ -325,7 +340,7 @@ export function ReturnRequestView({
                   {request.amount_vnd === 0 ? (
                     <span className="market-badge">{customer ? "Đơn 0đ không phát sinh khoản hoàn." : "Đơn 0đ: Không phát sinh khoản tiền thu cần hoàn trả."}</span>
                   ) : request.refund_status === "SUCCEEDED" ? (
-                    <span className="market-badge is-success">{confirmedRefund(request)}</span>
+                    <span className="market-badge is-success">{confirmedRefund(request)}{request.wallet_refund&&' · '+new Date(request.wallet_refund.created_at).toLocaleString('vi-VN')}</span>
                   ) : request.refund_status ? (
                     <span className="market-badge">{"Kết quả hoàn tiền: " + refundStatusLabel(request.refund_status)}</span>
                   ) : (

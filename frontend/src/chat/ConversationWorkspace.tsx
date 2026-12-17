@@ -34,12 +34,14 @@ export function MessagesWorkspace({
   onSelect,
   active = true,
   compact = false,
+  onFilters,
 }: {
   scope: Scope;
   id?: string;
   onSelect?: (id: string) => void;
   active?: boolean;
   compact?: boolean;
+  onFilters?: (params: string) => void;
 }) {
   const { session } = useAuth();
   const member = session?.context?.store_membership;
@@ -70,7 +72,9 @@ export function MessagesWorkspace({
   const [deleteError, setDeleteError] = useState<unknown>();
   useEffect(()=>{
     if(compact)return;
-    setSearch(routeSearch);setSearchDraft(routeSearch);setListPage(routePage);
+    // A delayed router update must not replace text typed since the last submit.
+    if(routeSearch!==search) setSearchDraft(routeSearch);
+    setSearch(routeSearch);setListPage(routePage);
   },[compact,routeSearch,routePage]);
   function applySearch(value:string){
     const q=value.trim();setSearch(q);setListPage(1);
@@ -86,6 +90,15 @@ export function MessagesWorkspace({
     if(!compact)setUrlParams(previous=>{const next=new URLSearchParams(previous);if(page>1)next.set('page',String(page));else next.delete('page');return next;});
   }
   const showArchived=scope==='STORE' && (compact ? compactArchived : urlParams.get('archived')==='true');
+  useEffect(() => {
+    if (!onFilters) return;
+    const next = new URLSearchParams();
+    const draft = searchDraft.trim();
+    if (draft) next.set('q',draft);
+    if (showArchived) next.set('archived','true');
+    if (draft === search && listPage > 1) next.set('page',String(listPage));
+    onFilters(next.size ? '?' + next.toString() : '');
+  },[onFilters,searchDraft,search,showArchived,listPage]);
   useEffect(()=>{const update=()=>setVisible(document.visibilityState==='visible');document.addEventListener('visibilitychange',update);return()=>document.removeEventListener('visibilitychange',update);},[]);
   const conversationKey = scope + ":" + id,
     messagePage = messagePages[conversationKey] ?? 1;
@@ -391,7 +404,7 @@ export function MessagesWorkspace({
                 Mọi trao đổi,
                 <br />ở cùng một nơi.
               </h2>
-              <p>Chọn hội thoại để xem và gửi tin nhắn.</p>
+              {!!threads.data?.items.length && <p>Chọn hội thoại để xem và gửi tin nhắn.</p>}
             </div>
           ) : (
             <>

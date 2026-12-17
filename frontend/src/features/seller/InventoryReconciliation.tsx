@@ -5,7 +5,7 @@ import { callOperation } from "../../api/operations";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { Alert } from "../../components/ui/Alert";
 
-const today = () => {
+export const inventoryToday = () => {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en", {
       timeZone: "Asia/Ho_Chi_Minh",
@@ -40,9 +40,9 @@ const issueLabels: Record<string, string> = {
   TIME_ORDER_UNCERTAIN: "Thứ tự thời gian ghi chưa được xác nhận",
   HISTORY_LIMIT: "Lịch sử vượt giới hạn đối chiếu trực tuyến",
 };
-export function InventoryReconciliation({ variantId }: { variantId?: string }) {
+export function InventoryReconciliation({ variantId, published }: { variantId?: string; published?:boolean }) {
   const [params, setParams] = useSearchParams(),
-    day = today(),
+    day = inventoryToday(),
     from = params.get("stock_from") ?? day.slice(0, 7) + "-01",
     to = params.get("stock_to") ?? day;
   const [fromDraft, setFromDraft] = useState(from),
@@ -53,7 +53,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
     setToDraft(to);
     setValidation("");
   }, [from, to]);
-  const period = inventoryPeriod(from, to);
+  const period = from > day ? undefined : inventoryPeriod(from, to);
   const sourceParams = new URLSearchParams(params);
   sourceParams.set("stock_from", from);
   sourceParams.set("stock_to", to);
@@ -69,6 +69,9 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
         { signal },
       ),
   });
+  const firstDay = query.data?.coverage_from
+    ? new Date(Math.ceil((Date.parse(query.data.coverage_from) + 7 * 3600000) / 86400000)*86400000).toISOString().slice(0,10)
+    : undefined;
   return (
     <section
       id="stock-reconciliation"
@@ -80,7 +83,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
         <span className="text-xs text-slate-500">Theo dõi biến động xuất nhập tồn và lượng hàng đã giữ chỗ</span>
       </div>
       {!variantId ? (
-        <p>Trong bảng tồn, mở Thêm → Đối chiếu kỳ ở phân loại cần kiểm tra.</p>
+        <p>Chọn phân loại ở trên để xem các bút toán trong kỳ.</p>
       ) : (
         <>
           <form
@@ -109,7 +112,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
               <input
                 type="date"
                 required
-                value={fromDraft}
+                max={day} value={fromDraft}
                 onChange={(event) => setFromDraft(event.target.value)}
               />
             </label>
@@ -134,7 +137,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
             (query.error ? (
               <ErrorView
                 error={query.error}
-                onRetry={() => void query.refetch()}
+                onRetry={(query.error as {status?:number}).status === 422 ? undefined : () => void query.refetch()}
               />
             ) : query.isPending ? (
               <Loading />
@@ -146,7 +149,7 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
                     {Object.values(query.data.variant_values ?? {}).join(" / ")}
                     {query.data.sku && <> · SKU: {query.data.sku}</>}
                   </h3>
-                  {query.data.product_id&&<p className="inventory-item-links"><Link to={'/products/'+query.data.product_id}>Xem sản phẩm</Link><Link to={'/seller/inventory?variant_id='+variantId}>Xem tồn hiện tại</Link></p>}
+                  {published&&query.data.product_id&&<p className="inventory-item-links"><Link to={'/products/'+query.data.product_id}>Xem sản phẩm</Link><Link to={'/seller/inventory?variant_id='+variantId}>Xem tồn hiện tại</Link></p>}
                   <p>
                     Ảnh đọc lúc {clock(query.data.as_of)} (giờ Việt Nam). Tính
                     từ thời điểm hệ thống ghi bút toán; không thay thời gian cũ
@@ -266,8 +269,9 @@ export function InventoryReconciliation({ variantId }: { variantId?: string }) {
                       {query.data.coverage_from && (
                         <p>
                           Có mốc ghi bút toán từ{" "}
-                          {clock(query.data.coverage_from)}; có thể chọn kỳ sau
-                          mốc này để đối chiếu.
+                          {clock(query.data.coverage_from)}. {firstDay && firstDay > day
+                            ? "Chưa có ngày trọn vẹn. Có thể chọn từ ngày " + firstDay + ". Xem bút toán nguồn bên dưới."
+                            : "Ngày bắt đầu sớm nhất là " + firstDay + "."}
                         </p>
                       )}
                     </div>

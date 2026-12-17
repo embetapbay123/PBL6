@@ -69,6 +69,7 @@ function fallbackText(reason: Message["fallback_reason"]) {
 export function AiChatPanel({ active }: { active: boolean }) {
   const { session } = useAuth(),
     customer = !!session?.context?.roles.includes("CUSTOMER");
+  const sessionDrafts = useRef(new Map<string,string>());
   const [draft, setDraft] = useState(""),
     [messages, setMessages] = useState<Message[]>([]),
     [current, setCurrent] = useState<Session>(),
@@ -192,6 +193,10 @@ export function AiChatPanel({ active }: { active: boolean }) {
           );
       }
       if (alive.current) {
+        if (current?.id !== selected.id) {
+          sessionDrafts.current.set(current?.id ?? "", draft);
+          setDraft(sessionDrafts.current.get(selected.id) ?? "");
+        }
         setCurrent(selected);
         setMessages(selected.messages?.items ?? []);
         setMessagePage(targetPage);
@@ -292,7 +297,9 @@ export function AiChatPanel({ active }: { active: boolean }) {
     setMessages([]);
     setMessageTotal(0);
     setMessagePage(1);
-    setDraft("");
+    if (current && !force) sessionDrafts.current.set(current.id, draft);
+    if (force) sessionDrafts.current.clear();
+    setDraft(force ? "" : current ? sessionDrafts.current.get("") ?? "" : draft);
     setError(undefined);
   }
   async function removeHistory(sessionId?: string) {
@@ -542,8 +549,8 @@ export function AiChatPanel({ active }: { active: boolean }) {
                 <br />
                 Mình sẽ giúp bạn tìm trong gian hàng.
               </p>
-              <div className="chat-prompt-grid">
-                {prompts.map(({ icon: Icon, title, text }) => (
+              <div className="chat-prompt-grid" hidden={!!draft}>
+                {!draft && prompts.map(({ icon: Icon, title, text }) => (
                   <button
                     key={title}
                     type="button"

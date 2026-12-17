@@ -1,6 +1,7 @@
+import {CodRefundForm} from './CodRefundForm';
 import { RefundRecoveryPanel } from "./RefundRecoveryPanel";
 import { suggestedFault } from "./return-reasons";
-import {ReturnShipping} from '../shipping/ReturnShipping';
+import {ReturnShipping,ConfirmExchangeButton} from '../shipping/ReturnShipping';
 import { useState, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
@@ -21,6 +22,8 @@ type Body = OperationInputs["updateStoreReturnRequest"]["body"] & {
 type Resolution = OperationInputs["resolveStoreReturn"]["body"];
 type ActionProps = {
   request: ReturnRequest;
+  embedded?:boolean;
+  onRuling?:(request:ReturnRequest)=>void;
   scope: Scope;
   refresh: () => Promise<unknown>;
 };
@@ -41,7 +44,9 @@ export function ReturnActions(props: ActionProps) {
   return (
     <>
       {!inspecting && <ReturnShipping {...props}/>}
-      {showPendingRefund && (
+      {scope==='CUSTOMER'&&request.type==='EXCHANGE'&&request.status==='EXCHANGE_SENT'&&!request.exchange_returned&&<ConfirmExchangeButton request={request}/>}
+      {request.manual_cod_refund&&scope==='STORE'&&<CodRefundForm request={request}/>}
+      {showPendingRefund && !request.manual_cod_refund && (
         <p className="return-refund-note" role="status">
           Hệ thống tự hoàn {formatVnd(expectedRefund(request, request.fault_party))} vào ví khách sau khi đối chiếu kho.
         </p>
@@ -58,7 +63,7 @@ export function ReturnActions(props: ActionProps) {
     </>
   );
 }
-function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: ActionProps & { onReceiptSaved: (complete: boolean) => void }) {
+function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSaved }: ActionProps & { onReceiptSaved: (complete: boolean) => void }) {
   const fieldId = useId();
   const { session } = useAuth(),
     key = `${session?.context?.user_id}_${session?.context?.store_membership?.store_id ?? scope}_${request.id}`;
@@ -124,7 +129,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
     request.inventory_status === "LEGACY_RECONCILED";
   // D-88: the Admin only settles disputes; processing and inspection stay with the Store.
   const actionable =
-    scope === "STORE" &&
+    scope === "STORE" && !(request.status==='REQUESTED'&&request.fault_party==='DISPUTED') &&
     ["REQUESTED", "APPROVED", "RECEIVED"].includes(request.status);
   const refundPending =
     request.type === "REFUND" &&
@@ -251,7 +256,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
             ? callOperation("resolveAdminReturn", {
                 path: { id: request.id },
                 body,
-              })
+              }).then(result=>{if(body.action==='RESOLVE')onRuling?.(result);return result;})
             : callOperation("respondOwnReturn", {
                 path: { id: request.id },
                 body,
@@ -548,7 +553,7 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
           </div>
         </form>
       )}
-      {scope === "CUSTOMER" && (request.status === "REQUESTED" || (request.status === "REJECTED" && request.decision_note !== "Khách đã rút yêu cầu." && !request.admin_ruled)) && (
+      {scope === "CUSTOMER" && request.fault_party!=='DISPUTED' && (request.status === "REQUESTED" || (request.status === "REJECTED" && request.decision_note !== "Khách đã rút yêu cầu." && !request.admin_ruled)) && (
         <details className="return-customer-actions">
           <summary>{request.status === "REQUESTED" ? "Rút yêu cầu" : "Không đồng ý với quyết định của Shop?"}</summary>
           <label htmlFor={fieldId + "-customer-note"}>
@@ -574,14 +579,14 @@ function ReturnDecisionActions({ request, scope, refresh, onReceiptSaved }: Acti
         (scope === "ADMIN" && request.status === "REQUESTED")) &&
         request.exchange_status !== "PENDING" &&
         request.exchange_status !== "APPLIED" &&
-        ((scope === "STORE" && request.type === "EXCHANGE" && request.conversion_status !== "PROPOSED") ||
-          (scope === "CUSTOMER" && (request.fault_party !== "DISPUTED" || (request.type === "EXCHANGE" && request.conversion_status === "PROPOSED"))) ||
+        ((scope === "STORE" && request.fault_party!=='DISPUTED' && request.type === "EXCHANGE" && request.conversion_status !== "PROPOSED") ||
+          (scope === "CUSTOMER" && request.fault_party !== "DISPUTED" && (!request.admin_ruled||request.conversion_status==='PROPOSED')) ||
           (scope === "ADMIN" && request.fault_party === "DISPUTED")) && (
           <ResolutionPanel>
             {optionalDispute
               ? <summary>Xem lại phí</summary>
               : <h3>Thống nhất cách xử lý</h3>}
-            {scope === "ADMIN" && <DisputeComplaint orderId={request.order_id} />}
+            {scope === "ADMIN" && (request.dispute_note?<blockquote className="return-dispute-complaint"><strong>Khách khiếu nại</strong><p>{request.dispute_note}</p></blockquote>:<DisputeComplaint orderId={request.order_id} />)}
             <label htmlFor={fieldId + "-resolution"}>
               Nội dung trao đổi / căn cứ
             </label>

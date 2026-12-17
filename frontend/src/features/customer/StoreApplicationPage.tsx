@@ -15,6 +15,8 @@ function CustomerStoreApplicationPage(){
  const {session,refreshContext}=useAuth(),cache=useQueryClient(),navigate=useNavigate();
  const [page,setPage]=useState(1),[name,setName]=useState(''),[contact,setContact]=useState('');
  const [busy,setBusy]=useState(false),[readRequired,setReadRequired]=useState(false),[error,setError]=useState<unknown>(),[notice,setNotice]=useState('');
+ const contactInput=useRef<HTMLInputElement>(null);
+ const validContact=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.trim()) || /^(?:0|\+?84)\d{9}$/.test(contact.replace(/[\s.()-]/g,''));
  const alive=useRef(true),flight=useRef(false),nameInput=useRef<HTMLInputElement>(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const user=session?.context?.user_id,member=session?.context?.store_membership,active=member?.status==='ACTIVE';
@@ -34,7 +36,9 @@ function CustomerStoreApplicationPage(){
   finally{flight.current=false;if(alive.current)setBusy(false);}
  }
  async function submit(event:FormEvent){
-  event.preventDefault();if(flight.current||blocked||pending||active||!name.trim()||!contact.trim())return;
+  event.preventDefault();if(flight.current||blocked||pending||active)return;
+  if(name.trim().length<2){nameInput.current?.focus();return;}
+  if(!validContact){contactInput.current?.focus();return;}
   flight.current=true;setBusy(true);setError(undefined);setNotice('');
   try{
    const created=await submitStoreApplication({proposed_name:name.trim(),contact:contact.trim()});
@@ -55,7 +59,7 @@ function CustomerStoreApplicationPage(){
  }
  function reuse(app:StoreApplication){setName(app.proposed_name);setContact(app.contact);setNotice('Đã điền lại thông tin. Bổ sung theo lý do từ chối rồi kiểm tra trước khi gửi hồ sơ mới; hồ sơ cũ được giữ lại.');nameInput.current?.focus();}
  return <section className="store-app-page"><CustomerSubNav/>
-  <header className="store-app-page-heading"><p className="store-app-eyebrow">DÀNH CHO NHÀ BÁN HÀNG</p><h1>Bắt đầu bán hàng cùng PBL6</h1><p>Đăng ký cửa hàng và theo dõi kết quả duyệt.</p></header>
+  <header className="store-app-page-heading"><h1>Mở gian hàng</h1></header>
   {dataMode==='fixture'&&<p className="store-app-demo-banner">FIXTURE: hồ sơ chỉ lưu trong trình duyệt, không tạo Store hoặc cấp quyền thật.</p>}
   {notice&&<p className="store-app-notice" role="status">{notice}</p>}{error!=null&&<ErrorView error={error}/>}
   {(pending||approved||active||readRequired)&&<section className="boot-card store-app-card" aria-label="Trạng thái và bước tiếp">
@@ -64,22 +68,22 @@ function CustomerStoreApplicationPage(){
    {active&&<p>{member.role==='OWNER'?'Bạn đang có quyền chủ Store.':'Bạn đang là nhân viên của một Store, chưa phải chủ Store.'} <Link to="/seller">Mở Store hiện tại</Link>. Mỗi tài khoản chỉ tham gia một Store đang hoạt động.</p>}
    {readRequired&&<button type="button" disabled={busy||history.isFetching} onClick={()=>void refresh()}>Làm mới</button>}
   </section>}
-  {!active&&<section className="boot-card store-app-card"><h2>Đăng ký mở cửa hàng</h2>
-   <form onSubmit={submit} className="store-app-form"><fieldset disabled={blocked||pending}><legend>Thông tin đề nghị mở Store</legend>
-    <label>Tên cửa hàng <span aria-hidden="true">*</span><input ref={nameInput} value={name} onChange={e=>setName(e.target.value)} placeholder="Ví dụ: Cửa hàng Minh An" required minLength={2} maxLength={200}/></label>
-    <label>Email hoặc số điện thoại liên hệ <span aria-hidden="true">*</span><input value={contact} onChange={e=>setContact(e.target.value)} placeholder="email@example.com hoặc 0901234567" required minLength={3} maxLength={200}/></label>
+  {!active&&<section className="boot-card store-app-card">
+   <form onSubmit={submit} className="store-app-form"><fieldset disabled={blocked||pending}><legend className="sr-only">Thông tin đăng ký</legend>
+    <label>Tên cửa hàng <span aria-hidden="true">*</span><input ref={nameInput} aria-invalid={!!name && name.trim().length<2} value={name} onChange={e=>setName(e.target.value)} placeholder="Ví dụ: Cửa hàng Minh An" required minLength={2} maxLength={200}/></label>{name && name.trim().length<2 && <small role="alert">Nhập tên có ít nhất 2 ký tự sau khi bỏ khoảng trắng ở hai đầu.</small>}
+    <label>Email hoặc số điện thoại liên hệ <span aria-hidden="true">*</span><input ref={contactInput} aria-invalid={!!contact && !validContact} value={contact} onChange={e=>setContact(e.target.value)} placeholder="email@example.com hoặc 0901234567" required minLength={3} maxLength={200}/></label>{contact && !validContact && <small role="alert">Nhập email hợp lệ hoặc số điện thoại Việt Nam, ví dụ 0912345678 hoặc +84912345678.</small>}
     <UiButton variant="primary" type="submit">{busy?'Đang xử lý…':dataMode==='fixture'?'Tạo hồ sơ fixture':'Gửi hồ sơ'}</UiButton>
    </fieldset></form>{readRequired&&<p>Kiểm tra lại hồ sơ trước khi gửi mới.</p>}
   </section>}
-  <section className="boot-card store-app-card"><h2>Hồ sơ của bạn</h2>
+  {(!!data?.total || !!history.error || history.isFetching) && <section className="boot-card store-app-card"><h2>Hồ sơ của bạn</h2>
    {history.error!=null&&<ErrorView error={history.error}/>}{history.isFetching&&<Loading/>}
    {!history.error&&data&&<>{!data.items.length?<p>Chưa có hồ sơ đăng ký.</p>:<div className="store-app-list">{data.items.map((app,i)=><article className="store-app-row" key={app.id??i}>
     <div className="store-app-row-main"><div><h3>{app.proposed_name}</h3><p>{app.contact}</p></div><span className={`store-app-status store-app-status--${(app.status??'unknown').toLowerCase()}`}>{labels[app.status??'']??'Chưa rõ trạng thái'}</span></div>
     {app.decision_reason&&<p className="store-app-reason"><strong>Lý do từ chối:</strong> {app.decision_reason}</p>}
     {app.status==='REJECTED'&&!active&&<button type="button" disabled={blocked||pending} onClick={()=>reuse(app)}>Sửa hồ sơ</button>}
     {app.id&&<small>Mã hồ sơ: <code>{app.id}</code></small>}
-   </article>)}</div>}<fieldset disabled={blocked}><legend>Trang hồ sơ</legend><Pagination page={data.page} size={data.size} total={data.total} onPage={setPage}/></fieldset></>}
-  </section>
+   </article>)}</div>}{data.total > data.size && <fieldset disabled={blocked}><legend className="sr-only">Trang hồ sơ</legend><Pagination page={data.page} size={data.size} total={data.total} onPage={setPage}/></fieldset>}</>}
+  </section>}
  </section>;
 }
 export const storeApplicationCustomerRoutes:RouteObject[]=[{path:'/customer/store-applications',element:<ProtectedRoute roles={['CUSTOMER']}><CustomerStoreApplicationPage/></ProtectedRoute>}];

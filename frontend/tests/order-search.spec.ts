@@ -196,20 +196,16 @@ async function model(
   };
 }
 async function search(page: Page, value: string) {
-  const input = page.getByRole("searchbox", {
-    name: "Tìm đơn theo mã, món, SKU hoặc người nhận",
-    exact: true,
-  });
-  if (new URL(page.url()).pathname === "/customer/orders") {
-    const details = page.locator(".order-advanced-filters");
-    await expect(details).toBeVisible();
-    if ((await details.getAttribute("open")) === null)
-      await details.locator("summary").click();
-  }
+  const customer=new URL(page.url()).pathname==='/customer/orders';
+  const input=page.getByRole("searchbox",{name:customer?"Tìm đơn hàng":"Tìm đơn theo mã, món, SKU hoặc người nhận",exact:true});
   await input.fill(value);
   await page
-    .getByRole("button", { name: "Tìm đơn", exact: true })
+    .getByRole("button", { name: customer?"Tìm đơn hàng":"Tìm đơn", exact: true })
     .click();
+  if(customer){
+    const details=page.locator(".order-advanced-filters");
+    if(await details.getAttribute('open')===null)await details.locator('summary').click();
+  }
 }
 test('Seller sorts all matching orders by money and resets paging while keeping filters',async({page})=>{
  const m=await model(page,'SELLER');await page.goto('/seller/orders?page=2&status=COMPLETED');
@@ -241,7 +237,7 @@ test("Customer finds an old order by SKU with snapshot identity and returns from
     page.getByText("Áo Đỏ snapshot cũ", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText("Store hiện tại: Store tên hiện tại", { exact: true }),
+    page.getByText("Store tên hiện tại", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Món phổ thông 0", { exact: true })).toHaveCount(
     0,
@@ -254,12 +250,12 @@ test("Customer finds an old order by SKU with snapshot identity and returns from
     page.getByText("Áo Đỏ snapshot cũ", { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("link", { name: "Về đơn hàng", exact: true })
+    .getByRole("link", { name: "Quay lại đơn hàng", exact: true })
     .click();
   await expect(page).toHaveURL(/q=009264.*payment_status=UNKNOWN/);
   await expect(
     page.getByRole("searchbox", {
-      name: "Tìm đơn theo mã, món, SKU hoặc người nhận",
+      name: "Tìm đơn hàng",
       exact: true,
     }),
   ).toHaveValue("009264");
@@ -280,6 +276,7 @@ test("Customer page, actual order states and filters survive reload and Back/For
     .getByRole("combobox", { name: "Trạng thái đơn", exact: true })
     .selectOption("AWAITING_PAYMENT");
   await page.reload();
+  await page.locator(".order-advanced-filters summary").click();
   await expect(
     page.getByRole("combobox", { name: "Trạng thái đơn", exact: true }),
   ).toHaveValue("AWAITING_PAYMENT");
@@ -300,7 +297,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   const m = await model(page, "SELLER");
   await page.goto("/seller/orders");
   await expect(page.getByRole("combobox", { name: "Trạng thái đơn", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toHaveCount(0);
   const more = page.getByText("Bộ lọc thêm", { exact: true });
   const payment = page.getByRole("combobox", { name: "Tình trạng tiền", exact: true });
   await expect(payment).toBeHidden();
@@ -308,10 +305,10 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   await expect(payment).toBeVisible();
   await more.click();
   await search(page, "009264");
-  await page
-    .getByRole("button", { name: "Chờ thanh toán", exact: true })
-    .click();
-  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toBeVisible();
+  await more.click();
+  await payment.selectOption("UNKNOWN");
+  await more.click();
+  await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toBeVisible();
   await expect(page.locator("tbody")).toContainText("Áo Đỏ snapshot cũ");
   await expect(page.locator("tbody")).toContainText("Nguyễn Người Nhận");
   await page
@@ -320,7 +317,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
     .click();
   await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("009264");
   await page.goBack();
-  await expect(page).toHaveURL(/q=009264.*status=AWAITING_PAYMENT/);
+  await expect(page).toHaveURL(/q=009264.*payment_status=UNKNOWN/);
   expect(m.details).toContain("/store/orders/" + m.orders[44].id);
   for (const width of process.env.CORE_FIX_DESKTOP_ONLY === "1"
     ? [1440]
@@ -354,6 +351,7 @@ test("Admin filters all orders using server state and shows original items and f
   const m = await model(page, "ADMIN");
   await page.goto("/admin?tab=orders");
   await search(page, "009264");
+  await page.getByText('Bộ lọc thêm',{exact:true}).click();
   await page
     .getByRole("combobox", { name: "Trạng thái đơn", exact: true })
     .selectOption("AWAITING_PAYMENT");
@@ -444,6 +442,7 @@ test("refund UNKNOWN uses a separate server filter and never appears as confirme
 }) => {
   const m = await model(page, "ADMIN");
   await page.goto("/admin?tab=orders");
+  await page.getByText('Bộ lọc thêm',{exact:true}).click();
   await page
     .getByRole("combobox", { name: "Trạng thái lệnh hoàn tiền", exact: true })
     .selectOption("UNKNOWN");
@@ -480,6 +479,8 @@ for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
         .getByRole("link", { name: "Trang chủ PBL6", exact: true })
         .click();
       await expect(page).toHaveURL(/\/$/);
+      // Wait until the lazy home route actually unmounts the queue before navigating back.
+      await expect(page.locator('.boot-pagination')).toHaveCount(0);
       await page.goBack();
       await expect(page.locator(".boot-pagination")).toContainText(
         "Trang 2 · 41 kết quả",
@@ -522,3 +523,80 @@ for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
     },
   );
 }
+
+test('D-16 D-200 Shop search includes snapshot matches and opens expired siblings', async ({page})=>{
+ const {orders}=await model(page,'CUSTOMER');
+ const first=orders[0], sibling={...orders[1],purchase_group_id:first.purchase_group_id,status:'EXPIRED'};
+ Object.assign(first,{purchase_group_size:2,items:[{...first.items[0],sku_snapshot:'Store tên hiện tại'}]});
+ await page.route('**/orders/batches/'+first.purchase_group_id,route=>route.fulfill({json:{orders:[first,sibling]}}));
+ await page.goto('/customer/orders?q='+encodeURIComponent('Store tên hiện tại'));
+ await expect(page.getByText(/45 kết quả/)).toBeVisible();
+ await page.getByRole('link',{name:'Cùng lần đặt · 2 đơn'}).click();
+ await expect(page).toHaveURL(new RegExp('group='+first.purchase_group_id));
+ await expect(page.getByRole('link',{name:'Xem chi tiết',exact:true})).toHaveCount(2);
+ await expect(page.locator('main')).toContainText(/hết hạn/i);
+});
+
+test('D-220 seller checks the latest collection before confirming a cancellation', async ({page})=>{
+ const {orders,details}=await model(page,'SELLER');
+ const order=orders[0];
+ Object.assign(order,{status:'PENDING',payment_method:'SANDBOX',payment_status:'SUCCEEDED',refund_status:undefined});
+ await page.goto('/seller/orders/'+order.id);
+ const form=page.locator('.seller-order-cancel');
+ await form.locator('select').selectOption('Khác');
+ await form.locator('input').fill('Hủy theo đề nghị khách');
+ const before=details.length;
+ Object.assign(order,{collected_vnd:187000,cancellation_refund_destination:'WALLET'});
+ const messages:string[]=[];
+ page.on('dialog',async dialog=>{messages.push(dialog.message());await dialog.dismiss();});
+ await form.locator('button[type=submit]').click();
+ await expect.poll(()=>messages.length).toBe(1);
+ expect(details.length).toBeGreaterThan(before);
+ expect(messages[0]).toContain('187.000');
+ expect(messages[0]).toContain('ví PBL6');
+ expect(messages[0]).not.toContain('220.000');
+});
+
+for(const role of ['ADMIN','SELLER'] as const){
+ test('D-280 '+role+' shows exceptional COD separately from posted collections',async({page})=>{
+  const {orders}=await model(page,role);
+  const order=orders[0];
+  Object.assign(order,{status:'CANCELLED',payment_method:'COD',payment_status:'CANCELLED',
+    collected_vnd:0,carrier_cod_exception_vnd:120000,refund_status:undefined});
+  if(role==='ADMIN'){
+    await page.goto('/admin?tab=orders');
+    await page.locator('tbody').getByRole('button',{name:'Chi tiết đơn '+order.id,exact:true}).click();
+  }else await page.goto('/seller/orders/'+order.id);
+  const details=page.locator(role==='ADMIN'?'dialog[open]':'.seller-order-layout');
+  await expect(details).toContainText('Hãng báo đã thu 120.000 ₫');
+  await expect(details).toContainText('đang đối soát');
+  await expect(details).toContainText(/Sàn đã hạch toán\s*0/);
+  await expect(details).not.toContainText(/không thu tiền/i);
+ });
+}
+
+test('D-166 D-253 D-258 D-301 admin order detail stays identifiable and links directly to the return record',async({page})=>{
+ const {orders}=await model(page,'ADMIN');
+ const row=orders[0];
+ Object.assign(row,{status:'CANCELLED',payment_status:'CANCELLED',has_delivery_return:true,has_return_request:false});
+ await page.setViewportSize({width:1366,height:768});
+ await page.goto('/admin?tab=orders&q='+row.id);
+ await expect(page.locator('.admin-workspace-heading')).toHaveCount(0);
+ await page.locator('tbody').getByRole('button',{name:'Chi tiết đơn '+row.id,exact:true}).click();
+ const dlg=page.getByRole('dialog');
+ await expect(dlg.locator('h2')).toBeInViewport();
+ await expect(dlg.getByRole('link',{name:'Xem biên bản chuyển hoàn'})).toHaveAttribute('href','/admin?tab=delivery-returns&order_id='+row.id);
+ await expect(dlg.getByRole('link',{name:'Xem yêu cầu đổi trả'})).toHaveCount(0);
+ await dlg.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ await expect(dlg.getByRole('button',{name:'Đóng',exact:true})).toBeInViewport();
+});
+test('D-218 D-313 seller sees the original payment channel and recorded totals on a closed order',async({page})=>{
+ const {orders}=await model(page,'SELLER');
+ Object.assign(orders[0],{status:'CANCELLED',payment_method:'SANDBOX',paid_via:'WALLET',payment_status:'REFUNDED',collected_vnd:187000,refunded_vnd:187000});
+ await page.goto('/seller/orders/'+orders[0].id);
+ const panel=page.locator('.seller-order-layout');
+ await expect(panel).toContainText('Ví PBL6');
+ await expect(panel).toContainText('Giá trị ban đầu');
+ await expect(panel).toContainText(/Đã thu\s*187.000/);
+ await expect(panel).not.toContainText('Khách trả');
+});

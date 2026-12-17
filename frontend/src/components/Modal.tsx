@@ -6,6 +6,8 @@ export function Modal({children,onClose,busy=false,label,labelledBy,variant='dia
   useLayoutEffect(()=>{
     const dialog=ref.current;if(!dialog)return;
     if(!dialog.open)dialog.showModal();
+    const heading=dialog.querySelector<HTMLElement>('h2[tabindex="-1"]');
+    if(heading){heading.focus({preventScroll:true});dialog.scrollTop=0;}
     return()=>{if(dialog.open)dialog.close();};
   },[]);
   return <dialog ref={ref} tabIndex={-1} className={'market-native-dialog '+(variant==='drawer'?'market-drawer':'')} aria-label={labelledBy?undefined:label} aria-labelledby={labelledBy} aria-modal="true" aria-busy={busy||undefined}

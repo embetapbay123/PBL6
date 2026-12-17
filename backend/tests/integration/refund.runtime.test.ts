@@ -1,3 +1,4 @@
+import {testWithRefundDestination} from './refund-destination';
 import {RefundRecoveryService} from '../../commerce-service/src/payment/refund-recovery.service';
 import { randomUUID } from 'node:crypto';
 import { readFileSync,readdirSync } from 'node:fs';
@@ -29,7 +30,7 @@ async function fixture(){
 async function request(draft:any){return source.transaction(m=>new PaymentService(m).requestRefund(draft));}
 async function recover(f:any){const service=new RefundRecoveryService(source),auth={user_id:randomUUID(),roles:['STORE_OWNER'],store_membership:{store_id:f.store,role:'OWNER',status:'ACTIVE',permissions:[]}},state=await service.get(f.order,auth,'STORE');return service.request(f.order,{operation_id:randomUUID(),expected_order_version:state.order_version,expected_refund_version:state.refund_version,note:'Đã kiểm tra, yêu cầu tra soát trước khi thử lại'},auth,'STORE','test-recovery');}
 
-test('received online returns enqueue one stable refund, stay pending with disabled provider, and require a verified receipt',async()=>{
+testWithRefundDestination('provider','received online returns enqueue one stable refund, stay pending with disabled provider, and require a verified receipt',async()=>{
   const f=await fixture(),returnId=randomUUID();
   await source.query("UPDATE \"order\" SET status='COMPLETED' WHERE id=$1",[f.order]);
   await expect(request(f.draft)).rejects.toMatchObject({status:409,response:{code:'REFUND_STATE_CONFLICT'}});
@@ -52,7 +53,7 @@ async function due(id:string){await source.query('UPDATE refund_job SET next_att
 // Separate cases share an isolated schema; finish old cases so ticks only target their new fixture.
 beforeEach(async()=>{await source.query("UPDATE refund_job SET status='FAILED' WHERE status IN ('PENDING','RECONCILE','LEASED')");});
 
-test('same transaction, stable ID and payload; competing IDs cannot create a second refund',async()=>{
+testWithRefundDestination('provider','same transaction, stable ID and payload; competing IDs cannot create a second refund',async()=>{
   const f=await fixture();const [a,b]=await Promise.all([request(f.draft),request(f.draft)]);expect(a).toEqual(b);
   expect(schemaErrors(a,bundle.operations.getOrderRefund.responses['200'])).toEqual([]);
   expect(await source.query('SELECT * FROM refund WHERE payment_id=$1',[f.payment])).toHaveLength(1);
@@ -60,7 +61,7 @@ test('same transaction, stable ID and payload; competing IDs cannot create a sec
   await expect(request({...f.draft,operation_id:randomUUID()})).rejects.toMatchObject({status:409});
   await expect(new PaymentService(source.manager).requestRefund(f.draft)).rejects.toThrow('PAYMENT_REQUIRES_CALLER_TRANSACTION');
 });
-test('caller rollback removes refund/job/audit/idempotency; bad amount or active Order is rejected',async()=>{
+testWithRefundDestination('provider','caller rollback removes refund/job/audit/idempotency; bad amount or active Order is rejected',async()=>{
   const f=await fixture();await expect(request({...f.draft,amount_vnd:99n})).rejects.toMatchObject({status:422});
   await source.query("UPDATE \"order\" SET status='PENDING' WHERE id=$1",[f.order]);await expect(request(f.draft)).rejects.toMatchObject({status:409});
   await source.query("UPDATE \"order\" SET status='CANCELLED' WHERE id=$1",[f.order]);
@@ -69,7 +70,7 @@ test('caller rollback removes refund/job/audit/idempotency; bad amount or active
   expect(await source.query('SELECT * FROM refund_job WHERE operation_id=$1',[f.operation])).toHaveLength(0);
   expect(await source.query('SELECT * FROM operation_result WHERE operation_id=$1',[f.operation])).toHaveLength(0);
 });
-test('owned read, disabled provider and missing refund never pretend money was returned',async()=>{
+testWithRefundDestination('provider','owned read, disabled provider and missing refund never pretend money was returned',async()=>{
   const f=await fixture(),api=new PaymentApiService(source);
   await expect(api.getOrderRefund(f.order,{user_id:f.user})).rejects.toMatchObject({status:404});
   const created=await request(f.draft);expect(await api.getOrderRefund(f.order,{user_id:f.user})).toEqual(created);
@@ -79,7 +80,7 @@ test('owned read, disabled provider and missing refund never pretend money was r
   await expect(source.query('UPDATE refund_job SET operation_id=$2 WHERE refund_id=$1',[created.id,randomUUID()])).rejects.toMatchObject({code:'23503'});
   await expect(source.query('UPDATE refund_job SET amount_vnd=99 WHERE refund_id=$1',[created.id])).rejects.toMatchObject({code:'23503'});
 });
-test('concurrent workers command once; successful receipt atomically updates Payment, refund, event and audit',async()=>{
+testWithRefundDestination('provider','concurrent workers command once; successful receipt atomically updates Payment, refund, event and audit',async()=>{
   const f=await fixture(),r=await request(f.draft);let calls=0;
   const p=provider(async c=>{calls++;expect(c.operation_id).toBe(f.operation);expect((await source.query('SELECT status FROM refund WHERE id=$1',[r.id]))[0].status).toBe('PROCESSING');return succeeded(c);});
   const runner=new RefundRunner(source,p);await Promise.all([runner.tick(),runner.tick()]);expect(calls).toBe(1);
@@ -88,7 +89,7 @@ test('concurrent workers command once; successful receipt atomically updates Pay
   expect(await source.query('SELECT * FROM payment_event WHERE payment_id=$1',[f.payment])).toHaveLength(1);
   expect(await runner.tick()).toBe('IDLE');
 });
-test('UNKNOWN after provider error only performs lookup; authoritative NOT_FOUND retries same command ID',async()=>{
+testWithRefundDestination('provider','UNKNOWN after provider error only performs lookup; authoritative NOT_FOUND retries same command ID',async()=>{
   const f=await fixture(),r=await request(f.draft);const commands:string[]=[],lookups:string[]=[];
   const p=provider(c=>{commands.push(c.operation_id);return {status:'UNKNOWN'};});
   await new RefundRunner(source,p).tick();expect((await source.query('SELECT status FROM refund WHERE id=$1',[r.id]))[0].status).toBe('UNKNOWN');
@@ -98,20 +99,20 @@ test('UNKNOWN after provider error only performs lookup; authoritative NOT_FOUND
   await new RefundRunner(source,provider((c,lookup)=>{expect(lookup).toBe(false);commands.push(c.operation_id);return succeeded(c);})).tick();
   expect(commands).toEqual([f.operation,f.operation]);
 });
-test('expired lease after crash resolves with lookup rather than resending',async()=>{
+testWithRefundDestination('provider','expired lease after crash resolves with lookup rather than resending',async()=>{
   const f=await fixture(),r=await request(f.draft);
   await source.query("UPDATE refund_job SET status='LEASED',lease_token=$2,lease_until=now()-interval '1 second' WHERE refund_id=$1",[r.id,randomUUID()]);
   await source.query("UPDATE refund SET status='PROCESSING' WHERE id=$1",[r.id]);
   const runner=new RefundRunner(source,provider((c,lookup)=>{expect(lookup).toBe(true);return succeeded(c);}));
   await runner.tick();expect((await source.query('SELECT status FROM refund WHERE id=$1',[r.id]))[0].status).toBe('SUCCEEDED');
 });
-test('mismatched receipt leaves ledger unchanged, keeps UNKNOWN and disallows retry as FAILED',async()=>{
+testWithRefundDestination('provider','mismatched receipt leaves ledger unchanged, keeps UNKNOWN and disallows retry as FAILED',async()=>{
   const f=await fixture(),r=await request(f.draft),runner=new RefundRunner(source,provider(c=>({...succeeded(c),amount_vnd:'99'} as RefundOutcome)));
   await runner.tick();expect((await source.query('SELECT status FROM refund WHERE id=$1',[r.id]))[0].status).toBe('UNKNOWN');
   expect((await source.query('SELECT refunded_vnd FROM payment WHERE id=$1',[f.payment]))[0].refunded_vnd).toBe('0');
   await expect(recover(f)).rejects.toMatchObject({status:409});
 });
-test('definitive FAILED requires lookup before another execution; logical Refund ID stays stable and changed Order prevents command',async()=>{
+testWithRefundDestination('provider','definitive FAILED requires lookup before another execution; logical Refund ID stays stable and changed Order prevents command',async()=>{
   const f=await fixture(),r=await request(f.draft),runner=new RefundRunner(source,provider(c=>({status:'FAILED',...c})));
   await runner.tick();await recover(f);
   const recovered=new RefundRunner(source,provider((c,lookup)=>{if(lookup){expect(c.operation_id).toBe(f.operation);return {status:'FAILED',...c};}expect(c.operation_id).not.toBe(f.operation);return succeeded(c);}));await recovered.tick();await recovered.tick();
@@ -121,7 +122,7 @@ test('definitive FAILED requires lookup before another execution; logical Refund
   await source.query("UPDATE \"order\" SET status='PENDING' WHERE id=$1",[changed.order]);
   let calls=0;await new RefundRunner(source,provider(c=>{calls++;return succeeded(c);})).tick();expect(calls).toBe(0);
 });
-test('audit failure rolls back receipt ledger; restart looks up successful external operation once',async()=>{
+testWithRefundDestination('provider','audit failure rolls back receipt ledger; restart looks up successful external operation once',async()=>{
   const f=await fixture(),r=await request(f.draft);let commands=0,lookups=0;
   const p=provider((c,lookup)=>{if(lookup)lookups++;else commands++;return succeeded(c);});
   await source.query("CREATE FUNCTION reject_refund_result() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='PROVIDER_RESULT' THEN RAISE EXCEPTION 'audit unavailable'; END IF; RETURN NEW; END $$");
@@ -133,7 +134,7 @@ test('audit failure rolls back receipt ledger; restart looks up successful exter
   await new RefundRunner(source,p).tick();expect(commands).toBe(1);expect(lookups).toBe(1);
   expect((await source.query('SELECT status FROM refund WHERE id=$1',[r.id]))[0].status).toBe('SUCCEEDED');
 });
-test('closed late-payment followup enqueues stable request; only verified refund closes it, extra transfer stays separate',async()=>{
+testWithRefundDestination('provider','closed late-payment followup enqueues stable request; only verified refund closes it, extra transfer stays separate',async()=>{
   const f=await fixture(),followup=randomUUID(),extra=randomUUID();
   const [attempt]=await source.query('SELECT id FROM payment_attempt WHERE payment_id=$1',[f.payment]);
   await source.query("INSERT INTO payment_followup(operation_id,attempt_id,payment_id,order_id,kind,correlation_id) VALUES($1,$2,$3,$4,'REFUND_REQUIRED','refund-test')",[followup,attempt.id,f.payment,f.order]);

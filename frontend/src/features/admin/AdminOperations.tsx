@@ -91,6 +91,7 @@ export function AdminCatalogManagement() {
       (async()=>{const items:ProductType[]=[];for(let page=1;;page++){const result=await callOperation('listProductTypes',{query:{page,size:100}});items.push(...result.items);if(!result.items.length||items.length>=result.total)return items;}})(),
     ]);setCategories(categoryItems);setProductTypes(typeItems);
   } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
+  useEffect(() => {setNotice('');setError(undefined);},[section]);
   useEffect(() => { if(section==='taxonomy'||section==='attributes')void load(); }, [load,section]);
   // D-246: one form per entity. With an item chosen to edit, Enter and the main button update it.
   const submitCategory = (e: FormEvent) => { e.preventDefault(); if (busy) return; void (editCategoryId ? handleUpdateCategory() : handleCreateCategory()); };
@@ -159,7 +160,7 @@ export function AdminCatalogManagement() {
           </form>
         </div>
       </div>}
-      {section==='attributes'&&<div id="attributes"><AttributeDefinitions types={productTypes} reload={load}/></div>}
+      {section==='attributes'&&<div id="attributes"><AttributeDefinitions types={productTypes} reload={load} onSaved={setNotice}/></div>}
     </>)}
     {section==='products'&&<ProductModeration />}
     {section==='reviews'&&<ReviewModeration />}

@@ -31,12 +31,12 @@ export function StoreWorkGuide(){
  const access=useStoreAccess(),{refreshContext}=useAuth(),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(),[notice,setNotice]=useState(''),alive=useRef(true),flight=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  async function refresh(){if(flight.current)return;flight.current=true;setBusy(true);setError(undefined);setNotice('');try{await refreshContext();if(alive.current)setNotice('Đã đọc lại quyền hiện hành.');}catch(cause){if(alive.current)setError(cause);}finally{flight.current=false;if(alive.current)setBusy(false);}}
- const work=[['product.store.read_write','Quản lý sản phẩm','/seller/products','Mở sản phẩm'],['inventory.store.read_adjust','Xem và điều chỉnh kho','/seller/inventory','Mở kho'],['order.store.read_status_cancel','Xem và xử lý đơn hàng','/seller/orders','Mở đơn hàng'],['cod.store.collect','Ghi nhận thu COD','/seller/orders','Mở đơn để ghi nhận COD']] as const;
+ const work=[['product.store.read_write','Quản lý sản phẩm'],['inventory.store.read_adjust','Xem và điều chỉnh kho'],['order.store.read_status_cancel','Xem và xử lý đơn hàng'],['cod.store.collect','Quyền COD cũ (hãng vận chuyển thu tiền)']] as const;
  return <section className="boot-card mt-6" aria-label="Quyền công việc hiện tại"><h2>Quyền công việc hiện tại</h2>
   <p>{access.owner?'Bạn là chủ cửa hàng.':'Nhờ chủ cửa hàng cấp thêm quyền khi cần.'}</p>
-  <ul>{work.map(([permission,label,path,action])=>{const granted=access.can(permission),requiresOrders=permission==='cod.store.collect'&&!access.can('order.store.read_status_cancel');return <li key={permission}><strong>{label}</strong>: {granted?'Đã được cấp':'Chưa được cấp'}{granted&&!requiresOrders&&<> · <Link to={path}>{action}</Link></>}{granted&&requiresOrders&&' — cần thêm quyền xem và xử lý đơn hàng để thao tác từ danh sách đơn.'}</li>;})}</ul>
+  <ul>{work.map(([permission,label])=>{const granted=access.can(permission),requiresOrders=permission==='cod.store.collect'&&!access.can('order.store.read_status_cancel');return <li key={permission}><strong>{label}</strong>: {granted?'Đã được cấp':'Chưa được cấp'}{granted&&requiresOrders&&' — cần thêm quyền xem và xử lý đơn hàng để thao tác từ danh sách đơn.'}</li>;})}</ul>
   <button type="button" disabled={busy} onClick={()=>void refresh()}>Làm mới quyền</button>
-  {access.owner?<p><Link to="/seller/staff">Quản lý nhân viên và quyền công việc</Link>. Quyền ghi nhận COD được cấp riêng.</p>:<p>Cấu hình, báo cáo và hoàn COD do chủ cửa hàng quản lý.</p>}
+  {access.owner?<p><Link to="/seller/staff">Quản lý nhân viên và quyền công việc</Link>. Hãng vận chuyển thu COD cho đơn mới.</p>:<p>Cấu hình, báo cáo và hoàn COD do chủ cửa hàng quản lý.</p>}
   {error!=null&&<ErrorView error={error}/>} {notice&&<p role="status">{notice}</p>}
  </section>;
 }

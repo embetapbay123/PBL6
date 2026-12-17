@@ -2,8 +2,8 @@ import {test,expect,Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 const f=JSON.parse(readFileSync(new URL('../src/api/fixtures.generated.json',import.meta.url),'utf8'));
 const id='45000000-0000-4000-8000-000000000001';
-async function setup(page:Page,{status='CONFIRMED',conflict=false,missing=false,unavailable=false,lostAck=false}={}){
- let current={...f.getOwnOrder.response,id,status,completed_at:new Date().toISOString(),shipping_delivered_at:new Date().toISOString(),version:7,payment_method:'SANDBOX',payment_status:'SUCCEEDED',items:[{id,product_id:id,variant_id:id,product_snapshot:{title:'Actual purchased product'},quantity:2,unit_price_vnd:100000}],amounts:{goods_vnd:200000,shipping_vnd:15000,store_discount_vnd:10000,platform_discount_vnd:5000,payable_vnd:200000}};
+async function setup(page:Page,{status='PENDING',conflict=false,missing=false,unavailable=false,lostAck=false}={}){
+ let current={...f.getOwnOrder.response,id,status,completed_at:status==='COMPLETED'?new Date().toISOString():undefined,shipping_delivered_at:status==='COMPLETED'?new Date().toISOString():undefined,version:7,payment_method:'SANDBOX',payment_status:'SUCCEEDED',items:[{id,product_id:id,variant_id:id,product_snapshot:{title:'Actual purchased product'},quantity:2,unit_price_vnd:100000}],amounts:{goods_vnd:200000,shipping_vnd:15000,store_discount_vnd:10000,platform_discount_vnd:5000,payable_vnd:200000}};
  const writes:any[]=[],pages:string[]=[];
  await page.route('**/api/v1/**',route=>{const req=route.request(),url=new URL(req.url()),path=url.pathname;
   if(path.endsWith('/auth/login')||path.endsWith('/auth/refresh'))return route.fulfill({json:{...f.login.response,context:{user_id:id,roles:['CUSTOMER'],role_permissions:[],token_version:0}},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});
@@ -15,7 +15,7 @@ async function setup(page:Page,{status='CONFIRMED',conflict=false,missing=false,
   }
   return route.fulfill({status:404,json:{code:'NOT_FOUND',message:'Unconfigured fixture',details:[]}});
  });
- await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();return {writes,pages,serverStatus:(status:string)=>{current={...current,status,version:current.version+1};}};
+ await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();return {writes,pages,current,serverStatus:(status:string)=>{current={...current,status,version:current.version+1};}};
 }
 async function cancelWithReason(page:Page, reason:string) {
   await page.getByRole('button',{name:'Hủy đơn hàng',exact:true}).click();
@@ -28,7 +28,7 @@ async function cancelWithReason(page:Page, reason:string) {
   return dialog;
 }
 test('owned history is reachable, paginated and links to the real Order UUID',async({page})=>{
-  const t=await setup(page);await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByRole('navigation',{name:'Menu tài khoản'}).getByRole('link',{name:'Đơn hàng',exact:true}).click();await page.getByRole('button',{name:'2',exact:true}).click();await expect(page.getByText('21 kết quả')).toBeVisible();await expect.poll(()=>[...new Set(t.pages)]).toEqual(['1','2']);await page.getByRole('link',{name:'Xem chi tiết',exact:true}).click();await expect(page).toHaveURL(new RegExp('/customer/orders/'+id));await expect(page.getByText('Actual purchased product',{exact:true})).toBeVisible();await expect(page.getByText('ORD-001')).toHaveCount(0);
+  const t=await setup(page);await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await page.getByRole('navigation',{name:'Menu tài khoản'}).getByRole('link',{name:'Đơn hàng',exact:true}).click();await page.getByRole('button',{name:'Trang 2',exact:true}).click();await expect(page.getByText('21 kết quả')).toBeVisible();await expect.poll(()=>[...new Set(t.pages)]).toEqual(['1','2']);await page.getByRole('link',{name:'Xem chi tiết',exact:true}).click();await expect(page).toHaveURL(new RegExp('/customer/orders/'+id));await expect(page.getByText('Actual purchased product',{exact:true})).toBeVisible();await expect(page.getByText('ORD-001')).toHaveCount(0);
 });
 
 test('customer detail displays the full address and policy agreed at purchase without consulting the current address book',async({page})=>{
@@ -80,7 +80,7 @@ test('a shop cancellation is visible on the customer detail without opening hist
  await expect(summary).toContainText('Shop đã hủy');await expect(summary).toContainText('Sản phẩm hết hàng');
 });
 test('Customer can reload an order after Store completion',async({page})=>{
- const t=await setup(page,{status:'PENDING'});await page.goto('/customer/orders/'+id);await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toBeVisible();t.serverStatus('COMPLETED');await page.reload();await expect(page.locator('.order-detail-topbar').getByText('ĐÃ GIAO / HOÀN TẤT',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Viết đánh giá',exact:true})).toBeVisible();expect(t.writes).toHaveLength(0);
+ const t=await setup(page,{status:'PENDING'});await page.goto('/customer/orders/'+id);await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toBeVisible();t.serverStatus('COMPLETED');await page.reload();await expect(page.locator('.order-detail-topbar').getByText('HOÀN TẤT',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Viết đánh giá',exact:true})).toBeVisible();expect(t.writes).toHaveLength(0);
 });
 
 test('D-322 cancel requires an explicit click and resets on reopen', async({page})=>{
@@ -128,3 +128,108 @@ test('D-07 repurchase selects only the merged cart line', async({page})=>{
  expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_checkout_selection_'+id)!),id)).toEqual([id])
  expect(writes).toEqual([{product_id:id,variant_id:id,quantity:2}])
 })
+
+test('D-201 D-346 D-347 D-202 deep link reviews only the remaining line and preserves the draft',async({page})=>{
+ await setup(page,{status:'COMPLETED'});
+ const done=id.slice(0,-1)+'2';
+ const line={id,product_id:id,variant_id:id,quantity:1,product_snapshot:{title:'Chưa nhận xét',variant_values:{size:'XL'}}};
+ const order={...f.getOwnOrder.response,id,status:'COMPLETED',items:[line,{...line,id:done,product_snapshot:{title:'Đã nhận xét rồi'}}]};
+ const writes:any[]=[];
+ await page.route('**/api/v1/me/orders?*',r=>r.fulfill({json:{items:[order],total:1,page:1,size:100}}));
+ await page.route('**/api/v1/me/orders/'+id,r=>r.fulfill({json:order}));
+ await page.route('**/api/v1/me/reviews**',r=>{
+   if(r.request().method()==='POST'){writes.push(r.request().postDataJSON());return r.fulfill({json:{id}});}
+   return r.fulfill({json:{items:[{id:done,order_item_id:done,product_id:id,rating:3}],page:1,size:100,total:1}});
+ });
+ await page.goto('/customer/reviews');
+ await page.getByRole('button',{name:'Chưa đánh giá'}).click();
+ await expect(page.getByText('Chưa nhận xét',{exact:true})).toBeVisible();
+ await expect(page.getByText('Đã nhận xét rồi',{exact:true})).toHaveCount(0);
+ await page.getByRole('link',{name:'Đánh giá ngay'}).click();
+ const form=page.getByRole('dialog',{name:'Đánh giá sản phẩm'});
+ await form.getByRole('textbox').fill('Vừa vặn');
+ await expect(form.getByRole('button',{name:'Gửi đánh giá'})).toBeDisabled();
+ await form.getByRole('radio',{name:'4 sao'}).check();
+ await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Viết đánh giá'}).click();
+ await expect(form.getByRole('textbox')).toHaveValue('Vừa vặn');
+ await expect(form.getByRole('radio',{name:'4 sao'})).toBeChecked();
+ await form.getByRole('button',{name:'Gửi đánh giá'}).click();
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({order_item_id:id,rating:4});
+});
+
+test('D-180 mixed repurchase reads the cart after a lost response',async({page})=>{
+ await setup(page,{status:'COMPLETED'});
+ const second=id.slice(0,-1)+'2';
+ const item={id,product_id:id,variant_id:id,store_id:id,quantity:1,product_snapshot:{title:'Áo xanh'}};
+ let writes=0,reads=0;
+ await page.route('**/api/v1/me/orders/'+id,r=>r.fulfill({json:{...f.getOwnOrder.response,id,status:'COMPLETED',items:[item,{...item,id:second,variant_id:second,product_snapshot:{title:'Áo đỏ'}}]}}));
+ await page.route('**/api/v1/cart/items**',r=>{
+   if(r.request().method()==='POST')return ++writes===1?r.fulfill({json:item}):r.abort();
+   if(writes)reads++;
+   return r.fulfill({json:{items:[item],page:1,size:100,total:1}});
+ });
+ await page.goto('/customer/orders/'+id);
+ await page.getByRole('button',{name:'Mua lại'}).click();
+ await expect(page.getByText(/Áo xanh · Đã thêm 1.*Áo đỏ · Mất kết nối/)).toBeVisible();
+ await expect.poll(()=>reads).toBeGreaterThan(0);
+ expect(writes).toBe(2);
+});
+
+test('D-280 a late carrier collection stays separate from cancelled payment in list and detail',async({page})=>{
+ const s=await setup(page,{status:'CANCELLED'});
+ Object.assign(s.current,{payment_method:'COD',payment_status:'CANCELLED',collected_vnd:0,carrier_cod_exception_vnd:120000});
+ for(const path of ['/customer/orders','/customer/orders/'+id]){
+  await page.goto(path);
+  const payment=page.locator(path.endsWith('/orders')?'.order-microcopy-hint':'#payment').filter({hasText:'Hãng báo'});
+  await expect(payment).toContainText('Hãng báo đã thu 120.000 ₫');
+  await expect(payment).toContainText('đang đối soát');
+  await expect(payment).not.toContainText('không thu tiền');
+ }
+ delete s.current.carrier_cod_exception_vnd;
+ await page.reload();
+ await expect(page.locator('#payment')).toContainText('Đã đóng, không thu tiền');
+ expect(s.writes).toEqual([]);
+});
+
+test('D-13 D-218 D-339 accurate status tabs, one store link and actual wallet channel after cancellation',async({page})=>{
+ const {current}=await setup(page,{status:'CANCELLED'});
+ Object.assign(current,{paid_via:'WALLET',payment_status:'REFUNDED',refunded_vnd:200000});
+ await page.goto('/customer/orders');
+ const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});
+ await expect(tabs).toContainText('Đã xác nhận');
+ await expect(tabs).toContainText('Đang chuẩn bị');
+ await expect(tabs).not.toContainText('Chờ lấy hàng');
+ await expect(page.getByText('Actual purchased product',{exact:true})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Xem Shop',exact:true})).toHaveCount(0);
+ await page.goto('/customer/orders/'+id);
+ await expect(page.locator('#payment')).toContainText('Ví PBL6');
+});
+test('D-335 cannot save the unchanged delivery address and add opens its editor',async({page})=>{
+ const {current}=await setup(page);
+ const address={id,recipient_name:'Khách QA',line1:'1 Phố Huế',ward:'A',city:'Huế',phone:'0900000000'};
+ current.address_snapshot=address;
+ await page.route('**/api/v1/me/addresses**',r=>r.fulfill({json:{items:[address],total:1,size:100,page:1}}));
+ await page.goto('/customer/orders/'+id);
+ await page.getByRole('link',{name:'Thêm địa chỉ mới'}).click();
+ await expect(page).toHaveURL(u=>u.searchParams.get('add')==='1'&&u.searchParams.get('returnTo')==='/customer/orders/'+id);
+ await expect(page.getByLabel('Tên người nhận',{exact:true})).toBeVisible();
+});
+test('D-223 D-309 D-352 order detail can confirm its own exchange and links to one shipment timeline',async({page})=>{
+ const {current}=await setup(page,{status:'COMPLETED'});
+ Object.assign(current,{shipping_mode:'PLATFORM',refund_status:undefined});
+ const row={id,order_id:id,shipping_mode:'PLATFORM',status:'EXCHANGE_SENT',type:'EXCHANGE',reason:'Đổi cỡ',version:3,
+  payment_method:'COD',amount_vnd:200000,items:[],created_at:current.completed_at,updated_at:current.completed_at};
+ await page.route('**/api/v1/me/returns**',r=>r.fulfill({json:{items:[row],total:1,page:1,size:20}}));
+ await page.route('**/api/v1/me/orders/'+id+'/shipping',r=>r.fulfill({json:{mode:'PLATFORM',items:[{
+  id,order_id:id,return_request_id:id,provider:'PLATFORM',leg:'EXCHANGE_OUTBOUND',tracking_code:'EX-TEST',status:'DELIVERED',created_at:current.completed_at,events:[]}]}}));
+ const writes:any[]=[];
+ await page.route('**/api/v1/me/returns/'+id+'/confirm',r=>{writes.push(r.request().postDataJSON());row.status='COMPLETED';return r.fulfill({json:row})});
+ await page.goto('/customer/orders/'+id);
+ await expect(page.getByRole('link',{name:/Đến hành trình EX-TEST/})).toHaveAttribute('href','#parcel-'+id);
+ await expect(page.locator('#parcel-'+id)).toHaveCount(1);
+ await expect(page.getByRole('link',{name:/Xem chi tiết đơn/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Đã nhận hàng',exact:true}).click();
+ await expect.poll(()=>writes).toEqual([{expected_version:3}]);
+});

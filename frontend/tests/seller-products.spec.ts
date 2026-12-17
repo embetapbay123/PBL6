@@ -30,19 +30,19 @@ test('seller can open the management editor for draft and hidden products',async
   await loginAsOwner(page);
   await page.goto('/seller/products');
   // The management view keeps showing every row, including the non-public ones.
-  await expect(page.locator('tbody tr')).toHaveCount(3);
+  await expect(page.locator('tbody > tr:not(.pl-quick):visible')).toHaveCount(3);
 
-  const publicRow=page.locator('tbody tr').filter({hasText:'Sản phẩm công khai'});
-  await expect(publicRow.getByRole('link',{name:'Sửa sản phẩm',exact:true})).toHaveCount(1);
+  const publicRow=page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:'Sản phẩm công khai'});
+  await expect(publicRow.getByRole('link',{name:/^Sửa /})).toHaveCount(1);
 
   for(const title of ['Sản phẩm nháp','Sản phẩm bị ẩn']){
-    const row=page.locator('tbody tr').filter({hasText:title});
-    await expect(row.getByRole('link',{name:'Sửa sản phẩm',exact:true})).toHaveCount(1);
+    const row=page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:title});
+    await expect(row.getByRole('link',{name:/^Sửa /})).toHaveCount(1);
   }
 
   // The enabled action really reaches the editor through the real API, so the difference above is
   // about visibility, not about a dead end for every row.
-  await page.locator('tbody tr').filter({hasText:'Sản phẩm nháp'}).getByRole('link',{name:'Sửa sản phẩm',exact:true}).click();
+  await page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:'Sản phẩm nháp'}).getByRole('link',{name:/^Sửa /}).click();
   await expect(page.getByLabel('Tên sản phẩm')).toHaveValue('Sản phẩm nháp');
   expect(errors).toEqual([]);
 });
@@ -72,10 +72,9 @@ test('editing one variant preserves the entire set and uses the product version'
   });
   await loginAsOwner(page);
   await page.goto(`/seller/products/${id}/edit#product-variants`);
-  const editor=page.getByRole('region',{name:'Chỉnh sửa biến thể'});
-  await editor.locator('summary').first().click();
-  await editor.getByLabel('Giá bán (VNĐ)').first().fill('15000');
-  await editor.getByRole('button',{name:'Lưu biến thể'}).click();
+  const editor=page.locator('#product-variants');
+  await editor.locator('tbody input[aria-label^=Giá]').first().fill('15000');
+  await page.getByRole('button',{name:'Lưu thay đổi'}).click();
   await expect.poll(()=>sent).toBeTruthy();
   expect(sent.expected_version).toBe(3);
   expect(sent.variants).toHaveLength(2);
@@ -93,13 +92,12 @@ test('variant version conflict blocks another save until a fresh read',async({pa
     return route.fulfill({json:{...product(id,'Sản phẩm nháp','DRAFT','VISIBLE'),attributes:{color:'red'},version,variants}});
   });
   await loginAsOwner(page); await page.goto(`/seller/products/${id}/edit#product-variants`);
-  const editor=page.getByRole('region',{name:'Chỉnh sửa biến thể'});
-  await editor.locator('summary').first().click();
-  await editor.getByLabel('Giá bán (VNĐ)').first().fill('15000');
-  await editor.getByRole('button',{name:'Lưu biến thể'}).click();
-  await expect(editor.getByRole('button',{name:'Lưu biến thể'})).toBeDisabled();
-  await editor.getByRole('button',{name:'Tải lại dữ liệu'}).click();
-  await expect(page.getByRole('region',{name:'Chỉnh sửa biến thể'}).getByRole('button',{name:'Lưu biến thể'})).toHaveCount(0);
+  const editor=page.locator('#product-variants');
+  await editor.locator('tbody input[aria-label^=Giá]').first().fill('15000');
+  await page.getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expect(page.getByRole('button',{name:'Lưu thay đổi'})).toBeDisabled();
+  await page.getByRole('button',{name:'Tải lại sản phẩm'}).click();
+  await expect(editor.locator('tbody input[aria-label^=Giá]').first()).toHaveValue('10000');
 });
 
 test('seller removes an image through the scoped endpoint and refreshes the list',async({page})=>{
@@ -112,11 +110,11 @@ test('seller removes an image through the scoped endpoint and refreshes the list
     return route.fulfill({json:{id:imageId,product_id:id}});
   });
   await loginAsOwner(page);await page.goto(`/seller/products/${id}/edit#product-images`);
-  await page.getByRole('button',{name:'Thêm thao tác cho ảnh 1',exact:true}).click();
+  await page.locator('.pf-image').first().hover();
   await page.getByRole('button',{name:'Bỏ ảnh sản phẩm 1'}).click();
   await page.getByRole('dialog',{name:'Bỏ ảnh sản phẩm?',exact:true}).getByRole('button',{name:'Bỏ ảnh',exact:true}).click();
   await expect(page.getByRole('button',{name:'Bỏ ảnh sản phẩm 1'})).toHaveCount(0);
-  await expect(page.getByText('Đã bỏ ảnh sản phẩm.')).toBeVisible();
+  await expect(page.getByText('Đã bỏ ảnh.')).toBeVisible();
 });
 
 test('seller sends the current and requested image order before refreshing',async({page})=>{
@@ -129,9 +127,9 @@ test('seller sends the current and requested image order before refreshing',asyn
     return route.fulfill({json:{product_id:id,image_ids:order}});
   });
   await loginAsOwner(page);await page.goto(`/seller/products/${id}/edit#product-images`);
-  await page.getByRole('button',{name:'Sắp xếp ảnh',exact:true}).click();
-  await page.getByRole('button',{name:'Đưa ảnh 2 lên trước'}).click();
-  await expect(page.getByText('Đã cập nhật thứ tự ảnh.')).toBeVisible();
+  await page.locator('.pf-image').nth(1).hover();
+  await page.getByRole('button',{name:'Làm ảnh bìa'}).click();
+  await expect(page.getByText('Đã đổi ảnh bìa.')).toBeVisible();
   expect(sent).toEqual({expected_image_ids:ids,image_ids:[ids[1],ids[0]]});
   await expect(page.getByAltText('Ảnh sản phẩm 1')).toHaveAttribute('src',`https://example.test/${ids[1]}.jpg`);
 });

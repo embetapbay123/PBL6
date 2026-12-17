@@ -78,7 +78,7 @@ export class ShippingService {
       if(other)fail('PICKUP_ALREADY_ASSIGNED','ShopId đã gắn kho khác hoặc cửa hàng đã có kho đang bật.');
       const [row]=await m.query(`INSERT INTO shipping_pickup_location(id,store_id,name,shop_id,environment,account_key,address_json,enabled)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(id) DO UPDATE SET name=excluded.name,address_json=excluded.address_json,enabled=excluded.enabled,version=shipping_pickup_location.version+1,updated_at=now() RETURNING *`,
-        [input.id,input.store_id,input.name,input.shop_id,input.environment,this.cfg.accountKey,input.address,input.enabled]);
+        [input.id,input.store_id,input.name,input.shop_id,input.environment,this.cfg.accountKey,input.address.new_address?{...input.address,district:undefined}:input.address,input.enabled]);
       await audit(m,'M2',auth.user_id,'ShippingPickup',row.id,'SAVE_PICKUP',trace,old?{enabled:old.enabled}:{},{enabled:row.enabled,store_id:row.store_id});
       return locationView(row);
     });
@@ -135,6 +135,7 @@ export class ShippingService {
           return_name:from.recipient_name,return_phone:from.phone,return_address:from.line1,return_ward_name:from.ward,return_district_name:from.district??'',return_province_name:from.city,is_new_return_address:from.new_address===true,
           to_name:address.recipient_name,to_phone:address.phone,to_address:address.line1,to_ward_name:address.ward,to_district_name:address.district??'',to_province_name:address.city,is_new_to_address:address.new_address===true,
           cod_amount:cod,cod_failed_amount:0,insurance_value:Math.min(Number(order.goods_vnd),5000000),weight:input.weight,length:input.length,width:input.width,height:input.height,note:input.note??'',items,
+          ...(internal&&leg==='EXCHANGE_OUTBOUND'?{purpose:'Giao hàng thay thế #'+input.return_request_id!.slice(-8).toUpperCase()}:{}),
           ...(internal&&input.note?.trim()?{handling_note:input.note.trim()}:{})};
         const [row]=await m.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,pickup_location_id,environment,account_key,shop_id,client_order_code,request_json,cod_vnd)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[id,orderId,order.store_id,input.return_request_id??null,leg,pickup.id,this.cfg.environment,this.cfg.accountKey,pickup.shop_id,clientCode,body,cod]);

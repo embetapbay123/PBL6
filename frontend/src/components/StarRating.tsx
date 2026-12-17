@@ -61,7 +61,7 @@ export function StarPicker({
             />
           </label>
         ))}
-        <span aria-hidden="true">{value}/5</span>
+        <span aria-hidden="true">{value?value+'/5':'Chọn số sao'}</span>
       </div>
     </fieldset>
   );

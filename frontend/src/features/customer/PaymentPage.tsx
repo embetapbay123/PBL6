@@ -15,9 +15,6 @@ export function PaymentPage() {
       <h1 className="text-2xl font-bold mb-4">
         Thanh toán đơn #{id.slice(-8).toUpperCase()}
       </h1>
-      <p className="mb-4">
-        Quét QR bằng ứng dụng ngân hàng. Kiểm tra người nhận, số tiền và nội dung trước khi chuyển.
-      </p>
       <PaymentPanel key={id} orderId={id} />
     </main>
   );

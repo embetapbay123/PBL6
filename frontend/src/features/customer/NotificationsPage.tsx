@@ -1,6 +1,6 @@
 import { Package, CreditCard, RotateCcw, CheckCheck } from "lucide-react";
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect,useState } from "react";
+import { Link,useLocation,useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -67,22 +67,6 @@ function getNotificationTitle(kind: string, event_status: string) {
   if (event_status === "SUCCEEDED" || event_status === "COD_COLLECTED") return "Thanh toán thành công";
   if (event_status === "REFUNDED") return "Hoàn tiền thành công";
   return `Thanh toán: ${paymentStatuses[event_status] ?? event_status}`;
-}
-
-function getNotificationDescription(kind: string, event_status: string, code: string) {
-  if (kind === "ORDER_STATUS") {
-    if (event_status === "COMPLETED") return `Kiện hàng của đơn hàng ${code} đã giao thành công đến bạn.`;
-    if (event_status === "SHIPPED") return `Kiện hàng của đơn hàng ${code} đang được vận chuyển đến bạn.`;
-    if (event_status === "CONFIRMED") return `Đơn hàng ${code} đã được người bán xác nhận và đang được đóng gói.`;
-    if (event_status === "CANCELLED") return `Đơn hàng ${code} đã hủy thành công.`;
-    if (event_status === "EXPIRED") return `Đơn hàng ${code} đã hết hạn thanh toán.`;
-    if (event_status === "AWAITING_PAYMENT") return `Đơn hàng ${code} đang chờ bạn hoàn tất thanh toán.`;
-    return `Đơn hàng ${code} đã chuyển sang trạng thái: ${statuses[event_status] ?? event_status}.`;
-  }
-  if (kind === "RETURN_STATUS") {
-    return `Yêu cầu trả hàng/hoàn tiền của đơn hàng ${code} đã được cập nhật: ${returnStatuses[event_status] ?? event_status}.`;
-  }
-  return `Giao dịch thanh toán của đơn hàng ${code} đã được cập nhật: ${paymentStatuses[event_status] ?? event_status}.`;
 }
 
 function formatNotificationTime(value: string) {
@@ -158,8 +142,18 @@ function NotificationGroupHistory({
   busy: string;
   onReadItem: (id: string) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const [params,setParams]=useSearchParams();
+  const key=item.kind+'-'+item.order_id;
+  const open=params.get('history')===key;
+  const page=open?Math.max(1,Number(params.get('history_page'))||1):1;
+  function update(show:boolean,nextPage=1){
+    setParams(current=>{
+      const next=new URLSearchParams(current);
+      if(show)next.set('history',key);else next.delete('history');
+      if(show&&nextPage>1)next.set('history_page',String(nextPage));else next.delete('history_page');
+      return next;
+    },{replace:true,preventScrollReset:true});
+  }
 
   const query = useQuery({
     queryKey: [
@@ -192,13 +186,9 @@ function NotificationGroupHistory({
     <details
       className="notification-history-details"
       style={{ margin: "10px 0" }}
-      onToggle={(e) => {
-        if (e.currentTarget.open) {
-          setOpen(true);
-        }
-      }}
+      open={open}
     >
-      <summary
+      <summary onClick={e=>{e.preventDefault();update(!open);}}
         style={{
           cursor: "pointer",
           fontSize: "13px",
@@ -283,7 +273,7 @@ function NotificationGroupHistory({
             page={page}
             size={query.data.size}
             total={query.data.total}
-            onPage={setPage}
+            onPage={n=>update(true,n)}
           />
         </div>
       )}
@@ -293,15 +283,24 @@ function NotificationGroupHistory({
 
 export function NotificationsPage() {
   const cache = useQueryClient(),
-    [page, setPage] = useState(1),
+    [params,setParams]=useSearchParams(),
+    location=useLocation(),
     [busy, setBusy] = useState(""),
-    [filterKind, setFilterKind] = useState<string>("ALL"),
     [error, setError] = useState<unknown>();
+  const kind=(['PAYMENT_EVENT','ORDER_STATUS','RETURN_STATUS'] as const).find(value=>value===params.get('kind'));
+  const page=Math.max(1,Number(params.get('page'))||1);
+  const filterKind=kind??'ALL';
+  function change(filter:string,n=1){
+    const next=new URLSearchParams();
+    if(filter!=='ALL')next.set('kind',filter);
+    if(n>1)next.set('page',String(n));
+    setParams(next);
+  }
   const query = useQuery({
-    queryKey: ["notifications", page],
+    queryKey: ["notifications", page, kind],
     refetchInterval: 15000,
     queryFn: () =>
-      callOperation("listNotifications", { query: { page, size: 20 } }),
+      callOperation("listNotifications", { query: { page, size: 20, ...(kind?{kind}:{}) } }),
   });
 
   async function read(id: string) {
@@ -349,6 +348,11 @@ export function NotificationsPage() {
     }
   }
 
+  useEffect(()=>{
+    if(!query.data||query.isFetching||query.error)return;
+    const max=Math.max(1,Math.ceil(query.data.total/query.data.size));
+    if(page>max){const next=new URLSearchParams(params);next.set('page',String(max));setParams(next,{replace:true});}
+  },[query.data,query.isFetching,query.error,page]);
   const items = query.data?.items ?? [];
   const filteredItems =
     filterKind === "ALL"
@@ -376,7 +380,7 @@ export function NotificationsPage() {
                   ? "bg-[#ee4d2d] text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
-              onClick={() => setFilterKind(tab.key)}
+              aria-pressed={filterKind===tab.key} onClick={() => change(tab.key)}
             >
               {tab.label}
             </button>
@@ -434,9 +438,7 @@ export function NotificationsPage() {
 
                       </div>
 
-                      <p className="text-xs text-slate-600 mt-1 mb-1 leading-relaxed">
-                        {getNotificationDescription(item.kind, item.event_status, code)}
-                      </p>
+                      <strong className="text-xs font-mono">Đơn #{code}</strong>
 
                       <div className="flex items-center gap-2 text-xs text-slate-400">
                         <time dateTime={item.created_at}>
@@ -462,7 +464,7 @@ export function NotificationsPage() {
                         </button>
                       )}
                       <Link
-                        to={targetUrl}
+                        to={targetUrl} state={{ordersReturnTo:location.pathname+location.search}}
                         className="shopee-noti-action-btn inline-flex items-center justify-center px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50 transition-colors"
                         onClick={() => {
                           if (isGroupUnread) void readGroup(item);
@@ -489,7 +491,7 @@ export function NotificationsPage() {
               page={page}
               size={query.data.size}
               total={query.data.total}
-              onPage={setPage}
+              onPage={n=>change(filterKind,n)}
             />
           </div>
         </>

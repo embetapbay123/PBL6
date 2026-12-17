@@ -3,6 +3,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Alert";
 import { LoadingState } from "../../components/ui/Skeleton";
+import { ContactStoreButton } from "./ContactStoreButton";
 import React, { useEffect, useState } from "react";
 import { callOperation } from "../../api/operations";
 import { ApiError } from "../../api/client";
@@ -139,6 +140,9 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     return () => clearInterval(t);
   }, [attempt?.expires_at, order?.payment_expires_at]);
 
+  const contact = order?.store_id ? <div>Nhắn Shop để yêu cầu đối soát đơn #{orderId.slice(-8).toUpperCase()}
+    <ContactStoreButton storeId={order.store_id} orderId={orderId} />
+  </div> : <Link to={"/customer/orders/"+orderId}>Mở đơn để liên hệ Shop</Link>;
   if (loading) return <LoadingState label="Đang tải cổng thanh toán..." />;
 
   if (setupError) {
@@ -166,6 +170,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
             Nếu bạn đã chuyển tiền trước khi hết hạn, đừng thanh toán lại mà hãy
             liên hệ hỗ trợ để được đối soát.
           </p>
+          {contact}
         </Alert>
       );
     if (setupError instanceof ApiError && setupError.code === "VERSION_CONFLICT")
@@ -313,6 +318,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
           <p>
             Nếu bạn đã chuyển tiền trước khi hết hạn, đừng thanh toán lại mà hãy liên hệ hỗ trợ để đối soát.
           </p>
+          {contact}
           <div className="ui-actions" style={{ marginTop: 12, display: "flex", gap: 8 }}>
             <Button
               variant="secondary"
@@ -421,6 +427,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
         >
           <p>Mã thanh toán đã hết hạn.</p>
           <p>Không thanh toán bằng mã đã hết hạn. Hãy kiểm tra lại đơn hàng.</p>
+          {contact}
           <Button variant="secondary" onClick={refresh}>
             Đọc lại trạng thái thanh toán
           </Button>
@@ -577,7 +584,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                   Môi trường mô phỏng. Không chuyển tiền thật.
                 </p>
               ) : (
-                <p className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 text-xs text-blue-900">Quét mã bằng ứng dụng ngân hàng.</p>
+                attempt.qr_url && <p className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 text-xs text-blue-900">Quét QR bằng ứng dụng ngân hàng. Kiểm tra người nhận, số tiền và nội dung trước khi chuyển.</p>
               )}
 
               {attempt.qr_url && (

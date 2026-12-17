@@ -24,7 +24,7 @@ export async function settleWalletRefund(manager:EntityManager,order:any,payment
   if(!await provenDebit(manager,order,payment,refund))throw new ApiError(409,'REFUND_RECONCILIATION_REQUIRED','Cần đối chiếu khoản thanh toán ví trước khi hoàn.');
   const wallet=returnedRow<{balance_vnd:string}>(await manager.query('UPDATE customer_wallet SET balance_vnd=balance_vnd+$2,updated_at=now() WHERE user_id=$1 RETURNING balance_vnd',[order.customer_user_id,refund.amount_vnd]));
   if(!wallet)throw new ApiError(409,'REFUND_RECONCILIATION_REQUIRED','Không tìm thấy ví đã thanh toán.');
-  const [credit]=await manager.query("INSERT INTO wallet_transaction(user_id,type,amount_vnd,balance_after_vnd,reference_code,order_id,description,status) VALUES($1,'REFUND',$2,$3,$4,$5,$6,'COMPLETED') RETURNING id",[order.customer_user_id,refund.amount_vnd,wallet.balance_vnd,'WALLETREFUND'+refund.id,order.id,'Hoàn tiền đơn hàng #'+order.id.slice(0,8).toUpperCase()]);
+  const [credit]=await manager.query("INSERT INTO wallet_transaction(user_id,type,amount_vnd,balance_after_vnd,reference_code,order_id,description,status) VALUES($1,'REFUND',$2,$3,$4,$5,$6,'COMPLETED') RETURNING id",[order.customer_user_id,refund.amount_vnd,wallet.balance_vnd,'WALLETREFUND'+refund.id,order.id,'Hoàn tiền đơn hàng #'+order.id.slice(-8).toUpperCase()]);
   await manager.query("UPDATE refund SET status='SUCCEEDED' WHERE id=$1",[refund.id]);
   await manager.query("UPDATE payment SET status='REFUNDED',refunded_vnd=collected_vnd,version=version+1 WHERE id=$1",[payment.id]);
   await recordMoneyMovement(manager,{paymentId:payment.id,orderId:order.id,storeId:order.store_id,kind:'REFUND',amount:refund.amount_vnd,sourceType:'CUSTOMER_WALLET',sourceId:credit.id,timeSource:'SYSTEM_CONFIRMED'});

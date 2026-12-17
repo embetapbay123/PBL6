@@ -38,9 +38,9 @@ if (!process.env.M3_TEST_DATABASE_URL) {
 
     test('createAddress with is_default ensures a single default', async () => {
       const repo = new ProfileRepository();
-      const a1 = await repo.createAddress(userId, { recipient_name: 'A1', phone: '01', line1: 'L1', ward: 'W', district: 'D', city: 'C', is_default: true }, 'req-1');
+      const a1 = await repo.createAddress(userId, { recipient_name: 'A1', phone: '0900000001', line1: 'L1', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: true }, 'req-1');
       expect(a1.is_default).toBe(true);
-      const a2 = await repo.createAddress(userId, { recipient_name: 'A2', phone: '02', line1: 'L2', ward: 'W', district: 'D', city: 'C', is_default: true }, 'req-2');
+      const a2 = await repo.createAddress(userId, { recipient_name: 'A2', phone: '0900000002', line1: 'L2', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: true }, 'req-2');
       expect(a2.is_default).toBe(true);
       // verify only one default exists
       const rows = await database.query("SELECT id,is_default FROM address WHERE customer_user_id=$1 AND status='ACTIVE'", [userId]);
@@ -52,8 +52,8 @@ if (!process.env.M3_TEST_DATABASE_URL) {
     test('updateAddress can set is_default and clears others', async () => {
       const repo = new ProfileRepository();
       // create two non-default addresses
-      const b1 = await repo.createAddress(userId, { recipient_name: 'B1', phone: '11', line1: 'L1', ward: 'W', district: 'D', city: 'C', is_default: false }, 'req-3');
-      const b2 = await repo.createAddress(userId, { recipient_name: 'B2', phone: '22', line1: 'L2', ward: 'W', district: 'D', city: 'C', is_default: false }, 'req-4');
+      const b1 = await repo.createAddress(userId, { recipient_name: 'B1', phone: '0900000011', line1: 'L1', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: false }, 'req-3');
+      const b2 = await repo.createAddress(userId, { recipient_name: 'B2', phone: '0900000022', line1: 'L2', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: false }, 'req-4');
       // set b1 as default
       const updated = await repo.updateAddress(userId, b1.id, { is_default: true }, 'req-5');
       expect(updated.is_default).toBe(true);
@@ -65,7 +65,7 @@ if (!process.env.M3_TEST_DATABASE_URL) {
 
     test('deleteAddress clears default and marks DELETED', async () => {
       const repo = new ProfileRepository();
-      const c = await repo.createAddress(userId, { recipient_name: 'C1', phone: '33', line1: 'L3', ward: 'W', district: 'D', city: 'C', is_default: true }, 'req-6');
+      const c = await repo.createAddress(userId, { recipient_name: 'C1', phone: '0900000033', line1: 'L3', ward: 'Phường Ba Đình', city: 'Thành phố Hà Nội', is_default: true }, 'req-6');
       // delete it
       const res = await repo.deleteAddress(userId, c.id, 'req-7');
       expect(res.status).toBe('DELETED');

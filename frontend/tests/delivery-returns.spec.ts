@@ -63,7 +63,7 @@ test('a delayed refund record is polled read-only for a bounded time instead of 
   reads++;return ready?route.fulfill({json:{order_id:id(1),order_version:3,refund_id:id(20),refund_version:1,status:'UNKNOWN',amount_vnd:320000,can_retry_known_failure:false,blocked_reason:'RESULT_UNKNOWN'}}):route.fulfill({status:404,json:{code:'NOT_FOUND',message:'Đơn chưa có yêu cầu hoàn online để đối chiếu.'}});
  });
  s.record={...s.record,status:'SETTLING',version:2,payment_method:'SANDBOX',payment_status:'SUCCEEDED',inventory_status:'APPLIED'};await page.getByRole('button',{name:'Làm mới',exact:true}).click();
- const panel=page.getByRole('region',{name:'Phục hồi hoàn tiền online',exact:true});await expect(panel).toContainText('Chưa đọc được yêu cầu hoàn online. Chưa có xác nhận đã hoàn tiền.');
+ const panel=page.getByRole('region',{name:'Phục hồi hoàn tiền online',exact:true});await expect(panel).toContainText('Chưa xác nhận hoàn tiền. Bấm Làm mới để kiểm tra.');
  ready=true;await page.clock.fastForward(3100);await expect(panel).toContainText('Hệ thống chỉ tra soát lệnh cũ; không tạo khoản hoàn mới.');expect(reads).toBeGreaterThan(1);
  await page.clock.fastForward(61000);const stopped=reads;await page.clock.fastForward(15000);expect(reads).toBe(stopped);
  await panel.getByRole('button',{name:'Làm mới đối soát hoàn online',exact:true}).click();expect(reads).toBeGreaterThan(stopped);expect(s.posts).toHaveLength(1);
@@ -85,4 +85,42 @@ test('an inspection line without original metadata stays explicit and never borr
  const s=await model(page);await open(page);let catalogReads=0;await page.route('**/api/v1/products/*',route=>{catalogReads++;return route.fulfill({json:{title:'Tên hôm nay không phải lịch sử'}});});
  s.record={...s.record,status:'RECEIVED',version:1,items:[],inspection:[{order_item_id:id(99),received_quantity:1,resellable_quantity:0,damaged_quantity:1,pending_quantity:0}]};await page.getByRole('button',{name:'Làm mới',exact:true}).click();
  const receipt=page.getByRole('list',{name:'Hàng hoàn về đã ghi nhận',exact:true});await expect(receipt).toContainText('Chưa đối chiếu được dòng đơn gốc');await expect(receipt).toContainText('không suy thông tin từ sản phẩm hiện tại');await expect(receipt.getByRole('term').filter({hasText:'Hỏng / không bán lại'}).locator('..').getByRole('definition')).toHaveText('1');expect(catalogReads).toBe(0);await expect(receipt).not.toContainText('Tên hôm nay');
+});
+
+test('D-224 D-287 distinguish returned carrier parcel from incomplete warehouse receipt',async({page})=>{
+ const s=await model(page);await open(page);
+ s.record={...s.record,version:2,carrier_returned:true,tracking_code:'DLV-CHECK',pending_refund_vnd:320000};
+ const refresh=page.getByRole('button',{name:'Làm mới',exact:true});
+ await refresh.click();
+ await expect(page.getByRole('heading',{name:'Đã về Shop, chờ kiểm hàng'})).toBeVisible();
+ await expect(page.getByText(/Chờ hoàn 320.000/)).toBeVisible();
+ const item=s.record.items[0];
+ s.record={...s.record,status:'RECEIVED',version:3,items:[{...item,sku_snapshot:'SKU-0',quantity:3}],inspection:[{order_item_id:item.order_item_id,received_quantity:2,resellable_quantity:1,damaged_quantity:1,pending_quantity:0}]};
+ await refresh.click();
+ await expect(page.getByText('Thiếu 1 SKU-0 so với 3 đã gửi.',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Bắt đầu đối chiếu/})).toBeDisabled();
+ await page.getByText('Báo thiếu với hãng').click();
+ await expect(page.getByLabel('Nội dung báo thiếu')).toHaveValue(/DLV-CHECK/);
+ expect(s.posts).toHaveLength(1);
+});
+
+test('D-254 refresh reads the current inspection alongside history',async({page})=>{
+ const s=await model(page);
+ let reads=0;
+ await page.route('**/api/v1/store/orders/*/after-sale-history*',r=>{
+   reads++;
+   return r.fulfill({json:{size:20,items:[]}});
+ });
+ await open(page);
+ await page.getByText('Lịch sử đổi trả',{exact:true}).click();
+ const refresh=page.getByRole('button',{name:'Làm mới lịch sử'});
+ await expect(refresh).toBeEnabled();
+ await expect.poll(()=>reads).toBeGreaterThan(0);
+ const before=s.gets, history=reads;
+ s.record={...s.record,version:1,status:'RECEIVED',inspection:[{order_item_id:id(4),received_quantity:3,resellable_quantity:2,damaged_quantity:1,pending_quantity:0}],inspection_note:'Kết quả cập nhật từ kho'};
+ await refresh.click();
+ await expect.poll(()=>reads).toBeGreaterThan(history);
+ await expect.poll(()=>s.gets).toBeGreaterThan(before);
+ await expect(page.getByText(/Kết quả cập nhật từ kho/).first()).toBeVisible();
+ expect(s.posts).toHaveLength(1);
 });

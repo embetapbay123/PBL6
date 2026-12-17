@@ -1,9 +1,10 @@
+import {orderEvidence,type OrderEvidence} from '../order/order-evidence';
 import {orderSearch,type OrderSearch} from '../order/order-search';
 import { EntityManager } from 'typeorm';
 import { OwnedRepository } from '../../../shared/src/repository';
 import type {OrderTimelineRow} from '../order/order.repository';
 
-export interface OrderAdminRow {
+export interface OrderAdminRow extends OrderEvidence {
   id: string;
   purchase_group_id: string;
   store_id: string;
@@ -83,6 +84,7 @@ export class ReportRepository extends OwnedRepository {
          p.status AS payment_status,
          p.refunded_vnd,
          (SELECT a.provider FROM payment_attempt a WHERE a.payment_id=p.id AND a.status='SUCCEEDED' ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS paid_via,
+              ${orderEvidence},
          (SELECT latest_refund.status FROM refund latest_refund WHERE latest_refund.order_id=o.id ORDER BY latest_refund.created_at DESC,latest_refund.id DESC LIMIT 1) AS refund_status
        FROM "order" o
        LEFT JOIN "payment" p ON p.order_id = o.id

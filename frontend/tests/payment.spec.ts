@@ -126,9 +126,9 @@ test('repeated polling failures end in an error and never in success', async ({ 
   await expect(page.getByTestId('payment-succeeded')).toHaveCount(0);
 });
 
-test('expired code stops polling and cannot extend the Order deadline',async({page})=>{
+test('D-207 expired code stops polling and cannot extend the Order deadline',async({page})=>{
  await login(page);const c=await open(page,{attempt:{json:{...attempt(),expires_at:new Date(Date.now()-1000).toISOString()}},payment:()=>({json:payment('PENDING')})});
- await expect(page.getByTestId('payment-expired')).toBeVisible();await page.clock.runFor(12000);expect(c.payments).toBe(1);await expect(page.getByRole('button',{name:'Tạo mã mới'})).toHaveCount(0);
+ await expect(page.getByTestId('payment-expired')).toBeVisible();await expect(page.getByText(/Quét mã QR SePay ngay/)).toHaveCount(0);await expect(page.getByAltText('Mã QR thanh toán')).toHaveCount(0);await page.clock.runFor(12000);expect(c.payments).toBe(1);await expect(page.getByRole('button',{name:'Tạo mã mới'})).toHaveCount(0);
 });
 test('REFUNDED is terminal and is not presented as payment success',async({page})=>{
  await login(page);const c=await open(page,{payment:()=>({json:payment('REFUNDED')})});await expect(page.getByTestId('payment-refunded')).toBeVisible();await page.clock.runFor(12000);expect(c.payments).toBe(1);await expect(page.getByTestId('payment-succeeded')).toHaveCount(0);

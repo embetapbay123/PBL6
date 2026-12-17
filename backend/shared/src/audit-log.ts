@@ -25,8 +25,12 @@ export class AuditLogService {
     const where=conditions.length?' WHERE '+conditions.join(' AND '):'';
     const [count]=await this.db.manager.query(`SELECT count(*)::int AS total FROM ${table} a`+where,args);
     // Before/after snapshots can contain private account data: expose metadata only.
-    const rows=await this.db.manager.query(`SELECT a.id,${executor} AS actor_user_id,${store} AS store_id,a.target_type,a.target_id,${action} AS action,a.request_id,a.created_at FROM ${table} a`+where+` ORDER BY a.created_at DESC,a.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,size,(page-1)*size]);
-    return {items:rows.map((row:any):OperationOutputs['listCatalogAudit']['items'][number]=>({id:row.id,service:this.source,...(row.actor_user_id?{actor_user_id:row.actor_user_id}:{}),actor_kind:!row.actor_user_id?'UNKNOWN':row.actor_user_id===SYSTEM_AUDIT_ACTOR?'SYSTEM':'ACCOUNT',...(row.store_id?{store_id:row.store_id}:{}),target_type:row.target_type,target_id:row.target_id,action:row.action,request_id:row.request_id,created_at:new Date(row.created_at).toISOString()})),page,size,total:count.total};
+    const stateChange = this.source === 'M3' && (!query.action || ['STORE_STATE_UPDATED','USER_STATE_UPDATED'].includes(query.action)) ? `,CASE WHEN (a.target_type,a.action) IN
+      (('Store','STORE_STATE_UPDATED'),('User','USER_STATE_UPDATED')) THEN
+        jsonb_strip_nulls(jsonb_build_object('previous_status',a.before_json->>'status',
+          'next_status',a.after_json->>'status','decision_reason',a.after_json->>'reason')) END AS state_change` : '';
+    const rows=await this.db.manager.query(`SELECT a.id,${executor} AS actor_user_id${stateChange},${store} AS store_id,a.target_type,a.target_id,${action} AS action,a.request_id,a.created_at FROM ${table} a`+where+` ORDER BY a.created_at DESC,a.id LIMIT $${args.length+1} OFFSET $${args.length+2}`,[...args,size,(page-1)*size]);
+    return {items:rows.map((row:any):OperationOutputs['listCatalogAudit']['items'][number]=>({id:row.id,service:this.source,...(row.state_change??{}),...(row.actor_user_id?{actor_user_id:row.actor_user_id}:{}),actor_kind:!row.actor_user_id?'UNKNOWN':row.actor_user_id===SYSTEM_AUDIT_ACTOR?'SYSTEM':'ACCOUNT',...(row.store_id?{store_id:row.store_id}:{}),target_type:row.target_type,target_id:row.target_id,action:row.action,request_id:row.request_id,created_at:new Date(row.created_at).toISOString()})),page,size,total:count.total};
   }
 }
 export function auditLogController(source:Source){

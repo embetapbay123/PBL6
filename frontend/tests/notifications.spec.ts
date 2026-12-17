@@ -17,7 +17,7 @@ async function setup(page:Page,{failure=false,empty=false}={}){
 test('notifications use real event states, mark read through the API and link to the owned order',async({page})=>{
   const writes=await setup(page);await page.getByRole('banner').getByRole('link',{name:/^Thông báo/}).click();
   await expect(page.getByRole('heading',{name:'Đang vận chuyển',exact:true})).toBeVisible();
-  await expect(page.getByText(/đang được vận chuyển đến bạn/)).toBeVisible();
+  await expect(page.getByText('Đơn #'+order.slice(-8).toUpperCase(),{exact:true}).first()).toBeVisible();
   await expect(page.getByText('Đã thanh toán thành công',{exact:true})).toHaveCount(0);
   await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
   await expect(page.getByRole('link',{name:'Xem đơn hàng'}).first()).toHaveAttribute('href','/customer/orders/'+order);
@@ -122,4 +122,24 @@ test('grouped notifications expand history and mark group read bounded by up_to'
   await markReadBtn.click();
   await expect.poll(() => groupReadCalled).toBe(true);
   await expect(page.locator('.notification-actions').getByRole('button', { name: 'Đánh dấu đã đọc', exact: true })).toHaveCount(0);
+});
+
+test('D-199 D-306 D-360 a category starts at page one and payment links restore group history',async({page})=>{
+ await setup(page);
+ const item={id,order_id:order,kind:'PAYMENT_EVENT',event_status:'SUCCEEDED',created_at:'2026-10-28T00:00:00Z',read:true,update_count:2,unread_count:0};
+ await page.route('**/api/v1/me/notifications?*',r=>{
+   const q=new URL(r.request().url()).searchParams;
+   return r.fulfill({json:{items:[item],total:q.has('kind')?1:21,unread:0,page:Number(q.get('page')),size:20}});
+ });
+ await page.route('**/api/v1/me/notifications/group?*',r=>r.fulfill({json:{items:[{...item,id:'older',event_status:'PENDING'}],total:1,page:1,size:10}}));
+ await page.route('**/api/v1/me/orders/'+order,r=>r.fulfill({json:{...fixtures.getOwnOrder.response,id:order,status:'CONFIRMED'}}));
+ await page.goto('/customer/notifications?page=2');
+ await page.getByRole('button',{name:/Cập nhật ví/}).click();
+ await expect(page).toHaveURL(/notifications\?kind=PAYMENT_EVENT$/);
+ await page.getByText(/Xem 1 cập nhật trước/).click();
+ await page.getByRole('link',{name:'Xem đơn hàng'}).click();
+ await expect(page.locator('#payment')).toBeInViewport();
+ await page.getByRole('link',{name:'Quay lại thông báo'}).click();
+ await expect(page.locator('details.notification-history-details')).toHaveAttribute('open','');
+ await expect(page.getByRole('button',{name:/Cập nhật ví/})).toHaveAttribute('aria-pressed','true');
 });

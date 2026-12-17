@@ -1,14 +1,12 @@
 import { Button as UiButton } from "../../components/ui/Button";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  Check,
   LayoutGrid,
   List,
   SlidersHorizontal,
-  Store,
   Tag,
   X,
 } from "lucide-react";
@@ -147,12 +145,27 @@ export function MarketplaceHome() {
   const collection = (name: string) => leaves.find((c) => c.name === name);
   const categoryLink = (name: string) =>
     collection(name) ? "/?category=" + collection(name)!.id : "/#san-pham";
+  const revealPrices = useRef(false);
+  function applyPrices(values: Record<string, string>) {
+    revealPrices.current = true;
+    update(values);
+  }
+  useEffect(() => {
+    if (!revealPrices.current) return;
+    const frame = requestAnimationFrame(() => {
+      const target = document.querySelector(".catalog-active-filters") ?? document.querySelector("#san-pham");
+      // The landing banner disappears on apply. Measure the new layout, after navigation.
+      target?.scrollIntoView({block: "start", behavior: "instant"});
+      revealPrices.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [location.key]);
   const priceFilter = (
     <CatalogPriceFilter
       key={`${min}-${max}`}
       min={min}
       max={max}
-      onApply={(min, max) => update({ min, max })}
+      onApply={(min, max) => applyPrices({ min, max })}
     />
   );
   return (
@@ -162,25 +175,14 @@ export function MarketplaceHome() {
       }
     >
       {landing && (
-        <>
+        <div className="market-intro">
           <section
             className="market-discovery"
             aria-label="Khám phá bộ sưu tập"
           >
             <div className="discovery-main">
               <div className="discovery-copy">
-                <span className="discovery-eyebrow">
-                  TỪ NHỮNG ĐIỀU GIẢN ĐƠN
-                </span>
-                <h1>
-                  Chọn món bạn thích.
-                  <br />
-                  Thêm vui mỗi ngày.
-                </h1>
-                <p>
-                  Trang phục dễ mặc, góc nhà dễ thương và những món đồ dùng thật
-                  hữu ích.
-                </p>
+                <h1>Áo thun nhiều màu</h1>
                 <Link to={categoryLink("Thời trang")}>
                   Khám phá thời trang <ArrowRight size={17} />
                 </Link>
@@ -191,47 +193,13 @@ export function MarketplaceHome() {
                 fetchPriority="high"
               />
             </div>
-            <Link
-              className="discovery-secondary"
-              to={categoryLink("Nhà cửa & đời sống")}
-            >
-              <img
-                src="/catalog/a-minimal-yet-cosy-workspace.webp"
-                alt="Góc làm việc sáng và gọn"
-              />
-              <div>
-                <span>CHĂM CHÚT GÓC NHỎ</span>
-                <h2>
-                  Nhà là nơi
-                  <br />
-                  bạn muốn về.
-                </h2>
-                <p>
-                  Xem đồ dùng cho nhà <ArrowRight size={16} />
-                </p>
-              </div>
-            </Link>
           </section>
-          <div className="market-service-strip">
-            <span>
-              <Check size={16} />
-              Kiểm tra món và phân loại trước khi mua
-            </span>
-            <span>
-              <Store size={16} />
-              Trao đổi trực tiếp với gian hàng
-            </span>
-            <span>
-              <Tag size={16} />
-              Ưu đãi và tổng tiền rõ ràng
-            </span>
-          </div>
           <section
             className="discovery-categories"
             aria-label="Khám phá danh mục"
           >
             <div className="section-heading">
-              <h2>Bạn đang tìm gì?</h2>
+              <h2>Danh mục sản phẩm</h2>
               <a href="#san-pham">
                 Xem tất cả <ArrowRight size={15} />
               </a>
@@ -256,27 +224,25 @@ export function MarketplaceHome() {
               ))}
             </div>
           </section>
-        </>
+        </div>
       )}
-      <nav className="catalog-breadcrumb" aria-label="Breadcrumb">
+      {!landing && <nav className="catalog-breadcrumb" aria-label="Breadcrumb">
         <Link to="/">Trang chủ</Link>
         <span>/</span>
         <span>
           {query ? "Kết quả tìm kiếm" : (selectedCategory ?? "Tất cả sản phẩm")}
         </span>
-      </nav>
-      <header className="catalog-heading">
+      </nav>}
+      {!landing && <header className="catalog-heading">
         <div>
-          <p className="market-eyebrow">KHÁM PHÁ CÙNG PBL6</p>
           <Heading>
             {query
               ? "Kết quả cho “" + query + "”"
               : (selectedCategory ?? "Khám phá sản phẩm")}
           </Heading>
-          {!filtered && <p>Những lựa chọn cho tủ đồ, góc nhà và ngày làm việc.</p>}
         </div>
 
-      </header>
+      </header>}
       <div className="catalog-layout">
         <aside
           id="danh-muc"
@@ -318,6 +284,7 @@ export function MarketplaceHome() {
           aria-busy={products.isFetching}
         >
           <div className="catalog-toolbar">
+            {landing && <h2 className="catalog-feed-title">Khám phá sản phẩm</h2>}
             {usesFilterDrawer && (
               <UiButton
                 variant="secondary"
@@ -481,7 +448,7 @@ export function MarketplaceHome() {
             min={min}
             max={max}
             onApply={(min, max) => {
-              update({ category: filterCategory, min, max });
+              applyPrices({ category: filterCategory, min, max });
               setFilterOpen(false);
             }}
           />
@@ -506,7 +473,7 @@ export function MarketplaceHome() {
           </div>
         </Modal>
       )}
-      {(!filtered || products.data?.items?.length === 0) && (
+      {!products.isPending && (!filtered || products.data?.items?.length === 0) && (
         <CustomerRecommendations
           excludeIds={products.data?.items?.map((p) => p.id).filter((id): id is string => !!id)}
           compact={page > 1 || products.data?.items?.length === 0}

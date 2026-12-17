@@ -129,7 +129,8 @@ for(const width of [1280,390])test('Delivery orders require pickup booking and w
   await page.setViewportSize({width,height:900});const state=await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
   await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).filter({visible:true}).click();
   await expect(page.getByRole('heading',{name:'Thông tin kiện hàng',exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Delivery ↗',exact:true})).toHaveAttribute('href','/delivery/ops');
+  // Only admins have a link to the carrier portal. Shops book through the order.
+  await expect(page.locator('a[href^="/delivery/ops"]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Bàn giao'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Hoàn tất đơn'})).toHaveCount(0);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
@@ -181,7 +182,7 @@ test('missing Delivery pickup blocks booking without offering manual shipping',a
   await expect(page.getByRole('button',{name:'Gọi Delivery',exact:true})).toHaveCount(0);
 });
 test('admin can prepare a warehouse but cannot enable an unconfigured carrier',async({page})=>{
-  await setup(page,'ADMIN');await page.goto('/admin?tab=shipping');await page.getByText('Kết nối hãng GHN',{exact:true}).click();await page.getByText('Kho lấy hàng',{exact:true}).click();await page.getByText('Thêm kho',{exact:true}).click();
+  await setup(page,'ADMIN');await page.goto('/admin?tab=shipping');await page.getByText('Kho lấy hàng',{exact:true}).click();await page.getByText('Thêm kho GHN',{exact:true}).click();
   await expect(page.getByRole('checkbox',{name:'Áp dụng GHN cho đơn mới của cửa hàng'})).toBeDisabled();
   await expect(page.getByText('Có thể lưu kho trước.',{exact:false})).toBeVisible();
   await page.screenshot({path:'test-results/shipping-admin.png',fullPage:true});
@@ -191,6 +192,7 @@ test('PBL6 opens the separate delivery portal and cannot dispatch locally',async
   await setup(page,'ADMIN',[{...shipment,provider:'PLATFORM',tracking_code:'DLV-TEST',label_available:false}] as never[]);
   await page.goto('/admin?tab=shipping');
   await expect(page.getByRole('link',{name:'Delivery ↗',exact:true})).toHaveAttribute('href','/delivery/ops');
+  await expect(page.getByRole('link',{name:/Mở cổng điều phối/})).toHaveAttribute('href','/delivery/ops?tracking=DLV-TEST');
   await expect(page.getByRole('button',{name:'Đã lấy hàng',exact:true})).toHaveCount(0);
 });
 
@@ -218,7 +220,14 @@ for(const scenario of [
   const state=await setup(page,'STORE_OWNER',[{...shipment,provider:'PLATFORM',tracking_code:scenario.status==='CREATE_FAILED'?undefined:'DLV-DEMO-01',status:scenario.status,label_available:false,...(scenario.status==='CREATE_FAILED'?{last_error:'DELIVERY_CREATE_REJECTED'}:{})}] as never[]);
   await page.goto('/seller/shipping');
   if(scenario.status==='CREATE_FAILED')await expect(page.getByText('Chưa tạo được kiện.',{exact:false})).toBeVisible();
+  if(scenario.status==='READY_FOR_PICKUP')await page.getByText('Thao tác khác').click();
   await page.getByRole('button',{name:scenario.button,exact:true}).click();
+  if(scenario.status==='READY_FOR_PICKUP'){
+    expect(state.writes).toHaveLength(0);
+    await expect(page.getByRole('dialog')).toContainText('DLV-DEMO-01');
+    await page.getByRole('button',{name:'Xác nhận hủy lịch'}).click();
+  }
+  await expect.poll(()=>state.writes.length).toBe(1);
   expect(state.writes).toHaveLength(1);expect(state.writes[0].kind).toBe(scenario.kind);
 });
 
@@ -241,7 +250,7 @@ test('D-244 D-245 remote search distinguishes identical store names',async({page
    return r.fulfill({json:{items,total:items.length||125,page:1,size:20}})
  })
  await page.goto('/admin?tab=shipping')
- await page.getByText('Kho giao hàng PBL6',{exact:true}).click()
+ await page.getByText('Kho lấy hàng',{exact:true}).click()
  await page.getByText('Thêm kho PBL6',{exact:true}).click()
  const picker=page.locator('.shipping-store-picker').first()
  await picker.getByRole('searchbox').fill('Gấu Trúc')
@@ -264,7 +273,7 @@ test('D-214 D-249 open disputes are counted and both exchange rulings allocate f
  const link=page.getByRole('link',{name:/Tranh chấp đổi trả chờ phán quyết/})
  await expect(link.locator('strong')).toHaveText('1')
  await link.click()
- await expect(page.getByRole('button',{name:/Đang xem|Xem hồ sơ/})).toHaveCount(1)
+ await expect(page.getByText('Đang xem',{exact:true})).toHaveCount(1)
  const radios=page.locator('.admin-dispute-verdict')
  await radios.getByRole('radio',{name:/Shop chịu phí cả hai chặng đổi hàng/}).check()
  await radios.getByRole('radio',{name:/khách chịu phí đổi hàng/}).check()
@@ -317,3 +326,67 @@ test('D-216 seller must resolve cancellation before booking a pickup',async({pag
   await expect(page.getByRole('region',{name:'Giao hàng qua nền tảng'})).toBeVisible()
   await expect(page.getByRole('button',{name:'Đặt lịch'})).toHaveCount(0)
 })
+
+test('D-112 D-225 stale uses the latest event and COD excludes remitted parcels',async({page})=>{
+  const lastWeek=new Date(Date.now()-8*86400000).toISOString();
+  const now=new Date().toISOString();
+  await setup(page,'ADMIN',[
+    {...shipment,created_at:lastWeek},
+    {...shipment,id:pickupId,tracking_code:'RECENT',created_at:lastWeek,events:[{status:'IN_TRANSIT',occurred_at:now}]},
+    {...shipment,id:store,tracking_code:'UNPAID',status:'DELIVERED',cod_collected_at:lastWeek},
+    {...shipment,id,tracking_code:'PAID',status:'DELIVERED',cod_collected_at:lastWeek,cod_remitted_at:now},
+  ] as never[]);
+  await page.goto('/admin?tab=shipping');
+  const group=page.getByRole('combobox',{name:'Nhóm trạng thái'});
+  await expect(page.getByText(/COD .*Đã nộp/)).toBeVisible();
+  await group.selectOption('cod');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody')).toContainText('UNPAID');
+  await group.selectOption('stale');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('tbody')).toContainText('GHN-DEMO-01');
+  await page.getByLabel('Thời gian chưa cập nhật').selectOption('14');
+  await expect(page.getByText('Không tìm thấy vận đơn phù hợp.')).toBeVisible();
+});
+
+test('D-374 D-380 D-385 one pickup editor, confirm dirty cancel, omit obsolete district',async({page})=>{
+  await setup(page,'ADMIN');
+  const writes:any[]=[];
+  await page.route('**/api/v1/admin/shipping/locations',r=>{
+    if(r.request().method()==='GET')return r.fulfill({json:{items:[{...location,provider:'GHN',enabled:false}]}});
+    writes.push(r.request().postDataJSON());
+    return r.fulfill({json:location});
+  });
+  await page.goto('/admin?tab=shipping');
+  await page.getByText('Kho lấy hàng',{exact:true}).click();
+  await page.getByRole('button',{name:'Thêm kho GHN'}).click();
+  await page.getByRole('button',{name:'Hủy',exact:true}).click();
+  await page.getByRole('button',{name:'Sửa kho'}).click();
+  await expect(page.getByRole('button',{name:/Thêm kho/})).toHaveCount(0);
+  await page.getByLabel('Tên kho').fill('Kho mới');
+  await page.getByRole('button',{name:'Hủy',exact:true}).click();
+  await page.getByRole('dialog').getByText('Quay lại').click();
+  await expect(page.getByLabel('Tên kho')).toHaveValue('Kho mới');
+  await page.getByLabel('Địa chỉ mới có').check();
+  await expect(page.getByLabel(/Quận . huyện/)).toHaveCount(0);
+  await page.getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expect.poll(()=>writes.length).toBe(1);
+  expect(writes[0].address.new_address).toBe(true);
+  expect(writes[0].address).not.toHaveProperty('district');
+});
+
+test('D-297 booking conflict requires reading the shipment again',async({page})=>{
+  await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
+  let reads=0;
+  await page.route('**/api/v1/store/orders/*/shipping',r=>{
+    if(r.request().method()==='POST')return r.fulfill({status:409,json:{code:'ORDER_VERSION_CONFLICT',message:'Đơn vừa thay đổi.'}});
+    reads++;return r.fallback();
+  });
+  await page.goto('/seller/orders/'+id);
+  await page.getByRole('radio',{name:'Hàng nhỏ'}).check();
+  await page.getByRole('button',{name:'Gọi Delivery'}).click();
+  const before=reads;
+  await expect(page.getByRole('button',{name:'Gọi Delivery'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Đọc lại vận đơn'}).click();
+  await expect.poll(()=>reads).toBeGreaterThan(before);
+});
