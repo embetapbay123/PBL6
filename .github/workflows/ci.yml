@@ -61,7 +61,18 @@ jobs:
           else
             node frontend/node_modules/@playwright/test/cli.js install --with-deps chromium
           fi
-      - run: npm --prefix frontend run test:e2e
+      - name: Raise per-IP limits for the browser suite, which runs from a single address
+        env:
+          EDGE_DOCUMENT_BURST: '2000'
+          EDGE_DOCUMENT_PER_MINUTE: '6000'
+          EDGE_API_BURST: '2000'
+          EDGE_API_PER_MINUTE: '6000'
+          EDGE_SEARCH_BURST: '1000'
+          EDGE_SEARCH_PER_MINUTE: '3000'
+          EDGE_LOGIN_BURST: '500'
+          EDGE_LOGIN_PER_MINUTE: '1000'
+        run: docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml up -d --no-deps --wait edge-guard
+      - run: npm --prefix frontend run test:e2e -- --workers=2
       - if: always()
         run: |
           if [ -f infrastructure/.env ]; then
