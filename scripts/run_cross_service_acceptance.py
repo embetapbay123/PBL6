@@ -51,6 +51,8 @@ def make_config(project: str, folder: Path) -> dict:
         "JWT_PUBLIC_KEY_FILE": "/run/secrets/jwt-public.pem",
         "PAYMENT_PROVIDER_MODE": "sepay_test", "SEPAY_TEST_ACCOUNT": "0000000000",
         "SEPAY_TEST_BANK": "MBBank", "REFUND_PROVIDER": "disabled",
+        # These phases check the provider refund queue; wallet refunds have their own integration suite.
+        "REFUND_DESTINATION": "provider",
     })
     database_urls = {f"M{index}_DATABASE_URL":
         f"postgresql://m{index}:{values[f'M{index}_DB_PASSWORD']}@postgres:5432/m{index}"

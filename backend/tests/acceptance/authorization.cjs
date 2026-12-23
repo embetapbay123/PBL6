@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 
 module.exports = async function authorization(t) {
-  const { token: customer, request, check, query, row, login, uid } = t;
+  const { token: customer, request, check, row, login, uid } = t;
   const fixture = JSON.parse(fs.readFileSync('/evidence/multistore.private.json', 'utf8'));
   const other = await login('customer2@pbl6.test'), ownerA = await login('owner@pbl6.test'), ownerB = await login('owner-two@pbl6.test');
   const sellerA = await login('seller-one@pbl6.test'), sellerB = await login('seller-two@pbl6.test'), admin = await login('admin@pbl6.test');
@@ -37,34 +37,40 @@ module.exports = async function authorization(t) {
     body: { expected_version: (await row('M2', 'SELECT version FROM "order" WHERE id=$1', [fixture.cod])).version, amount_collected_vnd: 1 } });
   check('Cross-Store Product writes, Orders, COD and Voucher usage are denied', true);
   const own = await request('getStoreOrder', { token: sellerA, id: fixture.cod });
+  // Use the Owner's staff API: its response is sent only after cached auth contexts are invalidated.
+  const updateStaff = async body => request('updateStaff', { token: ownerA, id: uid(1063), body: { ...body,
+    expected_version: (await row('M3', 'SELECT version FROM store_membership WHERE id=$1', [uid(1063)])).version } });
+  const grants = ['product.store.read_write', 'inventory.store.read_adjust', 'order.store.read_status_cancel', 'cod.store.collect'];
   for (const [code, operation, input] of [
     ['product.store.read_write', 'listOwnStoreProducts', {}],
     ['inventory.store.read_adjust', 'listStoreInventory', {}],
     ['order.store.read_status_cancel', 'listStoreOrders', {}],
     ['cod.store.collect', 'collectCod', { id: fixture.cod, body: { expected_version: own.version, amount_collected_vnd: own.amounts.payable_vnd } }],
   ]) {
-    const permission = await row('M3', 'SELECT id FROM permission WHERE code=$1', [code]);
-    await query('M3', 'DELETE FROM membership_permission WHERE membership_id=$1 AND permission_id=$2', [uid(1063), permission.id]);
+    await updateStaff({ permissions: grants.filter(grant => grant !== code) });
     try {
       await request(operation, { token: sellerA, status: 403, ...input });
       check('Existing Seller JWT immediately loses ' + code + ' after live grant revocation', true);
     } finally {
-      await query('M3', 'INSERT INTO membership_permission(membership_id,permission_id,granted_at) VALUES($1,$2,now())', [uid(1063), permission.id]);
+      await updateStaff({ permissions: grants });
     }
     await request(operation, { token: sellerA, ...(operation === 'collectCod' ? { status: 409 } : {}), ...input });
   }
-  // Direct fixture grant changes test enforcement, not the unfinished M3 permission-management API.
-  await query('M3', "UPDATE store_membership SET status='LOCKED',version=version+1 WHERE id=$1", [uid(1063)]);
+  await updateStaff({ status: 'LOCKED' });
   await request('listOwnStoreProducts', { token: sellerA, status: 403 });
   await request('listStoreOrders', { token: sellerA, status: 403 });
-  await query('M3', "UPDATE store_membership SET status='ACTIVE',version=version+1 WHERE id=$1", [uid(1063)]);
+  await updateStaff({ status: 'ACTIVE' });
   await request('listOwnStoreProducts', { token: sellerA });
   check('Membership lock is effective on the old JWT without revoking unrelated Customers', true);
   await request('listCartItems', { token: customer });
   const store = await row('M3', 'SELECT version FROM store WHERE id=$1', [uid(1061)]);
   await request('updateStoreState', { token: admin, id: uid(1061), body: { expected_version: store.version, status: 'LOCKED', reason: 'Isolated authorization control' } });
-  await request('listOwnStoreProducts', { token: ownerB, status: 403 });
-  await request('listStoreOrders', { token: sellerB, status: 403 });
+  // BR-34: a locked Store cannot start new sales but still reads and processes its existing Orders.
+  await request('createStoreVoucher', { token: ownerB, status: 403, body: { code: 'LOCKED-B', scope: 'STORE',
+    discount_type: 'FIXED', discount_value: 1000, min_goods_vnd: 0, starts_at: new Date(Date.now() - 3600000).toISOString(),
+    ends_at: new Date(Date.now() + 86400000).toISOString(), usage_limit: 1, per_customer_limit: 1 } });
+  await request('listOwnStoreProducts', { token: ownerB });
+  await request('getStoreOrder', { token: sellerB, id: fixture.online });
   await request('getProduct', { id: uid(1080), status: 404 });
   await request('getProduct', { id: uid(1080), status: 404, headers: { 'x-service-id':'M2','x-service-key':process.env.M2_INTERNAL_KEY } });
   await request('getRelatedProducts', { id: uid(1080), status: 404 });
@@ -72,7 +78,7 @@ module.exports = async function authorization(t) {
   await request('listOwnStoreProducts', { token: ownerA });
   await request('updateStoreState', { token: admin, id: uid(1061), body: { expected_version: store.version + 1, status: 'ACTIVE', reason: 'Restore isolated fixture' } });
   await request('listOwnStoreProducts', { token: ownerB });
-  check('Actual Store lock blocks only its own Store and current public/Related reads', true);
+  check('Actual Store lock blocks only its own new sales and public/Related reads, and keeps existing Orders readable', true);
   const user = await row('M3', 'SELECT version FROM "user" WHERE id=$1', [uid(1007)]);
   await request('updateUserState', { token: admin, id: uid(1007), body: { expected_version: user.version, status: 'LOCKED', reason: 'Isolated session revocation' } });
   await request('getProfile', { token: sellerB, status: 401 });

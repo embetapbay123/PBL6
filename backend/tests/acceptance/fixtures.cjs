@@ -1,5 +1,5 @@
 // Synthetic fixture identities only, inside the guarded disposable acceptance stack.
-module.exports = async function twoStores({ query, uid }) {
+module.exports = async function twoStores({ query, uid, returnAddress, addPickup }) {
   if (process.env.PBL6_ACCEPTANCE_ISOLATED !== '1' || !/^pbl6-acceptance-[a-f0-9]{12}$/.test(process.env.ACCEPTANCE_RUN_ID || '')) throw new Error('ACCEPTANCE_ISOLATION_REQUIRED');
   const storeA = uid(61), storeB = uid(1061), ownerB = uid(1005), sellerA = uid(1006), sellerB = uid(1007);
   for (const [id, email] of [[ownerB, 'owner-two@pbl6.test'], [sellerA, 'seller-one@pbl6.test'], [sellerB, 'seller-two@pbl6.test']]) {
@@ -10,8 +10,9 @@ module.exports = async function twoStores({ query, uid }) {
   }
   await query('M3', `INSERT INTO store_application(id,applicant_user_id,proposed_name,contact,status,submitted_at,version)
     VALUES($1,$2,'Secondary fixture Store','fixture','APPROVED',now(),0)`, [uid(1060), ownerB]);
-  await query('M3', `INSERT INTO store(id,application_id,name,slug,description,contact,shipping_fee_vnd,status,version)
-    VALUES($1,$2,'Secondary fixture Store','secondary-fixture','Controlled acceptance','fixture',7000,'ACTIVE',0)`, [storeB, uid(1060)]);
+  await query('M3', `INSERT INTO store(id,application_id,name,slug,description,contact,shipping_fee_vnd,return_address,status,version)
+    VALUES($1,$2,'Secondary fixture Store','secondary-fixture','Controlled acceptance','fixture',7000,$3,'ACTIVE',0)`, [storeB, uid(1060), returnAddress]);
+  await addPickup(storeB);
   for (const [id, user, store, role] of [[uid(1062), ownerB, storeB, 'OWNER'], [uid(1063), sellerA, storeA, 'SELLER'], [uid(1064), sellerB, storeB, 'SELLER']]) {
     await query('M3', "INSERT INTO store_membership(id,store_id,user_id,role,status,joined_at,version) VALUES($1,$2,$3,$4,'ACTIVE',now(),0)", [id, store, user, role]);
   }

@@ -57,6 +57,8 @@ module.exports = async function tracking(t) {
   const owner = await login('owner@pbl6.test');
   const pending = await query('M2', 'SELECT id,payment_method FROM "order" WHERE customer_user_id=$1 AND status=\'PENDING\' ORDER BY payment_method', [user]);
   check('Purchase acceptance starts with real paid-online and COD Orders', pending.length === 2 && new Set(pending.map(o => o.payment_method)).size === 2);
+  // This phase checks purchase telemetry. Use Store-managed delivery; carrier flows have their own integration suite.
+  await query('M2', `UPDATE "order" SET shipping_mode='LEGACY_MANUAL' WHERE id=ANY($1::uuid[])`, [pending.map(o => o.id)]);
   const purchases = [];
   for (const order of pending) {
     for (const to_status of ['CONFIRMED', 'PROCESSING', 'SHIPPED', 'COMPLETED']) {

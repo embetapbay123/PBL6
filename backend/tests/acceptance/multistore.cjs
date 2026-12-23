@@ -12,7 +12,7 @@ module.exports = async function multistore(t) {
   const vb = await request('createStoreVoucher', { token: ownerB, body: voucher('MIX-B', 'STORE', 1002) });
   const vp = await request('createPlatformVoucher', { token: admin, body: voucher('MIX-PLATFORM', 'PLATFORM', 101) });
   const address = await request('createAddress', { token, body: { recipient_name: 'Mixed fixture', phone: '0900000000',
-    line1: 'Isolated acceptance', ward: 'Test', district: 'Test', city: 'Test' } });
+    line1: 'Isolated acceptance', ward: 'Phường Hải Châu', city: 'Thành phố Đà Nẵng' } });
   const a = await request('addCartItem', { token, body: { product_id: uid(80), variant_id: uid(90), quantity: 1 } });
   const b = await request('addCartItem', { token, body: { product_id: uid(1080), variant_id: uid(1090), quantity: 1 } });
   const stockA = await stock(90), stockB = await stock(1090);
@@ -57,9 +57,14 @@ module.exports = async function multistore(t) {
     (await stock(1090)).quantity === stockB.quantity && (await stock(1090)).reserved_quantity === stockB.reserved_quantity &&
     (await stock(90)).quantity === stockA.quantity - 1);
   check('Cancel/recovery leaves the sibling Order, Payment and stock unchanged', isDeepStrictEqual(await sibling(), beforeSibling));
-  check('Cancellation preserves committed voucher redemptions and group quota', isDeepStrictEqual(await redemptions(), ledger) &&
-    (await request('getPlatformVoucherUsage', { token: admin, id: vp.id })).remaining_count === 0 &&
-    (await request('getStoreVoucherUsage', { token: ownerB, id: vb.id })).remaining_count === 0);
+  // BR-30: a voucher use returns only when every Order that used it is closed.
+  const remaining = async () => [
+    (await request('getStoreVoucherUsage', { token: ownerA, id: va.id })).remaining_count,
+    (await request('getStoreVoucherUsage', { token: ownerB, id: vb.id })).remaining_count,
+    (await request('getPlatformVoucherUsage', { token: admin, id: vp.id })).remaining_count];
+  check('Cancellation returns only the canceled Store voucher while the sibling keeps the group quota',
+    isDeepStrictEqual(await redemptions(), ledger.filter(r => r.voucher_id !== vb.id)) &&
+    isDeepStrictEqual(await remaining(), [0, 1, 0]));
   await callback(paidEvent);
   await request('cancelOwnOrder', { token, id: online.id, status: 409, body: { expected_version: cancelled.version - 1 } });
   const refund = await row('M2', 'SELECT id,status,amount_vnd FROM refund WHERE order_id=$1', [online.id]);
@@ -78,6 +83,8 @@ module.exports = async function multistore(t) {
   check('Store COD cancellation follows the 200 contract, restores stock and creates no Refund', codCanceled.status === 'CANCELLED' &&
     (await stock(90)).quantity === stockA.quantity && (await stock(90)).reserved_quantity === stockA.reserved_quantity &&
     !(await row('M2', 'SELECT id FROM refund WHERE order_id=$1', [cod.id])));
+  check('Closing the last Order returns the remaining Store and platform voucher uses',
+    (await redemptions()).length === 0 && isDeepStrictEqual(await remaining(), [1, 1, 1]));
   fs.writeFileSync('/evidence/multistore.private.json', JSON.stringify({ group: result.purchase_group_id, cod: cod.id, online: online.id,
     payment: (await row('M2', 'SELECT id FROM payment WHERE order_id=$1', [online.id])).id, address: address.id,
     vouchers: { a: va.id, b: vb.id, platform: vp.id } }));

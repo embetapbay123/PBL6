@@ -72,7 +72,7 @@ async function control(fault) {
 async function prepare(token, variant = 90, method = 'SANDBOX') {
   correlation = 'acceptance-' + randomUUID();
   const address = await request('createAddress', { token, body: { recipient_name: 'Acceptance only',
-    phone: '0900000000', line1: 'Isolated fixture', ward: 'Test ward', district: 'Test district', city: 'Test city' } });
+    phone: '0900000000', line1: 'Isolated fixture', ward: 'Phường Hải Châu', city: 'Thành phố Đà Nẵng' } });
   const item = await request('addCartItem', { token, body: { product_id: uid(variant - 10), variant_id: uid(variant), quantity: 1 } });
   const input = { cart_item_ids: [item.id], address_id: address.id, payment_methods: { [uid(61)]: method } };
   const quote = await request('quoteCheckout', { token, body: input });
@@ -212,6 +212,13 @@ async function expiry(token) {
   check('Late callback never consumes closed order stock', await movementCount(id, -1) === 0);
   check('Unrelated Order is unchanged', JSON.stringify(await row('M2', 'SELECT id,status,version FROM "order" WHERE id=$1', [sibling.id])) === JSON.stringify(sibling));
 }
+// Checkout requires a complete return address and an enabled pickup location; the shared seed has neither.
+const returnAddress = { recipient_name: 'Isolated fixture', phone: '0900000000', line1: 'Isolated fixture',
+  ward: 'Phường Hải Châu', city: 'Thành phố Đà Nẵng' };
+async function addPickup(storeId) {
+  await query('M2', `INSERT INTO shipping_pickup_location(store_id,name,environment,account_key,address_json,enabled,provider)
+    VALUES($1,'Isolated fixture','production','platform-internal',$2,true,'PLATFORM')`, [storeId, returnAddress]);
+}
 async function main() {
   for (const service of ['M1', 'M2', 'M3', 'M4']) {
     db[service] = new Client({ connectionString: process.env[service + '_DATABASE_URL'], statement_timeout: 10000 });
@@ -222,6 +229,8 @@ async function main() {
       check(service + ' starts with an empty acceptance ledger', (await row(service, `SELECT count(*)::int AS n FROM ${table}`)).n === 0);
       await db[service].query('CREATE SCHEMA acceptance; CREATE TABLE acceptance.environment(run_id text PRIMARY KEY,fail_payment boolean NOT NULL DEFAULT false)');
       await db[service].query('INSERT INTO acceptance.environment(run_id) VALUES($1)', [runId]);
+      if (service === 'M3') await query('M3', 'UPDATE store SET return_address=$2 WHERE id=$1', [uid(61), returnAddress]);
+      if (service === 'M2') await addPickup(uid(61));
     }
     check(service + ' database belongs to this run', (await row(service, 'SELECT run_id FROM acceptance.environment')).run_id === runId);
   }
@@ -233,7 +242,7 @@ async function main() {
   }
   const token = await login(['chat', 'multistore'].includes(phase) ? 'customer2@pbl6.test' : undefined);
   if (['tracking', 'chat', 'multistore', 'authorization'].includes(phase)) {
-    await require('./' + phase + '.cjs')({ token, db, check, wait, query, row, request, login, uid,
+    await require('./' + phase + '.cjs')({ token, returnAddress, addPickup, db, check, wait, query, row, request, login, uid,
       control, callback, event, order, state, stock, movementCount,
       correlation: () => correlation, newCorrelation: () => (correlation = 'acceptance-' + randomUUID()) });
   } else await ({ payment, 'rollback-prepare': rollbackPrepare, 'rollback-recover': rollbackRecover, expiry }[phase])(token);
