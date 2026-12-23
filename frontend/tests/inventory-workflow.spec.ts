@@ -101,7 +101,7 @@ test('D-175 D-230 D-231 D-235 D-321 D-323 filtered counts, inactive SKU and quan
  await page.goto('/seller/inventory?q=OPAQUE');
  const group=page.locator('.inv-group').first();
  await expect(group).toContainText('Trong kết quả trên trang');
- await expect(group).toContainText('Tồn khả dụng 38 · Đang mở bán 7');
+ await expect(group).toContainText(/Tồn khả dụng 38\s*Đang mở bán 7/);
  await expect(group).toContainText('Dừng bán');
  await expect(page.getByText(/Sắp hết .*1–4.*3/)).toHaveCount(1);
  await expect(page.locator('.inv-group').last()).toContainText('Bản nháp');

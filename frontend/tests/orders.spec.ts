@@ -112,7 +112,7 @@ test('D-198 partial exchange offers replacement only',async({page})=>{
  await expect(page.getByText(/Trả một phần:/)).toHaveCount(0)
 })
 
-test('D-07 repurchase selects only the merged cart line', async({page})=>{
+test('D-07 repurchase leaves a merged cart line unselected for review', async({page})=>{
  await setup(page,{status:'COMPLETED'})
  const old='45000000-0000-4000-8000-000000000002',item={id,product_id:id,variant_id:id,store_id:id,quantity:5}
  const writes:any[]=[]
@@ -125,7 +125,9 @@ test('D-07 repurchase selects only the merged cart line', async({page})=>{
  await page.getByRole('button',{name:'Mua lại'}).first().click()
  await expect(page).toHaveURL(/\/cart$/)
  await expect.poll(()=>page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_cart_seen_'+id)??'[]'),id)).toContain(old)
- expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_checkout_selection_'+id)!),id)).toEqual([id])
+ // Adding 2 to an existing line made it 5, so the buyer must check that quantity before paying.
+ await expect(page.getByText(/Đã gộp thành 5\. Kiểm tra và chọn lại trong giỏ\./)).toBeVisible()
+ expect(await page.evaluate(id=>JSON.parse(sessionStorage.getItem('pbl6_checkout_selection_'+id)!),id)).toEqual([])
  expect(writes).toEqual([{product_id:id,variant_id:id,quantity:2}])
 })
 

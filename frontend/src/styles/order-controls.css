@@ -51,8 +51,6 @@
   .live-market .cart-page .cart-store-group select[id^="cart-variant-"] {
     margin: 0;
   }
-  /* The header chat remains available while the order controls occupy the bottom edge. */
-  .live-market:has(.checkout-page, .cart-page) .chat-center-purchase .shopee-chat-dock,
   .live-market:has(header [aria-controls="chat-center-dialog"]):has(.product-card, .account-layout) .shopee-chat-dock {
     display: none !important;
   }
@@ -61,6 +59,12 @@
     max-height: calc(100dvh - 152px);
     overflow-y: auto;
     scrollbar-gutter: stable;
+  }
+}
+@media (min-width: 768px) {
+  /* The header chat remains available while the order controls occupy the bottom edge. */
+  .live-market:has(.checkout-page, .cart-page) .chat-center-purchase .shopee-chat-dock {
+    display: none !important;
   }
 }
 
@@ -769,6 +773,8 @@
     align-self: stretch;
     align-items: start;
   }
+  /* The setup checklist is a third block; without its own row it covers the sales panel. */
+  .seller-workspace .seller-dash:has(.seller-panel + .seller-panel):has(.shopee-onboarding-card) > :is(.seller-dash-main,.seller-dash-side) { grid-row: span 3; }
   .seller-workspace .seller-dash-main:has(.seller-panel + .seller-panel) > .seller-panel { margin-block: 0; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) {

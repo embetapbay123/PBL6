@@ -83,13 +83,14 @@ test('stock max blocks increment and invalid direct quantities, including stale 
 
 test('bulk removal deletes every selected row sequentially and only once',async({page})=>{
  const state=await model(page);await page.goto('/cart');const remove=page.getByRole('button',{name:'Xóa (3)',exact:true});await expect(remove).toBeVisible();
- await remove.evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click()});
+ await remove.click();expect(state.deletes).toEqual([]);
+ await page.getByRole('button',{name:'Xóa khỏi giỏ',exact:true}).evaluate(el=>{(el as HTMLButtonElement).click();(el as HTMLButtonElement).click()});
  await expect(page.getByText('Giỏ hàng của bạn đang trống.',{exact:true})).toBeVisible();
  expect(state.deletes).toHaveLength(3);expect(new Set(state.deletes).size).toBe(3);expect(state.maxConcurrent).toBe(1);
 });
 
 test('uncertain bulk removal stops, reads back, then removes only the remaining row',async({page})=>{
- const state=await model(page,{lostDelete:true});await page.goto('/cart');await page.getByRole('button',{name:'Xóa (3)',exact:true}).click();
+ const state=await model(page,{lostDelete:true});await page.goto('/cart');await page.getByRole('button',{name:'Xóa (3)',exact:true}).click();await page.getByRole('button',{name:'Xóa khỏi giỏ',exact:true}).click();
  await expect(page.getByRole('button',{name:'Làm mới',exact:true})).toBeVisible();expect(state.deletes).toHaveLength(2);
  await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('button',{name:'Xóa (1)',exact:true})).toBeVisible();
