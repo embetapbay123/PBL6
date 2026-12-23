@@ -1,7 +1,7 @@
 import { Modal } from "../components/Modal";
 import { Button as UiButton } from "../components/ui/Button";
 import { useConfirm } from "../components/ConfirmDialog";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useUnsavedChanges } from "../components/useUnsavedChanges";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { listAllVouchers } from "./listAllVouchers";
@@ -80,10 +80,12 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
   const command = useCommand();
   const formCommand = useCommand();
   const [formReview, setFormReview] = useState(false);
-  const [formDirty, setFormDirty] = useState(false);
+  // A ref, not state: Escape can arrive before a re-render would deliver the new value.
+  const formDirty = useRef(false);
+  const setFormDirty = useCallback((dirty: boolean) => { formDirty.current = dirty; }, []);
   const [voucherFilter, setVoucherFilter] = useState<'ALL' | 'ONGOING' | 'UPCOMING' | 'EXPIRED'>('ALL');
   const discardDraft = async () =>
-    !formDirty ||
+    !formDirty.current ||
     (await confirm({
       title: "Bỏ thay đổi voucher?",
       description:

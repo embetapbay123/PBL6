@@ -37,6 +37,18 @@ test('unsaved voucher draft stays inside its modal until a deliberate discard de
  const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();const editor=page.getByRole('dialog',{name:'Sửa voucher',exact:true});await editor.getByRole('spinbutton',{name:'Mức giảm',exact:true}).fill('17000');await page.keyboard.press('Escape');const decision=page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true});await decision.getByRole('button',{name:'Quay lại',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:'Mức giảm',exact:true})).toHaveValue('17000');await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true}).getByRole('button',{name:'Bỏ bản nháp',exact:true}).click();await expect(editor).toHaveCount(0);expect(s.writes).toEqual([]);
 });
 
+test('Escape in the same instant as an edit still asks before discarding the voucher draft',async({page})=>{
+ await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();
+ const editor=page.getByRole('dialog',{name:'Sửa voucher',exact:true}),amount=editor.getByRole('spinbutton',{name:'Mức giảm',exact:true});
+ await amount.evaluate(el=>{
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(el,'17000');
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  el.closest('dialog')!.dispatchEvent(new Event('cancel',{cancelable:true}));
+ });
+ await page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true}).getByRole('button',{name:'Quay lại',exact:true}).click({timeout:5000});
+ await expect(amount).toHaveValue('17000');
+});
+
 for(const scope of ['STORE','PLATFORM'] as const) test('D-177 D-178 D-375 D-376 voucher draft and validation '+scope,async({page})=>{
  const state=await model(page,scope);
  await page.getByRole('button',{name:'Tạo voucher mới'}).click();
