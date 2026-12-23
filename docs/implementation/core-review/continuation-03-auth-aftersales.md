@@ -18,11 +18,11 @@ Tích lũy **77 ID đi UI / 182 lượt browser hiện hành**: 104 assertion qu
 | **CR-015 · P2** — chủ review bị ẩn không sửa được | Buyer tìm completed OrderItem qua phân trang và sửa review công khai thành công → Admin ẩn đúng review → buyer reload/tìm lại item → không có nút sửa. Gửi nội dung khác nhận 409 REVIEW_ALREADY_EXISTS, UI lại bảo chọn Sửa đánh giá | C54 FAIL. Nâng STATIC_FINDING → CONFIRMED cho đúng lifecycle, giữ nguyên ID. Không phải lỗi tạo/sửa review công khai. Review gốc được khôi phục |
 | **CR-022 · P2** — đơn giá checkout bị cũ | Quote 100.000đ → Owner đổi variant thành 110.000đ → confirm cũ trả 409 QUOTE_CHANGED → quote/tổng mới 110.000đ, dòng vẫn ghi Giá hiện tại 100.000đ. Reload thì đơn giá trở lại đúng 110.000đ | X13 FRICTION vì có đường phục hồi. UI/API thật hai viewport; chưa chứng minh thu sai hoặc tạo đơn sai. Giá được phục hồi |
 
-Ảnh và metadata: [X17 hai tab thật](../../../artifacts/core-review/operational/continuation-03-real-screenshots/), [CR-015/022 lifecycle chạy lại](../../../artifacts/core-review/operational/continuation-03-real-rerun-screenshots/). Với X13, ảnh `stale-unit.png` giữ thời điểm sai; `checkpoint.png` cuối ca là sau reload phục hồi. `walkthrough.json` ghi cả rendered_unit cũ và reload_recovers_unit; không dùng ảnh cuối để phủ nhận thời điểm lỗi.
+Ảnh và metadata: X17 hai tab thật (`artifacts/core-review/operational/continuation-03-real-screenshots/`, chỉ lưu tại máy), CR-015/022 lifecycle chạy lại (`artifacts/core-review/operational/continuation-03-real-rerun-screenshots/`, chỉ lưu tại máy). Với X13, ảnh `stale-unit.png` giữ thời điểm sai; `checkpoint.png` cuối ca là sau reload phục hồi. `walkthrough.json` ghi cả rendered_unit cũ và reload_recovers_unit; không dùng ảnh cuối để phủ nhận thời điểm lỗi.
 
 ## Hậu điều kiện API/database/worker
 
-Các đoạn dưới dùng đối tượng cùng tag, không ghép thành tuyên bố PASS toàn bộ sáu chuỗi. Xem [HTTP thật](../../../artifacts/core-review/operational/continuation-03-http.json).
+Các đoạn dưới dùng đối tượng cùng tag, không ghép thành tuyên bố PASS toàn bộ sáu chuỗi. Xem HTTP thật (`artifacts/core-review/operational/continuation-03-http.json`, chỉ lưu tại máy).
 
 | Ca | Quan sát thật | Giới hạn |
 |---|---|---|
@@ -35,7 +35,7 @@ Các đoạn dưới dùng đối tượng cùng tag, không ghép thành tuyên
 
 ## Walkthrough và đường phục hồi
 
-Kết luận từng ID và loại bằng chứng nằm trong [coverage](scenario-coverage.md), [ledger](scenario-results.csv) và [quyết định lượt 03](../../../artifacts/core-review/operational/continuation-03-decisions.json). Những điểm dễ kết luận quá mức được chốt như sau:
+Kết luận từng ID và loại bằng chứng nằm trong [coverage](scenario-coverage.md), [ledger](scenario-results.csv) và quyết định lượt 03 (`artifacts/core-review/operational/continuation-03-decisions.json`, chỉ lưu tại máy). Những điểm dễ kết luận quá mức được chốt như sau:
 
 - C04 vẫn chọn được món trong ngân sách bằng sort và kiểm giá từng variant: FRICTION, không tự biến filter ngân sách thành tính năng bắt buộc mới.
 - C13/C17 phải tìm/chọn lại hoặc logout/login thủ công: FRICTION. C18 chuyển tài khoản rõ ràng trong một tab qua; không suy thành X17 hai tab qua.
@@ -50,7 +50,7 @@ Kết luận từng ID và loại bằng chứng nằm trong [coverage](scenario
 
 ## Tính toàn vẹn và thu hồi dữ liệu
 
-Tag lượt 03 `op-review-1793266468983`; dữ liệu nền Store vẫn `op-review-1793261067285`. Tạo Customer A/B riêng theo viewport, tên/địa chỉ tổng hợp. Giá, review, permissions và mật khẩu test được khôi phục trong finally, rồi đối chiếu bằng [cleanup](../../../artifacts/core-review/operational/continuation-03-cleanup.json). Hai order bổ sung đã CANCELLED, last-unit quantity=1/reserved=0; **0 sản phẩm review ACTIVE**, type riêng INACTIVE. Không xóa audit, movement hoặc lịch sử.
+Tag lượt 03 `op-review-1793266468983`; dữ liệu nền Store vẫn `op-review-1793261067285`. Tạo Customer A/B riêng theo viewport, tên/địa chỉ tổng hợp. Giá, review, permissions và mật khẩu test được khôi phục trong finally, rồi đối chiếu bằng cleanup (`artifacts/core-review/operational/continuation-03-cleanup.json`, chỉ lưu tại máy). Hai order bổ sung đã CANCELLED, last-unit quantity=1/reserved=0; **0 sản phẩm review ACTIVE**, type riêng INACTIVE. Không xóa audit, movement hoặc lịch sử.
 
 Các lỗi script đã xử lý: main lồng trong payment làm collector strict locator lỗi; label textarea có nội dung được nạp sẵn; label select bao gồm options; mobile dùng đường Hồ sơ khi header không có chuông; StrictMode đọc GET hai lần; hai CTA cùng busy; mutation mô phỏng giá/địa chỉ trước khi quote ban đầu sẵn sàng. C54 fixture ban đầu còn bắt nhầm route `/reviews` thay `/me/reviews`; chỉ kết quả chạy đúng contract được dùng. Các lỗi này không tạo bug sản phẩm. Các báo cáo chạy lại thay kết quả hiện hành cùng file/title/project nhưng giữ lịch sử trong ledger.
 

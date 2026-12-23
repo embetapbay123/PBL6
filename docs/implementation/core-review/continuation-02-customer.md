@@ -6,7 +6,7 @@ Ngày 29/10/2026. Tiếp tục baseline `operational-20261029T075615Z`, HEAD `49
 
 Lượt này thực hiện **31 ID Customer mới**, trên **1440px và 390px**. Có **78 lượt kiểm tra browser hiện hành** sau ghép lần chạy sửa harness: 44 assertion qua, 34 assertion lỗi. Cùng một ID có thể có bài chính, đường phục hồi và ca biên; không cộng thành nhiệm vụ mới. Hai ca C19/C20 dùng UI–API–DB thật với Customer riêng theo viewport; các ca UI còn lại dùng HTTP fixture có trạng thái và đối chiếu mã/HTTP thật phù hợp.
 
-Tổng tích lũy: **43 ID đã đi UI**, **104 lượt browser hiện hành** (48 qua/56 lỗi). Bộ 109 ca acceptance cũ và 23 ca chứng minh bug là các tập riêng, không cộng vào số nhiệm vụ. Xem [coverage](scenario-coverage.md), [ledger từng lần chạy](scenario-results.csv), [summary máy đọc](../../../artifacts/core-review/operational/summary.json).
+Tổng tích lũy: **43 ID đã đi UI**, **104 lượt browser hiện hành** (48 qua/56 lỗi). Bộ 109 ca acceptance cũ và 23 ca chứng minh bug là các tập riêng, không cộng vào số nhiệm vụ. Xem [coverage](scenario-coverage.md), [ledger từng lần chạy](scenario-results.csv), summary máy đọc (`artifacts/core-review/operational/summary.json`, chỉ lưu tại máy).
 
 Kết quả tổng hợp 158 nhiệm vụ hiện là **11 PASS, 21 FAIL, 15 FRICTION, 5 BLOCKED, 1 POLICY_GAP, 105 NOT_RUN**. PASS là kết luận chuyên gia cho mục tiêu và tập dữ liệu/loại bằng chứng được ghi, không phải nghiên cứu người thật hoặc chứng nhận production. Provider online/refund thật vẫn tắt; C35 chọn phương thức qua không làm C39–C41 thành PASS.
 
@@ -111,7 +111,7 @@ Các request HTTP này là lớp đối chiếu và fixture preparation, không 
 
 ## Dữ liệu, harness và phần chưa làm
 
-- HTTP chính dùng `op-review-1793263405819`: hai Customer riêng, quote/đơn riêng; hai đơn đã hủy trước bàn giao. Bài voucher tạo thêm một đơn phụ và đã hủy. [Cleanup cuối](../../../artifacts/core-review/operational/customer-round2-cleanup.json) xác nhận ba đơn CANCELLED, 0 sản phẩm review ACTIVE, type INACTIVE, voucher STOPPED.
+- HTTP chính dùng `op-review-1793263405819`: hai Customer riêng, quote/đơn riêng; hai đơn đã hủy trước bàn giao. Bài voucher tạo thêm một đơn phụ và đã hủy. Cleanup cuối (`artifacts/core-review/operational/customer-round2-cleanup.json`, chỉ lưu tại máy) xác nhận ba đơn CANCELLED, 0 sản phẩm review ACTIVE, type INACTIVE, voucher STOPPED.
 - UI thật lần đúng dùng `op-review-1793263841536`, bốn Customer độc lập cho C19/C20 × hai viewport; cả bốn có 0 đơn. Cart và lịch sử được giữ để tái kiểm. Lần chuẩn bị trước đó giữ riêng `customer-real-ui-data-attempt1.json`; không đếm lỗi heading trùng thành bug.
 - Bộ seed 100 đơn của lượt 01 là checkpoint lịch sử. Sau giao dịch lượt 02, Store A có **102 đơn**, Store B **3 đơn**; không viết lại bằng chứng bài “100 đơn” đã chạy trước.
 - Lần UI đầu có race chờ điều hướng, selector “Giỏ hàng” trùng header/footer và label drawer exact sai. Kết quả đầu/ảnh được giữ riêng; bản v2 và rerun danh mục thay kết quả hiện hành theo file/title/project. Các lỗi này là harness, không phải finding sản phẩm.

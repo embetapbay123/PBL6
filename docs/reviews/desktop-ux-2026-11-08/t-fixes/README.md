@@ -35,7 +35,7 @@ Nhóm RETURN_STATUS của đơn `#2EC54E27` cũng tách giữa trang 1 và 2. V�
 
 **Kiểm tra sau sửa:** cùng đơn không được xuất hiện như nhóm trạng thái chính khác nhau ở ba trang; đánh dấu nhóm phải cập nhật đúng toàn nhóm và tổng chưa đọc.
 
-**Vị trí:** [NotificationsPage.tsx:130](C:/PBL6/frontend/src/features/customer/NotificationsPage.tsx:130), [notification.service.ts:18](C:/PBL6/backend/commerce-service/src/notification/notification.service.ts:18).
+**Vị trí:** [NotificationsPage.tsx:130](../../../../frontend/src/features/customer/NotificationsPage.tsx:130), [notification.service.ts:18](../../../../backend/commerce-service/src/notification/notification.service.ts:18).
 
 **Ảnh:** [trang 1](evidence/notifications-page1.png), [trang 2](evidence/notifications-page2.png), [toàn trang 3](evidence/notifications-page3-full.png). Ảnh viewport trang 2 không chứa toàn bộ các nhóm; các trạng thái của đơn mẫu được đọc trực tiếp từ nội dung trang sau khi tải.
 
@@ -54,7 +54,7 @@ Source có hàm gộp nhưng chỉ xét hai sự kiện liên tiếp và bỏ qu
 
 **Kiểm tra sau sửa:** ba mốc 09:21 không còn là ba dòng chính giống hệt nhau; chấp thuận, trách nhiệm phí, kết luận kiểm hàng và hoàn tiền vẫn truy cập được. Không gộp mất khoản hoàn hoặc quyết định mới.
 
-**Vị trí:** [AfterSaleHistory.tsx:47](C:/PBL6/frontend/src/features/returns/AfterSaleHistory.tsx:47), lọc từng trang ở dòng 79.
+**Vị trí:** [AfterSaleHistory.tsx:47](../../../../frontend/src/features/returns/AfterSaleHistory.tsx:47), lọc từng trang ở dòng 79.
 
 **Ảnh:** [lịch sử sau bản sửa](evidence/return-history.png).
 
@@ -81,7 +81,7 @@ Cả A và B đều qua lọc. Query hiện tại xếp A trước B, trong khi 
 
 **Hướng sửa:** khôi phục biểu thức giá đại diện dùng cùng điều kiện tồn/range với danh sách SKU đang được hiển thị; giữ fallback phù hợp cho sản phẩm hết hàng khi không có lọc. Kiểm tra cả price_asc và price_desc với sản phẩm nhiều SKU.
 
-**Vị trí:** [catalog.repository.ts:70](C:/PBL6/backend/catalog-service/src/catalog/catalog.repository.ts:70); ORDER BY dùng alias ở dòng 62–63. Frontend chọn giá ở [CatalogCard.tsx](C:/PBL6/frontend/src/live/CatalogCard.tsx).
+**Vị trí:** [catalog.repository.ts:70](../../../../backend/catalog-service/src/catalog/catalog.repository.ts:70); ORDER BY dùng alias ở dòng 62–63. Frontend chọn giá ở [CatalogCard.tsx](../../../../frontend/src/live/CatalogCard.tsx).
 
 11 unit test đã chạy vẫn pass vì các test hiện tại kiểm tra phần điều kiện/ràng buộc và chuỗi ORDER BY, chưa kiểm tra dữ liệu nhiều SKU tạo ra thứ tự đúng theo giá thực tế. Cần bổ sung ca dữ liệu như bảng trên khi sửa hồi quy này.
 

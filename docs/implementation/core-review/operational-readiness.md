@@ -4,7 +4,7 @@
 
 **Chưa sẵn sàng vận hành. Đã chốt trạng thái và giới hạn cho đủ158 ID; chưa thực thi đầy đủ mọi nhánh.** Còn38FAIL,10BLOCKED và5POLICY_GAP. Hồ sơ review không phải nghiệm thu production; các bảng snapshot bên dưới giữ lịch sử.
 
-Baseline `operational-20261029T075615Z`, commit `49ce6ee9b6f5ad473ca40244614d3c79cd2c1846` cộng working tree chưa commit. Xem [baseline/hash từng file](../../../artifacts/core-review/operational/baseline.json) và [coverage 158 hàng](scenario-coverage.md). Vite `127.0.0.1:3109`, gateway `127.0.0.1:18080`, Docker project **pbl6-fe-verify**; không dùng project demo chung `pbl6`. Browser là Edge trên Windows, không phải thiết bị di động vật lý.
+Baseline `operational-20261029T075615Z`, commit `49ce6ee9b6f5ad473ca40244614d3c79cd2c1846` cộng working tree chưa commit. Xem baseline/hash từng file (`artifacts/core-review/operational/baseline.json`, chỉ lưu tại máy) và [coverage 158 hàng](scenario-coverage.md). Vite `127.0.0.1:3109`, gateway `127.0.0.1:18080`, Docker project **pbl6-fe-verify**; không dùng project demo chung `pbl6`. Browser là Edge trên Windows, không phải thiết bị di động vật lý.
 
 ## Kết quả chốt hồ sơ — 30/10/2026
 
@@ -96,11 +96,11 @@ Phần dưới giữ số liệu lượt 01 để bảo toàn lịch sử. Ngu�
 - Phân loại [325/325 ID góp ý](plan-review-decisions.md): 6 IN_SCOPE, 169 MERGED, 115 DEFERRED, 35 OUT_OF_SCOPE; không ID trùng/thiếu. Đã tách scope khỏi kết quả chạy.
 - Chạy lại bộ UI hiện có: **109 passed, 3 skipped / 112 trường hợp duy nhất** sau ghép lần chạy đúng cấu hình. Trong đó **108 ca passed có mapping ID**, vượt mức 60 subcase ổn định; một ca legacy demo không đưa vào review core. Đây là kiểm tra thành phần/luồng hẹp, không phải 108 nhiệm vụ hoàn chỉnh hoặc 108 người dùng.
 - Đi UI có ghi điểm dừng cho **12 ID**, **26 lượt** ở 1440px và 390px: 20 lượt fixture + 6 lượt dùng API/DB thật. **22 assertion thất bại, 4 qua**. Bốn assertion qua gồm hai thao tác điều chỉnh bù N07 và hai lần tìm món bằng dò trang S13; vẫn có FRICTION ở cấp nhiệm vụ. 22 failure không phải 22 bug riêng.
-- Sáu chuỗi có checkpoint hoặc điểm dừng rõ trong [live-review.json](../../../artifacts/core-review/operational/live-review.json). Không chuỗi nào được công nhận PASS toàn bộ UI → nghiệp vụ → report của cả ba vai trò.
+- Sáu chuỗi có checkpoint hoặc điểm dừng rõ trong live-review.json (`artifacts/core-review/operational/live-review.json`, chỉ lưu tại máy). Không chuỗi nào được công nhận PASS toàn bộ UI → nghiệp vụ → report của cả ba vai trò.
 - Trạng thái tổng hợp 158 ID hiện là **13 FAIL, 3 FRICTION, 1 POLICY_GAP, 5 BLOCKED, 136 NOT_RUN; 0 PASS toàn nhiệm vụ**. NOT_RUN nghĩa chưa đi đủ hai lượt/hai viewport của nhiệm vụ; có thể đã chạy subcase automation, được giữ trong CSV. Không xóa kết quả/bằng chứng lịch sử trước.
 - Chạy lại riêng **23/23 ca chứng minh bug CR/UX**; chúng kỳ vọng hành vi đang lỗi, không cộng vào acceptance. Tên test UX-04/05/06 cũ tương ứng lần lượt với UX-06/UX-04/UX-11 trong báo cáo theo chủ đề; ledger chuẩn hóa theo nội dung, không theo nhãn test cũ.
 
-Nguồn số liệu máy đọc: [summary.json](../../../artifacts/core-review/operational/summary.json), [automation-manifest.json](../../../artifacts/core-review/operational/automation-manifest.json), [scenario-results.csv](scenario-results.csv). Trạng thái kết quả đỏ của test thiếu khả năng được giữ nguyên; không đổi assertion để làm test xanh.
+Nguồn số liệu máy đọc: summary.json (`artifacts/core-review/operational/summary.json`, chỉ lưu tại máy), automation-manifest.json (`artifacts/core-review/operational/automation-manifest.json`, chỉ lưu tại máy), [scenario-results.csv](scenario-results.csv). Trạng thái kết quả đỏ của test thiếu khả năng được giữ nguyên; không đổi assertion để làm test xanh.
 
 ## Dữ liệu và giới hạn chuẩn bị
 
@@ -110,7 +110,7 @@ Store A có **300 sản phẩm**, sản phẩm áo có **3 màu × 4 size**, **1
 
 API được dùng để duyệt Store, tạo sản phẩm, điều chỉnh tồn, checkout và chuyển trạng thái. SQL chỉ dùng provisioning user, taxonomy/thuộc tính riêng có tag, nhân viên fixture và đọc hậu điều kiện/thu hồi dữ liệu riêng. **Ảnh thật có nghĩa chưa được seed**; không coi ảnh fixture/ảnh lỗi trong suite khác là đáp ứng toàn bộ nhu cầu nhận diện bằng ảnh.
 
-Sản phẩm review được đưa STOPPED và taxonomy riêng INACTIVE sau thực thi; truy vấn cuối xác nhận **0 sản phẩm ACTIVE** trong hai Store của lượt chính. Orders, users, memberships, stock movement và audit được giữ để kiểm lại. Lượt chuẩn bị đầu `op-review-1793260896502` tạo 301 sản phẩm rồi dừng do giả định test sai; đã thu hồi đủ 301 sản phẩm, giữ [retirement-attempt-1.json](../../../artifacts/core-review/operational/retirement-attempt-1.json). Không xóa lịch sử giao dịch.
+Sản phẩm review được đưa STOPPED và taxonomy riêng INACTIVE sau thực thi; truy vấn cuối xác nhận **0 sản phẩm ACTIVE** trong hai Store của lượt chính. Orders, users, memberships, stock movement và audit được giữ để kiểm lại. Lượt chuẩn bị đầu `op-review-1793260896502` tạo 301 sản phẩm rồi dừng do giả định test sai; đã thu hồi đủ 301 sản phẩm, giữ retirement-attempt-1.json (`artifacts/core-review/operational/retirement-attempt-1.json`, chỉ lưu tại máy). Không xóa lịch sử giao dịch.
 
 ## Sáu chuỗi và điểm dừng
 

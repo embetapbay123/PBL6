@@ -24,9 +24,9 @@ Cập nhật sau rà soát: đã sửa và deploy F01–F09 cùng các lỗi tr�
 
 Nguyên nhân: bar tổng tiền giữ flex row cùng `min-width:180px`, `overflow:hidden` và vị trí nổi của chat. Cần layout riêng cho mobile, giữ số tiền trên một dòng, cho CTA đủ rộng trong viewport và dành không gian cho dock/chat; có thể thu gọn chat nổi ở màn hình đã có nút Chat trong dock.
 
-Code: [customer-polish.css](C:/PBL6/frontend/src/styles/customer-polish.css:816), [CartPage.tsx](C:/PBL6/frontend/src/features/customer/CartPage.tsx:938).
+Code: [customer-polish.css](../../frontend/src/styles/customer-polish.css:816), [CartPage.tsx](../../frontend/src/features/customer/CartPage.tsx:938).
 
-Bằng chứng: [ảnh mobile](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/mobile-checkout-overlap.png), [hit-test](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json).
+Bằng chứng: ảnh mobile (`outputs/bug-ui-ux-audit-2026-11-14/public/mobile-checkout-overlap.png`, chỉ lưu tại máy), hit-test (`outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json`, chỉ lưu tại máy).
 
 ### F02 P1 Xóa hai dòng nhưng chỉ xóa một dòng
 
@@ -34,9 +34,9 @@ Chọn cả hai dòng rồi bấm `Xóa (2)`: FE chỉ phát một DELETE, giỏ
 
 Cần một thao tác batch có khóa chung, xử lý tuần tự hoặc endpoint batch, kiểm tra kết quả từng dòng và hiển thị tiến độ/kết quả một phần. Không chỉ đổi thành nhiều Promise dùng chung hàm đang bị chặn, hoặc cập nhật thông báo như thể đã xóa hết.
 
-Code: [vòng lặp xóa](C:/PBL6/frontend/src/features/customer/CartPage.tsx:919), [khóa thao tác](C:/PBL6/frontend/src/features/customer/CartPage.tsx:479).
+Code: [vòng lặp xóa](../../frontend/src/features/customer/CartPage.tsx:919), [khóa thao tác](../../frontend/src/features/customer/CartPage.tsx:479).
 
-Bằng chứng: `bulkDelete.beforeCart=2`, `afterCart=1`, `deleteRequests=1` trong [JSON kiểm chứng](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json). Ảnh kết quả đã chụp lại với fixture danh sách sản phẩm tuân thủ đúng bộ lọc ids.
+Bằng chứng: `bulkDelete.beforeCart=2`, `afterCart=1`, `deleteRequests=1` trong JSON kiểm chứng (`outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json`, chỉ lưu tại máy). Ảnh kết quả đã chụp lại với fixture danh sách sản phẩm tuân thủ đúng bộ lọc ids.
 
 ### F03 P1 Giỏ hàng hứa miễn phí giao hàng khi chưa có báo giá
 
@@ -44,7 +44,7 @@ Dòng `Miễn phí vận chuyển cho đơn hàng` là text cố định, không
 
 Chỉ hiển thị miễn phí khi có quote/căn cứ khuyến mại hợp lệ. Khi chưa có quote, dùng `Tạm tính` và giữ một câu ngắn về việc xác nhận phí ở thanh toán. Không nên áp dụng yêu cầu bỏ hết chú thích tiền trong tài liệu một cách máy móc.
 
-Code: [text miễn phí](C:/PBL6/frontend/src/features/customer/CartPage.tsx:841), [nhãn tổng](C:/PBL6/frontend/src/features/customer/CartPage.tsx:938). Bằng chứng: [giỏ hàng](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/cart-desktop.png), [thông tin Store](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/store.png).
+Code: [text miễn phí](../../frontend/src/features/customer/CartPage.tsx:841), [nhãn tổng](../../frontend/src/features/customer/CartPage.tsx:938). Bằng chứng: giỏ hàng (`outputs/bug-ui-ux-audit-2026-11-14/public/cart-desktop.png`, chỉ lưu tại máy), thông tin Store (`outputs/bug-ui-ux-audit-2026-11-14/public/store.png`, chỉ lưu tại máy).
 
 ### F04 P1 Gửi ảnh chat không tương thích contract backend
 
@@ -52,9 +52,9 @@ FE chuyển ảnh thành data URL rồi ghép vào `content` dạng Markdown. �
 
 Cần upload media qua endpoint riêng có giới hạn loại/dung lượng/quyền truy cập và gửi URL/attachment đã xác thực. Nếu chưa có BE hỗ trợ thì không nên mở nút gửi ảnh/video như tính năng hoàn chỉnh. Chat AI muốn đọc ảnh còn cần payload/provider hỗ trợ ảnh; thêm ảnh vào text không tự tạo khả năng thị giác cho model.
 
-Code: [ghép attachment](C:/PBL6/frontend/src/chat/ChatPrimitives.tsx:362), [schema M4](C:/PBL6/backend/ai-service/app/chat/schemas.py:5); OpenAPI `/chat/sessions/{id}/messages` và `/me/conversations/{id}/messages` đều `maxLength:2000`.
+Code: [ghép attachment](../../frontend/src/chat/ChatPrimitives.tsx:362), [schema M4](../../backend/ai-service/app/chat/schemas.py:5); OpenAPI `/chat/sessions/{id}/messages` và `/me/conversations/{id}/messages` đều `maxLength:2000`.
 
-Bằng chứng: [payload và response kiểm thử](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/browser-audit.json), [màn hình lỗi chat](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/chat-image-result.png). Đây là chat, không phải luồng thử đồ AI/gen ảnh.
+Bằng chứng: payload và response kiểm thử (`outputs/bug-ui-ux-audit-2026-11-14/public/browser-audit.json`, chỉ lưu tại máy), màn hình lỗi chat (`outputs/bug-ui-ux-audit-2026-11-14/public/chat-image-result.png`, chỉ lưu tại máy). Đây là chat, không phải luồng thử đồ AI/gen ảnh.
 
 ### F05 P2 Nút xóa lịch sử AI chỉ ẩn trên trình duyệt hiện tại
 
@@ -62,7 +62,7 @@ Xóa một phiên không phát request DELETE; chỉ ghi ID vào localStorage. M
 
 Nếu muốn xóa thật, cần API sở hữu phiên và quy tắc xóa dữ liệu. Nếu chỉ ẩn ở thiết bị này, phải ghi đúng ý nghĩa đó trên nút/xác nhận; không gọi là xóa toàn bộ lịch sử.
 
-Code: [deleteSession](C:/PBL6/frontend/src/features/customer/CustomerChatWidget.tsx:264), [clearAllSessions](C:/PBL6/frontend/src/features/customer/CustomerChatWidget.tsx:278). Bằng chứng JSON: số DELETE trước/sau đều 0, context mới thấy lại đủ hai phiên.
+Code: [deleteSession](../../frontend/src/features/customer/CustomerChatWidget.tsx:264), [clearAllSessions](../../frontend/src/features/customer/CustomerChatWidget.tsx:278). Bằng chứng JSON: số DELETE trước/sau đều 0, context mới thấy lại đủ hai phiên.
 
 ### F06 P2 Nút cộng trong giỏ không khóa theo tồn kho
 
@@ -70,25 +70,25 @@ Fixture trả tồn 2, số lượng đang mua 2 nhưng nút `+` vẫn enabled. 
 
 Truyền tồn khả dụng vào điều khiển số lượng, khóa cộng tại max, kiểm tra cả nhập trực tiếp và có thông báo ngắn `Chỉ còn N sản phẩm`. Backend vẫn cần kiểm tra lại vì tồn có thể thay đổi sau khi trang đã tải.
 
-Code: [QuantityInput](C:/PBL6/frontend/src/features/customer/CartPage.tsx:197). Bằng chứng: `cartPlusAtStockEnabled=true`, [lỗi sau bấm cộng](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/cart-stock-error.png).
+Code: [QuantityInput](../../frontend/src/features/customer/CartPage.tsx:197). Bằng chứng: `cartPlusAtStockEnabled=true`, lỗi sau bấm cộng (`outputs/bug-ui-ux-audit-2026-11-14/public/cart-stock-error.png`, chỉ lưu tại máy).
 
 ### F07 P2 Đổi mật khẩu mất điều hướng tài khoản
 
 `/change-password` hiển thị form đơn lẻ, không có sidebar đang dùng ở các trang tài khoản. Điều kiện `account` chỉ nhận `/customer/*` và `/profile`, bỏ sót route này dù sidebar có link Đổi mật khẩu.
 
-Code: [điều kiện layout](C:/PBL6/frontend/src/live/LiveApp.tsx:396). Bằng chứng: [màn hình đổi mật khẩu](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/password.png).
+Code: [điều kiện layout](../../frontend/src/live/LiveApp.tsx:396). Bằng chứng: màn hình đổi mật khẩu (`outputs/bug-ui-ux-audit-2026-11-14/public/password.png`, chỉ lưu tại máy).
 
 ### F08 P2 Customer vẫn thấy SKU nội bộ
 
 Giỏ hiển thị `Đỏ / M · INTERNAL-RED-M`; sản phẩm một phân loại vẫn hiện `Mã hàng: INTERNAL-DEFAULT`; chi tiết đơn cũng hiện SKU. Tên phân loại đọc được đã có, nhưng chưa loại SKU khỏi giao diện Customer như tài liệu đề nghị. SKU không phải secret; vấn đề ở đây là nhiễu thông tin và không đáp ứng cách trình bày đã thống nhất.
 
-Code: [CartProduct](C:/PBL6/frontend/src/live/CartProduct.tsx:75), [ProductDetail](C:/PBL6/frontend/src/features/customer/ProductDetail.tsx:454). Bằng chứng: [một phân loại](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/product-single.png), [giỏ](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/cart-desktop.png).
+Code: [CartProduct](../../frontend/src/live/CartProduct.tsx:75), [ProductDetail](../../frontend/src/features/customer/ProductDetail.tsx:454). Bằng chứng: một phân loại (`outputs/bug-ui-ux-audit-2026-11-14/public/product-single.png`, chỉ lưu tại máy), giỏ (`outputs/bug-ui-ux-audit-2026-11-14/public/cart-desktop.png`, chỉ lưu tại máy).
 
 ### F09 P2 Chọn voucher thiếu thao tác bằng bàn phím
 
 Các thẻ voucher là DIV có onClick, không role, không tabindex và không input radio/checkbox. Phần mở voucher trong giỏ cũng là DIV có click handler. Người dùng bàn phím không thể thực hiện cùng luồng chọn voucher như người dùng chuột. Dùng button để mở và radio/checkbox có label để chọn; trả focus đúng về nút mở khi đóng modal.
 
-Code: [thẻ voucher](C:/PBL6/frontend/src/features/customer/VoucherPicker.tsx:187). Bằng chứng: ba thẻ đều `tag=DIV`, `role=null`, `tabIndex=-1` trong JSON public.
+Code: [thẻ voucher](../../frontend/src/features/customer/VoucherPicker.tsx:187). Bằng chứng: ba thẻ đều `tag=DIV`, `role=null`, `tabIndex=-1` trong JSON public.
 
 ### F10 P2 Sắp xếp Store chỉ sắp các sản phẩm của trang hiện tại
 
@@ -96,7 +96,7 @@ Code đọc `listStoreProducts` với page và size 20, sau đó `.sort()` bản
 
 Chuyển sort sang query backend với phân trang ổn định; hoặc giới hạn/ghi rõ chức năng nếu chỉ sắp một trang. Không dựng các nhóm “mới”, “bán chạy” bằng dữ liệu ngẫu nhiên của một trang.
 
-Code: [query Store](C:/PBL6/frontend/src/features/customer/StorePage.tsx:56), [sort local](C:/PBL6/frontend/src/features/customer/StorePage.tsx:125).
+Code: [query Store](../../frontend/src/features/customer/StorePage.tsx:56), [sort local](../../frontend/src/features/customer/StorePage.tsx:125).
 
 ## Đối chiếu đầy đủ 33 nhóm trong tài liệu
 
@@ -156,8 +156,8 @@ Code: [query Store](C:/PBL6/frontend/src/features/customer/StorePage.tsx:56), [s
 
 ## Bằng chứng kiểm chứng
 
-- [Nội dung trích xuất DOCX và ánh xạ ảnh](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/source/extracted.json)
-- [26 trạng thái UI của bundle public](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/browser-audit.json)
-- [Kiểm tra tương tác bổ sung](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json)
-- [Script UI có fixture API](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/audit-ui.cjs)
-- [Script đo và kiểm tra hành vi](C:/PBL6/outputs/bug-ui-ux-audit-2026-11-14/audit-extra.cjs)
+- Nội dung trích xuất DOCX và ánh xạ ảnh (`outputs/bug-ui-ux-audit-2026-11-14/source/extracted.json`, chỉ lưu tại máy)
+- 26 trạng thái UI của bundle public (`outputs/bug-ui-ux-audit-2026-11-14/public/browser-audit.json`, chỉ lưu tại máy)
+- Kiểm tra tương tác bổ sung (`outputs/bug-ui-ux-audit-2026-11-14/public/extra-verification.json`, chỉ lưu tại máy)
+- Script UI có fixture API (`outputs/bug-ui-ux-audit-2026-11-14/audit-ui.cjs`, chỉ lưu tại máy)
+- Script đo và kiểm tra hành vi (`outputs/bug-ui-ux-audit-2026-11-14/audit-extra.cjs`, chỉ lưu tại máy)

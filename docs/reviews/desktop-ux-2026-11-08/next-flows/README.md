@@ -39,7 +39,7 @@ Tất cả các mục trên là **P2**. Số thứ tự là thứ tự đề xu�
 
 **Kiểm tra sau sửa:** cùng truy vấn trên, nội dung chính vẫn có 8 kết quả; nhóm phụ không thành 40 thẻ mở sẵn và không lặp sản phẩm giữa các nhóm đang hiển thị. Không thay đổi logic loại trùng ở chi tiết sản phẩm đã sửa trước đó.
 
-**Mã:** [MarketplaceHome.tsx:507](C:/PBL6/frontend/src/features/customer/MarketplaceHome.tsx:507), [CustomerRecommendations.tsx:21](C:/PBL6/frontend/src/features/customer/CustomerRecommendations.tsx:21).
+**Mã:** [MarketplaceHome.tsx:507](../../../../frontend/src/features/customer/MarketplaceHome.tsx:507), [CustomerRecommendations.tsx:21](../../../../frontend/src/features/customer/CustomerRecommendations.tsx:21).
 
 **Ảnh:** [điểm chuyển sang gợi ý](evidence/search-suggestions.png), [toàn trang sau lọc](evidence/search-fashion-full.png).
 
@@ -55,7 +55,7 @@ Source dùng `inspection.length` để đổi bước tiếp theo sang đang ki�
 
 **Kiểm tra sau sửa:** APPROVED chưa có kiểm hàng vẫn có hướng dẫn gửi; cùng trạng thái nhưng đã có kiểm hàng thì ưu tiên thông tin chờ xử lý, không khiến khách hiểu rằng cần gửi thêm lần nữa. Luồng có vận chuyển lấy hàng cần dựa trên trạng thái vận chuyển thực tế.
 
-**Mã:** [ReturnRequestView.tsx:108](C:/PBL6/frontend/src/features/returns/ReturnRequestView.tsx:108), điều kiện khối hướng dẫn tại dòng 113.
+**Mã:** [ReturnRequestView.tsx:108](../../../../frontend/src/features/returns/ReturnRequestView.tsx:108), điều kiện khối hướng dẫn tại dòng 113.
 
 **Ảnh:** [chi tiết hồ sơ](evidence/return-detail.png), [lịch sử đã kiểm hàng](evidence/return-history.png).
 
@@ -69,7 +69,7 @@ Các thông báo này là sự kiện lịch sử hợp lệ. Vấn đề là tr
 
 **Kiểm tra sau sửa:** ba cập nhật của đơn mẫu không còn chiếm ba khối ưu tiên độc lập. Khi gộp phải bảo toàn trạng thái đọc/chưa đọc, phân trang và quyền truy cập; không chỉ nhóm trong trang hiện tại rồi làm mất sự kiện ở trang sau.
 
-**Mã:** [NotificationsPage.tsx:92](C:/PBL6/frontend/src/features/customer/NotificationsPage.tsx:92), tiêu đề chung tại dòng 125.
+**Mã:** [NotificationsPage.tsx:92](../../../../frontend/src/features/customer/NotificationsPage.tsx:92), tiêu đề chung tại dòng 125.
 
 **Ảnh:** [ba thông báo cùng một đơn](evidence/notifications.png).
 
@@ -83,7 +83,7 @@ Người dùng phải tìm lại phần đổi trả phía dưới thông tin h�
 
 **Kiểm tra sau sửa:** bấm thông báo chấp thuận phải tới nội dung hồ sơ/hướng dẫn liên quan sau khi dữ liệu tải xong, không cần dò lại toàn trang. Kiểm tra cả mở trực tiếp URL và quay lại danh sách thông báo.
 
-**Mã:** [NotificationsPage.tsx:148](C:/PBL6/frontend/src/features/customer/NotificationsPage.tsx:148).
+**Mã:** [NotificationsPage.tsx:148](../../../../frontend/src/features/customer/NotificationsPage.tsx:148).
 
 **Ảnh:** [thông báo đổi trả](evidence/notification-return.png), [phần đổi trả trong trang đơn](evidence/order-return-entry.png).
 
@@ -97,7 +97,7 @@ Người dùng phải tìm lại phần đổi trả phía dưới thông tin h�
 
 **Kiểm tra sau sửa:** mỗi thẻ chỉ có một thao tác bỏ lưu truy cập được bằng chuột/bàn phím; sản phẩm không còn hiển thị vẫn bỏ được; danh sách và badge trái tim đồng bộ sau thao tác.
 
-**Mã:** [FavoritesPage.tsx:92](C:/PBL6/frontend/src/features/customer/FavoritesPage.tsx:92), nút ngoài tại dòng 100; [ProductCardActions.tsx](C:/PBL6/frontend/src/live/ProductCardActions.tsx).
+**Mã:** [FavoritesPage.tsx:92](../../../../frontend/src/features/customer/FavoritesPage.tsx:92), nút ngoài tại dòng 100; [ProductCardActions.tsx](../../../../frontend/src/live/ProductCardActions.tsx).
 
 **Ảnh:** [hai đường bỏ lưu](evidence/favorites.png).
 
@@ -111,7 +111,7 @@ Người dùng phải tìm lại phần đổi trả phía dưới thông tin h�
 
 **Kiểm tra sau sửa:** kiểm tra `áo`, `ao`, `thể thao`, tên sản phẩm đầy đủ và trường hợp không có kết quả; từ `áo` không nên đưa tai nghe lên vì chỉ chứa hậu tố `ao` trong `thao`. Giữ đúng lọc giá, sắp xếp và phân trang.
 
-**Mã:** [search.ts:2](C:/PBL6/backend/shared/src/search.ts:2), [catalog.repository.ts:44](C:/PBL6/backend/catalog-service/src/catalog/catalog.repository.ts:44), xếp hạng tại dòng 67. Mục này liên quan logic tìm kiếm backend, không chỉ CSS frontend.
+**Mã:** [search.ts:2](../../../../backend/shared/src/search.ts:2), [catalog.repository.ts:44](../../../../backend/catalog-service/src/catalog/catalog.repository.ts:44), xếp hạng tại dòng 67. Mục này liên quan logic tìm kiếm backend, không chỉ CSS frontend.
 
 **Ảnh:** [toàn bộ kết quả truy vấn áo](evidence/search-all-results-full.png), [sau chọn Thời trang](evidence/search-fashion-full.png).
 
@@ -125,7 +125,7 @@ Tên, phân loại/SKU, giá đơn vị và thành tiền chiếm các dòng ri�
 
 **Kiểm tra sau sửa:** giỏ 3 dòng nhìn được nhiều hơn một SKU trong viewport laptop; đổi phân loại vẫn giữ kiểm tra tồn và giá; mở/đóng picker không làm mất lựa chọn mua hiện tại.
 
-**Mã:** [CartPage.tsx:69](C:/PBL6/frontend/src/features/customer/CartPage.tsx:69), vị trí gọi picker tại dòng 582; [commerce.css:3911](C:/PBL6/frontend/src/live/commerce.css:3911).
+**Mã:** [CartPage.tsx:69](../../../../frontend/src/features/customer/CartPage.tsx:69), vị trí gọi picker tại dòng 582; [commerce.css:3911](../../../../frontend/src/live/commerce.css:3911).
 
 **Ảnh:** [giỏ hàng đã tải đủ dữ liệu](evidence/cart-settled.png).
 
@@ -139,7 +139,7 @@ Tên, phân loại/SKU, giá đơn vị và thành tiền chiếm các dòng ri�
 
 **Kiểm tra sau sửa:** lưu biên bản nhiều lần không tạo hàng loạt mốc rỗng đối với khách; vẫn xem được thời điểm/kết luận có ý nghĩa. Sau lọc, trạng thái rỗng và Xem thêm phải đưa người dùng tới các mốc còn lại đúng cách.
 
-**Mã:** [AfterSaleHistory.tsx:31](C:/PBL6/frontend/src/features/returns/AfterSaleHistory.tsx:31), lọc CUSTOMER tại dòng 47.
+**Mã:** [AfterSaleHistory.tsx:31](../../../../frontend/src/features/returns/AfterSaleHistory.tsx:31), lọc CUSTOMER tại dòng 47.
 
 **Ảnh:** [lịch sử đang lặp cặp sự kiện](evidence/return-history.png).
 

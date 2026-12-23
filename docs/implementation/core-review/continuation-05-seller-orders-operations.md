@@ -55,11 +55,11 @@ Chưa tạo giao dịch provider ở biên kỳ để gọi là bug đã chứng
 
 Đã kiểm `EMAIL_ADAPTER=mock` ngay trên m3 trước khi gọi inviteStaff. Một invitation mới có tag riêng trả503 EMAIL_DELIVERY_UNAVAILABLE, repository ghiREVOKED khi delivery lỗi. Không cònpendingaccess, không gửi thư tới người thật. Chưa có adapter delivery/capture runtime để hoàn thành S39, không dùng fixture làm bằng chứng thư tới người nhận.
 
-Ngoài invitation test đãREVOKED, lượt05 chỉ đọc dữ liệu runtime; không tạo đơn, refund, collection hoặc tin nhắn thật. [Closeout](../../../artifacts/core-review/operational/seller-round5-closeout.json) kiểm0product reviewACTIVE trong các Store riêng, hai Store lượt04LOCKED, tồn0/reserved0, quyền nhân viên phục hồi và số đơn StoreA vẫn104. Không xóa lịch sử/audit, không chạm Store/nhân viên demo chung.
+Ngoài invitation test đãREVOKED, lượt05 chỉ đọc dữ liệu runtime; không tạo đơn, refund, collection hoặc tin nhắn thật. Closeout (`artifacts/core-review/operational/seller-round5-closeout.json`, chỉ lưu tại máy) kiểm0product reviewACTIVE trong các Store riêng, hai Store lượt04LOCKED, tồn0/reserved0, quyền nhân viên phục hồi và số đơn StoreA vẫn104. Không xóa lịch sử/audit, không chạm Store/nhân viên demo chung.
 
 Các harness cần sửa được giữ riêng: checkbox Staff tự lưu không phù hợp `check()` vì controlled value chưa đổi trước khi request hoàn tất; chuyển sang click rồi đợi version. Fixture report cần period_start/period_end/best_selling_product_ids đúngcontract; counters voucher phải có sự kiện fixture mô phỏng để giải thích số lượt sau khi vừa tạo. Chạy lại S37/S40/S42 trên cảhai viewport, không đưa các lần lỗi thiết lập thành bug sản phẩm.
 
-Nguồn: [ledger](scenario-results.csv), [coverage](scenario-coverage.md), `seller-round5-results.json`, `seller-round5-rerun-results.json`, `seller-round5-aftersales-results.json`, `seller-round5-report-real-results.json`, [HTTP/SQL](../../../artifacts/core-review/operational/seller-round5-http.json). Mọi PASS giới hạn theo loại bằng chứng. Các bộ cũ vẫn giữ lịch sử, không chạy lại hoặc tăng số ID theo assertion/screenshot.
+Nguồn: [ledger](scenario-results.csv), [coverage](scenario-coverage.md), `seller-round5-results.json`, `seller-round5-rerun-results.json`, `seller-round5-aftersales-results.json`, `seller-round5-report-real-results.json`, HTTP/SQL (`artifacts/core-review/operational/seller-round5-http.json`, chỉ lưu tại máy). Mọi PASS giới hạn theo loại bằng chứng. Các bộ cũ vẫn giữ lịch sử, không chạy lại hoặc tăng số ID theo assertion/screenshot.
 
 ## Còn lại
 

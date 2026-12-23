@@ -11,7 +11,7 @@ Baseline cuối **Node46b/AI46/frontend46-readable**, HEAD giữ nguyên.389file
 - **Không nhận diện worker chỉ bằng mã:** lý do hủy do người dùng nhập từng được dùng làm mã audit. Candidate46 bị test chống trùng mã bắt lỗi. Bản46b kiểm cả hậu điều kiện kho/trạng thái; hủy đơn được ghi thành `CANCEL_ORDER`, giữ lý do riêng. Reader ánh xạ lịch sử tương ứng và không đổi raw record. Khách hủy với lý do `INVENTORY_CONSUMED` vẫn là ACCOUNT/Customer, không thành System.
 - **Không đoán người thực hiện:** actor lịch sử thiếu ID trả `UNKNOWN` qua enum bổ sung trong StoreAuditEntry; UI nói chưa có thông tin. Tài khoản có ID nhưng không có nhãn vẫn giữ ID; System chỉ dùng cho executor đã xác định. Không gọi lookup toàn sàn để chữa thiếu nhãn.
 
-Code chính: [audit-actor.ts](C:/PBL6/backend/shared/src/audit-actor.ts), [audit writer](C:/PBL6/backend/shared/src/audit.ts), [Store reader](C:/PBL6/backend/shared/src/store-audit.ts), [StaffRepository](C:/PBL6/backend/identity-store-service/src/staff/staff.repository.ts).
+Code chính: [audit-actor.ts](../../../backend/shared/src/audit-actor.ts), [audit writer](../../../backend/shared/src/audit.ts), [Store reader](../../../backend/shared/src/store-audit.ts), [StaffRepository](../../../backend/identity-store-service/src/staff/staff.repository.ts).
 
 ## Khả năng dùng được từ UI
 
@@ -21,7 +21,7 @@ Trạng thái/vai trò có nhãn tiếng Việt và giữ mã để đối chi�
 
 Owner chỉ đọc Store hiện hành, theo actor/object/time đã lọc server. Nhân viên SELLER không có trang log và API trả403. Actor đã bị khóa hoặc chuyển Store vẫn truy được bằng membership/ID lịch sử; tên hiển thị là nhãn hiện tại, UI nói rõ giới hạn này. Không mở `platform.admin`, không trả password/token/địa chỉ/biên nhận ngân hàng trong raw JSON cho Owner.
 
-UI: [StoreAuditPage](C:/PBL6/frontend/src/features/seller/StoreAuditPage.tsx), [formatter](C:/PBL6/frontend/src/features/seller/store-audit-presentation.ts).
+UI: [StoreAuditPage](../../../frontend/src/features/seller/StoreAuditPage.tsx), [formatter](../../../frontend/src/features/seller/store-audit-presentation.ts).
 
 ## Gate và bằng chứng
 

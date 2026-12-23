@@ -32,7 +32,7 @@ Với sự kiện này, SQL so sánh `.123456 <= .123000` là sai. Vì vậy ch�
 
 **Kiểm tra sau sửa:** tạo sự kiện có phần lẻ `.123456`, lấy watermark từ list rồi mark group; sự kiện đó phải được đánh dấu. Sự kiện phát sinh sau mốc vẫn chưa đọc. Thêm ca bằng timestamp/khác event để chốt quy tắc snapshot.
 
-**Vị trí:** [notification.service.ts:60](C:/PBL6/backend/commerce-service/src/notification/notification.service.ts:60), [notification.service.ts:128](C:/PBL6/backend/commerce-service/src/notification/notification.service.ts:128).
+**Vị trí:** [notification.service.ts:60](../../../../backend/commerce-service/src/notification/notification.service.ts:60), [notification.service.ts:128](../../../../backend/commerce-service/src/notification/notification.service.ts:128).
 
 ## G02 — P2: Lịch sử nhóm có 11, 21… sự kiện bị mất đường tới trang cuối
 
@@ -53,7 +53,7 @@ Tương tự với 21, 31… sự kiện: frontend tính thiếu một trang so 
 
 **Kiểm tra sau sửa:** nhóm có 10/11/20/21 sự kiện đều xem được mọi ID lịch sử, không lặp hoặc mất sự kiện; kiểm tra cả khi nhóm có cập nhật mới trong lúc mở lịch sử.
 
-**Vị trí:** [NotificationsPage.tsx:116](C:/PBL6/frontend/src/features/customer/NotificationsPage.tsx:116), [NotificationsPage.tsx:214](C:/PBL6/frontend/src/features/customer/NotificationsPage.tsx:214).
+**Vị trí:** [NotificationsPage.tsx:116](../../../../frontend/src/features/customer/NotificationsPage.tsx:116), [NotificationsPage.tsx:214](../../../../frontend/src/features/customer/NotificationsPage.tsx:214).
 
 ## Kiểm tra đã thực hiện
 

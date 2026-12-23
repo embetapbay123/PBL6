@@ -57,7 +57,7 @@ Chưa chứng minh ghi sai SKU, điều chỉnh nhầm tồn, mất movement ho�
 
 ## API/database/worker và dữ liệu cùng đối tượng
 
-Xem [seller-round4-http.json](../../../artifacts/core-review/operational/seller-round4-http.json). Store mới của S04 desktop, product `b33974fa-6d61-48d5-b588-86dc84e8d65b`, variant `014496c4-d490-4c00-9982-001d8a53d857`, order `2f707b10-502c-44a4-8952-69546c4350ad` xuyên các checkpoint sau:
+Xem seller-round4-http.json (`artifacts/core-review/operational/seller-round4-http.json`, chỉ lưu tại máy). Store mới của S04 desktop, product `b33974fa-6d61-48d5-b588-86dc84e8d65b`, variant `014496c4-d490-4c00-9982-001d8a53d857`, order `2f707b10-502c-44a4-8952-69546c4350ad` xuyên các checkpoint sau:
 
 | Checkpoint | Hậu điều kiện |
 |---|---|
@@ -74,7 +74,7 @@ Các đoạn HTTP này không phải một hành trình UI xuyên hệ thống h
 
 ## Baseline, gián đoạn và thu hồi
 
-Lượt bắt đầu29/10; lệnh Edge bổ sung chưa chạy khi cơ chế duyệt tự động hết hạn mức xét duyệt. Khi tiếp tục30/10, Docker Desktop/frontend đã dừng; khởi động lại Docker và Vite3109, dùng lại volume/project `pbl6-fe-verify`. Không rebuild hay triển khai. Lệnh Edge được xét duyệt thành công rồi mới chạy; không né chặn bằng quyền thấp hơn. [Runtime đã lọc](../../../artifacts/core-review/operational/seller-round4-runtime.json) chỉ ghi tên/image/trạng thái, không dump biến môi trường.
+Lượt bắt đầu29/10; lệnh Edge bổ sung chưa chạy khi cơ chế duyệt tự động hết hạn mức xét duyệt. Khi tiếp tục30/10, Docker Desktop/frontend đã dừng; khởi động lại Docker và Vite3109, dùng lại volume/project `pbl6-fe-verify`. Không rebuild hay triển khai. Lệnh Edge được xét duyệt thành công rồi mới chạy; không né chặn bằng quyền thấp hơn. Runtime đã lọc (`artifacts/core-review/operational/seller-round4-runtime.json`, chỉ lưu tại máy) chỉ ghi tên/image/trạng thái, không dump biến môi trường.
 
 Giữ lịch sử mọi lần chạy trong CSV. Lỗi harness đã sửa gồm: chờ điều hướng S18 quá sớm làm mobile PASS giả, kỳ vọng UUID ở trang kho còn được gắn tên S23, và đoán email nhân viên theo tag cha trong khi helper tạo bằng tag khác. Hai lần login sai là lỗi setup, không tạo finding auth; finally đã khôi phục permissions cả ở lần đó. Chạy lại bằng email đọc theo UUID fixture cho ra lỗi nhận diện kho thật.
 
@@ -82,7 +82,7 @@ Quét artifact mở rộng sang Markdown phát hiện hai error-context của l�
 
 Tag lượt04 `op-review-1793270292507`. Chuẩn bị8 Customer riêng cho S01–S04 theo viewport, taxonomy riêng, hai Store mới được duyệt; Store300 của tag cũ chỉ đọc ở ca Owner S23. Nhân viên cũ là fixture riêng, tạm đổi quyền rồi phục hồi trong finally.
 
-[Cleanup cuối](../../../artifacts/core-review/operational/seller-round4-cleanup.json) xác nhận: hai Store mới LOCKED; product STOPPED/HIDDEN; **0 product mới ACTIVE**; type riêng INACTIVE; order chưa trả CANCELLED; reserved0; hai lần UI+5 đã bù-5, sau đó bù-12 để thu hồi tồn seed về0. Sáu hồ sơ test còn pending được Admin từ chối với lý do thu hồi test; lịch sử8 REJECTED/2 APPROVED còn giữ. Name/fee đúng giá trị gốc; permissions nhân viên về product.store.read_write. Không xóa user, audit, order hoặc movement, không sửa Store/nhân viên demo.
+Cleanup cuối (`artifacts/core-review/operational/seller-round4-cleanup.json`, chỉ lưu tại máy) xác nhận: hai Store mới LOCKED; product STOPPED/HIDDEN; **0 product mới ACTIVE**; type riêng INACTIVE; order chưa trả CANCELLED; reserved0; hai lần UI+5 đã bù-5, sau đó bù-12 để thu hồi tồn seed về0. Sáu hồ sơ test còn pending được Admin từ chối với lý do thu hồi test; lịch sử8 REJECTED/2 APPROVED còn giữ. Name/fee đúng giá trị gốc; permissions nhân viên về product.store.read_write. Không xóa user, audit, order hoặc movement, không sửa Store/nhân viên demo.
 
 ## Phần tiếp theo
 

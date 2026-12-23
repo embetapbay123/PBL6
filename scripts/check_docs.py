@@ -21,6 +21,9 @@ for file in files:
     for match in re.finditer(r'(?<!!)\[[^\]]+\]\(([^)\s]+)\)',text):
         link=unquote(match.group(1))
         if '://' in link or link.startswith('mailto:'): continue
+        if re.match(r'[A-Za-z]:[\\/]',link):
+            errors.append((file,f'machine-specific link {link}'))
+            continue
         rel,_,anchor=link.partition('#')
         # Review evidence uses editor file links with a one-based :line suffix.
         # The suffix is a location, not part of the filesystem path. Historical

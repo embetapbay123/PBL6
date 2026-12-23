@@ -41,7 +41,7 @@ Thêm **CR-026P2** localfilter hồsơ/pagermất và **CR-027P2** promptkhóa t
 
 `admin-round6-http.json`7checkpoint: Owner/membership sau duyệt; mởuser khôngthêmquyền; phânbiệtlockuser/Store vàphụchồi; privateRoleguard; trùngtitle/SKU2Store; NUMBERtyped; dashboard4sốtiền khớpSQL. A24thiếuphạmvi báo cáo, khôngtínhsaiđãchứngminh. PrivateRole chưagắnuser, seedroles khôngđổi.
 
-Thu hồi tag `op-review-1793333584200`: **7productSTOPPED,2typeINACTIVE,4StoreLOCKED,4pendingapplicationREJECTED,privateRoleINACTIVE/quyềnrỗng,11user tổnghợpLOCKED,0đơn mới/0productACTIVE**. Không xóa lịch sử/audit hoặc sửa demo chung. [Closeout](../../../artifacts/core-review/operational/admin-round6-cleanup.json) có guard403 vàsố kiểm lại. Các transientlock kiểmguard đã phục hồi trước retirementchủđích.
+Thu hồi tag `op-review-1793333584200`: **7productSTOPPED,2typeINACTIVE,4StoreLOCKED,4pendingapplicationREJECTED,privateRoleINACTIVE/quyềnrỗng,11user tổnghợpLOCKED,0đơn mới/0productACTIVE**. Không xóa lịch sử/audit hoặc sửa demo chung. Closeout (`artifacts/core-review/operational/admin-round6-cleanup.json`, chỉ lưu tại máy) có guard403 vàsố kiểm lại. Các transientlock kiểmguard đã phục hồi trước retirementchủđích.
 
 Harness A05/A12/A21 banđầu thiếuCSRFcookie trênreload, được sửa và chạy lại6/6qua; giữattemptcũ làINVALID_HARNESS_ATTEMPT. HTTPattempt1 saiopgetStore, cleanupattempt1 sailistAuditLogs; không tạofinding từ lỗiharness, chỉchạyopđúng sauđó. Reports hiện hành khôngchefailurechứngminhbug.
 
