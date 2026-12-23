@@ -29,6 +29,6 @@ export class CartController {
   @Delete('cart/items/:id')
   @Roles('CUSTOMER')
   removeCartItem(@Param('id') id: string, @Req() req: any) {
-    return this.service.remove(id, req.auth, req.correlationId, req.contract?.query?.expected_quantity);
+    return this.service.remove(id, req.auth, req.correlationId, req.contract?.query?.expected_quantity, req.contract?.query?.expected_variant_id);
   }
 }

@@ -367,12 +367,14 @@ function ImagesCard(props: {
           </Button>
           <details className="pf-samples">
             <summary>Ảnh mẫu</summary>
-            {SAMPLE_IMAGE_PRESETS.map((preset) => (
-              <button key={preset.url} type="button" className="pf-link" disabled={props.disabled || adding || props.images.some(i => i.url === preset.url)} onClick={() => void add(preset.url)}>
-                {props.images.some(i => i.url === preset.url) && "Đã chọn · "}
-                {preset.label.replace("Mẫu ", "")}
-              </button>
-            ))}
+            <div className="pf-sample-options">
+              {SAMPLE_IMAGE_PRESETS.map((preset) => (
+                <Button key={preset.url} variant="secondary" size="sm" disabled={props.disabled || adding || props.images.some(i => i.url === preset.url)} onClick={() => void add(preset.url)}>
+                  {props.images.some(i => i.url === preset.url) && "Đã chọn · "}
+                  {preset.label.replace("Mẫu ", "")}
+                </Button>
+              ))}
+            </div>
           </details>
         </div>
       )}
@@ -1002,7 +1004,8 @@ export function ProductEditPage() {
   }
   const ready = !!product.data && !!type && (!canStock || !!inventory.data || !!inventory.error);
   useEffect(() => {
-    if (!ready || !product.data) return;
+    // A successful PATCH updates the cache before reload restores the form baseline.
+    if (busy || !ready || !product.data) return;
     if (loadedVersion === undefined) load(product.data, inventory.data?.items);
     else if (product.data.version !== loadedVersion && dirty) setNeedsReload(true);
     else if (product.data.version !== loadedVersion) load(product.data, inventory.data?.items);
@@ -1016,7 +1019,7 @@ export function ProductEditPage() {
       }));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, product.data?.version, inventory.data]);
+  }, [busy, ready, product.data?.version, inventory.data]);
   // Links like #product-images jump to that card.
   const jumped = useRef(false);
   useEffect(() => {

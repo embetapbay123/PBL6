@@ -39,6 +39,32 @@ test('inventory-only employee identifies the item, previews a reduction and imme
   const reads = s.movementReads; await dialog.getByRole('button', {name:/^Lưu điều chỉnh/}).click(); await expect(dialog).toHaveCount(0); await expect(page.locator('main')).toContainText('Hàng hỏng đã kiểm tra'); await expect.poll(() => s.movementReads).toBeGreaterThan(reads); expect(s.posts).toHaveLength(1); expect(s.posts[0]).toMatchObject({delta_quantity: -2, expected_version: 0});
   await expect(page).toHaveURL(inventoryUrl);
 });
+test('desktop stock actions fit the row and search aligns across desktop breakpoints',async({page})=>{
+  await model(page);
+  const row = page.locator('.inv-variant-row').first();
+  await expect(row).toBeVisible();
+  for (const [width,height] of [[1024,768],[1200,800],[1201,800],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    const bar = page.locator('.inventory-filter-bar');
+    const field = (await bar.getByRole('searchbox').boundingBox())!;
+    const submit = (await bar.getByRole('button',{name:'Tìm',exact:true}).boundingBox())!;
+    expect([field.y,field.height]).toEqual([submit.y,40]);
+    expect(submit.height).toBe(40);
+    const sku = row.locator('.inv-sku');
+    await expect(sku).toContainText('OPAQUE-299-11');
+    expect(await sku.evaluate(el=>el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.1);
+    const actions = await row.locator('.inventory-row-actions > *').evaluateAll(els=>
+      els.map(e=>{const {x,y,right,height}=e.getBoundingClientRect();return {x,y,right,height};}));
+    expect(actions).toHaveLength(3);
+    for (const [index,action] of actions.entries()) {
+      expect(action.height).toBe(32);
+      expect(action.y).toBe(actions[0].y);
+      if (index) expect(action.x - actions[index-1].right).toBeCloseTo(8);
+    }
+    expect(await page.locator('.inv-table').evaluate(e=>e.scrollWidth-e.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
+
 test('unknown adjustment outcome freezes input and retries the exact same operation without double stock', async ({page}) => {
   const s = await model(page, true); await page.getByRole('button', {name: 'Điều chỉnh', exact: true}).click(); const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Số lượng', {exact: true}).fill('4'); await dialog.getByLabel('Lý do', {exact: true}).fill('Nhập bổ sung'); await dialog.getByRole('button', {name:/^Lưu điều chỉnh/}).click();
@@ -102,4 +128,20 @@ test('D-236 D-237 D-342 paging respects the stats view, period totals and focuse
  await expect(page).toHaveURL(u=>u.searchParams.get('view')==='stats'&&u.searchParams.get('history_page')==='2');
  await expect(stats).toContainText('Trang 2');
  await expect(stats.locator('.is-in')).toContainText('+22');
+});
+
+test('desktop stock history keeps a laptop SKU together', async ({page}) => {
+  const s = await model(page);
+  const sku = 'AN-CANVAS-LAPTOP-15-Q619';
+  s.movements.push({...s.row, id: id(150), sku, product_title: 'Ba lô canvas đi học ngăn đựng laptop 15 inch Q619',
+    order_id: id(151), reason: 'RESERVE', delta_quantity: 0, delta_reserved: 2, occurred_at: '2026-10-30T00:00:00Z'});
+  await page.goto('/seller/inventory?view=history');
+  const code = page.locator('.stock-history-table .stock-sku').first();
+  await expect(code).toHaveText('SKU: ' + sku);
+  await expect(page.locator('.stock-history-table tbody tr').first().locator('td:last-child')).toHaveText('Giữ hàng');
+  for (const [width, height] of [[1024,768], [1280,720], [1440,900]]) {
+    await page.setViewportSize({width,height});
+    expect(await code.evaluate(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1 &&
+      el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  }
 });

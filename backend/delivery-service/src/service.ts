@@ -127,6 +127,11 @@ export class DeliveryService {
       const row=(await db.query('SELECT * FROM delivery_parcel WHERE client_reference=$1 FOR UPDATE',[reference])).rows[0];
       if(!row)throw new DeliveryError(404,'PARCEL_NOT_FOUND','Không tìm thấy vận đơn.');
       if(row.version!==input.expected_version)throw new DeliveryError(409,'VERSION_CONFLICT','Vận đơn đã thay đổi. Hãy tải lại.');
+      if (['REMIT_COD','RECEIVE_RETURN','FAIL'].includes(input.action)) {
+        const evidence = (input.note ?? '').replace(/^Đã (?:nộp .*?\. Tham chiếu|trả kiện về .*?\. Người nhận\/chứng từ):\s*/u, '');
+        if ((evidence.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 2)
+          throw new DeliveryError(422,'NOTE_REQUIRED','Nhập ít nhất hai chữ cái hoặc chữ số để đối chiếu.');
+      }
       if(input.action==='ASSIGN'){
         if(!text(input.courier_name,200)||['DELIVERED','RETURNED','CANCELLED'].includes(row.status))throw new DeliveryError(409,'ASSIGNMENT_INVALID','Cần tên người giao và kiện đang hoạt động.');
         row.courier_name=input.courier_name.trim();

@@ -47,6 +47,6 @@ test('a failed confirmation names the order and leaves the rest confirmed',async
  await expect(page.getByRole('status').filter({hasText:'Đã xác nhận 2 đơn.'})).toContainText('Chưa xác nhận được #'+id(2).slice(-8).toUpperCase());
  expect(s.orders.filter(o=>o.status==='PROCESSING').map(o=>o.id)).toEqual([id(1),id(3)]);
  const table=page.getByRole('region',{name:/Danh sách đơn hàng/});
- const action=table.getByRole('button',{name:'Xem đơn',exact:true}).first();
+ const action=table.getByRole('button',{name:'Xem chi tiết',exact:true}).first();
  const box=await action.boundingBox();expect(box&&box.x+box.width<=1024).toBe(true);
 });

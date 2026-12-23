@@ -11,7 +11,7 @@ test('staff resolves stale order and cash results, respects revoked rights, and 
  async function staffPage(email:string){const context=await browser.newContext({baseURL:'http://127.0.0.1:3109',viewport:{width,height:900}});contexts.push(context);const view=await context.newPage();view.setDefaultTimeout(15000);view.on('pageerror',e=>errors.push(e.message));await f.login(view,email);await view.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await view.getByRole('navigation',{name:'Menu tài khoản',exact:true}).getByRole('link',{name:'Kênh người bán',exact:true}).click();await view.getByRole('complementary').getByRole('link',{name:'Tất cả đơn hàng',exact:true}).click();return view;}
  async function open(view:Page,id:string){
   await view.goto('/seller/orders?q='+id);
-  await view.getByRole('button',{name:'Xem đơn',exact:true}).click();
+  await view.getByRole('button',{name:'Xem chi tiết',exact:true}).click();
   const detail=view.locator('.seller-order-page');
   await expect(detail).toContainText(id.slice(-8).toUpperCase());
   return detail;

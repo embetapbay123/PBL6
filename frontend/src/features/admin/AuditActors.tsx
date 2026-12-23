@@ -10,9 +10,14 @@ export function useAuditActorLabels(scope:'STORE'|'ADMIN',ids:(string|undefined)
  const data=query.error?undefined:query.data;
  return {...query,labels:new Map(data?.users.map(row=>[row.id,row.label])??[]),accounts:new Map<string,Account>(data?.users.map(row=>[row.id,row])??[])};
 }
-export function AuditActor({id,labels,loading,error,admin=false,accounts}:{id?:string;labels:Map<string,string>;loading:boolean;error:unknown;admin?:boolean;accounts?:Map<string,Account>}){
+export function AuditActor({id,labels,loading,error,admin=false,accounts,compact=false}:{compact?:boolean;id?:string;labels:Map<string,string>;loading:boolean;error:unknown;admin?:boolean;accounts?:Map<string,Account>}){
  if(!id)return <span>Chưa có thông tin người thực hiện</span>;
  if(id===system)return <span>Hệ thống</span>;
  const label=labels.get(id),account=admin?accounts?.get(id):undefined;
- return <span>{admin&&label?<Link to={'/admin?tab=users&q='+encodeURIComponent(id)}>{label}</Link>:label??(loading?'Đang đọc nhãn tài khoản…':error?'Chưa đọc được nhãn tài khoản':'Chưa có nhãn tài khoản trong phạm vi này')}{account?.email&&<><br/>{account.email}</>}{account?.status&&<><br/>{account.status==='LOCKED'?'Đã khóa':'Đang hoạt động'}</>}<br/><small style={{overflowWrap:'anywhere'}}>{id}</small>{admin&&!label&&<><br/><Link to={'/admin?tab=users&q='+encodeURIComponent(id)}>Tra theo mã tài khoản</Link></>}</span>;
+ const identifier = <small style={{overflowWrap:'anywhere'}}>{id}</small>;
+ if (compact && label && !admin) return <>
+   <span>{label}</span>
+   <details className="technical-id"><summary>Mã tài khoản</summary>{identifier}</details>
+ </>;
+ return <span>{admin&&label?<Link to={'/admin?tab=users&q='+encodeURIComponent(id)}>{label}</Link>:label??(loading?'Đang đọc nhãn tài khoản…':error?'Chưa đọc được nhãn tài khoản':'Chưa có nhãn tài khoản trong phạm vi này')}{account?.email&&<><br/>{account.email}</>}{account?.status&&<><br/>{account.status==='LOCKED'?'Đã khóa':'Đang hoạt động'}</>}<br/>{identifier}{admin&&!label&&<><br/><Link to={'/admin?tab=users&q='+encodeURIComponent(id)}>Tra theo mã tài khoản</Link></>}</span>;
 }

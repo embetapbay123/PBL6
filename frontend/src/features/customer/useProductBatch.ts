@@ -2,13 +2,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
 import { ApiError } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
-export function useProductBatch(productIds: string[]) {
+export function useProductBatch(productIds: string[], staleTime = 30000) {
   const ids = [...new Set(productIds)].sort();
   const cache = useQueryClient();
   return useQuery({
     queryKey: ["product-batch", ids],
     enabled: ids.length > 0,
-    staleTime: 30000,
+    staleTime,
     retry: false,
     // Show products already read on their own page at once, then refresh them:
     // a just-added item should not flash placeholders while the batch loads.

@@ -22,7 +22,7 @@ suite('wallet money, payment, stock and refund reconciliation',()=>{
   let roots:DataSource[]=[],sources:DataSource[]=[],schemas:string[]=[];
   let m1:DataSource,m2:DataSource,inventory:InventoryService,wallet:WalletService,runner:OrderInventoryRunner;
   const store=randomUUID(),type=randomUUID();
-  const previous={mode:process.env.PAYMENT_PROVIDER_MODE,bank:process.env.SEPAY_TEST_BANK,account:process.env.SEPAY_TEST_ACCOUNT,secret:process.env.SEPAY_WEBHOOK_SECRET};
+  const previous={mode:process.env.PAYMENT_PROVIDER_MODE,bank:process.env.SEPAY_TEST_BANK,account:process.env.SEPAY_TEST_ACCOUNT,secret:process.env.SEPAY_WEBHOOK_SECRET,funding:process.env.WALLET_TOPUP_ENABLED};
   beforeAll(async()=>{
     for(const [id,folder] of [['M1','catalog-service'],['M2','commerce-service']]){
       const root=await new DataSource({type:'postgres',url:process.env[id+'_DATABASE_URL']}).initialize();roots.push(root);
@@ -35,10 +35,10 @@ suite('wallet money, payment, stock and refund reconciliation',()=>{
     await m1.query("INSERT INTO product_type(id,category_id,name,status) VALUES($1,$2,'Wallet','ACTIVE')",[type,category]);
     inventory=new InventoryService(undefined,m1);wallet=new WalletService(m2);
     runner=new OrderInventoryRunner(m2,async(op,body)=>op==='ConsumeReservation'?inventory.consume(body):op==='ReleaseReservation'?inventory.release(body):inventory.restockOrder(body));
-    process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_WEBHOOK_SECRET='isolated-test-secret';process.env.SEPAY_TEST_BANK='MB';process.env.SEPAY_TEST_ACCOUNT='123456789';
+    process.env.PAYMENT_PROVIDER_MODE='sepay_test';process.env.SEPAY_WEBHOOK_SECRET='isolated-test-secret';process.env.SEPAY_TEST_BANK='MB';process.env.SEPAY_TEST_ACCOUNT='123456789';process.env.WALLET_TOPUP_ENABLED='1';
   });
   afterAll(async()=>{
-    for(const [key,value] of Object.entries({PAYMENT_PROVIDER_MODE:previous.mode,SEPAY_TEST_BANK:previous.bank,SEPAY_TEST_ACCOUNT:previous.account,SEPAY_WEBHOOK_SECRET:previous.secret}))if(value===undefined)delete process.env[key];else process.env[key]=value;
+    for(const [key,value] of Object.entries({PAYMENT_PROVIDER_MODE:previous.mode,SEPAY_TEST_BANK:previous.bank,SEPAY_TEST_ACCOUNT:previous.account,SEPAY_WEBHOOK_SECRET:previous.secret,WALLET_TOPUP_ENABLED:previous.funding}))if(value===undefined)delete process.env[key];else process.env[key]=value;
     for(const source of sources)await source.destroy();
     for(let i=0;i<roots.length;i++){if(/^wallet_flow_[a-f0-9]{32}$/.test(schemas[i]))await roots[i].query('DROP SCHEMA '+schemas[i]+' CASCADE');await roots[i].destroy();}
   });
@@ -173,6 +173,15 @@ suite('wallet money, payment, stock and refund reconciliation',()=>{
     await migrateWalletJobs();await new RefundRunner(m2,new DisabledRefundProvider()).tick();
     expect(await balance(f.user)).toBe('50000');expect((await m2.query('SELECT status FROM refund WHERE id=$1',[f.refund.id]))[0].status).toBe('SUCCEEDED');
     expect((await m2.query('SELECT status,wallet_funding_state,provider_receipt FROM refund_job WHERE refund_id=$1',[f.refund.id]))[0]).toEqual({status:'DONE',wallet_funding_state:'HELD',provider_receipt:'completed-bank-refund'});
+  });
+  test('top-up and bank links stay closed unless WALLET_TOPUP_ENABLED=1',async()=>{
+    const user=randomUUID();delete process.env.WALLET_TOPUP_ENABLED;
+    try{
+      await expect(wallet.createTopupQr(user,10000)).rejects.toMatchObject({status:503,response:{code:'WALLET_TOPUP_UNAVAILABLE'}});
+      await expect(wallet.addBankLink(user,{bank_code:'MB',account_number:'123456789',account_holder:'NGUYEN VAN A'})).rejects.toMatchObject({status:503,response:{code:'WALLET_TOPUP_UNAVAILABLE'}});
+      expect(await m2.query('SELECT id FROM wallet_topup_intent WHERE user_id=$1',[user])).toHaveLength(0);
+      expect(await m2.query('SELECT id FROM wallet_bank_link WHERE user_id=$1',[user])).toHaveLength(0);
+    }finally{process.env.WALLET_TOPUP_ENABLED='1';}
   });
   test('QR issuance rejects a missing webhook key before storing any intent',async()=>{
     const user=randomUUID(),secret=process.env.SEPAY_WEBHOOK_SECRET;delete process.env.SEPAY_WEBHOOK_SECRET;

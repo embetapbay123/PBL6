@@ -140,7 +140,7 @@ export function SellerOverview() {
                     <dl className="seller-sales-kpis">
                       <div><dt>Giá trị đơn</dt><dd>{formatMoney(sales.data.order_value_vnd)}</dd></div>
                       <div><dt>Số đơn</dt><dd>{sales.data.order_count.toLocaleString("vi-VN")}</dd></div>
-                      <div><dt>Tiền hàng hoàn tất chưa hoàn tiền</dt><dd>{formatMoney(sales.data.completed_goods_revenue_vnd)}</dd></div>
+                      <div><dt>Tiền hàng hoàn&nbsp;tất chưa hoàn&nbsp;tiền</dt><dd>{formatMoney(sales.data.completed_goods_revenue_vnd)}</dd></div>
                       <div><dt>Đã hoàn tiền</dt><dd>{formatMoney(sales.data.refunded_vnd)}</dd></div>
                     </dl>
                     {peak > 0 && (

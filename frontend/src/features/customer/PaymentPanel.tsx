@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { CopyButton } from "../../components/CopyButton";
 import { Button } from "../../components/ui/Button";
@@ -6,12 +7,12 @@ import { LoadingState } from "../../components/ui/Skeleton";
 import { ContactStoreButton } from "./ContactStoreButton";
 import React, { useEffect, useState } from "react";
 import { callOperation } from "../../api/operations";
-import { ApiError } from "../../api/client";
+import { ApiError, isUncertainMutation } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { usePaymentStatus } from "./usePaymentStatus";
 import { canStartOrderPayment } from "../../components/order-actions";
 import { refundLabel } from "../../components/OrderPresentation";
-import { useWallet } from "./walletService";
+import { useWallet, WALLET_TOPUP_ENABLED } from "./walletService";
 import { Wallet, QrCode, CheckCircle2, ArrowRight } from "lucide-react";
 
 type Attempt = OperationOutputs["createPaymentAttempt"];
@@ -48,6 +49,40 @@ const formatClock = (ms: number) => {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 };
 
+function RemainingPayments({ order }: { order: Order }) {
+  const groupId = order.purchase_group_id;
+  const group = useQuery({
+    queryKey: ["remaining-payments", groupId, order.id],
+    queryFn: ({ signal }) => callOperation("getPurchaseGroupOrders", { path: { id: groupId } }, { signal }),
+    enabled: !!groupId && order.purchase_group_size !== 1,
+    retry: false,
+    staleTime: 0,
+  });
+  if (!groupId || order.purchase_group_size === 1) return null;
+  const orders = group.data?.orders;
+  if (group.isFetching) return <p role="status">Đang kiểm tra các đơn cùng lần đặt…</p>;
+  if (group.isError || group.data?.purchase_group_id !== groupId || !orders?.some(row => row.id === order.id)) {
+    return <Link to="/customer/orders">Kiểm tra các đơn đã đặt</Link>;
+  }
+  const prepaid = orders.filter(row => row.payment_method === "SANDBOX" && row.amounts.payable_vnd > 0
+    && !["EXPIRED", "CANCELLED"].includes(row.status));
+  if (prepaid.length < 2) return null;
+  const paid = prepaid.filter(row => row.id === order.id || row.payment_status === "SUCCEEDED");
+  const next = prepaid.find(row => row.id !== order.id && canStartOrderPayment(row)
+    && (!row.payment_expires_at || Date.parse(row.payment_expires_at) > Date.now()));
+  return (
+    <div className="space-y-2 mt-3">
+      <p role="status">Đã thanh toán {paid.length}/{prepaid.length} đơn trả trước.</p>
+      <div className="checkout-result-actions">
+        {next && <Link className="ui-button ui-button-primary" to={`/orders/${next.id}/pay`}>
+          Thanh toán tiếp {formatVnd(next.amounts.payable_vnd)}
+        </Link>}
+        <Link className="ui-button ui-button-secondary" to={`/customer/orders?group=${groupId}`}>Xem các đơn cùng lần đặt</Link>
+      </div>
+    </div>
+  );
+}
+
 export function PaymentPanel({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<Order | null>(null);
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -59,6 +94,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   const { balance_vnd, payOrder, error: walletError, hasLoaded: walletLoaded, loading: walletLoading, reload: reloadWallet } = useWallet();
   const [walletPaying, setWalletPaying] = useState(false);
   const [walletPayError, setWalletPayError] = useState("");
+  const [walletUncertain, setWalletUncertain] = useState(false);
   const [walletPaid, setWalletPaid] = useState(false);
   const [selectedTab, setPaymentTab] = useState<"WALLET" | "SEPAY" | null>(null);
   const [bankUnavailable, setBankUnavailable] = useState(false);
@@ -74,6 +110,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   };
 
   const handlePayWithWallet = async () => {
+    if (walletPaying || walletUncertain) return;
     setWalletPayError("");
     setWalletPaying(true);
     try {
@@ -82,6 +119,12 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
       refresh();
       reloadOrder();
     } catch (err: any) {
+      if (isUncertainMutation(err)) {
+        setWalletUncertain(true);
+        reloadOrder();
+        void reloadWallet();
+        return;
+      }
       setWalletPayError(err?.message || "Không thể thanh toán bằng ví.");
     } finally {
       setWalletPaying(false);
@@ -108,7 +151,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
   }, [orderId, round]);
 
   useEffect(() => {
-    if (loading || !order || !canStartOrderPayment(order) || readOnly || walletPaid ||
+    if (loading || !order || !canStartOrderPayment(order) || readOnly || walletPaid || walletUncertain ||
         (!walletLoaded && !walletError && walletLoading) ||
         paymentTab !== "SEPAY" || attempt || bankUnavailable ||
         (order.payment_expires_at && Date.parse(order.payment_expires_at) <= Date.now())) return;
@@ -121,7 +164,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
         else setSetupError(error);
       });
     return () => { active = false; };
-  }, [order, loading, readOnly, walletPaid, walletLoaded, walletError, walletLoading, paymentTab, attempt, bankUnavailable]);
+  }, [order, loading, readOnly, walletPaid, walletUncertain, walletLoaded, walletError, walletLoading, paymentTab, attempt, bankUnavailable]);
 
   const { phase, lastError, refresh } = usePaymentStatus({
     enabled: !!attempt,
@@ -258,14 +301,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
             Đã nhận thanh toán cho đơn #{orderId.slice(-8).toUpperCase()}. Theo dõi trạng thái xử lý trong chi tiết đơn hàng.
           </p>
         </div>
-        <div className="flex justify-center gap-3 pt-2">
-          <Link to={`/customer/orders/${orderId}`} className="ui-button ui-button-primary">
-            Xem chi tiết đơn hàng
-          </Link>
-          <Link to="/customer/orders" className="ui-button ui-button-secondary">
-            Danh sách đơn hàng
-          </Link>
-        </div>
+        {order && <RemainingPayments order={order} />}
       </div>
     );
   }
@@ -368,20 +404,20 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
     ? Date.parse(attempt.expires_at) - now
     : null;
 
+  if (walletUncertain) return <Alert level="warning">
+    <p>Chưa xác nhận được khoản trừ ví. Không thanh toán thêm trong lúc đối soát.</p>
+    <Button onClick={reloadOrder}>Kiểm tra kết quả thanh toán</Button>
+  </Alert>;
+
   switch (phase) {
     case "succeeded":
       return (
-        <Alert level="success" data-testid="payment-succeeded">
-          <p className="m-0">Đã nhận thanh toán thành công!</p>
-          <div className="flex flex-wrap gap-2 mt-3">
-            <Link to={`/customer/orders/${orderId}`} className="ui-button ui-button-primary">
-              Xem chi tiết đơn hàng
-            </Link>
-            <Link to="/customer/orders" className="ui-button ui-button-secondary">
-              Danh sách đơn hàng
-            </Link>
-          </div>
-        </Alert>
+        <>
+          <Alert level="success" data-testid="payment-succeeded">
+            <p className="m-0">Đã nhận thanh toán thành công!</p>
+          </Alert>
+          {order && <RemainingPayments order={order} />}
+        </>
       );
     case "refunded":
       return (
@@ -473,6 +509,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                   ? "border-blue-600 text-blue-700 bg-blue-50/50"
                   : "border-transparent text-slate-500 hover:text-slate-800 bg-transparent"
               }`}
+              disabled={walletPaying}
               onClick={() => setPaymentTab("SEPAY")}
             >
               <QrCode size={16} />
@@ -552,12 +589,12 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                     Còn thiếu <strong>{formatVnd(order.amounts.payable_vnd - balance_vnd)}</strong>.
                   </div>
                   <div className="flex gap-2">
-                    <Link
+                    {WALLET_TOPUP_ENABLED && <Link
                       to="/customer/wallet"
                       className="flex-1 text-center bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold py-2 px-3 rounded-lg no-underline"
                     >
                       Nạp tiền vào ví qua SePay →
-                    </Link>
+                    </Link>}
                     <button
                       type="button"
                       onClick={() => setPaymentTab("SEPAY")}

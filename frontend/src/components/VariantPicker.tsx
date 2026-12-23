@@ -3,11 +3,11 @@ import type {OperationOutputs} from '../api/operations.generated';
 import {variantCanOrder} from './variant-availability';
 import {variantLabel} from './variant-identity';
 type Variant=NonNullable<OperationOutputs['getProduct']['variants']>[number];
-export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string)=>void}){
+export function VariantPicker({productTitle,variants,axes,value,disabled,onChange}:{productTitle?:string;variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string, partial?:Record<string,unknown>)=>void}){
  const [pending,setPending]=useState<{values:Record<string,unknown>;hint:string}|null>(null);
  if (variants.length <= 1) {
   // One variant needs no choice, but its size or color is still what the customer buys.
-  const only=variants[0]?.variant_values,label=only&&Object.keys(only).length?variantLabel(only,''):'';
+  const only=variants[0]?.variant_values,label=only&&Object.keys(only).length?variantLabel(only,'',productTitle):'';
   return <p className="product-selection-summary">{label?'Phân loại: '+label:'Phân loại tiêu chuẩn'}</p>;
  }
  const current=variants.find(v=>v.id===value),groups=(axes??[]).filter(axis=>variants.some(v=>v.variant_values[axis.code]!==undefined));
@@ -19,6 +19,8 @@ export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:
  return <div className="variant-picker">{groups.map((axis,index)=>{
   const standardSizes=['XXS','XS','S','M','L','XL','XXL','XXXL'],defaultValue=String(variants.find(v=>v.is_default)?.variant_values[axis.code]??'');
   const options=[...new Set(variants.map(v=>v.variant_values[axis.code]).filter(v=>v!==undefined&&v!==null).map(String))].sort((a,b)=>standardSizes.includes(a)&&standardSizes.includes(b)?standardSizes.indexOf(a)-standardSizes.indexOf(b):a===defaultValue?-1:b===defaultValue?1:a.localeCompare(b,'vi'));
+  if (options.length===1 && sel[axis.code]!==undefined && String(sel[axis.code])===options[0])
+    return <p key={axis.code} data-variant-axis={axis.code}>{axis.name} · <strong>{options[0]}</strong></p>;
   return <fieldset key={axis.code} data-variant-axis={axis.code} disabled={disabled}><legend>{axis.name}<strong>{sel[axis.code]!==undefined?String(sel[axis.code]):'Chưa chọn'}</strong></legend><div className="variant-options">{options.map(option=>{
    const candidates=variants.filter(v=>String(v.variant_values[axis.code])===option&&groups.slice(0,index).every(a=>sel[a.code]===undefined||same(v,a.code)));
    const available=candidates.filter(variantCanOrder);
@@ -32,7 +34,7 @@ export function VariantPicker({variants,axes,value,disabled,onChange}:{variants:
     if(available.length===1&&groups.every(a=>kept[a.code]!==undefined||a.code===axis.code)){setPending(null);onChange(available[0].id!);return;}
     const dropped=groups.filter(a=>kept[a.code]===undefined&&sel[a.code]!==undefined);
     const hint=dropped.map(a=>{const left=[...new Set(available.map(v=>String(v.variant_values[a.code])))];return `${option} hết ${a.name.toLowerCase()} ${String(sel[a.code])}. Chọn ${left.join(' hoặc ')}.`;}).join(' ');
-    setPending({values:kept,hint});onChange('');
+    setPending({values:kept,hint});onChange('',kept);
    };
    return <button type="button" key={option} aria-pressed={sel[axis.code]!==undefined&&String(sel[axis.code])===option} aria-label={axis.name+' '+option+(!available.length?' · Hết hàng':'')} disabled={disabled||!available.length} title={!available.length?'Phân loại này hiện hết hàng':undefined} onClick={choose}>{option}{!available.length&&<small>Hết hàng</small>}</button>;
   })}</div></fieldset>;

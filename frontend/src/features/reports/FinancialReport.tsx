@@ -90,6 +90,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
   const setReportView = (view: string) => {
     setParams((current) => {
       const next = new URLSearchParams(current);
+      next.delete("report_tab");
       if (view && view !== "summary") {
         next.set(paramKey, view);
       } else {
@@ -191,6 +192,9 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
           )
         : callOperation("getStoreReport", { query: period }, { signal }),
   });
+  useEffect(() => {
+    if (reportView === "gaps" && query.data && !query.isFetching && !query.error) void query.refetch();
+  }, [reportView]);
   async function reload() {
     if (flight.current || !allowed || !valid) return;
     flight.current = true;
@@ -332,7 +336,9 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               maxLength={36}
               pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
               onChange={(event) => setStore(event.target.value.trim())}
+              aria-invalid={!!draftStore && !uuid.test(draftStore)}
             />
+            {draftStore && !uuid.test(draftStore) && <span role="alert">Nhập đủ mã Shop gồm 36 ký tự.</span>}
           </label>
         )}
         <Button type="submit" loading={reading} disabled={!draftValid || (!draftChanged && query.isFetching)}>
@@ -363,7 +369,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
             <div className="report-current-period">
               <p role="status">
                 <strong>Kỳ đang xem:</strong> <time dateTime={from}>{from}</time> đến trước <time dateTime={to}>{to}</time> (giờ Việt Nam)
-                {scope === "ADMIN" && ` · ${scopeName}`}
+                {scope === "ADMIN" && ` · ${scopeName}`}{storeFound && <CopyButton compact label="Chép mã Shop" value={storeFound.id} />}
               </p>
               <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
             </div>
@@ -377,7 +383,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                 <div className="shopee-settlement-card is-settled">
                   <div className="shopee-settlement-card-header">
                     <span style={{ fontSize: '13px', fontWeight: 600, color: '#166534', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <CheckCircle2 size={16} /> Tiền hàng đơn hoàn tất chưa hoàn tiền
+                      <CheckCircle2 size={16} /> Tiền hàng đơn hoàn&nbsp;tất chưa hoàn&nbsp;tiền
                     </span>
                   </div>
                   <div className="shopee-settlement-amount" style={{ color: '#166534' }}>
@@ -419,7 +425,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                     {money(query.data.order_value_vnd)}
                   </div>
                   <div className="shopee-settlement-note">
-                    Tổng giá trị đơn hàng phát sinh trong kỳ (gồm đơn đang xử lý hoặc hủy).
+                    Tổng giá trị đơn hàng phát sinh trong kỳ (gồm đơn đang xử lý hoặc&nbsp;hủy).
                   </div>
                 </div>
               </div>
@@ -545,9 +551,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
             />
             </div><div hidden={reportView!=='gaps'}><h2>Lịch sử chưa xác định được ngày</h2>
             <p>
-              Các khoản bên dưới nằm ngoài kỳ đã chọn, vì chưa có sự kiện tiền
-              với timestamp được đối chiếu. Không gán ngày tạo đơn cho ngày thu
-              hoặc hoàn.
+              Các khoản chưa có mốc thu hoặc hoàn được xác minh. Không cộng các khoản này vào kỳ đang xem.
             </p>
             <p>
               Đã thu chưa rõ ngày:{" "}
@@ -564,6 +568,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                 key={scope + store}
                 scope={scope}
                 store={store}
+                hasGaps={!!(query.data.unresolved_collected_vnd || query.data.unresolved_refunded_vnd)}
               />
             )}
             </div>
@@ -699,9 +704,9 @@ function MoneyEntries({
                     <p>{sources[row.time_source] ?? row.time_source}</p>
                     </td><td>
                     <ReportOrderLink scope={scope} row={row.id} orderId={row.order_id} label={"#"+row.order_id.slice(-8).toUpperCase()} />
-                    {scope === "ADMIN" && <p>Store: {row.store_id}</p>}
+                    {scope === "ADMIN" && <p><span title={row.store_id ?? undefined}>Shop #{row.store_id?.slice(-8).toUpperCase()}</span> {row.store_id && <CopyButton compact label="Chép mã Shop" value={row.store_id} />}</p>}
                     </td><td><details>
-                      <summary>{movementName(row.source_type,row.kind)} · Đơn #{row.order_id.slice(-8).toUpperCase()}</summary>
+                      <summary>{movementName(row.source_type,row.kind)} <span className="report-source-order whitespace-nowrap"><span>· </span>Đơn #{row.order_id.slice(-8).toUpperCase()}</span></summary>
                       <p>Hệ thống ghi nhận lúc {time(row.recorded_at)}</p>
                       {[["Giao dịch",row.source_id],["Thanh toán",row.payment_id],["Bút toán",row.id]].map(([label,code]) =>
                         <div key={label} style={{overflowWrap:"anywhere",whiteSpace:"normal"}}>
@@ -725,7 +730,7 @@ function MoneyEntries({
     </section>
   );
 }
-function UnresolvedEntries({ scope, store }: { scope: Scope; store: string }) {
+function UnresolvedEntries({ scope, store, hasGaps }: { scope: Scope; store: string; hasGaps:boolean }) {
   const paging = useEntryPage("gap_page");
   const query = useQuery<OperationOutputs["listStoreUnresolvedMoneyMovements"]>(
     {
@@ -774,7 +779,7 @@ function UnresolvedEntries({ scope, store }: { scope: Scope; store: string }) {
           <>
             {!query.data.items.length ? (
               !query.isFetching && (
-                <p>Không có khoản lịch sử thiếu mốc tiền trong phạm vi này.</p>
+                <p>{hasGaps ? "Tổng và danh sách chưa khớp. Bấm Xem báo cáo để đối chiếu lại." : "Không có khoản lịch sử thiếu mốc tiền trong phạm vi này."}</p>
               )
             ) : (
               <ul className="financial-money-list">
@@ -785,13 +790,9 @@ function UnresolvedEntries({ scope, store }: { scope: Scope; store: string }) {
                       {money(row.amount_vnd)}
                     </strong>{" "}
                     · {row.payment_method}
-                    <p>
-                      Chưa có mốc tiền được xác minh. Cần đối chiếu nguồn; không
-                      cộng khoản này vào kỳ đang xem.
-                    </p>
                     <ReportOrderLink scope={scope} row={row.payment_id+row.kind} orderId={row.order_id} label={row.order_id} />
                     <p>Payment: {row.payment_id}</p>
-                    {scope === "ADMIN" && <p>Store: {row.store_id}</p>}
+                    {scope === "ADMIN" && <p><span title={row.store_id ?? undefined}>Shop #{row.store_id?.slice(-8).toUpperCase()}</span> {row.store_id && <CopyButton compact label="Chép mã Shop" value={row.store_id} />}</p>}
                   </li>
                 ))}
               </ul>

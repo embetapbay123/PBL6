@@ -6,17 +6,27 @@ from ..safety import budget,price,redact
 def folded(value):
     return ''.join(c for c in unicodedata.normalize('NFKD',value.lower()).replace('đ','d') if not unicodedata.combining(c))
 
+CONNECTION = re.compile(r'\b(?:khong day|co day|wireless|wired)\b')
+
+def connection(value):
+    """Leave comparisons of both connection types unrestricted."""
+    kinds = {'wireless' if s in ('khong day', 'wireless') else 'wired'
+             for s in CONNECTION.findall(folded(value))}
+    return next(iter(kinds)) if len(kinds) == 1 else None
+
 def followup(value):
     text=folded(value)
     # A new explicit product search starts a new topic, even if it mentions a color.
     search_text=re.sub(r'\bkhong(?: can| muon)? mua\b','',text)
-    if re.search(r'\b(tim|muon mua|can mua|doi sang|quay lai)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do)\b',text):return False
+    if re.search(r'\b(tim|muon mua|can mua|doi sang|chuyen sang|quay lai)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do)\b',text.replace('toi da','')):return False
+    if re.match(r'^\s*(?:con |the )?(?:loai |ban |mau )?(?:khong day|co day|wireless|wired)\b', text):
+        return True
     return turn_budget(value) is not None or bool(re.search(r'\b(cai do|cai nay|loai do|loai nay|san pham do|size|mau|ngan sach|tang len|neu tang|so sanh|tom tat|nhac lai|ban nam|ban nu|uu tien|chon|vua|truoc do|con mau|co mau|cach|truoc khi|nguoi nhan|goi qua)\b',text))
 
 def new_topic(value):
     text=folded(value)
     search_text=re.sub(r'\bkhong(?: can| muon)? mua\b','',text)
-    searching=re.search(r'\b(tim|muon mua|can mua|doi sang)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do|quay lai)\b',text)
+    searching=re.search(r'\b(tim|muon mua|can mua|doi sang|chuyen sang)\b',search_text) and not re.search(r'\b(tom tat|nhac lai|vua|da|tu dau|truoc do|quay lai)\b',text.replace('toi da',''))
     service=re.search(r'\b(chinh sach|doi tra|tra hang|hoan tien|phi giao|phi ship|van chuyen|thanh toan|don hang|giao hang)\b',text)
     return bool(searching or service)
 
@@ -43,7 +53,17 @@ def search_question(question,history):
             if budget_cleared(q):break
             if turn_budget(q) is not None:
                 maximum=turn_budget(q);break
+            if new_topic(q):break
     topic=re.sub(r'(duoi|toi da|khong qua)\s+\d[\d.,]*(?:\s*(?:trieu|tr|k|nghin|ngan))?\b','',folded(topic))
+    if topic:
+        # The latest explicit preference supersedes older turns of this topic.
+        topic=CONNECTION.sub('',topic)
+        if not CONNECTION.search(folded(question)):
+            for prior in reversed(users):
+                if CONNECTION.search(folded(prior)):
+                    topic += ' ' + (connection(prior) or '')
+                    break
+                if not followup(prior):break
     # Put the effective budget first: an old topic must not override a new amount.
     return (f'toi da {maximum} VND; ' if maximum is not None else '')+question+' '+topic
 

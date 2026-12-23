@@ -471,6 +471,10 @@ export class OrderService {
       { token: accessToken(auth), address_id: input.address_id, store_ids: [target.store_id] },
       correlation,
     );
+    const expected = input.expected_address;
+    const fields = ['recipient_name', 'phone', 'line1', 'ward', 'district', 'city'] as const;
+    if (expected && fields.some(field => (expected[field] ?? '') !== (context.address_snapshot?.[field] ?? '')))
+      throw new ApiError(409, 'ADDRESS_CHANGED', 'Thông tin người nhận đã thay đổi. Kiểm tra lại trước khi lưu.');
     const store = context.stores?.[0];
     if (!store?.return_address)
       throw new ApiError(409, 'STORE_RETURN_ADDRESS_REQUIRED', 'Cửa hàng chưa có địa chỉ nhận trả.');

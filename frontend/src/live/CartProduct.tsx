@@ -81,7 +81,7 @@ export function CartProduct({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <Link to={"/products/" + productId} className="font-medium text-sm text-slate-900 hover:underline line-clamp-1">
+        <Link to={"/products/" + productId} className="cart-product-title block font-medium text-sm text-slate-900 hover:underline">
           {quotedLine?.product_title ?? data?.title ?? "Xem sản phẩm"}
         </Link>
         <div className="text-xs text-slate-500">

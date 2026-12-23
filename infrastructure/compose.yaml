@@ -106,7 +106,7 @@ services:
     restart: unless-stopped
   m1:
     <<: *node
-    environment: {<<: *app-env, SERVICE_ID: M1, PORT: '3101', M1_DATABASE_URL: 'postgresql://m1:${M1_DB_PASSWORD}@postgres:5432/m1', EXCHANGE_DISPATCH_WRITES_ENABLED: '${EXCHANGE_DISPATCH_WRITES_ENABLED-true}'}
+    environment: {<<: *app-env, SERVICE_ID: M1, PORT: '3101', M1_DATABASE_URL: 'postgresql://m1:${M1_DB_PASSWORD}@postgres:5432/m1', EXCHANGE_DISPATCH_WRITES_ENABLED: '${EXCHANGE_DISPATCH_WRITES_ENABLED-true}', CATALOG_READS_PER_MINUTE: '${CATALOG_READS_PER_MINUTE:-}'}
     command: [node, dist/catalog-service/src/main.js]
   m2:
     <<: *node

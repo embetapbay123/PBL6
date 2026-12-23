@@ -44,7 +44,7 @@ export function VoucherPicker({
   const currentSelection = {platform_voucher_code: selectedPlatformCode || undefined, store_vouchers: selectedStoreVouchers};
   const chosen = useRef(currentSelection);
   chosen.current = currentSelection;
-  const dirty = useRef(Boolean(selectedPlatformCode || Object.keys(selectedStoreVouchers).length));
+  const dirty = useRef(selection.mode === 'MANUAL' || Boolean(selectedPlatformCode || Object.keys(selectedStoreVouchers).length));
   const {mode: _mode, code: _code, store_vouchers: _stores, platform_voucher_code: _platform, ...baseSelection} = selection;
   const contextKey = JSON.stringify(baseSelection);
   const latestContext = useRef(contextKey);
@@ -103,13 +103,13 @@ export function VoucherPicker({
     dirty.current = true;
     const response = await run('MANUAL', chosen.current, trimmed);
     if (response) {
-      setInputCode('');
+      setInputCode(value => value.trim().toUpperCase() === trimmed ? '' : value);
       setInputNotice(`Đã chọn mã ${trimmed}.`);
     }
   };
 
   const handleConfirm = async () => {
-    if (pending || committing) return;
+    if (pending || committing || inputCode.trim()) return;
     setCommitting(true);
     try {
       const response = await run('MANUAL', chosen.current);
@@ -141,7 +141,7 @@ export function VoucherPicker({
         {/* Modal Header */}
         <header className="shopee-voucher-header">
           <h2 className="shopee-voucher-title">Chọn mã giảm giá</h2>
-          <button type="button" className="shopee-voucher-apply-btn" disabled={pending || committing}
+          <button type="button" className="ui-button ui-button-secondary" disabled={pending || committing}
             onClick={() => {dirty.current = true; void run('AUTO', {});}}>Tự chọn lại</button>
         </header>
 
@@ -156,6 +156,7 @@ export function VoucherPicker({
               type="text"
               placeholder="Nhập mã giảm giá"
               value={inputCode}
+              disabled={committing}
               maxLength={200}
               onChange={(e) => {
                 setInputCode(e.target.value);
@@ -173,7 +174,7 @@ export function VoucherPicker({
               type="button"
               disabled={!inputCode.trim() || pending || committing}
               onClick={handleApplyInput}
-              className="shopee-voucher-apply-btn"
+              className="ui-button ui-button-secondary whitespace-nowrap"
             >
               Chọn mã
             </button>
@@ -188,8 +189,8 @@ export function VoucherPicker({
             <p><strong>{!totalSelectedCount ? 'Chưa chọn voucher nào' : result.optimality === 'OPTIMAL' ? 'Ưu đãi tốt nhất' : result.optimality === 'LIMITED' ? 'Gợi ý ưu đãi' : 'Ưu đãi đã chọn'}</strong> · Tiết kiệm {money(result.discount_total_vnd)}</p>
             <p>{result.quote ? 'Tổng thanh toán' : 'Tiền hàng sau giảm'}: <strong>{money(result.quote?.payable_total_vnd ?? result.net_goods_total_vnd)}</strong>{!result.quote && ' (chưa gồm phí giao hàng)'}</p>
           </>}
-          {error && <p role="alert">{error} <button type="button" disabled={pending || committing} onClick={() => {const retry = lastRequest.current; void run(retry.mode, retry.vouchers, retry.code);}}>Thử lại</button></p>}
-          {totalSelectedCount > 0 && <button type="button" disabled={pending || committing} onClick={() => {dirty.current = true; setInputNotice(null); void run('MANUAL', {});}}>Bỏ tất cả</button>}
+          {error && <p role="alert">{error} <button type="button" disabled={pending || committing} onClick={() => {const retry = lastRequest.current; if (inputCode.trim()) void handleApplyInput(); else void run(retry.mode, retry.vouchers);}}>Thử lại</button></p>}
+          {totalSelectedCount > 0 && <button type="button" className="ui-button ui-button-secondary" disabled={pending || committing} onClick={() => {dirty.current = true; setInputCode(''); setInputNotice(null); void run('MANUAL', {});}}>Bỏ tất cả</button>}
           <details><summary>Điều kiện áp dụng</summary><p>Tối đa một mã sàn và một mã mỗi gian hàng. Mã sàn tính trên tiền hàng sau giảm của gian hàng. Lượt dùng được kiểm tra lại khi đặt hàng.</p></details>
         </div>
 
@@ -369,6 +370,7 @@ export function VoucherPicker({
 
         {/* Modal Footer */}
         <footer className="shopee-voucher-footer">
+          {inputCode.trim() && <p role="status">Kiểm tra mã đang nhập hoặc xóa mã trước khi áp dụng.</p>}
           <div className="text-xs text-slate-600 mr-auto">
             {totalSelectedCount > 0 ? (
               <span>
@@ -383,15 +385,15 @@ export function VoucherPicker({
           </div>
           <button
             type="button"
-            className="shopee-voucher-btn-cancel"
+            className="ui-button ui-button-secondary"
             onClick={onClose}
           >
-            TRỞ LẠI
+            Trở lại
           </button>
           <button
             type="button"
-            className="shopee-voucher-btn-confirm"
-            disabled={pending || committing || !result || resolvedContext !== contextKey || Boolean(error)}
+            className="ui-button ui-button-primary"
+            disabled={!!inputCode.trim() || pending || committing || !result || resolvedContext !== contextKey || Boolean(error)}
             onClick={handleConfirm}
           >
             Áp dụng

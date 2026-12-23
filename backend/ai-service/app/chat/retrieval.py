@@ -1,9 +1,37 @@
 """Versioned pgvector lexical-hash index. Explicit baseline, not semantic embeddings."""
-import asyncio, os, uuid, json
+import asyncio, os, uuid, json, re, unicodedata
 import numpy as np
 from sqlalchemy import create_engine,text
 from ..safety import embedding,public_text,tokens,budget,price
 from ..catalog import LiveCatalog
+from .conversation import connection, folded
+
+def expand_query(question):
+    # Keep original words for catalogs using English titles. Only expand whole phrases.
+    text = unicodedata.normalize('NFC', question).lower()
+    aliases = (('keyboard', 'ban phim'), (r'd[ếe]\s+y[êe]u', 'dien thoai'))
+    return ' '.join([question] + [name for term, name in aliases
+                                 if re.search(r'\b' + term + r'\b', text)])
+
+def eligible_products(question, products):
+    maximum = budget(question)
+    wanted = connection(question)
+    headphones = bool(re.search(r'\btai nghe\b', folded(question)))
+    for p in products:
+        if maximum is not None and (price(p) is None or price(p) > maximum):
+            continue
+        if wanted:
+            title = folded(p.get('title') or '')
+            if headphones and not re.search(r'\btai nghe\b', title):
+                continue
+            attrs = p.get('attributes') or {}
+            evidence = ' '.join(str(attrs.get(k, '')) for k in ('connection','connectivity','ket_noi'))
+            kind = connection(title) or connection(evidence)
+            if not kind and re.search(r'\bbluetooth\b', folded(title + ' ' + evidence)):
+                kind = 'wireless'
+            if kind != wanted:
+                continue
+        yield p
 
 def contextual_question(question,history):
     from .conversation import search_question
@@ -12,8 +40,9 @@ def contextual_question(question,history):
 def retrieve(engine,question,candidates):
     if not candidates:return []
     maximum=budget(question)
-    candidates=[p for p in candidates if maximum is None or price(p)<=maximum]
+    candidates=list(eligible_products(question,candidates))
     if not candidates:return []
+    question=expand_query(question)
     live={p['id']:p for p in candidates};query=embedding(question);terms={t for t in tokens(question) if not t.isdigit() and t not in ('toi','da','khong','qua','trieu','tr')}
     with engine.connect() as db:
         # Compare versions with BOTH current Catalog and durable ProductChanged state.

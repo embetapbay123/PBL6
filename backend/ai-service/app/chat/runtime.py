@@ -3,9 +3,9 @@ from dataclasses import replace
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from ..internal_client import InternalError
-from ..safety import redact,budget,price
+from ..safety import redact
 from .provider import CatalogSelector, compose, PROMPT_VERSION,request_estimate,CHAT_SESSION
-from .retrieval import retrieve,contextual_question
+from .retrieval import retrieve,contextual_question,eligible_products
 from .conversation import followup,previous_product_ids
 
 def digest(value):return hashlib.sha256(value.encode()).hexdigest()
@@ -121,10 +121,9 @@ class ChatRuntime:
                 candidates=await self.catalog.snapshot(correlation)
                 search=contextual_question(question,history)
                 retrieved=await run_in_threadpool(retrieve,self.engine,search,candidates)
-                maximum = budget(search)
-                # Pin prior cards for comparisons only while they still fit this turn's budget.
+                # Pinned cards must satisfy the same constraints as fresh candidates.
                 if followup(question):
-                    eligible = {p['id']: p for p in candidates if maximum is None or price(p) <= maximum}
+                    eligible = {p['id']: p for p in eligible_products(search, candidates)}
                     shown = [eligible[i] for i in previous_product_ids(history) if i in eligible]
                     pinned = {p['id'] for p in shown}
                     retrieved = (shown + [p for p in retrieved if p['id'] not in pinned])[:8]
@@ -153,8 +152,7 @@ class ChatRuntime:
                 # A wholly withdrawn selection is a failed lookup, not an empty search.
                 if unavailable is not None and not current:
                     raise unavailable
-                if maximum is not None:
-                    current = [p for p in current if price(p) <= maximum]
+                current = list(eligible_products(search, current))
                 # A model explanation belongs to the exact source snapshot, not merely its IDs.
                 before={p['id']:p for p in retrieved}
                 changed=len(current)!=len(selection.ids) or any(any(p.get(k)!=before[p['id']].get(k) for k in ('title','description','version','store_id')) for p in current)

@@ -31,7 +31,7 @@
     .check{display:flex;align-items:flex-start;gap:10px;background:#f2f6f2;padding:14px;border-radius:8px;line-height:1.5}.check input{margin-top:3px;accent-color:#245e49;width:18px;height:18px;flex-shrink:0}dialog .actions{justify-content:flex-end;margin-top:24px}
     .facts{margin:16px 0 0;font-size:14px;line-height:1.5}.facts div{display:grid;grid-template-columns:110px 1fr;gap:8px;padding:6px 0;border-top:1px solid #edf0ec}.facts dt{color:#68796f;font-size:13px}.facts dd{margin:0;overflow-wrap:anywhere}
     .warn{color:#925509;font-weight:650}.reasons{display:grid;gap:6px;margin:16px 0 0;border:0;padding:0}.reasons legend{font-size:14px;margin-bottom:6px}.reasons label{display:flex;gap:8px;margin:0;align-items:center}
-    .field{margin:16px 0 0}.field input{width:100%;padding:10px;border:1px solid #b8cabc;border-radius:7px}tr.is-selected td{background:#f2f8f3}
+    .field{margin:16px 0 0}.field textarea{font:inherit;width:100%;padding:10px;border:1px solid #b8cabc;border-radius:7px;resize:vertical}tr.is-selected td{background:#f2f8f3}
     @media(max-width:700px){.header-inner{padding:16px}.header-actions a{display:none}main{margin:24px auto;padding:0 16px}h2{font-size:24px}.flow{padding:12px;gap:12px;font-size:12px}.flow i{display:none}.flow span{width:calc(50% - 6px)}.toolbar{padding:16px}.toolbar small{display:block;margin:4px 0 0}thead{display:none}table,tbody,tr,td{display:block;width:100%}tr{padding:16px;border-top:1px solid #e4ebe5}td,td:first-child,td:last-child{width:100%;padding:0;border:0}td+td{margin-top:14px}td[data-label]::before{content:attr(data-label);display:block;font-size:11px;color:#718077;margin-bottom:6px}td:last-child .actions button.primary{flex:1}.login{margin:32px auto;padding:24px}}
     tr.is-match td{background:#eef8ec}.toolbar,.pagination,.filters{flex-wrap:wrap}.filters{display:flex;align-items:center;gap:8px;margin:0 0 12px}.filters input{padding:10px;border:1px solid #b8cabc;border-radius:6px;min-width:0;max-width:100%}
     .filters button[aria-pressed=true]{background:#23583f;color:white}.item-line,.row-result{margin:8px 0;font-size:13px;overflow-wrap:anywhere}
@@ -62,9 +62,11 @@
         <button type="button" class="secondary" id="pending-cod" aria-pressed="false">COD chờ nộp</button>
         <span id="work-count"></span>
       </form>
+      <div id="receipts" aria-live="polite"></div>
       <div id="unresolved" aria-live="polite"></div>
       <div class="panel">
         <div class="toolbar"><div><strong id="list-title" tabindex="-1">Vận đơn</strong><small id="total"></small><small id="updated"></small></div><button id="refresh" class="secondary">Làm mới</button></div>
+        <p id="pickup-guide" class="next-hint" hidden>Khi lấy kiện chưa phân công, bạn nhận kiện với tên Shipper demo.</p>
         <table aria-label="Danh sách vận đơn"><thead><tr><th>Vận đơn / người nhận</th><th>Trạng thái</th><th>Thu hộ</th><th>Bước tiếp theo</th></tr></thead><tbody id="rows"></tbody></table>
         <div id="empty" class="empty" hidden></div>
         <div id="pagination" class="pagination"><button id="previous" class="secondary">Trang trước</button><span id="page"></span><button id="next" class="secondary">Trang sau</button></div>
@@ -84,7 +86,7 @@
       <p id="confirm-amount" class="amount" hidden></p>
       <p id="confirm-consequence" class="muted" hidden></p>
       <fieldset id="fail-reasons" class="reasons" hidden><legend>Lý do không giao được</legend></fieldset>
-      <label id="confirm-field" class="field" hidden><span id="confirm-field-label"></span><input id="confirm-input" maxLength="300" autocomplete="off"></label>
+      <label id="confirm-field" class="field" hidden><span id="confirm-field-label"></span><textarea id="confirm-input" rows="3" autocomplete="off" aria-describedby="confirm-error"></textarea></label>
       <label id="cod-label" class="check"><input id="cod" type="checkbox"><span id="cod-text"></span></label>
       <p id="confirm-error" class="message error" role="alert" hidden></p>
       <div class="actions"><button id="close-confirm" type="button">Quay lại</button><button id="confirm-delivery" class="primary" type="button">Xác nhận</button></div>
@@ -113,7 +115,7 @@
       currentRead = undefined;
       loading = false;
     }
-    let tracking = (new URLSearchParams(location.search).get('tracking') || '').slice(0,100), codOnly = false;
+    let tracking = (new URLSearchParams(location.search).get('tracking') || '').slice(0,100), codOnly = new URLSearchParams(location.search).get('cod') === 'pending';
     byId('tracking').value = tracking;
     const changed = new Set(), waiting = new Map(), rowMessages = new Map(), expanded = new Set();
     const time = value => new Date(value).toLocaleString('vi-VN');
@@ -140,6 +142,8 @@
       });
       byId('tracking').disabled = value || loading;
       byId('cod').disabled = value;
+      byId('confirm-input').disabled = value;
+      byId('fail-reasons').disabled = value;
       byId('previous').disabled = value || loading || page <= 1;
       byId('next').disabled = value || loading || page * 20 >= total;
       if (!value) updateConfirmation();
@@ -172,7 +176,12 @@
       read?.signal.throwIfAborted();
       if (!response.ok) {
         if (response.status === 401) {
+          const interrupted = pending && workLabel(pending);
+          const loggedIn = !byId('workspace').hidden;
           resetSession();
+          if (loggedIn) errorMessage(interrupted
+            ? 'Hết phiên. Chưa xác nhận kết quả '+interrupted+'. Đăng nhập và kiểm tra vận đơn trước khi thao tác lại.'
+            : 'Hết phiên. Vui lòng đăng nhập lại.');
         }
         const error = new Error(value.message || 'Kết nối tạm gián đoạn. Thử lại bước vừa chạy.');
         error.status = response.status;
@@ -229,11 +238,12 @@
         addInfo(content, 'Lấy tại', place(parcel.pickup));
         addInfo(content, 'Giao tới', place(parcel.destination));
       }
-      addInfo(content, 'Hàng hóa', parcel.contents);
+      if (parcel.weight) addInfo(content, 'Khối lượng khai báo', parcel.weight.toLocaleString('vi-VN') + ' g');
       addInfo(content, 'Người giao', parcel.courier_name || 'Chưa phân công');
       if (parcel.collected_vnd) addInfo(content, 'Đã thu', money(parcel.collected_vnd) + (parcel.collected_at ? ' · '+time(parcel.collected_at) : ' · Chưa rõ giờ thu'));
       if (parcel.remitted_at) addInfo(content, 'Đã nộp', money(parcel.collected_vnd) + ' · ' + time(parcel.remitted_at));
-      if (parcel.note) addInfo(content, parcel.remitted_at ? 'Bàn giao tiền' : 'Ghi nhận gần nhất', parcel.note);
+      if (parcel.note && (parcel.remitted_at || parcel.note !== parcel.attempts?.at(-1)?.note))
+        addInfo(content, parcel.remitted_at ? 'Bàn giao tiền' : 'Ghi nhận gần nhất', parcel.note);
       (parcel.attempts || []).forEach((attempt,index) => addInfo(content,'Giao hụt lần '+(index+1),time(attempt.at)+' · '+(attempt.note || 'Chưa có lý do')));
       info.append(content); identity.append(details);
       const status = node('td'); status.dataset.label = 'Trạng thái';
@@ -252,13 +262,45 @@
       if (parcel.collected_vnd > 0 && !parcel.remitted_at) actions.append(actionButton(parcel, 'REMIT_COD', 'Nộp COD', true));
       if (!actions.children.length) actions.append(node('span', 'Đã hoàn tất', 'muted'));
       actionCell.append(actions);
-      if (parcel.status === 'READY_FOR_PICKUP' && !parcel.courier_name) actionCell.append(node('p', 'Chưa phân công. Khi lấy hàng, bạn nhận kiện với tên Shipper demo.', 'next-hint'));
+      if (parcel.status === 'READY_FOR_PICKUP' && !parcel.courier_name) actionCell.append(node('p', 'Chưa phân công', 'next-hint'));
       if (waiting.has(key)) actionCell.append(reviewControl(waiting.get(key)));
       if (rowMessages.has(key)) {
         const message=node('p',rowMessages.get(key),'row-result'); message.setAttribute('role','status'); actionCell.append(message);
       }
       row.append(identity, status, cod, actionCell);
       return [row,detailRow];
+    }
+    // Persist only opaque operation IDs, never parcel contents, notes or recipient data.
+    const unresolvedIds = new Set();
+    try {
+      const ids = JSON.parse(sessionStorage.getItem('delivery-receipts') || '[]');
+      if (Array.isArray(ids)) ids.filter(id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)).forEach(id => unresolvedIds.add(id));
+    } catch {}
+    function saveReceipts() {
+      try { sessionStorage.setItem('delivery-receipts', JSON.stringify([...unresolvedIds])); } catch {}
+    }
+    function renderReceipts() {
+      const buttons = [];
+      for (const id of unresolvedIds) {
+        if ([...waiting.values()].some(work => work.command?.operation_id === id)) continue;
+        const button = node('button','Kiểm tra kết quả lần trước · '+id.slice(-8),'secondary');
+        button.onclick = async () => {
+          if (busy || loading) return;
+          lock(true);
+          try {
+            const result = await api('operations/'+id);
+            if (result.parcel) {
+              const parcel = result.parcel;
+              notice(shortCode(parcel)+' · '+(parcel.remitted_at ? 'Đã nộp '+money(parcel.collected_vnd) : labels[parcel.status]));
+              unresolvedIds.delete(id); saveReceipts(); renderReceipts();
+            } else errorMessage('Chưa có biên nhận. Kiểm tra lịch sử vận đơn trước khi thao tác lại.');
+          } catch (error) {
+            if (error.status !== 401) errorMessage('Chưa tra được biên nhận. Vui lòng thử lại.');
+          } finally { lock(false); }
+        };
+        buttons.push(button);
+      }
+      byId('receipts').replaceChildren(...buttons);
     }
     function reviewControl(work) {
       const block=node('div',workLabel(work)+' · '+work.message,'row-result');
@@ -267,6 +309,7 @@
       return block;
     }
     function renderWaiting() {
+      renderReceipts();
       const offPage=[...waiting.values()].filter(work=>!Array.from(byId('rows').querySelectorAll('[data-check]')).some(button=>button.dataset.check===reference(work.parcel)));
       byId('unresolved').replaceChildren(...offPage.map(reviewControl));
     }
@@ -279,7 +322,8 @@
       byId('rows').replaceChildren(...rows);
       if (previous) {
         const match=rows.find(row=>row.dataset.key===previous.dataset.key);
-        const target=match && (Array.from(match.querySelectorAll('button')).find(b=>b.dataset.action && b.dataset.action===active.dataset.action) || match.querySelector('summary'));
+        const target=match && (Array.from(match.querySelectorAll('button')).find(b=>
+          b.dataset.check && b.dataset.check===active.dataset.check || b.dataset.action && b.dataset.action===active.dataset.action) || match.querySelector('summary'));
         if(target) {
           target.disabled=false; target.focus({preventScroll:true});
           window.scrollTo(0,y+match.getBoundingClientRect().top-before);
@@ -291,7 +335,7 @@
       renderWaiting();
     }
     async function load(target=page, code=tracking, due=codOnly, move=false, background=false) {
-      if (loading || (background && (currentRead || retryPage))) return;
+      if (loading || (background && (currentRead || retryPage && retryPage.target !== page))) return;
       // An explicit filter, refresh or page change preempts a quiet poll.
       cancelRead();
       const read = currentRead = new AbortController();
@@ -305,26 +349,36 @@
         if(due)params.set('cod','pending');
         const data = await api('parcels?' + params, undefined, read);
         if (currentRead !== read) return;
-        if(background && (busy || byId('confirm').open || byId('review').open))return;
+        // Keep the row under the pointer stable until the operator moves away.
+        if(background && (busy || byId('rows').querySelector('button:hover:not(:disabled)') || byId('confirm').open || byId('review').open))return;
         if (data.page !== undefined && data.page !== target) throw new Error('Trang trả về chưa đúng.');
         if (target>1 && !data.items.length && data.total<=(target-1)*20) {
           cancelRead(); return await load(Math.max(1,Math.ceil(data.total/20)),code,due,move);
         }
         page=target; tracking=code; codOnly=due; total=data.total; retryPage=undefined;
-        if(changing)byId('tracking').value=code;
+        if(changing) { byId('tracking').value=code; notice(''); }
         const url=new URL(location.href);
         if(code)url.searchParams.set('tracking',code);else url.searchParams.delete('tracking');
+        if(due)url.searchParams.set('cod','pending');else url.searchParams.delete('cod');
         history.replaceState(null,'',url);
         byId('login').hidden = true; byId('workspace').hidden = false; byId('logout').hidden = false;
         byId('page-error').hidden=true;
         byId('pending-cod').setAttribute('aria-pressed', String(due));
-        byId('pending-cod').textContent='COD chờ nộp' + (data.pending_count == null ? '' : ' ('+data.pending_count+') · '+money(data.pending_vnd));
+        byId('pending-cod').textContent='COD chờ nộp' + (data.pending_count == null ? '' : ' ('+data.pending_count+') · '+money(data.pending_vnd)) + (code ? ' · theo mã '+code : '');
         byId('work-count').textContent=data.active_count==null?'':data.active_count+' kiện đang xử lý'+(code?' theo mã '+code:'');
         byId('total').textContent = total ? ((page-1)*20+1)+'–'+((page-1)*20+data.items.length)+' / '+total : '';
         byId('updated').textContent = 'Cập nhật lúc '+new Date().toLocaleTimeString('vi-VN');
         byId('empty').hidden = !!data.items.length; byId('rows').closest('table').hidden=!data.items.length;
-        byId('empty').textContent=code?'Không tìm thấy vận đơn phù hợp.':due?'Không có khoản COD chờ nộp.':'Chưa có vận đơn';
+        byId('empty').textContent=due?'Không có khoản COD chờ nộp'+(code?' theo mã '+code:'')+'.':code?'Không tìm thấy vận đơn phù hợp.':'Chưa có vận đơn';
         byId('pagination').hidden = total <= 20;
+        byId('pickup-guide').hidden = !data.items.some(parcel => parcel.status === 'READY_FOR_PICKUP' && !parcel.courier_name);
+        for (const parcel of data.items) {
+          const key = reference(parcel), unresolved = waiting.get(key);
+          if (unresolved?.command && parcel.version > unresolved.command.expected_version) {
+            waiting.delete(key);
+            rowMessages.set(key,'Vận đơn đã thay đổi. Kiểm tra lịch sử trước khi tiếp tục.');
+          }
+        }
         refreshRows(data.items);
         if (move) { byId('list-title').focus({preventScroll:true}); byId('list-title').scrollIntoView({block:'start'}); }
         errorMessage('');
@@ -335,6 +389,12 @@
         const paging=target!==page;
         byId('page-error').hidden=!paging;
         byId('page-message').textContent='Chưa tải được trang '+target+'. Trang '+page+' vẫn đang hiển thị.';
+        if (!paging && !changing) {
+          byId('rows').querySelectorAll('button[data-parcel]').forEach(button => {
+            changed.add(button.dataset.parcel);
+            button.disabled = true;
+          });
+        }
         errorMessage(paging?'':'Chưa tải được danh sách. '+(byId('rows').rows.length?'Dữ liệu đang hiển thị có thể đã cũ.':''));
         if(!paging)byId('updated').textContent='Chưa cập nhật được. '+byId('updated').textContent.replace(/^Chưa cập nhật được. /,'');
       } finally {
@@ -360,6 +420,8 @@
       else if (action !== 'REMIT_COD') facts.push(fact('Giao tới', place(parcel.destination)));
       facts.push(fact('Hàng hóa', parcel.contents));
       if (parcel.handling_note) { const note = fact('Lưu ý', parcel.handling_note); note.querySelector('dd').className = 'warn'; facts.push(note); }
+      if (action === 'RETURN' && parcel.attempts?.length)
+        facts.push(fact('Giao hụt gần nhất', parcel.attempts.at(-1).note || 'Chưa có lý do'));
       byId('confirm-facts').replaceChildren(...facts);
       const config = {
         DELIVER: {heading:'Xác nhận giao ' + code, button:parcel.cod_amount ? 'Đã giao ' + code + ' và thu ' + money(parcel.cod_amount) : 'Đã giao ' + code,
@@ -406,7 +468,15 @@
       return '';
     }
     function updateConfirmation() {
-      byId('confirm-delivery').disabled = busy || !selected || !byId('cod-label').hidden && !byId('cod').checked || !confirmationNote();
+      const excess = byId('confirm-field').hidden ? 0 : Math.max(0, byId('confirm-input').value.length - 300);
+      const message = byId('confirm-error');
+      const input = byId('confirm-input').value.trim();
+      const incomplete = !byId('confirm-field').hidden && input.length > 0 && (input.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 2;
+      message.hidden = !excess && !incomplete;
+      message.textContent = excess ? 'Vượt giới hạn 300 ký tự. Hãy rút ngắn ' + excess + ' ký tự trước khi xác nhận.' : '';
+      if (!excess && incomplete) message.textContent = 'Nhập ít nhất hai chữ cái hoặc chữ số để đối chiếu.';
+      byId('confirm-input').setAttribute('aria-invalid',String(!!excess || incomplete));
+      byId('confirm-delivery').disabled = busy || !selected || incomplete || !!excess || !byId('cod-label').hidden && !byId('cod').checked || !confirmationNote();
     }
     async function begin(parcel, action) {
       if (busy || changed.has(reference(parcel)) || waiting.has(reference(parcel))) return;
@@ -421,6 +491,7 @@
       await runPending();
     }
     function recorded(work, result) {
+      unresolvedIds.delete(work.command.operation_id); saveReceipts();
       changed.add(reference(work.parcel)); work.parcel=result; work.index++; work.command=undefined;
     }
     async function lookup(work) {
@@ -446,7 +517,18 @@
         work.message='Chưa thấy kết quả bước tiếp theo. Kiểm tra trước khi gửi lại.';
         if (review) {
           byId('review-summary').textContent=workLabel(work)+' · '+work.parcel.contents;
-          byId('review-evidence').textContent=work.command?.note || '';
+          const step=work.steps[work.index];
+          byId('review-evidence').textContent=step.action==='ASSIGN'
+            ? 'Chưa xác nhận phân công. Gửi lại sẽ phân công '+step.courier_name+' rồi ghi nhận lấy hàng tại '+place(work.parcel.pickup)+'.'
+            : step.action==='PICK_UP'
+              ? 'Đã phân công '+(work.parcel.courier_name||work.steps[0].courier_name||'người giao')+'. Chỉ gửi lại bước lấy hàng tại '+place(work.parcel.pickup)+'.'
+              : work.command?.note || '';
+          const key=reference(work.parcel);
+          byId('review').onclose=()=>{
+            if(!waiting.has(key))return;
+            const button=Array.from(document.querySelectorAll('[data-check]')).find(b=>b.dataset.check===key);
+            (button||byId('list-title')).focus();
+          };
           byId('resend').onclick=()=>{
             byId('review').close();
             if(busy || !waiting.has(reference(work.parcel)))return;
@@ -457,7 +539,7 @@
       } catch {
         work.message='Chưa tra được kết quả. Chưa gửi lại.';
       } finally {
-        lock(false); if (byId('login').hidden) await load();
+        lock(false); if (byId('login').hidden && !byId('review').open) await load();
       }
     }
     byId('close-review').onclick=()=>byId('review').close();
@@ -468,11 +550,15 @@
       try {
         while (work.index < work.steps.length) {
           work.command ??= {operation_id:crypto.randomUUID(),expected_version:work.parcel.version,...work.steps[work.index]};
+          unresolvedIds.add(work.command.operation_id); saveReceipts();
           try {
             const result=await api('parcels/' + encodeURIComponent(key) + '/actions', work.command);
             recorded(work,result);
           } catch(error) {
-            if (error.status && error.status<500 && error.status!==408) throw error;
+            if (error.status && error.status<500 && error.status!==408) {
+              unresolvedIds.delete(work.command.operation_id); saveReceipts();
+              throw error;
+            }
             notice('Đang kiểm tra kết quả '+workLabel(work)+'…');
             byId('confirm').close();
             work.message='Chưa tra được kết quả. Chưa gửi lại.';
@@ -502,7 +588,8 @@
           const failure = shortCode(work.parcel)+' · '+(error.status===409
             ? 'Vận đơn đã thay đổi. Kiểm tra trạng thái mới trước khi tiếp tục.' : error.message);
           rowMessages.set(key,failure);
-          notice(failure);
+          if (error.status === 409) changed.add(key);
+          notice('');
         }
       } finally {
         pending=undefined; byId('confirm').close();
@@ -529,10 +616,9 @@
     };
     byId('refresh').onclick = () => {
       if (busy || loading) return;
-      if (retryPage && retryPage.target===page) load(retryPage.target,retryPage.code,retryPage.due);
-      else load();
+      load();
     };
-    byId('filters').onsubmit = event => { event.preventDefault(); if (!busy) load(1,byId('tracking').value.trim().replace(/^#/,''),false,true); };
+    byId('filters').onsubmit = event => { event.preventDefault(); if (!busy) load(1,byId('tracking').value.trim().replace(/^#/,''),codOnly,true); };
     byId('clear-filter').onclick=()=>{byId('tracking').value='';load(1,'',false,true);};
     byId('pending-cod').onclick=()=>load(1,tracking,!codOnly,true);
     byId('previous').onclick = () => { if (!busy && page > 1) load(page-1,tracking,codOnly,true); };
@@ -547,7 +633,7 @@
     byId('logout').onclick = async () => {
       if (busy) return;
       lock(true);
-      try { await api('logout', {}); resetSession(); tracking=''; byId('tracking').value=''; history.replaceState(null,'',location.pathname); errorMessage(''); }
+      try { await api('logout', {}); unresolvedIds.clear(); saveReceipts(); resetSession(); tracking=''; byId('tracking').value=''; history.replaceState(null,'',location.pathname); errorMessage(''); }
       catch (error) { errorMessage(error.message); }
       finally { lock(false); }
     };

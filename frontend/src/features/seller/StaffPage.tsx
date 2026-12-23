@@ -130,8 +130,13 @@ export function StaffPage() {
     }
   }
 
+  const superseded = staff.filter(member => member.status !== "ACTIVE"
+    && staff.some(row => row.user_id === member.user_id && row.status === "ACTIVE"));
+  const alreadyInvited = invitations.some(item => invitationStatus(item, now) === "PENDING"
+    && item.invited_email.trim().toLowerCase() === email.trim().toLowerCase());
   const invite = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (alreadyInvited) return;
     await mutate(
       () =>
         callOperation("inviteStaff", {
@@ -218,7 +223,7 @@ export function StaffPage() {
         value={tab}
         onChange={(value) => setTab(value)}
         items={[
-          { value: "staff" as const, label: "Nhân viên", count: staffTotal },
+          { value: "staff" as const, label: "Nhân viên", count: staffTotal - superseded.length },
           { value: "invitations" as const, label: "Lời mời", count: inviteTotal },
         ]}
       />
@@ -275,7 +280,8 @@ export function StaffPage() {
               </label>
             ))}
           </fieldset>
-          <button disabled={locked}>Gửi lời mời</button>
+          {alreadyInvited && <p role="alert">Email này đã có lời mời đang chờ. Xem trong danh sách lời mời.</p>}
+          <button disabled={locked || alreadyInvited}>Gửi lời mời</button>
         </form>
       )}
       {loading ? (
@@ -298,7 +304,7 @@ export function StaffPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {staff.map((member) => (
+                      {staff.filter(member => !superseded.includes(member)).map((member) => (
                         <tr key={member.id} role="article" className="seller-staff-row">
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -319,7 +325,7 @@ export function StaffPage() {
                             </span>
                           </td>
                           <td>
-                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#475569' }}>
+                            <ul style={{ margin: 0, paddingLeft: 0, fontSize: '13px', color: '#475569' }}>
                               {member.permissions.map((code) => (
                                 <li key={code}>
                                   {sellerPermissions.find(([p]) => p === code)?.[1] ??
@@ -399,7 +405,7 @@ export function StaffPage() {
                             <small style={{ color: '#64748b' }}>hết hạn {invitationTime(invitation.expires_at)}</small>
                           </td>
                           <td>
-                            <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '13px', color: '#475569' }}>
+                            <ul style={{ margin: 0, paddingLeft: 0, fontSize: '13px', color: '#475569' }}>
                               {invitation.permissions.map((code) => (
                                 <li key={code}>
                                   {sellerPermissions.find(([p]) => p === code)?.[1] ?? code}
@@ -465,7 +471,10 @@ function PermissionEditor({
 }) {
   const [draft, setDraft] = useState([...member.permissions]);
   return (
-    <Modal label="Sửa quyền nhân viên" busy={busy} onClose={close}>
+    <Modal label="Sửa quyền nhân viên" busy={busy} onClose={() => {
+      const dirty = draft.length !== member.permissions.length || draft.some(code => !member.permissions.includes(code));
+      if (!busy && (!dirty || window.confirm("Bỏ thay đổi quyền chưa lưu?"))) close();
+    }}>
       <h2>Sửa quyền nhân viên</h2>
       <p>{member.email}</p>
       <p>
@@ -500,16 +509,16 @@ function PermissionEditor({
           </label>
         ))}
       </fieldset>
-      <div className="ui-actions">
-        <button disabled={busy} onClick={close}>
+      <div className="ui-actions staff-permission-actions">
+        <Button variant="secondary" disabled={busy} onClick={close}>
           Bỏ thay đổi
-        </button>
-        <button
+        </Button>
+        <Button
           disabled={busy || error != null || (draft.length === member.permissions.length && draft.every(code => member.permissions.includes(code)))}
           onClick={() => void save(draft)}
         >
           Lưu quyền
-        </button>
+        </Button>
       </div>
     </Modal>
   );

@@ -6256,6 +6256,15 @@
               "minimum": 1,
               "maximum": 2147483647
             }
+          },
+          {
+            "name": "expected_variant_id",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -26232,6 +26241,9 @@
                         "additionalProperties": false
                       }
                     },
+                    "pickup_version_required": {
+                      "type": "boolean"
+                    },
                     "booking_enabled": {
                       "type": "boolean"
                     }
@@ -26520,6 +26532,11 @@
                   "pickup_location_id": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "expected_pickup_version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000000
                   },
                   "return_request_id": {
                     "type": "string",
@@ -35194,6 +35211,9 @@
           "expires_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "address_snapshot": {
+            "$ref": "#/components/schemas/Address"
           }
         },
         "required": [
@@ -38593,6 +38613,15 @@
             "minimum": 1,
             "maximum": 2147483647,
             "description": "D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it."
+          },
+          "expected_variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_target_quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -43983,6 +44012,9 @@
           "address_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "expected_address": {
+            "$ref": "#/components/schemas/Address"
           }
         }
       },

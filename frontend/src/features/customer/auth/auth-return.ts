@@ -1,10 +1,11 @@
 import {isBuyNow} from '../checkout-intent';
 const key='pbl6_auth_return';
-type AuthReturn={path:string;state?:{buyNow?:unknown;variant_id?:string;addToCart?:boolean};expired:boolean};
+type ReturnState={buyNow?:unknown;variant_id?:string;addToCart?:boolean;saveFavorite?:boolean;catalogSearch?:string};
+type AuthReturn={path:string;state?:ReturnState;expired:boolean};
 // Only our own product, cart and checkout pages, and only the variant choice as a query:
 // anything else (for example ?redirect=https://...) is dropped instead of carried along.
 const safePath=(path:unknown):path is string=>typeof path==='string'&&/^\/products\/[a-f0-9-]{36}(\?variant=[a-f0-9-]{36})?$|^\/(cart|checkout)$/i.test(path);
-export function rememberAuthReturn(path:string,state?:{buyNow?:unknown;variant_id?:string;addToCart?:boolean}) {
+export function rememberAuthReturn(path:string,state?:ReturnState) {
   if(!safePath(path))return;
   try{
     sessionStorage.setItem(key,JSON.stringify({
@@ -12,6 +13,7 @@ export function rememberAuthReturn(path:string,state?:{buyNow?:unknown;variant_i
       state:state ? {
         ...(state.buyNow&&isBuyNow(state.buyNow)?{buyNow:state.buyNow}:{}),
         ...(typeof state.variant_id==='string'?{variant_id:state.variant_id}:{}),
+        ...(state.saveFavorite===true?{saveFavorite:true,catalogSearch:state.catalogSearch}:{}),
         ...(state.addToCart===true?{addToCart:true}:{})
       } : undefined,
       expires:Date.now()+30*60*1000
@@ -35,6 +37,10 @@ export function peekAuthReturn():AuthReturn|undefined{
       state:!expired&&value.state?{
         ...(value.state.buyNow&&isBuyNow(value.state.buyNow)?{buyNow:value.state.buyNow}:{}),
         ...(typeof value.state.variant_id==='string'?{variant_id:value.state.variant_id}:{}),
+        ...(value.state.saveFavorite===true&&value.path.startsWith('/products/')?{
+          saveFavorite:true,
+          catalogSearch:typeof value.state.catalogSearch==='string' ? value.state.catalogSearch : undefined
+        }:{}),
         ...(value.state.addToCart===true?{addToCart:true}:{})
       }:undefined
     };

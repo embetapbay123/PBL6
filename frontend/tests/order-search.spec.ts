@@ -207,6 +207,57 @@ async function search(page: Page, value: string) {
     if(await details.getAttribute('open')===null)await details.locator('summary').click();
   }
 }
+for (const [role, path] of [
+  ["CUSTOMER", "/customer/orders"], ["SELLER", "/seller/orders"], ["ADMIN", "/admin?tab=orders"],
+] as const) {
+  test(role + " desktop order actions align with search and adjacent controls", async ({page}) => {
+    await model(page, role);
+    await page.goto(path);
+    const form = page.locator(role === "CUSTOMER" ? ".order-inline-search-bar" : ".order-filter-panel form.admin-moderation-search");
+    const field = form.locator(role === "CUSTOMER" ? ".order-search-input-wrap" : "input[type=search]");
+    const submit = form.getByRole("button", {name:/^Tìm đơn/});
+    const details = page.locator("main .ui-button:visible").filter({hasText:"Xem chi tiết"}).first();
+    await expect(details).toBeVisible();
+    for (const [width, height] of [[1024, 768], [1201, 800], [1280, 720], [1440, 900]]) {
+      await page.setViewportSize({width, height});
+      const input = (await field.boundingBox())!, button = (await submit.boundingBox())!;
+      expect(Math.abs(input.y - button.y)).toBeLessThanOrEqual(1);
+      expect([input.height, button.height]).toEqual([40, 40]);
+      expect((await details.boundingBox())!.height).toBe(role === "CUSTOMER" ? 40 : 32);
+      if (role !== "CUSTOMER") {
+        const summary = page.locator(".store-order-extra-filters summary");
+        const extra = (await summary.boundingBox())!;
+        await summary.click();
+        await expect(page.locator(".store-order-extra-filters select").first()).toBeVisible();
+        expect(await summary.boundingBox()).toEqual(extra);
+        expect(await submit.boundingBox()).toEqual(button);
+        await summary.click();
+        await expect(page.locator(".store-order-extra-filters select").first()).toBeHidden();
+        const sidebar = page.locator(".market-sidebar");
+        expect(await sidebar.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        expect(extra.height).toBe(button.height);
+        expect(Math.abs(extra.y - button.y)).toBeLessThanOrEqual(1);
+      }
+      if (role === "ADMIN") {
+        await expect(page.locator(".admin-narrow-toggle")).toBeHidden();
+        const table = page.locator(".order-queue-table");
+        expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        const row = table.locator("tbody tr").first();
+        const total = (await row.locator("td:nth-child(4) strong").boundingBox())!;
+        const action = (await row.locator("td:last-child").boundingBox())!;
+        expect(total.x + total.width).toBeLessThanOrEqual(action.x);
+      } else {
+        const tabs = page.locator("main .order-status-tabs");
+        await expect(tabs).toBeVisible();
+        const tops = await tabs.locator(":scope > :is(button, a)").evaluateAll(nodes =>
+          nodes.map(el => Math.round(el.getBoundingClientRect().y)));
+        expect(new Set(tops).size).toBe(1);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
 test('Seller sorts all matching orders by money and resets paging while keeping filters',async({page})=>{
  const m=await model(page,'SELLER');await page.goto('/seller/orders?page=2&status=COMPLETED');
  await page.getByRole('button',{name:'Sắp xếp Khách trả tăng dần',exact:true}).click();
@@ -272,18 +323,14 @@ test("Customer page, actual order states and filters survive reload and Back/For
   ).toBeVisible();
   await search(page, "009264");
   await expect(page).not.toHaveURL(/page=2/);
-  await page
-    .getByRole("combobox", { name: "Trạng thái đơn", exact: true })
-    .selectOption("AWAITING_PAYMENT");
+  const tabs = page.getByRole("navigation", { name: "Lọc nhanh trạng thái đơn" });
+  await tabs.getByRole("button",{name:"Chờ thanh toán"}).click();
   await page.reload();
   await page.locator(".order-advanced-filters summary").click();
-  await expect(
-    page.getByRole("combobox", { name: "Trạng thái đơn", exact: true }),
-  ).toHaveValue("AWAITING_PAYMENT");
+  await expect(page.getByRole("combobox", {name:"Trạng thái đơn",exact:true})).toHaveCount(0);
+  await expect(tabs.getByRole("button",{name:"Chờ thanh toán"})).toHaveAttribute("aria-pressed","true");
   await page.goBack();
-  await expect(
-    page.getByRole("combobox", { name: "Trạng thái đơn", exact: true }),
-  ).toHaveValue("");
+  await expect(tabs.getByRole("button",{name:"Tất cả",exact:true})).toHaveAttribute("aria-pressed","true");
   await page.goForward();
   await expect
     .poll(() =>
@@ -297,7 +344,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   const m = await model(page, "SELLER");
   await page.goto("/seller/orders");
   await expect(page.getByRole("combobox", { name: "Trạng thái đơn", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toHaveCount(0);
   const more = page.locator('summary').filter({hasText:/^Bộ lọc thêm/});
   const payment = page.getByRole("combobox", { name: "Tình trạng tiền", exact: true });
   await expect(payment).toBeHidden();
@@ -309,12 +356,12 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   await payment.selectOption("UNKNOWN");
   await expect(more).toHaveText("Bộ lọc thêm (1)");
   await more.click();
-  await expect(page.getByRole("button", { name: "Xóa tất cả", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toBeVisible();
   await expect(page.locator("tbody")).toContainText("Áo Đỏ snapshot cũ");
   await expect(page.locator("tbody")).toContainText("Nguyễn Người Nhận");
   await page
     .locator("tbody")
-    .getByRole("button", { name: "Xem đơn", exact: true })
+    .getByRole("button", { name: "Xem chi tiết", exact: true })
     .click();
   await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("009264");
   await page.goBack();
@@ -336,7 +383,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
       });
       await expect(cards).toContainText("Áo Đỏ snapshot cũ");
       await expect(
-        cards.getByRole("button", { name: "Xem đơn", exact: true }),
+        cards.getByRole("button", { name: "Xem chi tiết", exact: true }),
       ).toBeVisible();
     }
     await page.evaluate(() => scrollTo(0, 0));
@@ -600,4 +647,19 @@ test('D-218 D-313 seller sees the original payment channel and recorded totals o
  await expect(panel).toContainText('Giá trị ban đầu');
  await expect(panel).toContainText(/Đã thu\s*187.000/);
  await expect(panel).not.toContainText('Khách trả');
+});
+
+test('D-391 existing admin dialog refreshes carrier COD separately from posted money',async({page})=>{
+ const {orders}=await model(page,'ADMIN');
+ const order=orders[0];
+ Object.assign(order,{status:'CANCELLED',payment_method:'COD',payment_status:'CANCELLED',collected_vnd:0,refund_status:undefined});
+ await page.goto('/admin?tab=orders');
+ await page.locator('tbody').getByRole('button',{name:'Chi tiết đơn '+order.id,exact:true}).click();
+ const details=page.locator('dialog[open]');
+ await expect(details).toContainText(/không thu tiền/i);
+ Object.assign(order,{carrier_cod_exception_vnd:220000});
+ await page.evaluate(()=>{window.dispatchEvent(new Event('offline'));});
+ await page.evaluate(()=>{window.dispatchEvent(new Event('online'));});
+ await expect(details).toContainText('Hãng báo đã thu 220.000 ₫');
+ await expect(details).not.toContainText(/không thu tiền/i);
 });

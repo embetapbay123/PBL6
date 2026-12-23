@@ -8,12 +8,12 @@
 | Xác nhận giỏ và thanh toán | Một địa chỉ cho lần xác nhận; chọn SANDBOX/COD theo Store, tạo một Order/Store trước thanh toán; mỗi Order có Payment và hạn trả riêng. |
 | Voucher | Một voucher toàn sàn mỗi checkout và tối đa một voucher mỗi Store; cộng dồn, áp Store trước rồi toàn sàn. |
 | Sau mua | Theo dõi từng Order. Customer tự hủy ở AWAITING_PAYMENT/Pending; từ Confirmed chỉ Shop hủy. Shop không xác nhận trong 48 giờ thì hệ thống hủy và hoàn tiền. Đơn hoàn tất khi đơn vị giao báo giao thành công. Đổi trả/hoàn hàng sau khi giao theo chính sách của Store. |
-| Thanh toán | COD, SePay (chuyển khoản QR, đối soát qua webhook) và ví trong ứng dụng (nạp, thanh toán, nhận tiền hoàn). Trả trước bị hủy tạo Refund về nguồn đã trả. |
+| Thanh toán | COD, SePay (chuyển khoản QR, đối soát qua webhook) và ví trong ứng dụng (nhận tiền hoàn, thanh toán). Nạp, rút tiền và liên kết ngân hàng tắt mặc định ở web (`VITE_WALLET_TOPUP_ENABLED`) và API (`WALLET_TOPUP_ENABLED`, trả 503), chưa có đối soát ngân hàng. Trả trước bị hủy tạo Refund về nguồn đã trả. |
 | Giao hàng | Mọi đơn giao qua nền tảng (PBL6 Delivery hoặc GHN); Store không tự giao. Trạng thái đang giao, đã giao và tiền COD cập nhật theo đơn vị giao. |
 | Tài khoản | Một User có thể vừa là Customer vừa là Seller/Owner. Chỉ một Store membership đang hoạt động của User trong MVP. |
 | Store | Customer nộp đơn mở Store, Administrator duyệt/từ chối. Mỗi Store có đúng một Owner đang hoạt động. |
 | Sản phẩm | Catalog đa loại, thuộc tính động, Variant/SKU, tồn kho theo Variant, ảnh, đánh giá sau mua. |
-| AI | RAG grounded từ Product còn hiển thị; recommendation baseline Content/Behavioral và model CF/MF huấn luyện offline; thử đồ ảo (virtual try-on) từ ảnh Customer. |
+| AI | RAG grounded từ Product còn hiển thị; recommendation baseline Content/Behavioral và model CF/MF huấn luyện offline; thử đồ ảo (virtual try-on) từ ảnh Customer đã có backend nhưng ẩn trên web mặc định (`VITE_TRY_ON_ENABLED`) vì chưa nghiệm thu với ảnh tạo thật. |
 | Nền tảng | Client Web và Flutter/Android cho Customer; Management Portal cho Owner/Seller/Admin theo quyền. |
 | Kiến trúc | M1 Catalog & Inventory; M2 Order & Payment; M3 Identity & Store; M4 AI. Bốn service độc lập, sở hữu DB riêng. |
 

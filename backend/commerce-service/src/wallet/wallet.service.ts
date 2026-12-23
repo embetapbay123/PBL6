@@ -21,6 +21,13 @@ export interface WithdrawDto {
   account_holder?: string;
 }
 
+/** Real-money top-up and bank links stay off unless WALLET_TOPUP_ENABLED=1. The wallet then holds refunds only. */
+function assertWalletFundingEnabled() {
+  if (process.env.WALLET_TOPUP_ENABLED !== '1') {
+    throw new ApiError(503, 'WALLET_TOPUP_UNAVAILABLE', 'Ví chỉ nhận tiền hoàn của đơn hàng. Chưa hỗ trợ nạp tiền hoặc liên kết ngân hàng.');
+  }
+}
+
 export class WalletService {
   constructor(private readonly source: DataSource = database) {}
 
@@ -81,6 +88,7 @@ export class WalletService {
 
   async createTopupQr(userId: string, amountVnd: number) {
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    assertWalletFundingEnabled();
     if (!Number.isSafeInteger(amountVnd) || amountVnd < 10000) {
       throw new ApiError(422, 'INVALID_AMOUNT', 'Số tiền nạp tối thiểu là 10.000 ₫.');
     }
@@ -112,6 +120,7 @@ export class WalletService {
 
   async addBankLink(userId: string, input: AddBankLinkDto) {
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+    assertWalletFundingEnabled();
     const bankCode = input.bank_code?.trim().toUpperCase();
     const accountNumber = input.account_number?.trim();
     const accountHolder = input.account_holder?.trim().toUpperCase();

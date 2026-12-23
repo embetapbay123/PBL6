@@ -786,9 +786,12 @@
 .seller-staff-heading h1 { margin: 0; }
 .seller-staff-actions {
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
 }
+.seller-staff-row .seller-status,
 .seller-staff-actions > .ui-button { white-space: nowrap; }
+.seller-staff-row td:first-child strong { overflow-wrap: anywhere; }
+.seller-staff-row .seller-staff-avatar { flex-shrink: 0; }
 .seller-staff-actions .action-menu-popover .staff-lock-action {
   justify-content: flex-start;
   color: #b42318;
@@ -925,12 +928,14 @@
 
 /* === Seller Voucher Enhancements === */
 .voucher-table-actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(116px, 1fr);
+  max-width: 144px;
   gap: 8px;
-  align-items: center;
 }
 .voucher-table-actions .voucher-action-btn {
+  min-height: var(--ui-control-sm) !important;
+  line-height: 18px;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -1922,6 +1927,8 @@ button.shopee-link-btn.btn-emerald:hover {
   margin: 10px 0 16px;
 }
 .shopee-date-btn {
+  min-height: var(--ui-control-sm);
+  line-height: 18px;
   padding: 5px 12px !important;
   font-size: 13px !important;
   font-weight: 600 !important;
@@ -1938,7 +1945,7 @@ button.shopee-link-btn.btn-emerald:hover {
   color: #0f172a !important;
 }
 .shopee-date-btn.is-active {
-  background: #ea580c !important;
-  border-color: #ea580c !important;
+  background: var(--ui-accent) !important;
+  border-color: var(--ui-accent) !important;
   color: #ffffff !important;
 }

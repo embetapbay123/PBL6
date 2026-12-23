@@ -27,6 +27,8 @@ const actionLabels: Record<string, string> = {
   STAFF_INVITATION_CREATED: "Mời nhân viên",
   CANCEL_ORDER: "Hủy đơn",
   TRANSITION_ORDER: "Đổi trạng thái đơn",
+  INVENTORY_CONSUMED: "Trừ tồn kho",
+  CONFIRM_CHECKOUT: "Xác nhận đặt đơn",
   COD_COLLECT: "Xác nhận thu COD",
   COD_REFUND_MANUALLY_CONFIRMED: "Xác nhận hoàn COD",
   HIDE: "Ẩn nội dung",
@@ -328,7 +330,7 @@ export function AuditLogPage() {
               aria-label="Bảng nhật ký, có thể cuộn ngang"
               tabIndex={0}
             >
-              <table>
+              <table className="admin-audit-events">
                 <caption>
                   Nhật ký hoạt động theo thời gian mới nhất · giờ Việt Nam
                 </caption>

@@ -61,7 +61,7 @@ export async function orderHistory(query:Filters,group:string|null,signal:AbortS
 }
 
 export async function repurchase(order:Order,userId?:string){
-  const added:string[]=[],messages:string[]=[];
+  const added:string[]=[],merged:string[]=[],messages:string[]=[];
   let uncertain=false;
   for(const item of order.items??[]){
     const title=String((item.product_snapshot as {title?:string})?.title??item.sku_snapshot??'Sản phẩm');
@@ -70,8 +70,13 @@ export async function repurchase(order:Order,userId?:string){
     const quantity=typeof item.quantity==='number'&&item.quantity>0?item.quantity:1;
     try{
       const line=await callOperation('addCartItem',{body:{product_id:String(item.product_id),variant_id:String(item.variant_id),quantity}});
-      if(line.id)added.push(line.id);
-      messages.push(title+' · Đã thêm '+quantity+'.');
+      if (line.id && line.quantity > quantity) {
+        merged.push(line.id);
+        messages.push(title+' · Đã gộp thành '+line.quantity+'. Kiểm tra và chọn lại trong giỏ.');
+      } else {
+        if(line.id)added.push(line.id);
+        messages.push(title+' · Đã thêm '+quantity+'.');
+      }
     }catch(error){
       if(!(error instanceof ApiError)||!error.status||error.status>=500||error.status===408){
         uncertain=true;
@@ -79,11 +84,11 @@ export async function repurchase(order:Order,userId?:string){
       }else messages.push(title+' · '+(error.code==='INSUFFICIENT_STOCK'?'Không đủ hàng.':error.message));
     }
   }
-  if(userId&&(added.length||uncertain)){
+  if(userId&&(added.length||merged.length||uncertain)){
     try{
       sessionStorage.setItem('pbl6_checkout_selection_'+userId,JSON.stringify(added));
       sessionStorage.removeItem('pbl6_cart_seen_'+userId);
     }catch{/* Buyer can still select items manually. */}
   }
-  return {open:!!added.length||uncertain,message:messages.join(' ')};
+  return {open:!!added.length||!!merged.length||uncertain,message:messages.join(' ')};
 }

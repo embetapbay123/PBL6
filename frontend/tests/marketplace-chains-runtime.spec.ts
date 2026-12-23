@@ -1,3 +1,4 @@
+import {configurePickup} from './runtime/carrier';
 import {prepare,deliver} from './runtime/carrier';
 import {test,expect,type Page,type BrowserContext} from './runtime/isolated';
 import {randomUUID} from 'node:crypto';
@@ -24,6 +25,7 @@ test('CH01 and CH02: two Stores, stacked vouchers, lost checkout ACK, COD fulfil
   chainCategory=await api('/admin/categories',admin,'POST',{name:tag+' Chain category'});chainType=await api('/admin/product-types',admin,'POST',{name:tag+' Chain type',category_id:chainCategory.id});const type=chainType;
   for(const [i,label] of ['Túi','Mũ'].entries()){
    let owner=await actor('owner'+i);const app=await api('/me/store-applications',owner.access_token,'POST',{proposed_name:tag+' '+label,contact:owner.email});await api('/admin/store-applications/'+app.id,admin,'PATCH',{status:'APPROVED',expected_version:app.version});owner={...owner,...await api('/auth/login',undefined,'POST',{email:owner.email,password,client_type:'MOBILE'})};let store=await api('/store',owner.access_token);store=await api('/store',owner.access_token,'PATCH',{expected_version:store.version,shipping_fee_vnd:i?30000:20000,return_address:address});
+  await configurePickup(api,admin,store.id);
    const product=await api('/store/products',owner.access_token,'POST',{product_type_id:type.id,title:tag+' '+label+' đúng món',attributes:{},status:'ACTIVE',variants:[{sku:tag+'-'+i+'-009264',price_vnd:100000,variant_values:{},is_default:true}]});const variant=product.variants[0],balance=(await api('/store/inventory?variant_id='+variant.id,owner.access_token)).items[0];await api('/store/inventory/adjustments',owner.access_token,'POST',{variant_id:variant.id,delta_quantity:10,reason:tag+' tồn đầu',operation_id:randomUUID(),expected_version:balance.version});const voucher=await api('/store/vouchers',owner.access_token,'POST',{...voucherBase,scope:'STORE',code:('CHAIN'+Date.now()+i).toUpperCase(),discount_value:i?20000:10000});
    stores.push({owner,store,product,variant,voucher});
   }

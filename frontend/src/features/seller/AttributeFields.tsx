@@ -33,12 +33,15 @@ export function AttributeFields({definitions,values,onChange,disabled=false,pres
     const text=value===undefined || value===null ? '' : String(value);
     const options=definition.allowed_values ?? [];
     const label=definition.name+(definition.unit ? ` (${definition.unit})` : '')+(definition.required ? ' *' : ''),problem=existingValueProblem(definition,value),errorId=baseId+'-'+definition.code+'-error';
-    const control={disabled,required:!preserveHistorical&&definition.required,'aria-invalid':problem?true:undefined,'aria-describedby':problem?errorId:undefined,ref:(node:HTMLInputElement|HTMLSelectElement|null)=>{node?.setCustomValidity(preserveHistorical?'':problem??'');}};
+    const control={disabled,required:!preserveHistorical&&definition.required,'aria-invalid':problem?true:undefined,'aria-describedby':problem?errorId:undefined,ref:(node:HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null)=>{node?.setCustomValidity(preserveHistorical?'':problem??'');}};
     return <Fragment key={definition.code}><label>{label}
       {options.length ? <select {...control} value={text} onChange={event=>set(definition.code,event.target.value===''?undefined:kind==='NUMBER'?Number(event.target.value):kind==='BOOLEAN'?event.target.value==='true':event.target.value)}><option value="">Chọn giá trị</option>{text&&!options.includes(text)&&<option disabled value={text}>{text} (giá trị cũ chưa hợp lệ)</option>}{options.map(option=><option key={option} value={option}>{option}</option>)}</select>
       : kind==='BOOLEAN' ? <select {...control} value={text} onChange={event=>set(definition.code,event.target.value===''?undefined:event.target.value==='true')}><option value="">Chọn giá trị</option><option value="true">Có</option><option value="false">Không</option></select>
       : typeof value==='object' && value!==null ? <textarea disabled={disabled} aria-invalid={problem?true:undefined} aria-describedby={problem?errorId:undefined} readOnly value={JSON.stringify(value,null,2)}/>
-      : <input {...control} type={kind==='NUMBER'?'number':'text'} step={kind==='NUMBER'?'any':undefined} maxLength={kind==='NUMBER'?undefined:200} value={text} onChange={event=>set(definition.code,event.target.value===''?undefined:kind==='NUMBER'?Number(event.target.value):event.target.value)}/>}
+      : kind==='NUMBER' ? <input {...control} type="number" step="any" value={text}
+          onChange={event=>set(definition.code,event.target.value===''?undefined:Number(event.target.value))}/>
+      : <textarea {...control} aria-label={label} className="pf-attribute-text" rows={1} maxLength={200} value={text}
+          onChange={event=>set(definition.code,event.target.value || undefined)}/>}
     </label>{problem&&<p role="alert" id={errorId}>{problem}{!preserveHistorical&&<button type="button" disabled={disabled} onClick={()=>set(definition.code,undefined)}>Nhập lại {definition.name}</button>}</p>}</Fragment>;
   })}{unknown.length>0&&<section aria-label="Thuộc tính ngoài cấu hình"><p role="alert">Các thuộc tính dưới đây không còn trong cấu hình. Kiểm tra rồi xóa có chủ đích trước khi lưu dữ liệu mới. Dòng dừng bán chưa đổi thuộc tính có thể giữ dữ liệu cũ.</p>{unknown.map(code=><div key={code}><code>{code}</code><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{JSON.stringify(values[code],null,2)}</pre><button type="button" disabled={disabled} onClick={()=>set(code,undefined)}>Xóa thuộc tính {code}</button></div>)}</section>}</>;
 }

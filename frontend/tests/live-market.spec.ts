@@ -320,7 +320,7 @@ test("Store order conflicts block further writes until a fresh version is read",
     }
   });
   await page.goto("/seller/orders");
-  await page.getByRole("button", { name: "Xem đơn", exact: true }).click();
+  await page.getByRole("button", { name: "Xem chi tiết", exact: true }).click();
   await page.getByRole("button", { name: "Xác nhận đơn",exact:true }).click();
   await expect(page.getByRole("alert")).toContainText("Order changed");
   await expect(
@@ -746,7 +746,7 @@ test('Admin order queue sends server filters and opens actual order amounts in a
   await page.goto('/admin?tab=orders');await page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true}).click();
   const dialog=page.getByRole('dialog',{name:'Chi tiết đơn '+orderId,exact:true});await expect(dialog).toContainText('120.000');await expect(dialog).toContainText('PENDING');await dialog.getByRole('link',{name:'Xem yêu cầu đổi trả'}).focus();await page.keyboard.press('Tab');await expect.poll(()=>dialog.evaluate(el=>el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeFocused();
-  await page.getByText('Bộ lọc thêm',{exact:true}).click();await page.getByRole('combobox',{name:'Trạng thái đơn',exact:true}).selectOption('COMPLETED');await expect.poll(()=>filters.includes('COMPLETED')).toBe(true);await expect(page.getByText('Không có đơn hàng phù hợp.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Xóa tất cả',exact:true}).click();await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeVisible();
+  await page.getByText('Bộ lọc thêm',{exact:true}).click();await page.getByRole('combobox',{name:'Trạng thái đơn',exact:true}).selectOption('COMPLETED');await expect.poll(()=>filters.includes('COMPLETED')).toBe(true);await expect(page.getByText('Không có đơn hàng phù hợp.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Xóa bộ lọc',exact:true}).click();await expect(page.getByRole('button',{name:'Chi tiết đơn '+orderId,exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

@@ -112,7 +112,7 @@ export function StockCommitments({
                 aria-label="Chi tiết hàng chưa bàn giao"
                 tabIndex={0}
               >
-                <table>
+                <table className="stock-commitment-table">
                   <thead>
                     <tr>
                       <th>Món / phân loại / SKU</th>
@@ -131,6 +131,7 @@ export function StockCommitments({
                           {variantLabel(
                             row.variant_values,
                             "Chưa có thông tin phân loại",
+                            row.product_title,
                           )}
                           {row.sku && (
                             <>

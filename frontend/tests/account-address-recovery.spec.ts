@@ -169,6 +169,36 @@ test('D-197 two stores',async({page})=>{
  await expect(page.getByText(/Đang kiểm tra trạng thái/)).toHaveCount(0)
  await expect(page.locator('a[href$="/pay"]')).toHaveCount(2);expect(pays.length).toBe(0)
 })
+test('D-492 D-502 only the expired platform code is dropped, manual changes reset the comparison',async({page})=>{
+  await model(page);
+  const selected={platform_voucher_code:'SAN10',store_vouchers:{[id(6)]:'SHOP30'}};
+  const quote=(discount:number)=>({quote_id:id(77),stores:[{store_id:id(6),items:[],amounts:{goods_vnd:200000,shipping_vnd:20000,store_discount_vnd:discount?30000:0,platform_discount_vnd:discount===40000?10000:0,payable_vnd:220000-discount}}],payable_total_vnd:220000-discount,expires_at:new Date(Date.now()+600000).toISOString()});
+  await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected,quote:quote(40000),goods_total_vnd:200000,net_goods_total_vnd:160000,discount_total_vnd:40000}}));
+  await page.route('**/api/v1/checkout/quotes',r=>{
+    const body=r.request().postDataJSON();
+    if(body.platform_voucher_code&&body.payment_methods[id(6)]==='SANDBOX')
+      return r.fulfill({status:422,json:{code:'VOUCHER_EXPIRED',message:'Hết hạn',details:[{voucher_code:'SAN10'}]}});
+    return r.fulfill({json:quote(body.platform_voucher_code?40000:body.store_vouchers?.[id(6)]?30000:0)});
+  });
+  await page.goto('/cart');await btn(page,'Thanh toán').click();
+  await expect(page.locator('#checkout-vouchers')).toContainText('SAN10');
+  await btn(page,'Chuyển khoản qua SePay').click();
+  await expect(page.getByRole('button',{name:/Đặt với giá 190.000/})).toBeEnabled();
+  await expect(page.locator('#checkout-vouchers')).toContainText('SHOP30');
+  await expect(page.locator('#checkout-vouchers')).not.toContainText('SAN10');
+  await btn(page,'Bỏ mã').click();
+  await expect(btn(page,'Đặt hàng')).toBeEnabled();
+  await expect(page.getByText(/Tổng cũ/)).toHaveCount(0);
+});
+test('D-488 rejected COD quote can switch directly to bank transfer',async({page})=>{
+  await model(page);
+  await page.route('**/api/v1/checkout/quotes',r=>r.request().postDataJSON().payment_methods[id(6)]==='COD'
+    ?r.fulfill({status:422,json:{code:'COD_LIMIT_EXCEEDED',message:'Vượt hạn mức COD.'}}):r.fallback());
+  await page.goto('/cart');await btn(page,'Thanh toán').click();
+  await expect(page.getByRole('link',{name:'Đổi phương thức thanh toán'})).toBeVisible();
+  await btn(page,'Chuyển khoản qua SePay').click();
+  await expect(btn(page,'Đặt hàng')).toBeEnabled();
+});
 test('D-293 revoked voucher at confirm',async({page})=>{
  await model(page)
  await page.route('**/api/v1/checkout/voucher-suggestions',r=>r.fulfill({json:{selected:{platform_voucher_code:'SALE30'},discount_total_vnd:30000,goods_total_vnd:200000,net_goods_total_vnd:170000}}))

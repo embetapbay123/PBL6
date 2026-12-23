@@ -45,7 +45,7 @@ export const refundStatusLabel = (value: string) =>
     : (refunds[value as keyof typeof refunds] ?? value);
 export const paymentStatusLabel = (value?: string, payable?: number, method?: string, refunded?: number) =>
   value === "REFUNDED" && refunded !== undefined && payable !== undefined && refunded < payable
-    ? `Đã hoàn ${refunded.toLocaleString("vi-VN")} ₫`
+    ? `Đã hoàn ${refunded.toLocaleString("vi-VN")}\u00a0₫`
     : payable === 0 && value === "SUCCEEDED"
     ? "Không cần thu tiền (0 ₫)"
     : method === "COD" && value === "PENDING"
@@ -55,7 +55,7 @@ export const paymentStatusLabel = (value?: string, payable?: number, method?: st
 export function orderPaymentLabel(order: OperationOutputs["getOwnOrder"]) {
   const amount = order.carrier_cod_exception_vnd;
   if (amount != null) {
-    return `Hãng báo đã thu ${amount.toLocaleString("vi-VN")} ₫ COD, sàn đang đối soát. Không trả thêm.`;
+    return `Hãng báo đã thu ${amount.toLocaleString("vi-VN")}\u00a0₫ COD, sàn đang đối soát. Không trả thêm.`;
   }
   return paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd);
 }
@@ -72,6 +72,9 @@ export const paymentMethodLabel = (value: string, paidVia?: string) =>
           : "Phương thức chưa xác định";
 export function useOrderListFilters(storeScope = false) {
   const [params, setParams] = useSearchParams();
+  const term = params.get("q") ?? "";
+  const [search, setSearch] = useState(term);
+  useEffect(() => setSearch(term), [term]);
   const raw = Number(params.get("page")),
     page = Number.isSafeInteger(raw) && raw > 0 ? raw : 1;
   const status = statuses.find((value) => value === params.get("status")),
@@ -94,11 +97,19 @@ export function useOrderListFilters(storeScope = false) {
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (key !== "page") {next.delete("page");next.delete("group");}
+      if (key !== "q" && search !== term) {
+        const typed = search.trim().replace(/^#\s*(?=[a-f0-9-]{8,}$)/i,"");
+        typed ? next.set("q",typed) : next.delete("q");
+        next.delete("page");
+        setSearch(typed);
+        if (key === "page") return next;
+      }
       value ? next.set(key, value) : next.delete(key);
       return next;
     }, options);
   return {
     query,
+    search, setSearch,
     page,
     set,
     storeScope,
@@ -147,7 +158,7 @@ export function OrderStatusTabs({
         ["", "Tất cả"],
         ["AWAITING_PAYMENT", "Chờ thanh toán"],
         ["PENDING", "Chờ xác nhận"],
-        ["CONFIRMED", "Đã xác nhận"],
+        ...(showConfirmed ? [["CONFIRMED", "Đã xác nhận"]] : []),
         ["PROCESSING", "Đang chuẩn bị"],
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
@@ -167,10 +178,10 @@ export function OrderStatusTabs({
         {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
         {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns" aria-current={returnsActive ? "page" : undefined}>Trả hàng / Hoàn tiền</Link>}
         {returnsActive ? (
-          <Link to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{returnsActive&&!value?'Tất cả đơn hàng':label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
+          <Link aria-label={!value ? "Tất cả đơn hàng" : undefined} to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
         ) : (
           <button type="button" aria-pressed={(filters.query.status ?? "") === value}
-            onClick={() => filters.set("status", value)}>{returnsActive&&!value?'Tất cả đơn hàng':label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
+            onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
         )}
         </Fragment>
       ))}
@@ -183,14 +194,13 @@ export function OrderListFilters({
   admin?:boolean;fieldsOnly?:boolean;
   filters: ReturnType<typeof useOrderListFilters>;
 }) {
-  const [search, setSearch] = useState(filters.query.q ?? "");
-  useEffect(() => setSearch(filters.query.q ?? ""), [filters.query.q]);
+  const { search, setSearch } = filters;
   const store = filters.storeScope;
   const extraCount = Number(!!filters.query.payment_status) + Number(!!filters.query.refund_status);
   const hasFilters = !!(filters.query.q || filters.query.status || extraCount || filters.query.sort && filters.query.sort !== "CREATED_DESC");
   const fields = (
       <div className="seller-product-filters">
-        {!store && <label>
+        {!store && !fieldsOnly && <label>
           Trạng thái đơn
           <select
             value={filters.query.status ?? ""}
@@ -236,7 +246,7 @@ export function OrderListFilters({
             ))}
           </select>
         </label>
-        {!store&&!admin && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
+        {!store&&!admin&&!fieldsOnly && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
           Bỏ bộ lọc đơn
         </button>}
       </div>
@@ -273,7 +283,7 @@ export function OrderListFilters({
             {filters.query.payment_status&&<button type="button" onClick={()=>filters.set("payment_status","")}>{payments[filters.query.payment_status]} ×</button>}
             {filters.query.refund_status&&<button type="button" onClick={()=>filters.set("refund_status","")}>{refundStatusLabel(filters.query.refund_status)} ×</button>}
             {admin&&filters.query.status&&<button type="button" onClick={()=>filters.set("status","")}>{orderStatusLabel(filters.query.status)} ×</button>}
-            <button type="button" onClick={filters.reset}>Xóa tất cả</button>
+            <button type="button" onClick={filters.reset}>Xóa bộ lọc</button>
           </div>}
         </>
       ) : fields}
@@ -334,11 +344,11 @@ export function OrderListIdentity({
         <ul className={compact || currentImages ? "order-card-items" : undefined}>
           {order.items.slice(0, compact ? 2 : 3).map((item, index) => {
             const snapshot = record(item.product_snapshot),
-              values = variantLabel(record(snapshot.variant_values), ""),
               title =
                 typeof snapshot.title === "string"
                   ? snapshot.title
                   : "Mục đơn cũ chưa lưu tên",
+              values = variantLabel(record(snapshot.variant_values), "", title),
               unitPrice = typeof item.unit_price_vnd === "number" ? item.unit_price_vnd : undefined;
             return (
               <li key={typeof item.id === "string" ? item.id : index} className={showPrice ? "order-card-item-row flex items-center justify-between gap-3 py-2 border-b border-slate-50" : undefined}>
@@ -364,7 +374,7 @@ export function OrderListIdentity({
                   <div className="min-w-0 flex-1">
                     <strong className="block text-sm text-slate-900 line-clamp-1">{title}</strong>
                     <div className="order-item-variant text-xs text-slate-500 mt-0.5">
-                      <span>{(typeof snapshot.variant_title === "string" ? snapshot.variant_title : values) || "Phân loại tiêu chuẩn"}</span>
+                      <span>{values || (typeof snapshot.variant_title === "string" && snapshot.variant_title !== title && snapshot.variant_title) || "Phân loại tiêu chuẩn"}</span>
                       {!showPrice && <span className="font-medium text-slate-700"> · x{typeof item.quantity === "number" ? item.quantity : 1}</span>}
                       {!compact && typeof item.sku_snapshot === "string" && (
                         <> · SKU {item.sku_snapshot}</>
@@ -399,7 +409,7 @@ export function OrderListIdentity({
           {typeof address.recipient_name === "string"
             ? address.recipient_name
             : "Chưa lưu người nhận"}
-          {typeof address.phone === "string" && <> · {address.phone}</>}
+          {typeof address.phone === "string" && <span className="order-recipient-phone"><span> · </span>{address.phone}</span>}
         </p>
       )}
     </div>

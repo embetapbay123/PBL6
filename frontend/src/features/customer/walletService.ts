@@ -3,6 +3,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../api/auth-context";
 import { request } from "../../api/client";
 
+/** Real-money top-up, bank links and withdrawal stay off unless VITE_WALLET_TOPUP_ENABLED=1. The balance then holds refunds only. */
+export const WALLET_TOPUP_ENABLED = import.meta.env.VITE_WALLET_TOPUP_ENABLED === "1";
+
 export interface BankLink {
   id: string;
   bank_code: string;

@@ -225,6 +225,19 @@ describe('CartService Business Logic & Ownership Isolation (BR-05)', () => {
     expect(mockQuery).toHaveBeenCalledTimes(3);
   });
 
+  test.each(['increment', 'switch', 'delete'])('D-406 D-456 reject %s on a replaced variant', async action => {
+    const line = { id: 'line', variant_id: 'blue', store_id: 's', cart_id: 'cart', quantity: 1 };
+    const service = new CartService();
+    jest.spyOn(service, 'quoteItems').mockResolvedValue([{ ...line, available_quantity: 10 }] as any);
+    mockQuery.mockResolvedValueOnce([line]).mockResolvedValueOnce([{ id: 'cart' }]).mockResolvedValueOnce([line]);
+    const operation = action === 'delete'
+      ? service.remove(line.id, customerA, correlation, 1, 'red')
+      : service.update(line.id, { quantity: 2, expected_quantity: 1, expected_variant_id: 'red',
+          ...(action === 'switch' ? {variant_id: 'blue'} : {}) }, customerA, correlation);
+    await expect(operation).rejects.toMatchObject({ status: 409, response: { code: 'CART_ITEM_CHANGED' } });
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
   // --- removeCartItem Tests ---
   test('remove rejects when item does not exist or belongs to another customer', async () => {
     const service = new CartService();

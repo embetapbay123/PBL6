@@ -67,6 +67,19 @@ suite('platform shipping with isolated PostgreSQL and fake carrier',()=>{
     const [receipt]=await db.query('SELECT id FROM shipping_webhook_receipt WHERE tracking_code=$1 AND payload_json->>\'Time\'=$2',['T-'+row.id,time]);
     await runner.processReceipt(receipt.id);
   }
+  it('D-489/491: require the reviewed pickup version and keep the warehouse until handover',async()=>{
+    const storeId=randomUUID(),location={id:randomUUID(),store_id:storeId,name:'Kho',shop_id:124,environment:'staging' as const,address,enabled:true,expected_version:0};
+    const seller={...owner,store_membership:{...owner.store_membership,store_id:storeId}};
+    await service.saveLocation(location,admin,'test');
+    const order=await orderFixture(storeId);
+    await expect(service.saveLocation({...location,enabled:false},admin,'test')).rejects.toMatchObject({response:{code:'PICKUP_IN_USE'}});
+    const updated=await service.saveLocation({...location,address:{...address,line1:'New street'}},admin,'test');
+    const input={operation_id:randomUUID(),expected_order_version:0,pickup_location_id:location.id,weight:600,length:20,width:15,height:8};
+    await expect(service.book(order,{...input,expected_pickup_version:0},seller,'test')).rejects.toMatchObject({response:{code:'PICKUP_CHANGED'}});
+    await expect(service.book(order,input,seller,'test')).rejects.toMatchObject({response:{code:'PICKUP_CHANGED'}});
+    const result=await service.book(order,{...input,expected_pickup_version:updated.version},seller,'test');
+    expect(result.pickup_label).toContain('New street');
+  });
   it('reports only a usable pickup location in the current active Store',async()=>{
     const staff={user_id:actor,roles:['SELLER'],store_membership:{store_id:store,role:'SELLER',status:'ACTIVE',permissions:[]}};
     const forStore=(store_id:string)=>({...staff,store_membership:{...staff.store_membership,store_id}});

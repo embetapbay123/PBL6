@@ -1068,3 +1068,17 @@ describe('OrderService.verifyReviewEligibility (REVIEW-ELIG-01 & BR-37)', () => 
 
 
 
+
+test('D-443 changing a saved recipient cannot change the destination behind an open order', async () => {
+  const address = { recipient_name:'An', phone:'0900000000', line1:'1 Nguyễn Trãi', ward:'A', city:'Huế' };
+  const source = { query: jest.fn<any>().mockResolvedValue([{store_id:'store'}]), transaction:jest.fn() };
+  const service = new OrderService(() => ({
+    call: async () => ({address_snapshot:{ ...address, recipient_name:'Bình' }, stores:[]}),
+  } as any), {source:source as any});
+  await expect(service.changeOwnOrderAddress('11111111-1111-4111-8111-111111111111', {
+    address_id:'22222222-2222-4222-8222-222222222222', expected_version:1, expected_address:address,
+  }, {user_id:'customer',access_token:'test'}, 'test')).rejects.toMatchObject({
+    status:409, response:{code:'ADDRESS_CHANGED'},
+  });
+  expect(source.transaction).not.toHaveBeenCalled();
+});

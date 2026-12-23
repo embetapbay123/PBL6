@@ -33,3 +33,24 @@ test('a variant label keeps the same axis order for both JSON key orders and pre
  const choice=page.locator('.product-selection-summary');await expect(choice).toHaveCount(1);await expect(choice).toContainText('false / Đỏ / M / 0');
  product.variants[0].variant_values={coated:false,width:0,color:'Đỏ',size:'M'};await page.reload();await expect(choice).toHaveCount(1);await expect(choice).toContainText('false / Đỏ / M / 0');
 });
+test('desktop catalog keeps the store link separate from its retry action', async ({page}) => {
+  const data = await model(page, {missing:true});
+  await page.goto('/');
+  const button = page.getByRole('button', {name:'Đọc lại tên gian hàng'}).first();
+  await expect(button).toBeVisible();
+  for (const width of [1024,1280,1440]) {
+    await page.setViewportSize({width,height:900});
+    const layout = await button.evaluate(el => {
+      const link = el.parentElement!.querySelector('a')!.getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return {gap: rect.top - link.bottom, height:range.getBoundingClientRect().height};
+    });
+    expect(layout.gap).toBeGreaterThanOrEqual(0);
+    expect(layout.height).toBeLessThanOrEqual(20);
+  }
+  data.recover();
+  await button.click();
+  await expect(button).toHaveCount(0);
+});

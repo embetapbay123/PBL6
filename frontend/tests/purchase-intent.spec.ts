@@ -100,6 +100,22 @@ test('two-Store checkout lets the buyer read each payable and the total without 
  for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390])){await p.setViewportSize({width,height:900});expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);const targets=[...await summary.getByText(/^Phải trả/).locator('..').all(),summary.locator('div.font-bold.text-base')];expect(targets).toHaveLength(3);for(const [n,target] of targets.entries()){await target.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));await expect.poll(()=>target.evaluate(element=>{const box=element.getBoundingClientRect(),x=box.left+box.width/2,y=box.top+box.height/2;return y>=0&&y<innerHeight&&x>=0&&x<innerWidth&&element.contains(document.elementFromPoint(x,y));})).toBe(true);if(n===0||n===2)await p.screenshot({path:info.outputPath('checkout-money-'+width+'-'+n+'.png')});}}
  expect(s.calls.filter(row=>row.path==='/orders/batches')).toHaveLength(0);
 });
+test('checkout step links keep the active cart and never reopen a prior result',async({page:p})=>{
+ const s=await model(p);
+ await cart(p);
+ await p.getByRole('button',{name:'Thanh toán',exact:true}).click();
+ const submit=p.getByRole('button',{name:'Đặt hàng',exact:true});
+ await expect(submit).toBeEnabled();
+ const key=await p.evaluate(()=>history.state.key);
+ expect(key).toBeTruthy();
+ for (const section of ['payment','items','address','vouchers']) {
+   await p.locator('.checkout-steps a[href="#checkout-'+section+'"]').click();
+   await expect(p.locator('#checkout-'+section)).toBeFocused();
+   expect(await p.evaluate(()=>history.state?.key)).toBe(key);
+   await expect(submit).toBeEnabled();
+ }
+ expect(s.calls.filter(c=>c.path==='/orders/batches'&&c.method==='POST')).toHaveLength(0);
+});
 test('CR-001 direct buy uses two selected units, preserves five in the cart, and survives reload',async({page:p})=>{
  const s=await model(p);await detail(p);await expect(p.getByRole('button',{name:/Đỏ \/ M/})).toBeVisible();await p.getByRole('spinbutton',{name:'Số lượng',exact:true}).fill('2');await p.getByRole('button',{name:'Mua ngay',exact:true}).click();const confirm=p.getByRole('button',{name:/^(Đặt hàng|Kiểm tra đơn đã gửi|Đặt với giá .+)$/});await expect(confirm).toBeEnabled();await expect(p.locator('.purchase-summary')).toContainText('220.000');await expect(p.locator('main')).toContainText('Đỏ / M');expect(s.calls.filter(x=>x.path==='/cart/items'&&x.method==='POST')).toHaveLength(0);expect(s.cart[0].quantity).toBe(5);
  await p.reload();await expect(confirm).toBeEnabled();await confirm.click();await expect(p.getByRole('heading',{name:'Đặt hàng thành công',exact:true})).toBeVisible();expect(s.cart[0].quantity).toBe(5);const command=s.calls.find(x=>x.path==='/orders/batches'&&x.method==='POST');expect(command.body).toMatchObject({source:'BUY_NOW',buy_now:{product_id:product,variant_id:red,quantity:2},expected_payable_total_vnd:220000});expect(command.body).not.toHaveProperty('cart_item_ids');

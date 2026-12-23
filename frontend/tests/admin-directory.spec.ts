@@ -108,6 +108,12 @@ test('D-189 D-371 role switch confirmation preserves unsaved permissions, no unc
  const field=page.getByRole('checkbox').first();
  await field.check();
  await expect(save).toBeEnabled();
+ const discard=page.getByRole('button',{name:'Bỏ thay đổi'});
+ const left=await discard.boundingBox(),right=await save.boundingBox();
+ expect(left!.y).toBe(right!.y);
+ expect(left!.height).toBe(right!.height);
+ expect(right!.x-left!.x-left!.width).toBeGreaterThanOrEqual(8);
+ await expect(discard).toHaveClass(/ui-button-secondary/);
  page.once('dialog',dialog=>dialog.dismiss());
  const select=page.getByRole('combobox',{name:/Vai trò/});
  await select.selectOption(id(2));

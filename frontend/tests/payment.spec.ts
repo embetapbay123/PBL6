@@ -148,3 +148,20 @@ test('zero payable is explained without a provider attempt, polling or a claim t
  await login(page);const counters=await open(page,{order:{json:order({payment_status:'SUCCEEDED',amounts:{goods_vnd:100000,store_discount_vnd:100000,platform_discount_vnd:0,shipping_vnd:0,payable_vnd:0}})},payment:()=>({json:payment('SUCCEEDED')})});
  await expect(page.getByTestId('payment-not-required')).toContainText('Đơn 0đ không cần chuyển tiền');expect(counters.attempts).toBe(0);expect(counters.payments).toBe(0);await expect(page.getByText('Đã nhận thanh toán.',{exact:true})).toHaveCount(0);
 });
+
+test('D-418 reconciliation does not expose the previous QR while awaiting the provider',async({page})=>{
+  await login(page);
+  const c=await open(page,{payment:()=>({json:payment('UNKNOWN')})});
+  await expect(page.getByTestId('payment-unknown')).toBeVisible();
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/v1/payments/*',async route=>{await pending;await route.fulfill({json:payment('SUCCEEDED')});});
+  const requested=page.waitForRequest('**/api/v1/payments/*');
+  await page.getByRole('button',{name:'Đối soát lại trạng thái',exact:true}).click();
+  await requested;
+  await expect(page.getByTestId('payment-unknown')).toBeVisible();
+  await expect(page.getByAltText('Mã QR thanh toán')).toHaveCount(0);
+  release();
+  await expect(page.getByTestId('payment-succeeded')).toBeVisible();
+  expect(c.attempts).toBe(1);
+});

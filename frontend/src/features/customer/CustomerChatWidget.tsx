@@ -24,7 +24,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "../../api/auth-context";
-import { ApiError } from "../../api/client";
+import { ApiError, isUncertainMutation } from "../../api/client";
 import {callOperation} from '../../api/operations';
 import {ChatAttachmentView,ChatUploadTray} from '../../chat/ChatMedia';
 import {checkChatFiles} from '../../chat/chat-media';
@@ -656,19 +656,35 @@ type ChatProductCard = NonNullable<OperationOutputs["sendChatMessage"]["product_
 
 /** Product cards carry only ID, price and status; read title and image from the catalog. */
 function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
-  const batch = useProductBatch(cards.map((card) => card.product_id));
+  const batch = useProductBatch(cards.map((card) => card.product_id), 0);
   const chat = useChat(), { session } = useAuth(), cache = useQueryClient();
   const customer = !!session?.context?.roles.includes("CUSTOMER");
-  const [added, setAdded] = useState<Record<string, "busy" | "done" | "error">>({});
+  const [added, setAdded] = useState<Record<string, "busy" | "done" | "uncertain" | "error">>({});
   // D-68: one-variant products go straight to the cart; others open the product to choose.
   async function addToCart(productId: string, variantId: string) {
     setAdded((current) => ({ ...current, [productId]: "busy" }));
     try {
+      const before = batch.data?.find(row => row.id === productId)?.variants?.find(row => row.id === variantId);
+      const fresh = await batch.refetch();
+      const current = fresh.data?.find(row => row.id === productId);
+      const variant = current?.variants?.find(row => row.id === variantId);
+      if (fresh.error || !variant || current?.status !== "ACTIVE" || variant.status !== "ACTIVE"
+        || variant.available_quantity === 0 || before?.price_vnd !== variant.price_vnd) {
+        setAdded(value => ({...value,[productId]:"error"}));
+        return;
+      }
       await callOperation("addCartItem", { body: { product_id: productId, variant_id: variantId, quantity: 1 } });
+      window.dispatchEvent(new Event("pbl6-cart-changed"));
       await cache.invalidateQueries({ queryKey: ["cart-summary"] });
       setAdded((current) => ({ ...current, [productId]: "done" }));
-    } catch {
-      setAdded((current) => ({ ...current, [productId]: "error" }));
+    } catch (cause) {
+      const uncertain = isUncertainMutation(cause);
+      if (uncertain) {
+        window.dispatchEvent(new Event("pbl6-cart-changed"));
+        void cache.invalidateQueries({queryKey:["cart-summary"]});
+      }
+      void batch.refetch();
+      setAdded((current) => ({ ...current, [productId]: uncertain ? "uncertain" : "error" }));
     }
   }
   return (
@@ -678,6 +694,8 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
         const selling = (product?.status ?? card.status) === "ACTIVE";
         const variants = (product?.variants ?? []).filter((variant) => variant.id && variant.status === "ACTIVE");
         const state = added[card.product_id];
+        const soldOut = variants.length === 1 && variants[0].available_quantity === 0;
+        const price = variants.length === 1 ? variants[0].price_vnd ?? card.current_price_vnd : card.current_price_vnd;
         return (
           <div key={card.product_id} className="chat-product-card">
           <Link to={"/products/" + card.product_id} onClick={() => chat.minimizeChat()}>
@@ -692,7 +710,7 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
               <span className="chat-product-title">
                 {product?.title ?? (batch.isPending ? "Đang tải sản phẩm…" : "Sản phẩm")}
               </span>
-              <strong>{card.current_price_vnd.toLocaleString("vi-VN")} ₫</strong>
+              <strong>{price.toLocaleString("vi-VN")} ₫</strong>
               {!selling && <small>Tạm ngừng bán</small>}
             </span>
             <span className="chat-product-link">
@@ -700,7 +718,10 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
               <ArrowUpRight size={14} />
             </span>
           </Link>
-          {customer && selling && variants.length === 1 && (
+          {soldOut && <small>Hết hàng</small>}
+          {state === "error" && !soldOut && <small>Chưa thêm. Kiểm tra lại giá và tình trạng bán.</small>}
+          {state === "uncertain" && <Link to="/cart" onClick={() => chat.minimizeChat()}>Chưa rõ kết quả. Kiểm tra giỏ hàng</Link>}
+          {customer && selling && !batch.error && !soldOut && state !== "uncertain" && variants.length === 1 && (
             <button
               type="button"
               className="chat-product-add"

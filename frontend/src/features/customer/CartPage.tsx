@@ -14,6 +14,7 @@ import { clearBuyNow, checkoutState, MAX_PURCHASE_QUANTITY, variantLabel } from 
 import { formatMoney } from "../../live/useLiveData";
 import { ContactStoreButton } from "./ContactStoreButton";
 import { VoucherPicker, type SelectedVouchers } from "./VoucherPicker";
+import { Modal } from "../../components/Modal";
 import { Ticket } from "lucide-react";
 
 interface CartItem {
@@ -71,12 +72,13 @@ const describe = (error: unknown): string => {
 const shortId = (id: string) => id.slice(-8);
 
 type Variant = NonNullable<OperationOutputs["getProduct"]["variants"]>[number];
-function CartVariantPicker({ item, variants, label, disabled, onChange }: {
+function CartVariantPicker({ item, variants, label, disabled, onChange, onDraft }: {
   item: CartItem;
   variants?: Variant[];
   label: string;
   disabled: boolean;
   onChange: (variantId: string) => void;
+  onDraft: (key: string, dirty: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState("");
@@ -99,9 +101,16 @@ function CartVariantPicker({ item, variants, label, disabled, onChange }: {
     && variant.id !== item.variant_id
     && (!variant.status || variant.status === "ACTIVE")
     && (variant.available_quantity === undefined || variant.available_quantity >= item.quantity));
-  if (!alternatives?.length) return <span>{label}</span>;
-  const value = alternatives.some((variant) => variant.id === choice) ? choice : "";
 
+  const value = alternatives?.some((variant) => variant.id === choice) ? choice : "";
+
+  useEffect(() => {
+    if (!open || !value) return;
+    onDraft(item.id, true);
+    return () => onDraft(item.id, false);
+  }, [item.id, open, value, onDraft]);
+
+  if (!alternatives?.length) return <span>{label}</span>;
   if (!open) {
     return (
       <div className="cart-variant-toggle">
@@ -144,15 +153,9 @@ function CartVariantPicker({ item, variants, label, disabled, onChange }: {
           ))}
         </select>
       </div>
-      <div className="flex items-center gap-1.5">
-        <UiButton type="submit" size="sm" variant="secondary" disabled={disabled || !value}>Đổi</UiButton>
-        <button
-          type="button"
-          className="text-xs text-slate-500 hover:underline px-1 py-0.5"
-          onClick={cancel}
-        >
-          Hủy
-        </button>
+      <div className="flex items-center gap-2">
+        <UiButton type="submit" size="sm" variant="primary" disabled={disabled || !value}>Đổi</UiButton>
+        <UiButton type="button" size="sm" variant="secondary" onClick={cancel}>Hủy</UiButton>
       </div>
     </form>
   );
@@ -162,7 +165,7 @@ function QuantityInput({
   quantity,
   maximum,
   disabled,
-  onChangeQuantity,
+  onEdit,
   onDirectQuantity,
   detailsId,
   onInvalidDraft,
@@ -170,7 +173,7 @@ function QuantityInput({
   quantity: number;
   maximum: number;
   disabled: boolean;
-  onChangeQuantity: (delta: number) => void;
+  onEdit: (quantity: number | null) => void;
   onDirectQuantity: (qty: number) => void;
   detailsId: string;
   onInvalidDraft: (id:string, invalid:boolean) => void;
@@ -188,7 +191,14 @@ function QuantityInput({
     onInvalidDraft(detailsId, true);
     return () => onInvalidDraft(detailsId, false);
   }, [invalid, quantity, maximum, detailsId, onInvalidDraft]);
+  const stepFrom = invalid ? quantity : parsed;
+  function step(next: number) {
+    onEdit(null);
+    setVal(String(next));
+    if (next !== quantity) onDirectQuantity(next);
+  }
   const commit = () => {
+    onEdit(null);
     if (!invalid && parsed !== quantity) onDirectQuantity(parsed);
   };
 
@@ -199,8 +209,9 @@ function QuantityInput({
         type="button"
         aria-label="Giảm số lượng"
         aria-describedby={detailsId}
-        onClick={() => onChangeQuantity(Math.min(quantity - 1, maximum) - quantity)}
-        disabled={disabled || quantity <= 1 || maximum === 0}
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => step(Math.min(stepFrom - 1, maximum))}
+        disabled={disabled || stepFrom <= 1 || maximum === 0}
       >
         −
       </button>
@@ -213,7 +224,10 @@ function QuantityInput({
         aria-label="Số lượng sản phẩm"
         aria-invalid={invalid}
         aria-describedby={invalid ? detailsId + "-limit" : detailsId}
-        onChange={(e) => setVal(e.target.value)}
+        onChange={(e) => {
+          setVal(e.target.value);
+          onEdit(e.target.valueAsNumber);
+        }}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -225,8 +239,9 @@ function QuantityInput({
         type="button"
         aria-label="Tăng số lượng"
         aria-describedby={detailsId}
-        onClick={() => onChangeQuantity(1)}
-        disabled={disabled || quantity >= maximum}
+        onMouseDown={event => event.preventDefault()}
+        onClick={() => step(stepFrom + 1)}
+        disabled={disabled || stepFrom >= maximum}
       >
         +
       </button>
@@ -302,6 +317,18 @@ export const CartPage: React.FC = () => {
   const [cartPage, setCartPage] = useState(1),
     [loadProgress, setLoadProgress] = useState("");
   const [items, setItems] = useState<CartItem[] | null>(null);
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
+  const quantityDraft = useRef<{id: string; quantity: number} | null>(null);
+  const [checkoutReady, setCheckoutReady] = useState(false);
+  const [variantDrafts, setVariantDrafts] = useState<Set<string>>(new Set());
+  const onVariantDraft = useCallback((id: string, dirty: boolean) => {
+    setVariantDrafts(previous => {
+      const next = new Set(previous);
+      if (dirty) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
   const [invalidDrafts, setInvalidDrafts] = useState<Set<string>>(new Set());
   const onInvalidDraft = useCallback((key: string, invalid: boolean) => {
     setInvalidDrafts(previous => {
@@ -320,7 +347,11 @@ export const CartPage: React.FC = () => {
   const message=useLocation().state?.repurchaseMessage;
   const [notice, setNotice] = useState(typeof message==='string'?message:'');
   const [voucherModalOpen, setVoucherModalOpen] = useState(false);
-  const [pickedVouchers, setPickedVouchers] = useState<SelectedVouchers>(() => {
+  const [manualVouchers, setManualVouchers] = useState(() => {
+    try { return !!userId && sessionStorage.getItem("pbl6_cart_vouchers_none_" + userId) === "1"; }
+    catch { return false; }
+  });
+  const [savedVouchers, setPickedVouchers] = useState<SelectedVouchers>(() => {
     if (!userId) return {};
     try {
       return JSON.parse(sessionStorage.getItem("pbl6_cart_vouchers_" + userId) || "{}");
@@ -332,6 +363,7 @@ export const CartPage: React.FC = () => {
   const handleVoucherPick = (v: SelectedVouchers, result: OperationOutputs["suggestCheckoutVouchers"]) => {
     if (result.goods_total_vnd !== subtotal) return false;
     cache.setQueryData(voucherKey(v), result);
+    setManualVouchers(true);
     setPickedVouchers(v);
     if (userId) {
       try {
@@ -404,6 +436,12 @@ export const CartPage: React.FC = () => {
 
   useEffect(() => {
     void load();
+    const refresh = () => {
+      if (mutationInFlight.current) setNeedsReconcile(true);
+      else void load();
+    };
+    window.addEventListener("pbl6-cart-changed", refresh);
+    return () => window.removeEventListener("pbl6-cart-changed", refresh);
   }, [load]);
   useEffect(() => {
     if (items !== null && !loading && userId)
@@ -418,39 +456,7 @@ export const CartPage: React.FC = () => {
       }
   }, [items, selected, loading, userId]);
 
-  const changeQuantity = async (item: CartItem, delta: number) => {
-    const quantity = item.quantity + delta;
-    if (quantity < 1 || quantity > maximumFor(item) || mutationInFlight.current || needsReconcile) return;
-    mutationInFlight.current = true;
-    setBusyId(item.id);
-    setActionError(null);
-    try {
-      await callOperation("updateCartItem", {
-        path: { id: item.id },
-        body: { quantity, expected_quantity: item.quantity },
-      });
-      setItems(
-        (prev) =>
-          prev && prev.map((i) => (i.id === item.id ? { ...i, quantity } : i)),
-      );
-      setNotice(`Đã cập nhật ${itemLabel(item)}. Số lượng: ${quantity}.`);
-    } catch (error) {
-      setActionError(describe(error));
-      if (error instanceof ApiError && error.status === 409) void batch.refetch();
-      if (
-        !(error instanceof ApiError) ||
-        error.status === 0 ||
-        error.status === 408 ||
-        error.status >= 500
-      )
-        setNeedsReconcile(true);
-    } finally {
-      mutationInFlight.current = false;
-      setBusyId(null);
-    }
-  };
-
-  const setDirectQuantity = async (item: CartItem, newQty: number) => {
+  const setDirectQuantity = async (item: CartItem, newQty: number, checkout = false) => {
     const quantity = Math.max(1, Math.min(MAX_PURCHASE_QUANTITY, Math.floor(newQty)));
     if (quantity === item.quantity || !Number.isSafeInteger(newQty) || newQty < 1 || newQty > maximumFor(item) || mutationInFlight.current || needsReconcile) return;
     mutationInFlight.current = true;
@@ -459,12 +465,13 @@ export const CartPage: React.FC = () => {
     try {
       await callOperation("updateCartItem", {
         path: { id: item.id },
-        body: { quantity, expected_quantity: item.quantity },
+        body: { quantity, expected_quantity: item.quantity, expected_variant_id: item.variant_id },
       });
       setItems(
         (prev) =>
           prev && prev.map((i) => (i.id === item.id ? { ...i, quantity } : i)),
       );
+      if (checkout) setCheckoutReady(true);
       setNotice(`Đã cập nhật ${itemLabel(item)}. Số lượng: ${quantity}.`);
     } catch (error) {
       setActionError(describe(error));
@@ -472,7 +479,7 @@ export const CartPage: React.FC = () => {
       if (
         !(error instanceof ApiError) ||
         error.status === 0 ||
-        error.status === 408 ||
+        error.status === 408 || error.code === "CART_ITEM_CHANGED" ||
         error.status >= 500
       )
         setNeedsReconcile(true);
@@ -484,6 +491,11 @@ export const CartPage: React.FC = () => {
 
   const changeVariant = async (item: CartItem, variantId: string) => {
     if (!items || mutationInFlight.current || needsReconcile) return;
+    const target = items.find(row => row.variant_id === variantId);
+    if (target && selected.has(target.id) !== selected.has(item.id)) {
+      setActionError("Phân loại này đã có trong giỏ. Hãy chọn cả hai dòng hoặc bỏ chọn cả hai trước khi gộp.");
+      return;
+    }
     mutationInFlight.current = true;
     setBusyId(item.id);
     setActionError(null);
@@ -491,7 +503,8 @@ export const CartPage: React.FC = () => {
     try {
       const result = await callOperation("updateCartItem", {
         path: { id: item.id },
-        body: { variant_id: variantId, quantity: item.quantity },
+        body: { variant_id: variantId, quantity: item.quantity, expected_quantity: item.quantity,
+          expected_variant_id: item.variant_id, expected_target_quantity: target?.quantity ?? 0 },
       });
       if (!result.id || result.variant_id !== variantId) throw new Error("Chưa xác nhận được phân loại mới.");
       const line = { ...item, id: result.id, variant_id: result.variant_id, quantity: result.quantity };
@@ -534,7 +547,7 @@ export const CartPage: React.FC = () => {
     try {
       for (const item of targets) {
         try {
-          await callOperation("removeCartItem", { path: { id: item.id }, query: { expected_quantity: item.quantity } });
+          await callOperation("removeCartItem", { path: { id: item.id }, query: { expected_quantity: item.quantity, expected_variant_id: item.variant_id } });
         } catch (error) {
           if (!(error instanceof ApiError && error.status === 404)) throw error;
         }
@@ -595,7 +608,16 @@ export const CartPage: React.FC = () => {
     });
   };
 
+  const pendingVariant = Array.from(variantDrafts).some(id => selected.has(id));
   const goCheckout = () => {
+    if (pendingVariant) return;
+    const draft = quantityDraft.current;
+    const line = items?.find(row => row.id === draft?.id);
+    if (draft && line && draft.quantity !== line.quantity) {
+      quantityDraft.current = null;
+      void setDirectQuantity(line, draft.quantity, true);
+      return;
+    }
     if (!userId || mutationInFlight.current || needsReconcile || loading || purchaseLimitExceeded || invalidSelection || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal))
       return;
     const cartItemIds = Array.from(selected);
@@ -631,6 +653,13 @@ export const CartPage: React.FC = () => {
     });
   };
 
+  // Only continue with the recalculated cart after a successful quantity write.
+  useEffect(() => {
+    if (!checkoutReady) return;
+    setCheckoutReady(false);
+    goCheckout();
+  }, [checkoutReady]);
+
   const selectedQuantity = (items ?? [])
     .filter((item) => selected.has(item.id))
     .reduce((sum, item) => sum + item.quantity, 0);
@@ -652,9 +681,16 @@ export const CartPage: React.FC = () => {
   function itemLabel(item: CartItem) {
     const product = productFor(item),
       variant = product?.variants?.find((v) => v.id === item.variant_id);
-    return `${product?.title ?? "Sản phẩm mã " + shortId(item.product_id)} · ${variant ? variantLabel(variant.variant_values) : "Phân loại mã " + shortId(item.variant_id)}`;
+    return `${product?.title ?? "Sản phẩm mã " + shortId(item.product_id)} · ${variant ? variantLabel(variant.variant_values, "Phân loại tiêu chuẩn", product?.title) : "Phân loại mã " + shortId(item.variant_id)}`;
   }
   const selectedRows = (items ?? []).filter((item) => selected.has(item.id));
+  // A shop voucher is valid only for selected lines from that shop.
+  const selectedStores = new Set(selectedRows.map(item => item.store_id));
+  const pickedVouchers: SelectedVouchers = savedVouchers.store_vouchers ? {
+    ...savedVouchers,
+    store_vouchers: Object.fromEntries(Object.entries(savedVouchers.store_vouchers)
+      .filter(([storeId]) => selectedStores.has(storeId))),
+  } : savedVouchers;
   const invalidSelection = selectedRows.some(item => invalidDrafts.has("cart-details-" + item.id));
   const selectionUnavailable = batch.isPending || !!batch.error || selectedRows.some(item => {
     const product = productFor(item), variant = product?.variants?.find(value => value.id === item.variant_id);
@@ -841,6 +877,7 @@ export const CartPage: React.FC = () => {
                                       hideInlinePrices
                                       renderVariant={(label) => (
                                         <CartVariantPicker
+                                          onDraft={onVariantDraft}
                                           item={item}
                                           variants={prod?.variants}
                                           label={label}
@@ -875,7 +912,7 @@ export const CartPage: React.FC = () => {
                                   quantity={item.quantity}
                                   maximum={maximumFor(item)}
                                   disabled={busyId !== null || needsReconcile || !variant || !!batch.error || batch.isFetching}
-                                  onChangeQuantity={(delta) => void changeQuantity(item, delta)}
+                                  onEdit={quantity => { quantityDraft.current = quantity === null ? null : { id: item.id, quantity }; }}
                                   onDirectQuantity={(qty) => void setDirectQuantity(item, qty)}
                                   detailsId={"cart-details-" + item.id}
                                   onInvalidDraft={onInvalidDraft}
@@ -895,7 +932,7 @@ export const CartPage: React.FC = () => {
                                   aria-describedby={"cart-details-" + item.id}
                                   onClick={() => void removeItem(item)}
                                   disabled={busyId !== null || needsReconcile}
-                                  className="text-xs text-slate-600 hover:text-[#ee4d2d] hover:underline disabled:opacity-50 font-medium cursor-pointer transition-colors"
+                                  className="cart-remove-line text-xs text-slate-600 hover:text-[#ee4d2d] hover:underline disabled:opacity-50 font-medium cursor-pointer transition-colors"
                                 >
                                   Xóa
                                 </button>
@@ -956,7 +993,7 @@ export const CartPage: React.FC = () => {
                       pickedVouchers.platform_voucher_code
                         ? `Sàn: ${pickedVouchers.platform_voucher_code}`
                         : "",
-                      ...Object.values(pickedVouchers.store_vouchers ?? {}),
+                      ...Object.values(pickedVouchers.store_vouchers ?? {}).filter(Boolean).map(code => `Shop: ${code}`),
                     ]
                       .filter(Boolean)
                       .join(", ");
@@ -993,7 +1030,7 @@ export const CartPage: React.FC = () => {
                     <span className="shopee-cart-divider">|</span>
                     <button
                       type="button"
-                      onClick={() => void removeItems(items.filter(item => selected.has(item.id)))}
+                      onClick={() => selectedRows.length > 1 ? setConfirmRemoval(true) : void removeItems(selectedRows)}
                       disabled={busyId !== null || needsReconcile}
                       className="shopee-cart-clear-btn"
                     >
@@ -1024,15 +1061,17 @@ export const CartPage: React.FC = () => {
                   {purchaseLimitExceeded && (
                     <p className="cart-stock-notice" role="alert">Mỗi lần thanh toán tối đa {MAX_PURCHASE_QUANTITY} sản phẩm.</p>
                   )}
+                  {pendingVariant && <p role="status" className="cart-stock-notice">Bấm Đổi hoặc Hủy phân loại trước khi thanh toán.</p>}
+                  {invalidSelection && <p className="cart-stock-notice">Sửa hoặc đặt lại số lượng để thanh toán.</p>}
                 </div>
 
-                {invalidSelection && <p className="cart-stock-notice">Sửa hoặc đặt lại số lượng để thanh toán.</p>}
                 <button
                   type="button"
-                  className="shopee-cart-checkout-btn"
+                  className="shopee-cart-checkout-btn ui-button ui-button-primary"
+                  onMouseDown={event => { if (quantityDraft.current) event.preventDefault(); }}
                   onClick={goCheckout}
                   disabled={
-                    selected.size === 0 ||
+                    pendingVariant || selected.size === 0 ||
                     busyId !== null ||
                     needsReconcile ||
                     loading || purchaseLimitExceeded || invalidSelection || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal)
@@ -1044,11 +1083,24 @@ export const CartPage: React.FC = () => {
             </div>
           </div>
 
+          {confirmRemoval && (
+            <Modal label="Xóa sản phẩm đã chọn" onClose={() => setConfirmRemoval(false)}>
+              <h2 tabIndex={-1}>Xóa {selectedRows.length} dòng hàng khỏi giỏ?</h2>
+              <p>Bạn sẽ xóa {selectedQuantity} sản phẩm đã chọn.</p>
+              <div className="ui-actions justify-end">
+                <UiButton variant="secondary" onClick={() => setConfirmRemoval(false)}>Giữ lại</UiButton>
+                <UiButton variant="danger" onClick={() => {
+                  setConfirmRemoval(false);
+                  void removeItems(selectedRows);
+                }}>Xóa khỏi giỏ</UiButton>
+              </div>
+            </Modal>
+          )}
           {/* Shopee-style Voucher Modal */}
           {voucherModalOpen && selectedRows.length > 0 && (
             <VoucherPicker
               storeIds={Array.from(new Set(selectedRows.map((it) => it.store_id)))}
-              selection={{ cart_item_ids: selectedRows.map(item => item.id), mode: "AUTO" }}
+              selection={{ cart_item_ids: selectedRows.map(item => item.id), mode: manualVouchers ? "MANUAL" : "AUTO" }}
               initialVouchers={pickedVouchers}
               onClose={() => setVoucherModalOpen(false)}
               onPick={handleVoucherPick}

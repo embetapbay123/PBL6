@@ -41,8 +41,14 @@ const priceValue = (value: string | null) =>
 export function MarketplaceHome() {
   const [params, setParams] = useSearchParams(),
     location = useLocation();
-  const [view, setView] = useState<"grid" | "list">("grid"),
-    [usesFilterDrawer, setUsesFilterDrawer] = useState(() => matchMedia(mobileCatalog).matches),
+  const view = params.get("view") === "list" ? "list" : "grid";
+  function setView(mode:"list"|"grid") {
+    const updated = new URLSearchParams(params);
+    if (mode === "list") updated.set("view","list");
+    else updated.delete("view");
+    setParams(updated, {replace:true,preventScrollReset:true});
+  }
+  const [usesFilterDrawer, setUsesFilterDrawer] = useState(() => matchMedia(mobileCatalog).matches),
     [filterOpen, setFilterOpen] = useState(false),
     [filterCategory, setFilterCategory] = useState("");
   const query = params.get("q") ?? "",
@@ -193,7 +199,7 @@ export function MarketplaceHome() {
               />
             </div>
           </section>
-          <section
+          {usesFilterDrawer && <section
             className="discovery-categories"
             aria-label="Khám phá danh mục"
           >
@@ -222,7 +228,7 @@ export function MarketplaceHome() {
                 </Link>
               ))}
             </div>
-          </section>
+          </section>}
         </div>
       )}
       {!landing && <nav className="catalog-breadcrumb" aria-label="Breadcrumb">

@@ -4233,6 +4233,7 @@ export interface components {
             payable_total_vnd: number;
             /** Format: date-time */
             expires_at: string;
+            address_snapshot?: components["schemas"]["Address"];
         };
         OrderBatch: {
             /** Format: uuid */
@@ -5166,6 +5167,9 @@ export interface components {
             variant_id?: string;
             /** @description D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it. */
             expected_quantity?: number;
+            /** Format: uuid */
+            expected_variant_id?: string;
+            expected_target_quantity?: number;
         };
         ReviewCreate: {
             /** Format: uuid */
@@ -6602,6 +6606,7 @@ export interface components {
             expected_version: number;
             /** Format: uuid */
             address_id: string;
+            expected_address?: components["schemas"]["Address"];
         };
         ReturnLine: {
             /** Format: uuid */
@@ -10857,6 +10862,7 @@ export interface operations {
         parameters: {
             query?: {
                 expected_quantity?: number;
+                expected_variant_id?: string;
             };
             header?: never;
             path: {
@@ -23570,6 +23576,7 @@ export interface operations {
                             /** @enum {string} */
                             provider?: "GHN" | "PLATFORM";
                         }[];
+                        pickup_version_required?: boolean;
                         booking_enabled: boolean;
                     };
                 };
@@ -23593,6 +23600,7 @@ export interface operations {
                     expected_order_version: number;
                     /** Format: uuid */
                     pickup_location_id: string;
+                    expected_pickup_version?: number;
                     /** Format: uuid */
                     return_request_id?: string;
                     weight: number;

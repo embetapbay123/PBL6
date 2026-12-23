@@ -11,7 +11,7 @@ const definitions=[
   {id:'color',code:'color',name:'Màu',data_type:'STRING',variant_axis:true,required:true,allowed_values:['red','blue']},
   {id:'extra',code:'legacy_code',name:'Mã phụ',data_type:'NUMBER',variant_axis:true,required:false},
 ];
-async function setup(page:Page,withAxes=true){
+async function setup(page:Page,withAxes=true,extra:typeof definitions = []){
   let product={id,store_id:'store',product_type_id:typeId,title:'Sản phẩm thuộc tính',description:'Mô tả',status:'DRAFT',moderation_status:'VISIBLE',version:7,attributes:{weight:1.5,fragile:false,color:'red'},variants:[
     {id:'v1',sku:'RED',price_vnd:10000,variant_values:{color:'red',legacy_code:2},is_default:true,status:'ACTIVE'},
     {id:'v2',sku:'BLUE',price_vnd:20000,variant_values:{color:'blue',legacy_code:3},is_default:false,status:'STOPPED'},
@@ -21,7 +21,7 @@ async function setup(page:Page,withAxes=true){
   await page.route('**/api/v1/**',route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname.replace('/api/v1','');
     if(path==='/auth/login'||path==='/auth/refresh')return route.fulfill({json:{...fixtures.login.response,context},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});
-    if(path==='/product-types')return route.fulfill({json:{items:[{id:typeId,name:'Hàng gia dụng',status:'ACTIVE',attribute_definitions:withAxes?definitions:[]}],total:1,page:1,size:100}});
+    if(path==='/product-types')return route.fulfill({json:{items:[{id:typeId,name:'Hàng gia dụng',status:'ACTIVE',attribute_definitions:withAxes?[...definitions,...extra]:[]}],total:1,page:1,size:100}});
     if(path==='/store/inventory')return route.fulfill({json:{items:product.variants.map(v=>({variant_id:v.id,quantity:0,reserved_quantity:0,available_quantity:0,version:0})),total:product.variants.length,page:1,size:100}});
     if(path===`/store/products/${id}`){
       if(request.method()==='PATCH'){
@@ -133,6 +133,38 @@ test('missing variant taxonomy disables adding variants instead of requesting ra
  await expect(page.getByLabel('Tên thuộc tính biến thể',{exact:true})).toHaveCount(0);
 });
 
+test('desktop product save waits for its own refresh but reports an actual version conflict', async ({page}) => {
+  await setup(page);
+  const title = page.getByLabel('Tên sản phẩm', {exact:true});
+  const save = page.getByRole('button', {name:'Lưu thay đổi', exact:true});
+  const reload = page.getByRole('button', {name:'Tải lại sản phẩm'});
+  await title.fill('Đã sửa');
+  let resume!: () => void;
+  const gate = new Promise<void>(resolve => { resume = resolve; });
+  const path = '**/api/v1/store/products/' + id;
+  await page.route(path, async route => {
+    if (route.request().method() === 'GET') await gate;
+    await route.fallback();
+  });
+  const refresh = page.waitForRequest(r => r.method() === 'GET' && r.url().endsWith('/store/products/' + id));
+  await save.click();
+  try {
+    await refresh;
+    await expect(save).toBeDisabled();
+    await expect(reload).toHaveCount(0);
+  } finally {
+    resume();
+  }
+  await expect(page.getByText('Đã lưu sản phẩm.')).toBeVisible();
+  await page.route(path, route => route.request().method() === 'PATCH'
+    ? route.fulfill({status:409, json:{code:'VERSION_CONFLICT', message:'Dữ liệu đã thay đổi', details:[]}})
+    : route.fallback());
+  await title.fill('Không bỏ thay đổi');
+  await save.click();
+  await expect(reload).toBeVisible();
+  await expect(title).toHaveValue('Không bỏ thay đổi');
+});
+
 test('one save sends title, attributes and every variant, keeping saved values exactly',async({page})=>{
   const writes=await setup(page);
   const sales=page.getByRole('region',{name:'Bán hàng'});
@@ -192,6 +224,9 @@ test('create sends the chosen options as variants and writes the stock typed for
   await info.getByLabel('Khối lượng (kg) *').fill('1');
   await info.getByLabel('Dễ vỡ *').selectOption('false');
   await sales.getByRole('button',{name:'blue',exact:true}).click();
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    await expect(sales.getByRole('columnheader',{name:/SKU/})).toHaveCSS('text-align','left');
+  }
   await sales.getByLabel('Giá cho tất cả phân loại',{exact:true}).fill('150000');
   await sales.getByLabel('Kho cho tất cả phân loại',{exact:true}).fill('3');
   await sales.getByRole('button',{name:'Áp dụng cho 2 phân loại',exact:true}).click();
@@ -200,4 +235,21 @@ test('create sends the chosen options as variants and writes the stock typed for
   expect(created[0]).toMatchObject({product_type_id:typeId,title:'Ấm đun',status:'ACTIVE'});
   expect(created[0].variants.map((v:any)=>[v.variant_values.color,v.price_vnd,v.is_default])).toEqual([['red',150000,true],['blue',150000,false]]);
   expect(adjustments.map(a=>[a.variant_id,a.delta_quantity,a.expected_version])).toEqual([['nv0',3,0],['nv1',3,0]]);
+});
+
+test('desktop product attributes keep the whole value visible after blur', async ({page}) => {
+  const writes = await setup(page, true, [
+    {id:'care',code:'care',name:'Bảo quản',data_type:'STRING',required:false},
+  ]);
+  const field = page.getByLabel('Bảo quản', { exact:true });
+  const value = 'Lau bằng khăn ẩm, phơi nơi thoáng mát. '.repeat(4).trim();
+  await field.fill(value);
+  await field.blur();
+  for (const [width,height] of [[1024,768],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    await expect(field).toHaveValue(value);
+    expect(await field.evaluate(e => e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  }
+  await page.getByRole('button',{name:'Lưu thay đổi'}).click();
+  await expect.poll(() => writes[0]?.attributes?.care).toBe(value);
 });

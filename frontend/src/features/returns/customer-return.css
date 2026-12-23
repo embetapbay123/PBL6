@@ -65,3 +65,16 @@
 .customer-return-create textarea {
   resize: vertical;
 }
+
+.return-refund-details {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.return-refund-details strong { color: #166534; }
+.return-refund-details time { white-space: nowrap; }
+.return-refund-details > span { flex-basis: 100%; min-width: 0; }
+.return-refund-details code { overflow-wrap: anywhere; user-select: all; }

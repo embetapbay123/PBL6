@@ -411,6 +411,7 @@ test("attribute selection is view-only until Create/Edit; choices can be added a
   await page
     .getByLabel("Thuộc tính cần sửa", { exact: true })
     .selectOption(id(7));
+  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const dialog = page.getByRole("dialog", {
     name: "Sửa thuộc tính",
@@ -609,6 +610,7 @@ test("attribute edit preserves identity/version and submits the actual list of c
   await page
     .getByLabel("Thuộc tính cần sửa", { exact: true })
     .selectOption(id(7));
+  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
   await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const modal = page.getByRole("dialog", {
     name: "Sửa thuộc tính",

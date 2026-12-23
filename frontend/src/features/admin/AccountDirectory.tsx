@@ -264,7 +264,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <button>Tìm {subject}</button>
+        <button className="ui-button ui-button-primary">Tìm {subject}</button>
       </form>
       <label>
         Trạng thái {subject}
@@ -314,6 +314,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                       </td>
                       <td>
                         <button
+                          className="ui-button ui-button-secondary"
                           disabled={
                             busy ||
                             query.isFetching ||

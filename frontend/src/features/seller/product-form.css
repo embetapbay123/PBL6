@@ -99,7 +99,21 @@
 .pf-samples { font-size: 13px; color: var(--seller-muted, #757575); white-space: nowrap; }
 .pf-samples summary { cursor: pointer; }
 .pf-samples[open] { display: flex; gap: 10px; align-items: center; }
-.pf-samples .pf-link { margin: 0; font-size: 13px; }
+.pf-sample-options { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 1024px) {
+  .pf-image-add:has(.pf-samples[open]) { flex-wrap: wrap; }
+  .pf-image-add .pf-samples[open] { flex-basis: 100%; }
+  .pf-page .pf-table td:nth-child(4) { width: 32%; min-width: 272px; }
+  .pf-page .pf-table td:nth-child(4) input { width: 100%; }
+  .pf-page .pf-table td:nth-child(2) { width: 148px; }
+  .pf-page .pf-table td:nth-child(3) { width: 110px; }
+  .pf-page .pf-table td:first-child { overflow-wrap: anywhere; }
+  .seller-workspace .seller-product-list .market-table-scroll > table > tbody > tr:not(.pl-quick) > td:nth-child(3),
+  .seller-workspace .pl-quick-table td:last-child { white-space: nowrap; }
+  .seller-workspace .seller-product-list .pl-quick-table td[data-label="SKU"] { width: 232px; overflow-wrap: anywhere; }
+  .seller-workspace .pl-quick-table td:first-child { overflow-wrap: anywhere; }
+  .live-market .pl-quick-table td[data-label="Kho"] input:not([type="checkbox"]):not([type="radio"]) { width: 90px; }
+}
 .pf-field-error { margin: 6px 0 0; font-size: 13px; color: #d93025; }
 .pf-note { margin: 8px 0 0; font-size: 13px; color: var(--seller-muted, #757575); }
 .pf-options { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
@@ -184,6 +198,41 @@ body:has(.seller-save-bar) .seller-chat-launcher { bottom: 84px; }
 .pl-title:hover { color: var(--seller-accent, #d0421b); text-decoration: underline; }
 .pl-toggle { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 0; border: 0; background: none; color: #666; font-size: 12px; cursor: pointer; }
 .pl-toggle:hover { color: var(--seller-accent, #d0421b); }
+@media (min-width: 1024px) {
+  .seller-workspace .seller-product-list .market-table-scroll > table > :is(thead, tbody) > tr > :is(td, th) {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .seller-workspace .seller-product-list .market-table-scroll > table > thead th:last-child {
+    text-align: center;
+  }
+  .seller-workspace .seller-product-list td.product-price-range {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .live-market.seller-workspace main .seller-product-list table td button.pl-toggle {
+    padding-inline: 0;
+    font-size: 13px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .live-market.seller-workspace main .seller-product-list table td .pl-sku {
+    display: block;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    color: var(--seller-muted);
+  }
+  .seller-workspace .seller-product-list .pl-quick-table :is(td, th) {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+  .seller-workspace .seller-product-list .seller-product-title > div {
+    min-width: 0;
+  }
+  .seller-workspace .seller-product-list .seller-product-title .pl-title {
+    overflow-wrap: anywhere;
+  }
+}
 .pl-out { color: #b42318; font-weight: 600; }
 tr.pl-row-open > td { border-bottom-color: transparent; }
 tr.pl-quick > td { background: #fafafa; padding: 8px 12px 12px 64px; }
@@ -214,3 +263,36 @@ tr.pl-quick > td { background: #fafafa; padding: 8px 12px 12px 64px; }
 .pf-apply-all, .pf-samples[open] { flex-wrap: wrap; }
 .pf-samples { white-space: normal; }
 .pf-page .pf-note { overflow-wrap: anywhere; }
+
+.pf-card .pf-attributes .pf-attribute-text {
+  min-height: var(--ui-control-md);
+  height: auto;
+  max-height: none;
+  field-sizing: content;
+  padding: 9px 12px;
+  line-height: 20px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 1024px) {
+  .pf-page .pf-card-head { align-items: center; }
+  .pf-page .pf-grid-2 > label,
+  .pf-page .pf-attributes > label,
+  .pf-page .pf-card-head .pf-status {
+    margin: 0;
+    display: grid;
+    align-content: start;
+    gap: 6px;
+  }
+  .pf-page .pf-attributes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-page .pf-attributes > :not(label) { grid-column: 1 / -1; }
+  .pf-page .pf-readonly { gap: 6px; }
+  .pf-page .pf-readonly > span { font-weight: 600; line-height: 20px; }
+  .pf-page .pf-readonly strong { height: auto; min-height: var(--ui-control-md); overflow-wrap: anywhere; }
+  .pf-page .pf-card :is(.pf-grid-2, .pf-attributes, .pf-status) :is(input, select, textarea) {
+    margin-top: 0;
+  }
+  .pf-page .pf-card .pf-description { margin: 12px 0 0; }
+  .pf-page .pf-description textarea { field-sizing: content; min-height: 60px; }
+  .pf-page .pf-card :is(input, textarea, select) { scroll-margin-block: 76px 88px; }
+}

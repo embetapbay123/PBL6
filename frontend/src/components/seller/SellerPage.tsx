@@ -50,7 +50,7 @@ export function SellerRefreshButton({
   label?: string;
 }) {
   return (
-    <button type="button" className="seller-refresh-button" onClick={onClick} disabled={busy} aria-busy={busy || undefined}>
+    <button type="button" className="seller-refresh-button ui-button ui-button-secondary" onClick={onClick} disabled={busy} aria-busy={busy || undefined}>
       <RefreshCw size={15} aria-hidden="true" className={busy ? "is-spinning" : undefined} />
       <span>{label}</span>
     </button>

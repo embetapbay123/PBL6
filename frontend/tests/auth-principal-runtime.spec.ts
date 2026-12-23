@@ -1,3 +1,4 @@
+import {configurePickup} from './runtime/carrier';
 import {test,expect,type Page,type Route,type BrowserContext} from './runtime/isolated';
 import {execFileSync} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
@@ -20,6 +21,7 @@ test('real expired access, two-tab account switch and store lock cannot replay o
   const application=await f.api('/me/store-applications',a.access,'POST',{proposed_name:f.tag+' Store',contact:a.email});await f.api('/admin/store-applications/'+application.id,admin,'PATCH',{status:'APPROVED',expected_version:application.version});ownerAccess=(await f.api('/auth/login',undefined,'POST',{email:a.email,password:f.password,client_type:'MOBILE'})).access_token;
   store=await f.api('/store',ownerAccess);const address={recipient_name:f.tag+' A nhận',phone:'0900000000',line1:'123 Đường kiểm phiên, cửa A',ward:'Phường Phú Xuân',city:'Huế'};
   store=await f.api('/store',ownerAccess,'PATCH',{expected_version:store.version,shipping_fee_vnd:20000,return_address:address});
+  await configurePickup(f.api,admin,store.id);
   const types=await f.api('/product-types?size=100'),type=types.items.find((row:any)=>row.status==='ACTIVE')??types.items[0],attributes:any={},values:any={};expect(type).toBeDefined();for(const definition of type.attribute_definitions??[]){const v=definition.allowed_values?.[0]??(definition.data_type==='NUMBER'?1:definition.data_type==='BOOLEAN'?true:'Kiểm phiên');if(definition.required)attributes[definition.code]=v;if(definition.variant_axis||definition.variant_factor)values[definition.code]=v;}
   product=await f.api('/store/products',ownerAccess,'POST',{product_type_id:type.id,title:f.tag+' Món kiểm phiên',attributes,status:'ACTIVE',variants:[{sku:f.tag+'-OPAQUE',price_vnd:100000,variant_values:values,is_default:true}]});const variant=product.variants[0];
   await f.api('/store/inventory/adjustments',ownerAccess,'POST',{variant_id:variant.id,delta_quantity:10,expected_version:0,operation_id:randomUUID(),reason:f.tag+' fixture stock'});

@@ -111,7 +111,9 @@ export function CatalogCard({
       </Link>
       {!edit && (preview?<div className="product-card-actions"><button type="button" className="ui-button ui-button-secondary product-add-button" disabled>{variants.length>1?'Chọn phân loại':'Thêm vào giỏ'}</button></div>:<ProductCardActions product={product} />)}
       {product.store_id && location.pathname.replace(/\/$/, "") !== "/stores/" + product.store_id && (
-        <StoreLabel id={product.store_id} className="product-store-link" />
+        <div className="product-store-slot">
+          <StoreLabel id={product.store_id} className="product-store-link" />
+        </div>
       )}
       {edit && (
         <div className="px-4 pb-4">

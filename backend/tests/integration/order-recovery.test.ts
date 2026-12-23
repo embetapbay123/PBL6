@@ -24,11 +24,12 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
   const auth={user_id:user,access_token:'integration-token',roles:['CUSTOMER']};
   let records:Map<string,any>,ledger:Map<string,{payload:string;result:any}>,calls:Array<{op:string;body:any;corr:string}>;
   let lost:Set<string>,effects:Map<string,number>,pause:Promise<void>|undefined,arrived:(()=>void)|undefined;
+  let shippingFee=0;
   const unavailable=()=>new ApiError(503,'DEPENDENCY_UNAVAILABLE','Simulated lost response');
   const call=async(op:string,body:any,corr:string):Promise<any>=>{
     calls.push({op,body:structuredClone(body),corr});
     if(op==='QuoteVariants')return {items:body.items.map((i:any)=>({...i,price_vnd:1000,available_quantity:10,version:0}))};
-    if(op==='ResolveCheckoutContext')return {address_snapshot:buyerAddress,stores:body.store_ids.map((id:string)=>({id,name:'Test Store',shipping_fee_vnd:0,version:0,return_address:{recipient_name:'Kho nhận trả kiểm thử',phone:'0900000000',line1:'12 Đường Kiểm Thử',ward:'Phường A',district:'Quận B',city:'Huế'}}))};
+    if(op==='ResolveCheckoutContext')return {address_snapshot:buyerAddress,stores:body.store_ids.map((id:string)=>({id,name:'Test Store',shipping_fee_vnd:shippingFee,version:0,return_address:{recipient_name:'Kho nhận trả kiểm thử',phone:'0900000000',line1:'12 Đường Kiểm Thử',ward:'Phường A',district:'Quận B',city:'Huế'}}))};
     const saved=ledger.get(body.operation_id),payload=JSON.stringify(body);
     if(saved){expect(saved.payload).toBe(payload);return saved.result;}
     const result=op==='ReserveInventory'?{reservations:body.items.map((i:any)=>({id:randomUUID(),order_id:i.order_id,variant_id:i.variant_id,quantity:i.quantity,expires_at:body.expires_at}))}:
@@ -62,12 +63,52 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
     if(db?.isInitialized)await db.destroy();
     if(admin?.isInitialized){if(/^order_test_[a-f0-9]{32}$/.test(schema))await admin.query('DROP SCHEMA '+schema+' CASCADE');await admin.destroy();}
   });
+  async function addPickup(id:string){
+    await db.query(`INSERT INTO shipping_pickup_location(store_id,name,environment,account_key,address_json,enabled,provider)
+      VALUES($1,'Kho','production','platform-internal','{}',true,'PLATFORM')`,[id]);
+  }
   beforeEach(async()=>{
+    shippingFee=0;
     // All tables below live only in this suite's unique schema.
     await db.query('TRUNCATE checkout_attempt,cart,"order",voucher,operation_result CASCADE');
     await db.query('TRUNCATE m2_audit,outbox');
+    await db.query('TRUNCATE shipping_pickup_location CASCADE');
+    await addPickup(store);
     await db.query('INSERT INTO cart(id,customer_user_id,updated_at) VALUES($1,$2,now())',[cart,user]);
     records=new Map();ledger=new Map();calls=[];lost=new Set();effects=new Map();pause=undefined;arrived=undefined;
+  });
+  test('D-488: COD includes shipping at quote and confirm, prepaid remains available',async()=>{
+    shippingFee=49_999_000;
+    const {s,input}=await checkout();
+    expect(input.expected_payable_total_vnd).toBe(50_000_000);
+    shippingFee++;
+    await expect(s.confirmCheckout(input,'cod-limit',auth,'test')).rejects.toMatchObject({response:{code:'COD_LIMIT_EXCEEDED'}});
+    const {quote_id,expected_payable_total_vnd,...selection}=input;
+    await expect(s.quoteCheckout(selection,auth,'test')).rejects.toMatchObject({response:{code:'COD_LIMIT_EXCEEDED'}});
+    const prepaid=await s.quoteCheckout({...selection,payment_methods:{[store]:'SANDBOX'}},auth,'test');
+    expect(prepaid.payable_total_vnd).toBe(50_000_001);
+    expect(effects.has('ReserveInventory')).toBe(false);
+  });
+  test('D-493: a disabled pickup invalidates a previous quote and blocks new ones',async()=>{
+    const {s,input}=await checkout();
+    await db.query('UPDATE shipping_pickup_location SET enabled=false');
+    await expect(s.confirmCheckout(input,'no-pickup',auth,'test')).rejects.toMatchObject({response:{code:'PICKUP_NOT_AVAILABLE'}});
+    const {quote_id,expected_payable_total_vnd,...selection}=input;
+    await expect(s.quoteCheckout(selection,auth,'test')).rejects.toMatchObject({response:{code:'PICKUP_NOT_AVAILABLE'}});
+    expect(effects.has('ReserveInventory')).toBe(false);
+  });
+  test('D-493: warehouse deactivation during reservation compensates stock without creating an order',async()=>{
+    const {s,input}=await checkout();
+    let release!:()=>void;
+    pause=new Promise(resolve=>{release=resolve;});
+    const reserved=new Promise<void>(resolve=>{arrived=resolve;});
+    const result=s.confirmCheckout(input,'pickup-during-reserve',auth,'test');
+    await reserved;
+    try{await db.query('UPDATE shipping_pickup_location SET enabled=false');}finally{release();}
+    await expect(result).rejects.toMatchObject({response:{code:'PICKUP_NOT_AVAILABLE'}});
+    expect(effects.get('ReleaseReservation')).toBe(1);
+    expect(await count('"order"')).toBe(0);
+    expect(await count('cart_item')).toBe(1);
   });
   test('BUY_NOW orders exactly the requested amount and never edits the saved cart, even on replay',async()=>{
     const item=randomUUID();await db.query('INSERT INTO cart_item(id,cart_id,variant_id,product_id,store_id,quantity,added_at) VALUES($1,$2,$3,$4,$5,5,now())',[item,cart,variant,product,store]);
@@ -188,6 +229,7 @@ suite('durable Order recovery in an isolated M2 schema',()=>{
   });
   test('two-Store mixed-method group commits platform allocations and Payments with one manager',async()=>{
     const otherStore=randomUUID(),otherProduct=randomUUID(),otherVariant=randomUUID(),ids=[randomUUID(),randomUUID()];
+    await addPickup(otherStore);
     for(let i=0;i<2;i++)await db.query('INSERT INTO cart_item(id,cart_id,variant_id,product_id,store_id,quantity,added_at) VALUES($1,$2,$3,$4,$5,1,now())',[ids[i],cart,i?otherVariant:variant,i?otherProduct:product,i?otherStore:store]);
     const voucher=randomUUID();await db.query(`INSERT INTO voucher(id,code,scope,owner_user_id,discount_type,discount_value,min_goods_vnd,starts_at,ends_at,usage_limit,per_customer_limit,status,version)
       VALUES($1,'PLATFORM','PLATFORM',$2,'FIXED',101,0,now()-interval '1 day',now()+interval '1 day',5,5,'ACTIVE',0)`,[voucher,user]);

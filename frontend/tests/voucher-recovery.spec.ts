@@ -76,3 +76,37 @@ test('D-176 D-238 D-239 D-240 D-336 D-344 filter before pagination, refresh inli
  await expect(row).toBeVisible();expect(state.writes.map(w=>w.body.status)).toEqual(['STOPPED','ACTIVE']);
  state.items=[];await page.reload();await expect(page.getByText('Chưa có voucher.')).toBeVisible();await expect(page.locator('table')).toHaveCount(0);
 });
+
+for(const scope of ['STORE','PLATFORM'] as const) test('D-419 conflict preserves new discount when only extending voucher '+scope,async({page})=>{
+  const s=await model(page,scope,true);
+  await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();
+  const modal=page.getByRole('dialog',{name:'Sửa voucher',exact:true});
+  await modal.locator('input[type=datetime-local]').last().fill('2030-01-02T08:05');
+  s.hold=true;
+  await modal.getByRole('button',{name:'Lưu voucher'}).click();
+  await expect.poll(()=>!!s.pending).toBe(true);
+  Object.assign(s.items[0],{version:1,discount_value:10,max_discount_vnd:10000});
+  s.hold=false;
+  await s.pending!.fulfill({status:409,json:{code:'VERSION_CONFLICT',message:'Voucher đã thay đổi'}});
+  await modal.getByText('Đọc lại voucher trước khi sửa tiếp').click();
+  await modal.getByRole('button',{name:'Lưu voucher'}).click();
+  await expect.poll(()=>s.writes.length).toBe(2);
+  expect(s.writes[1].body).toMatchObject({expected_version:1,discount_value:10,max_discount_vnd:10000,ends_at:'2030-01-02T01:05:00.000Z'});
+});
+
+for (const scope of ['STORE', 'PLATFORM'] as const) {
+  test('desktop voucher status stays clear of actions at 1024px ' + scope, async ({page}) => {
+    await page.setViewportSize({width: 1024, height: 768});
+    await model(page, scope);
+    const table = page.locator('.voucher-list-table');
+    const row = table.locator('tbody tr').first();
+    const refresh = row.getByRole('button', {name: 'Làm mới lượt dùng'});
+    await expect(refresh).toBeVisible();
+    expect((await refresh.boundingBox())!.height).toBe(32);
+    await expect(refresh).toHaveCSS('border-top-width', '1px');
+    expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    const status = await row.locator('.market-badge').boundingBox();
+    const actions = await row.locator('td:last-child').boundingBox();
+    expect(status!.x + status!.width).toBeLessThanOrEqual(actions!.x + 1);
+  });
+}

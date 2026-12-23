@@ -3,9 +3,9 @@ import { StarRating } from "../../components/StarRating";
 import { useAdminParties, AdminStoreIdentity } from "./AdminParties";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useUnsavedChanges } from "../../components/useUnsavedChanges";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
 import { ApiError, isUncertainMutation } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -20,19 +20,27 @@ export function ReviewModeration() {
   const [status, setStatus] = useState<"" | "VISIBLE" | "HIDDEN">(""),
     [page, setPage] = useState(1),
     [revision, setRevision] = useState(0);
+  const cache = useQueryClient();
   const query = useQuery({
     queryKey: ["admin-reviews", status, page],
+    staleTime: 0,
     refetchOnWindowFocus: false,
     queryFn: () =>
       callOperation("listAdminReviews", {
         query: { page, size: 20, ...(status ? { status } : {}) },
       }),
   });
+  useEffect(() => {
+    if (!query.data || query.error || query.isFetching) return;
+    const last = Math.max(1, Math.ceil(query.data.total / query.data.size));
+    if (page > last) setPage(last);
+  }, [page, query.data, query.error, query.isFetching]);
   const parties = useAdminParties(query.data?.items.map(item=>item.store_id) ?? []);
   const [drafts,setDrafts] = useState<Record<string,string>>({});
   const [pending,setPending] = useState(false);
   useUnsavedChanges(pending || Object.values(drafts).some(text=>text.trim()));
   async function reload() {
+    cache.removeQueries({queryKey:["admin-reviews"], type:"inactive"});
     const result = await query.refetch();
     if (result.error) throw result.error;
     setRevision((n) => n + 1);
@@ -44,6 +52,7 @@ export function ReviewModeration() {
       aria-label="Kiểm duyệt đánh giá"
     >
       <h3>Kiểm duyệt đánh giá</h3>
+      {query.data?.items.length ? <p>Tên và trạng thái Shop hiển thị theo dữ liệu hiện tại.</p> : null}
       <label>
         Trạng thái đánh giá
         <select
@@ -62,7 +71,7 @@ export function ReviewModeration() {
       {query.error && (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />
       )}
-      {query.data && (
+      {query.data && !query.error && (
         <>
           {!query.data.items.length && (
             <Empty>Không có đánh giá trong bộ lọc này.</Empty>
@@ -162,9 +171,9 @@ function Moderate({
       >
         {review.product_title ?? "Xem sản phẩm"} <span className="sr-only">(mở tab mới)</span>
       </Link>
-      <AdminStoreIdentity id={review.store_id} parties={parties}/>
+      <AdminStoreIdentity compact id={review.store_id} parties={parties}/>
       <p>Đánh giá #{review.id.slice(-8).toUpperCase()} {review.created_at && " · "+new Date(review.created_at).toLocaleString("vi-VN")}</p>
-      {review.status==="HIDDEN" && <p>Quyết định gần nhất · Đã ẩn {review.hidden_at && new Date(review.hidden_at).toLocaleString("vi-VN")} · {review.hidden_reason ?? "Chưa có lý do trong lịch sử."}</p>}
+      {review.status==="HIDDEN" && <p>Quyết định gần nhất · Đã ẩn · {review.hidden_reason ?? "Chưa có lý do trong lịch sử."}</p>}
       {dialog}
       {!decisionOpen ? <UiButton type="button" onClick={()=>setDecisionOpen(true)}>
         {review.status==="HIDDEN" ? "Hiện lại đánh giá" : "Ẩn đánh giá"}

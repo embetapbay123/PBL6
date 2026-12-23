@@ -328,6 +328,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Xác nhận & Báo giá đơn hàng')),
       bottomNavigationBar: SafeArea(
+        minimum: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
@@ -340,7 +341,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               ),
             ],
           ),
-          child: Row(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -360,7 +365,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 ],
               ),
-              const Spacer(),
               FilledButton.icon(
                 onPressed:
                     (_submittingOrder ||
@@ -793,22 +797,32 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        const Icon(
-                          Icons.receipt_long,
-                          color: Color(0xff1648a8),
-                          size: 20,
+                        const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.receipt_long,
+                              color: Color(0xff1648a8),
+                              size: 20,
+                            ),
+                            SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                'Chi tiết báo giá',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Chi tiết báo giá',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const Spacer(),
                         if (_secondsLeft > 0)
                           Container(
                             padding: const EdgeInsets.symmetric(

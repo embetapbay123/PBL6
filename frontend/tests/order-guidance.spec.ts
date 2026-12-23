@@ -68,7 +68,7 @@ for (const [status,label] of [['CANCELLED','Đã hủy'],['EXPIRED','Hết hạn
  });
 }
 for(const width of (process.env.CORE_FIX_DESKTOP_ONLY==='1'?[1440,1024,768]:[1440,1024,768,390]))test('order guidance and cash controls remain readable at '+width+'px',async({page},info)=>{
- await page.setViewportSize({width,height:900});const s=await model(page,'SHIPPED','PENDING',true);s.order.payment_method='COD';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog.getByRole('region',{name:'Bước tiếp theo',exact:true})).toContainText('Chỉ hoàn tất sau khi giao thành công');await expect(dialog).toContainText('Đơn vị giao thu hộ');const reload=dialog.getByRole('button',{name:'Làm mới',exact:true});await reload.focus();await expect(reload).toBeFocused();await page.keyboard.press('Enter');await expect(dialog.getByRole('button',{name:/Hoàn tất đơn|Bàn giao|Xác nhận COD/})).toHaveCount(0);await reload.scrollIntoViewIfNeeded();expect(await reload.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===e||e.contains(top);})).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('order-guidance-'+width+'.png')});expect(s.posts).toEqual([]);
+ await page.setViewportSize({width,height:900});const s=await model(page,'SHIPPED','PENDING',true);s.order.payment_method='COD';await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog.getByRole('region',{name:'Bước tiếp theo',exact:true})).toContainText('Chỉ hoàn tất sau khi giao thành công');await expect(dialog).toContainText('Đơn vị giao thu hộ');const reload=dialog.getByRole('button',{name:'Làm mới',exact:true});await reload.focus();await expect(reload).toBeFocused();await page.keyboard.press('Enter');await expect(dialog.getByRole('button',{name:/Hoàn tất đơn|Bàn giao|Xác nhận COD/})).toHaveCount(0);await reload.scrollIntoViewIfNeeded();expect(await reload.evaluate(e=>{const r=e.getBoundingClientRect(),top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return top===e||e.contains(top);})).toBe(true);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:info.outputPath('order-guidance-'+width+'.png')});expect(s.posts).toEqual([]);
 });
 test('BR-49: a confirmed order offers a cancel request to the Store instead of a direct cancel',async({page})=>{
  await model(page,'CONFIRMED','PENDING');
@@ -80,7 +80,7 @@ test('BR-49: a confirmed order offers a cancel request to the Store instead of a
 });
 test('BR-43: the Store has no manual hand-over, completion or COD controls for a shipped order',async({page})=>{
  const s=await model(page,'SHIPPED','PENDING',true);s.order.payment_method='COD';
- await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem đơn',exact:true}).click();
+ await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).click();
  const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});
  await expect(dialog).toContainText('Đơn vị giao thu hộ');
  await expect(dialog.getByRole('button',{name:/Hoàn tất đơn|Bàn giao|Xác nhận COD/})).toHaveCount(0);

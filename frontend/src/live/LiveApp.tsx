@@ -65,6 +65,7 @@ import "../styles/ui-components.css";
 import "../styles/seller-workspace.css";
 import "../styles/customer-polish.css";
 import "../styles/seller-shell.css";
+import "../styles/order-controls.css";
 import { StoreContextNotice } from "../components/StoreContextNotice";
 import { MarketplaceHeader } from "./MarketplaceHeader";
 import { listenFavoritesChange } from "../features/customer/favorite-state";
@@ -133,7 +134,7 @@ function Profile() {
     [
       "/customer/wallet",
       "Ví số dư",
-      "Quản lý số dư, nạp rút và tài khoản ngân hàng",
+      "Số dư hoàn tiền và lịch sử giao dịch",
       Wallet,
     ],
     [
@@ -470,6 +471,7 @@ function Market() {
             </button>
             <UiButton className="admin-wide-toggle"
               variant="secondary" type="button"
+              aria-expanded={!collapsed} aria-controls="admin-sidebar"
               aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
               onClick={() => setCollapsed((value) => !value)}
             >
@@ -562,8 +564,8 @@ function Market() {
             <button
               type="button"
               className="seller-sidebar-collapse"
+              aria-expanded={!collapsed} aria-controls="admin-sidebar"
               aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-              aria-expanded={!collapsed}
               onClick={() => setCollapsed((value) => !value)}
             >
               {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}

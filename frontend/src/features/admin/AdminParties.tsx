@@ -17,9 +17,9 @@ export function useAdminParties(storeIds:(string|undefined)[],userIds:(string|un
  const data=allowed&&!query.error?query.data:undefined;
  return {...query,stores:new Map(data?.stores.map(row=>[row.id,row])??[]),users:new Map(data?.users.map(row=>[row.id,row])??[])};
 }
-export function AdminStoreIdentity({id,parties}:{id?:string;parties:ReturnType<typeof useAdminParties>}){
+export function AdminStoreIdentity({id,parties,compact}:{compact?:boolean;id?:string;parties:ReturnType<typeof useAdminParties>}){
  const store=id?parties.stores.get(id):undefined;
- return <div>{store?<><Link to={'/admin?tab=stores&q='+encodeURIComponent(store.id)}>{store.name}</Link><p>{store.status==='LOCKED'?'Đã khóa':'Đang hoạt động'} · Tên/trạng thái Store hiện tại</p></>:<p>{parties.error?'Chưa đọc được danh tính Store':parties.isFetching?'Đang đối chiếu Store…':'Chưa có dữ liệu danh tính Store; không tự suy từ món hàng'}</p>}{id&&<small style={{overflowWrap:'anywhere'}}>Mã Store: {id}</small>}</div>;
+ return <div>{store?<><Link to={'/admin?tab=stores&q='+encodeURIComponent(store.id)}>{store.name}</Link><p>{store.status==='LOCKED'?'Đã khóa':'Đang hoạt động'}{!compact && ' · Tên/trạng thái Store hiện tại'}</p></>:<p>{parties.error?'Chưa đọc được danh tính Store':parties.isFetching?'Đang đối chiếu Store…':'Chưa có dữ liệu danh tính Store; không tự suy từ món hàng'}</p>}{id&&<small style={{overflowWrap:'anywhere'}}>Mã Store: {id}</small>}</div>;
 }
 export function AdminCustomerIdentity({id,parties}:{id?:string;parties:ReturnType<typeof useAdminParties>}){
  const user=id?parties.users.get(id):undefined;

@@ -1,3 +1,4 @@
+import {configurePickup} from './runtime/carrier';
 import {prepare,deliver} from './runtime/carrier';
 import {seededMarket} from './runtime/seeded-market';
 import {test,expect,type Page,type BrowserContext} from './runtime/isolated';
@@ -24,6 +25,7 @@ test('CH06: held stock, compensating adjustment, release, restock and sale recon
  try{
   const app=await api('/me/store-applications',owner.access_token,'POST',{proposed_name:tag+' Store',contact:owner.email});await api('/admin/store-applications/'+app.id,admin,'PATCH',{status:'APPROVED',expected_version:app.version});ownerToken=(await api('/auth/login',undefined,'POST',{email:owner.email,password:identity.password,client_type:'MOBILE'})).access_token;
   store=await api('/store',ownerToken);const address={recipient_name:tag+' Người nhận',phone:'0900000000',line1:'123 Đường kiểm kho, cửa B',ward:'Phường Phú Xuân',city:'Huế'};await api('/store',ownerToken,'PATCH',{expected_version:store.version,shipping_fee_vnd:20000,return_address:address});
+  await configurePickup(api,admin,store.id);
   const invitation=await api('/store/staff/invitations',ownerToken,'POST',{invited_email:employee.email,permissions:['inventory.store.read_adjust']});await api('/me/invitations/'+invitation.id+'/accept',employee.access_token,'POST',{});const employeeToken=(await api('/auth/login',undefined,'POST',{email:employee.email,password:identity.password,client_type:'MOBILE'})).access_token;
   category=await api('/admin/categories',admin,'POST',{name:tag+' Category'});
   type=await api('/admin/product-types',admin,'POST',{name:tag+' Stock axes',category_id:category.id});

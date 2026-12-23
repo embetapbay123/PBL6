@@ -691,6 +691,10 @@ export class UpdateCartItemBodyDto {
   "variant_id"?: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647, "description": "D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it."},false),defaultMessage:()=> 'Invalid contract field'}})
   "expected_quantity"?: number;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_variant_id"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 2147483647},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_target_quantity"?: number;
 }
 export class UpdateCartItemPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -710,6 +714,9 @@ export class RemoveCartItemQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "integer", "minimum": 1, "maximum": 2147483647}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 2147483647},false),defaultMessage:()=> 'Invalid contract field'}})
   "expected_quantity"?: number;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_variant_id"?: string;
 }
 export class RemoveCartItemHeadersDto {
 }
@@ -3074,6 +3081,8 @@ export class BookStoreShipmentBodyDto {
   "expected_order_version"!: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
   "pickup_location_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 50000000},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_pickup_version"?: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
   "return_request_id"?: string;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 1, "maximum": 19999},true),defaultMessage:()=> 'Invalid contract field'}})
@@ -3893,6 +3902,8 @@ export class ChangeOwnOrderAddressBodyDto {
   "expected_version"!: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
   "address_id"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "object", "properties": {"id": {"type": "string", "format": "uuid"}, "recipient_name": {"type": "string", "maxLength": 200}, "phone": {"type": "string", "maxLength": 200}, "line1": {"type": "string", "maxLength": 200}, "ward": {"type": "string", "maxLength": 200}, "district": {"type": "string", "maxLength": 200, "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."}, "city": {"type": "string", "maxLength": 200}, "is_default": {"type": "boolean"}}, "required": ["recipient_name", "phone", "line1", "ward", "city"], "additionalProperties": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_address"?: {"id"?: string; "recipient_name": string; "phone": string; "line1": string; "ward": string; "district"?: string; "city": string; "is_default"?: boolean};
 }
 export class ChangeOwnOrderAddressPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)

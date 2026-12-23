@@ -60,7 +60,7 @@ function closureEvent(order: Order) {
 export function refundLabel(order: Pick<Order, "refunded_vnd" | "amounts">) {
   const refunded = order.refunded_vnd;
   return refunded !== undefined && refunded < order.amounts.payable_vnd
-    ? `Đã hoàn ${(refunded).toLocaleString("vi-VN")} ₫`
+    ? `Đã hoàn ${(refunded).toLocaleString("vi-VN")}\u00a0₫`
     : "Đã hoàn tiền";
 }
 
@@ -150,8 +150,9 @@ export function OrderItemIdentity({
   scope?: "CUSTOMER" | "STORE" | "ADMIN";
 }) {
   const snapshot = record(item.product_snapshot),
-    values = variantLabel(record(snapshot.variant_values), "");
-  const variant = text(snapshot.variant_title) || values;
+    values = record(snapshot.variant_values);
+  const title = text(snapshot.title);
+  const variant = variantLabel(values, "", title) || text(snapshot.variant_title) || text(values._display_name);
   const image = text(snapshot.image_url) ?? currentImage;
   return (
     <div className="order-item-identity">
@@ -169,7 +170,7 @@ export function OrderItemIdentity({
         </strong>
       </p>
       <p>
-        {variant
+        {variant && (variant === title || variant === "Phân loại tiêu chuẩn") ? "Phân loại tiêu chuẩn" : variant
           ? `Phân loại: ${variant}`
           : (scope === "STORE" || scope === "ADMIN")
             ? "Thiếu phân loại. Xác nhận với khách trước khi lấy hàng."
@@ -224,7 +225,7 @@ export function OrderDeliveryAddress({
           <br />
           <a href={"tel:" + phone}>{phone}</a>
           <br />
-          {parts.join(", ")}
+          <span className="delivery-address-lines">{parts.join(", ")}</span>
         </address>
       ) : (
         <p role="status">
@@ -345,7 +346,7 @@ export function OrderTimeline({ order, showActor = true }: { order: Order; showA
     <section className="order-timeline" aria-label="Lịch sử cập nhật trạng thái">
       <details className="order-timeline-details">
         <summary className="cursor-pointer font-medium text-slate-700 hover:text-slate-900">
-          Xem lịch sử cập nhật trạng thái ({order.timeline?.length ?? 0} sự kiện)
+          Xem lịch sử cập nhật trạng thái <span className="whitespace-nowrap">({order.timeline?.length ?? 0} sự kiện)</span>
         </summary>
       {order.created_at && (
         <p>

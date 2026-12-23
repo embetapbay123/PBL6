@@ -20,7 +20,7 @@ async function setup(page:Page){
   await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();await page.goto('/admin?tab=catalog');return writes;
 }
 test('Admin edits an attribute chosen from taxonomy and sends its actual version',async({page})=>{
-  const writes=await setup(page);await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);await page.getByLabel('Thuộc tính cần sửa').selectOption(attribute);await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveValue('size');await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveAttribute('readonly','');await page.getByLabel('Tên thuộc tính',{exact:true}).fill('Cỡ áo');await page.getByRole('button',{name:'Lưu thuộc tính',exact:true}).click();
+  const writes=await setup(page);await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);await page.getByLabel('Thuộc tính cần sửa').selectOption(attribute);await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveValue('size');await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveAttribute('readonly','');await page.getByLabel('Tên thuộc tính',{exact:true}).fill('Cỡ áo');await page.getByRole('button',{name:'Lưu thuộc tính',exact:true}).click();
   await expect.poll(()=>writes.length).toBe(1);expect(writes[0]).toMatchObject({path:'/admin/attribute-definitions/'+attribute,body:{name:'Cỡ áo',expected_version:7,data_type:'STRING',variant_axis:true,required:true,allowed_values:['S','M']}});await expect(page.getByLabel('Attribute ID sửa')).toHaveCount(0);
 });
 test('Admin moderates a listed review without entering its ID or version',async({page})=>{
@@ -124,4 +124,19 @@ test('D-193 D-354 moderation shows each size next to its price, simple products 
  await expect(cards.last().getByText('SKU-S',{exact:true})).toBeVisible();
  await cards.first().getByText(/Phân loại và giá/).click();
  for(const v of variants)await expect(cards.first().locator('li').filter({hasText:v.sku})).toContainText(v.price_vnd.toLocaleString('vi-VN'));
+});
+
+test('D-445 Enter on a size edits only the draft',async({page})=>{
+  const writes=await setup(page);
+  await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();
+  await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);
+  await page.getByLabel('Thuộc tính cần sửa').selectOption(attribute);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
+  const field=page.getByLabel('Thêm giá trị cho phép');
+  await field.fill('XXXL');
+  await field.press('Enter');
+  await expect(field).toHaveValue('');
+  await expect(page.getByRole('dialog').getByText('XXXL',{exact:true})).toBeVisible();
+  expect(writes).toHaveLength(0);
 });

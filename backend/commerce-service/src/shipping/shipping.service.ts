@@ -12,6 +12,7 @@ import {validTime} from './shipping-state';
 import {applyCodEvidence,completeDeliveredOrder} from './shipping.transitions';
 import {commandId} from '../order/checkout.runner';
 import {deliveryApiConfigured} from './delivery-api';
+import {checkPickupDeactivation,COD_LIMIT_VND} from './booking-policy';
 
 type Scope='STORE'|'CUSTOMER'|'ADMIN';
 const fail=(code:string,message:string,status=409):never=>{throw new ApiError(status,code,message);};
@@ -74,6 +75,7 @@ export class ShippingService {
       if(old?.provider==='PLATFORM')fail('PICKUP_PROVIDER_MISMATCH','Dùng chức năng kho PBL6 để cập nhật kho này.');
       if(old&&(old.version!==input.expected_version||old.store_id!==input.store_id)||!old&&input.expected_version!==0)fail('VERSION_CONFLICT','Kho đã thay đổi. Hãy tải lại.');
       if(old&&(old.shop_id!==input.shop_id||old.environment!==input.environment||old.account_key!==this.cfg.accountKey))fail('PICKUP_IDENTITY_IMMUTABLE','Tạo kho mới để đổi tài khoản, môi trường hoặc ShopId.');
+      if(old?.enabled&&!input.enabled)await checkPickupDeactivation(m,old.store_id,old.provider);
       const [other]=await m.query('SELECT id FROM shipping_pickup_location WHERE (environment=$1 AND account_key=$2 AND shop_id=$3 OR store_id=$4 AND enabled AND $5) AND id<>$6',[input.environment,this.cfg.accountKey,input.shop_id,input.store_id,input.enabled,input.id]);
       if(other)fail('PICKUP_ALREADY_ASSIGNED','ShopId đã gắn kho khác hoặc cửa hàng đã có kho đang bật.');
       const [row]=await m.query(`INSERT INTO shipping_pickup_location(id,store_id,name,shop_id,environment,account_key,address_json,enabled)
@@ -88,6 +90,7 @@ export class ShippingService {
     const rows=await this.source.query('SELECT * FROM shipping_shipment WHERE order_id=$1 ORDER BY created_at,id',[orderId]);
     const result:any={mode:order.shipping_mode,items:await Promise.all(rows.map((r:any)=>shipmentView(this.source.manager,r,scope==='STORE')))};
     if(scope==='STORE'){
+      result.pickup_version_required=true;
       result.locations=(await this.source.query('SELECT * FROM shipping_pickup_location WHERE store_id=$1 AND enabled AND (provider=\'PLATFORM\' AND $4=\'PLATFORM\' OR provider=\'GHN\' AND $4=\'GHN\' AND environment=$2 AND account_key=$3)',[order.store_id,this.cfg.environment,this.cfg.accountKey,order.shipping_mode])).map(locationView);
       result.booking_enabled=order.shipping_mode==='PLATFORM'?deliveryApiConfigured():this.cfg.enabled&&!!this.cfg.token&&this.cfg.webhookSecret.length>=24;
     }
@@ -110,8 +113,10 @@ export class ShippingService {
         if(!internal&&(!this.cfg.enabled||!this.cfg.token||this.cfg.webhookSecret.length<24))fail('SHIPPING_NOT_CONFIGURED','Nền tảng chưa bật đặt lịch giao hàng.');
         if(!['GHN','PLATFORM'].includes(order.shipping_mode))fail('LEGACY_SHIPPING','Đơn này tiếp tục theo phương thức giao hàng đã chốt.');
         if(order.version!==input.expected_order_version)fail('VERSION_CONFLICT','Đơn đã thay đổi. Tải lại trước khi đặt lịch.');
-        const [pickup]=await m.query('SELECT * FROM shipping_pickup_location WHERE id=$1 AND store_id=$2 AND enabled AND provider=$5 AND environment=$3 AND account_key=$4',[input.pickup_location_id,order.store_id,internal?'production':this.cfg.environment,internal?'platform-internal':this.cfg.accountKey,internal?'PLATFORM':'GHN']);
+        const [pickup]=await m.query('SELECT * FROM shipping_pickup_location WHERE id=$1 AND store_id=$2 AND enabled AND provider=$5 AND environment=$3 AND account_key=$4 FOR SHARE',[input.pickup_location_id,order.store_id,internal?'production':this.cfg.environment,internal?'platform-internal':this.cfg.accountKey,internal?'PLATFORM':'GHN']);
         if(!pickup)fail('PICKUP_NOT_AVAILABLE','Không tìm thấy kho giao hàng đang hoạt động.',422);
+        // Older clients can only book a location that has never been edited.
+        if(pickup.version!==(input.expected_pickup_version??0))fail('PICKUP_CHANGED','Kho lấy hàng đã thay đổi. Kiểm tra lại địa chỉ trước khi đặt lịch.');
         let items:any[],leg='OUTBOUND';
         if(input.return_request_id){
           const [request]=await m.query('SELECT * FROM order_return_request WHERE id=$1 AND order_id=$2 FOR UPDATE',[input.return_request_id,orderId]);
@@ -128,7 +133,7 @@ export class ShippingService {
         const address=order.address_snapshot,from=pickup.address_json;
         if(!address||['recipient_name','phone','line1','ward','city'].some(k=>typeof address[k]!=='string'||!address[k].trim()))fail('SHIPPING_ADDRESS_INCOMPLETE','Địa chỉ nhận hàng chưa đầy đủ.');
         const cod=leg==='OUTBOUND'&&order.payment_method==='COD'?Number(order.payable_vnd):0;
-        if(!Number.isSafeInteger(cod)||cod>50000000)fail('COD_LIMIT_EXCEEDED','Số tiền thu hộ vượt giới hạn vận chuyển.');
+        if(!Number.isSafeInteger(cod)||cod>COD_LIMIT_VND)fail('COD_LIMIT_EXCEEDED','Số tiền thu hộ vượt giới hạn vận chuyển.');
         const id=randomUUID(),clientCode='pbl6-'+id;
         const body={client_order_code:clientCode,payment_type_id:1,required_note:'CHOXEMHANGKHONGTHU',service_type_id:2,
           from_name:from.recipient_name,from_phone:from.phone,from_address:from.line1,from_ward_name:from.ward,from_district_name:from.district??'',from_province_name:from.city,is_new_from_address:from.new_address===true,

@@ -150,11 +150,15 @@ export class CartService {
         throw new ApiError(404, 'NOT_FOUND', 'Không tìm thấy sản phẩm trong giỏ hàng.');
       }
 
-      if (item.variant_id !== source.variant_id || (switching && item.quantity !== quantity))
+      if (item.variant_id !== source.variant_id ||
+          (input.expected_variant_id !== undefined && item.variant_id !== input.expected_variant_id) ||
+          (switching && item.quantity !== quantity))
         throw new ApiError(409, 'CART_ITEM_CHANGED', 'Giỏ hàng vừa thay đổi. Hãy tải lại giỏ.');
       if (input.expected_quantity !== undefined && item.quantity !== input.expected_quantity)
         throw new ApiError(409, 'CART_ITEM_CHANGED', `Số lượng vừa được đổi ở nơi khác thành ${item.quantity}. Kiểm tra lại rồi sửa tiếp.`);
       const target = switching ? await repo.lockItemByVariant(item.cart_id, targetVariant) : undefined;
+      if (input.expected_target_quantity !== undefined && (target?.quantity ?? 0) !== input.expected_target_quantity)
+        throw new ApiError(409, 'CART_ITEM_CHANGED', 'Số lượng phân loại muốn gộp đã thay đổi. Hãy tải lại giỏ.');
       const total = quantity + (target?.quantity ?? 0);
       if (total > MAX_PURCHASE_QUANTITY || total > quote.available_quantity)
         throw new ApiError(409, 'INSUFFICIENT_STOCK', `Phân loại này nhận tối đa ${Math.min(MAX_PURCHASE_QUANTITY, quote.available_quantity)} sản phẩm.`);
@@ -176,6 +180,7 @@ export class CartService {
     auth: any,
     correlation: string,
     expectedQuantity?: number,
+    expectedVariantId?: string,
   ): Promise<OperationOutputs['removeCartItem']> {
     const userId = auth?.user_id;
     if (!userId) throw new ApiError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
@@ -190,6 +195,8 @@ export class CartService {
       await repo.lockCart(item.cart_id);
       const current = await repo.lockItemWithOwnership(id, userId);
       if (!current) throw new ApiError(404, 'NOT_FOUND', 'Sản phẩm đã được xóa khỏi giỏ.');
+      if (expectedVariantId !== undefined && current.variant_id !== expectedVariantId)
+        throw new ApiError(409, 'CART_ITEM_CHANGED', 'Phân loại đã thay đổi. Tải lại giỏ trước khi xóa.');
       if (expectedQuantity !== undefined && current.quantity !== expectedQuantity)
         throw new ApiError(409, 'CART_ITEM_CHANGED', 'Số lượng đã thay đổi. Tải lại giỏ trước khi xóa.');
       await repo.removeItem(id, item.cart_id);

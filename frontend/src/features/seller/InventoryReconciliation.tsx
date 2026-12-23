@@ -1,3 +1,5 @@
+import { variantLabel } from "../../components/variant-identity";
+import { Button } from "../../components/ui/Button";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -125,7 +127,7 @@ export function InventoryReconciliation({ variantId, published }: { variantId?: 
                 onChange={(event) => setToDraft(event.target.value)}
               />
             </label>
-            <button type="submit">Đối chiếu</button>
+            <Button type="submit">Đối chiếu</Button>
           </form>
           {(validation || !period) && (
             <p role="alert">
@@ -146,8 +148,8 @@ export function InventoryReconciliation({ variantId, published }: { variantId?: 
                 <>
                   <h3>
                     {query.data.product_title ?? "Phân loại chưa có tên"} ·{" "}
-                    {Object.values(query.data.variant_values ?? {}).join(" / ")}
-                    {query.data.sku && <> · SKU: {query.data.sku}</>}
+                    {variantLabel(query.data.variant_values, "Phân loại tiêu chuẩn", query.data.product_title)}
+                    {query.data.sku && <> · <span className="stock-sku">SKU: {query.data.sku}</span></>}
                   </h3>
                   {published&&query.data.product_id&&<p className="inventory-item-links"><Link to={'/products/'+query.data.product_id}>Xem sản phẩm</Link><Link to={'/seller/inventory?variant_id='+variantId}>Xem tồn hiện tại</Link></p>}
                   <p>
@@ -190,14 +192,14 @@ export function InventoryReconciliation({ variantId, published }: { variantId?: 
                           <div className="stock-balance-col-header">Biến động trong kỳ</div>
                           <div className="stock-balance-row">
                             <span className="stock-balance-label">Tồn thương mại</span>
-                            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                            <span className="stock-deltas">
                               <span className="stock-balance-value is-in">+{query.data.totals.quantity_in.toLocaleString("vi-VN")}</span>
                               <span className="stock-balance-value is-out">-{query.data.totals.quantity_out.toLocaleString("vi-VN")}</span>
                             </span>
                           </div>
                           <div className="stock-balance-row">
                             <span className="stock-balance-label">Đang giữ</span>
-                            <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
+                            <span className="stock-deltas">
                               <span className="stock-balance-value is-in">+{query.data.totals.reserved_in.toLocaleString("vi-VN")}</span>
                               <span className="stock-balance-value is-out">-{query.data.totals.reserved_out.toLocaleString("vi-VN")}</span>
                             </span>
@@ -277,27 +279,28 @@ export function InventoryReconciliation({ variantId, published }: { variantId?: 
                     </div>
                   )}
 
-                  <Link
-                    to={{
-                      pathname: "/seller/inventory",
-                      search:
-                        "?" +
-                        new URLSearchParams({
-                          ...Object.fromEntries(sourceParams),
-                          view: "history",
-                        }).toString(),
-                      hash: "#stock-history",
-                    }}
-                  >
-                    Xem bút toán nguồn
-                  </Link>
-                  <button
-                    type="button"
-                    disabled={query.isFetching}
-                    onClick={() => void query.refetch()}
-                  >
-                    Làm mới
-                  </button>
+                  <div className="stock-source-actions">
+                    <Link className="ui-button ui-button-secondary ui-button-size-md"
+                      to={{
+                        pathname: "/seller/inventory",
+                        search:
+                          "?" +
+                          new URLSearchParams({
+                            ...Object.fromEntries(sourceParams),
+                            view: "history",
+                          }).toString(),
+                        hash: "#stock-history",
+                      }}
+                    >
+                      Xem bút toán nguồn
+                    </Link>
+                    <Button
+                      disabled={query.isFetching}
+                      onClick={() => void query.refetch()}
+                    >
+                      Làm mới
+                    </Button>
+                  </div>
                 </>
               )
             ))}

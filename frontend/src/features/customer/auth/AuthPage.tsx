@@ -4,6 +4,8 @@ import { takeAuthReturn, peekAuthReturn, clearAuthReturn } from "./auth-return";
 import { isBuyNow, saveBuyNow } from "../checkout-intent";
 import { useAuth } from "../../../api/auth-context";
 import { ProtectedRoute } from "../../../bootstrap/components";
+import { useFavorites } from "../favorite-state";
+import { useToast } from "../../../components/ToastProvider";
 import { LoginForm } from "./LoginForm";
 import { DemoLogin } from "./DemoLogin";
 import { RegisterForm } from "./RegisterForm";
@@ -14,6 +16,8 @@ import { ChangePasswordForm } from "./ChangePasswordForm";
 export function AuthPage() {
   const { pathname, state } = useLocation(),
     auth = useAuth();
+  const favorites = useFavorites();
+  const notify = useToast();
   const forms: Record<string, React.ReactNode> = {
     "/register": <RegisterForm />,
     "/verify-email": <VerifyForm />,
@@ -38,7 +42,15 @@ export function AuthPage() {
     if (pathname === "/login" && auth.session && current && !current.expired) {
       const target = takeAuthReturn();
       const line = current.state?.buyNow;
-      if (target && isBuyNow(line) && !current.state?.addToCart &&
+      if (target && current.state?.saveFavorite && auth.session.context?.roles.includes("CUSTOMER")) {
+        const id = target.path.split("?")[0].split("/")[2];
+        const search = current.state.catalogSearch;
+        navigate(search === undefined ? target.path : { pathname: "/", search }, { replace: true });
+        void favorites.update(id, true).then(
+          () => notify("Đã lưu sản phẩm yêu thích."),
+          () => notify("Chưa lưu được sản phẩm. Bấm lại nút yêu thích để thử lại."),
+        );
+      } else if (target && isBuyNow(line) && !current.state?.addToCart &&
           target.path.split("?")[0] === "/products/" + line.product_id && auth.session.context?.roles.includes("CUSTOMER")) {
         navigate("/checkout", { state: saveBuyNow(auth.session.context.user_id, line), replace: true });
       } else if (target) navigate(target.path, { state: target.state, replace: true });

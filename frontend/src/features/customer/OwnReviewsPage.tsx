@@ -122,7 +122,7 @@ export function OwnReviewsPage() {
                   <article className="boot-card p-4 sm:p-5 bg-white border border-slate-200 rounded-lg shadow-sm" key={review.id}>
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 mb-3">
                       <h2 className="text-sm font-semibold text-slate-900 m-0">
-                        {review.product_title ?? "Đánh giá mục hàng đã mua"}
+                        {review.product_title ?? "Đánh giá mục hàng đã mua"}{review.order_item_id && " · #" + review.order_item_id.slice(-8).toUpperCase()}
                       </h2>
                       <span className="text-xs text-slate-400">
                         {review.status === "HIDDEN" ? "Đang bị ẩn" : "Công khai"}
@@ -222,9 +222,14 @@ function Editor({
     [notice, setNotice] = useState("");
   const flight = useRef(false),
     [latestSaved, setLatestSaved] = useState<Review>();
+  const current = latestSaved ?? review;
+  const unchanged = reviewMatches(current, rating, body);
+  function dismiss() {
+    if (!busy && (unchanged || window.confirm("Bỏ nội dung đánh giá chưa lưu?"))) close();
+  }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (flight.current || blocked) return;
+    if (flight.current || blocked || unchanged || version === undefined) return;
     flight.current = true;
     setBusy(true);
     setError(undefined);
@@ -281,19 +286,19 @@ function Editor({
     }
   }
   return (
-    <Modal label="Sửa đánh giá" busy={busy || blocked} onClose={close}>
+    <Modal label="Sửa đánh giá" busy={busy} onClose={dismiss}>
       <form
         className="boot-card"
         onSubmit={submit}
         aria-label="Sửa đánh giá sở hữu"
       >
         <h2>Sửa đánh giá</h2>
-        <p>{review.product_title ?? "Mục hàng đã mua"}</p>
+        <p>{review.product_title ?? "Mục hàng đã mua"}{review.order_item_id && " · #" + review.order_item_id.slice(-8).toUpperCase()}</p>
         {latestSaved && <LatestSavedReview review={latestSaved} />}
         <p>
-          {review.status === "HIDDEN"
+          {current.status === "HIDDEN"
             ? "Đánh giá vẫn bị ẩn sau khi lưu."
-            : "Kiểm tra nội dung trước khi lưu."}
+            : "Đánh giá sẽ hiển thị công khai sau khi lưu."}
         </p>
         <StarPicker
           value={rating}
@@ -310,10 +315,10 @@ function Editor({
             onChange={(e) => setBody(e.target.value)}
           />
         </label>
-        <button disabled={busy || blocked || version === undefined}>
-          Lưu đánh giá
+        <button disabled={busy || blocked || unchanged || version === undefined}>
+          {review.status === "HIDDEN" && current.status !== "HIDDEN" ? "Lưu công khai" : "Lưu đánh giá"}
         </button>{" "}
-        <button type="button" disabled={busy} onClick={close}>
+        <button type="button" disabled={busy} onClick={dismiss}>
           Hủy sửa
         </button>
         {error != null && <ErrorView error={error} />}{" "}

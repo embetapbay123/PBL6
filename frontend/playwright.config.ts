@@ -7,6 +7,8 @@ try {
 } catch { /* CI can supply SEED_PASSWORD directly. */ }
 // Cookie fixtures and secondary browser contexts must use the same origin as the page.
 process.env.WEB_TEST_URL ??= 'http://localhost:8080';
+// Try-on and wallet top-up are hidden in demo builds; their test suites still exercise the code behind the flags.
+const hiddenFeatures = { VITE_TRY_ON_ENABLED: '1', VITE_WALLET_TOPUP_ENABLED: '1' };
 
 // These mocked tests inspect Vite source modules or exercise the opt-in demo login.
 // Keep that flag local to the fixture server, never on the normal app build.
@@ -39,19 +41,19 @@ export default defineConfig({
   },
   webServer: runtime ? {
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port '+runtimePort+' --strictPort',
-    env: { VITE_DEMO_LOGIN_ENABLED: '1', VITE_DEV_PROXY_TARGET: suite === 'curated' ? 'http://127.0.0.1:18084' : 'http://127.0.0.1:18080' },
+    env: { ...hiddenFeatures, VITE_DEMO_LOGIN_ENABLED: '1', VITE_DEV_PROXY_TARGET: suite === 'curated' ? 'http://127.0.0.1:18084' : 'http://127.0.0.1:18080' },
     url: runtimeUrl,
   } : [...(suite === 'web' ? [{
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38572 --strictPort',
-    env: { VITE_DEMO_LOGIN_ENABLED: '0', VITE_DEV_PROXY_TARGET: 'http://127.0.0.1:18082' },
+    env: { ...hiddenFeatures, VITE_DEMO_LOGIN_ENABLED: '0', VITE_DEV_PROXY_TARGET: 'http://127.0.0.1:18082' },
     url: 'http://127.0.0.1:38572',
   }] : []), {
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38574 --strictPort',
-    env: { VITE_DEMO_LOGIN_ENABLED: '1' },
+    env: { ...hiddenFeatures, VITE_DEMO_LOGIN_ENABLED: '1' },
     url: fixtureOrigin,
   }, {
     command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 38575 --strictPort',
-    env: { VITE_API_MODE: 'fixture' },
+    env: { ...hiddenFeatures, VITE_API_MODE: 'fixture' },
     url: 'http://127.0.0.1:38575',
   }],
   projects: runtime ? [

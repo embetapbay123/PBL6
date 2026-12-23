@@ -21,6 +21,8 @@ export function StoreOrders() {
     filters = useOrderListFilters(true),
     cache = useQueryClient(),
     navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState<{done:number;failed:string[];partial:string[]}>();
   const linkedOrderId = location.state?.openOrderId as unknown;
   const canReadOrders = access.can("order.store.read_status_cancel");
   const data = useQuery({
@@ -75,6 +77,11 @@ export function StoreOrders() {
       <div className="seller-panel seller-orders-panel">
       <OrderStatusTabs filters={filters} counts={workCounts.data} />
       <OrderListFilters filters={filters} />
+      {result && <p role="status" className={"store-order-bulk-result" + (result.failed.length || result.partial.length ? " has-errors" : "")}>
+        {result.done > 0 && "Đã xác nhận " + result.done + " đơn. "}
+        {result.partial.length > 0 && "Đã xác nhận " + result.partial.join(", ") + ". Kiểm tra lại bước chuẩn bị hàng. "}
+        {result.failed.length > 0 && "Chưa xác nhận được " + result.failed.join(", ") + ". Mở đơn để kiểm tra."}
+      </p>}
       {data.error ? (
         <ErrorView error={data.error} onRetry={() => void data.refetch()} />
       ) : !data.data ? (
@@ -92,9 +99,12 @@ export function StoreOrders() {
             sort={filters.query.sort}
             onSort={(value) => filters.set("sort", value)}
             onOpen={(id) => navigate("/seller/orders/" + id, { state: { from: location.search, fromReport:location.state?.fromReport } })}
-            onConfirmed={() => {
-              void data.refetch();
+            busy={confirming}
+            onBusy={() => { setConfirming(true); setResult(undefined); }}
+            onConfirmed={outcome => {
+              setResult(outcome);
               refreshCounts();
+              void cache.invalidateQueries({queryKey:["store-orders"]}).finally(() => setConfirming(false));
             }}
           />
           <Pagination
@@ -324,8 +334,7 @@ function StoreOrderActions({
       {['GHN','PLATFORM'].includes(order.shipping_mode??'')?<StoreShippingPanel order={order} onChanged={async()=>{updated(await callOperation('getStoreOrder',{path:{id:order.id}}));}}/>:<OrderNextStep order={order} store />}
       {next[order.status] && ['PENDING','CONFIRMED'].includes(order.status) && (
         <button
-          className="ui-button ui-button-primary w-full"
-          style={{ width: '100%', marginBottom: '12px', padding: '10px 16px', fontWeight: 600 }}
+          className="ui-button ui-button-primary w-full mb-3"
           disabled={command.busy || stale}
           onClick={() => run("next")}
         >
@@ -333,7 +342,7 @@ function StoreOrderActions({
         </button>
       )}
       {canCancelOrder(order, true) && (
-        <div className="seller-order-cancel-box" style={{ marginTop: '16px', borderTop: '1px solid #e2e8f0', paddingTop: '12px' }}>
+        <div className="seller-order-cancel-box">
           <form
             className="seller-order-cancel"
             onSubmit={(e) => {

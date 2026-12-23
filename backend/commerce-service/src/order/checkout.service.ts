@@ -1,5 +1,6 @@
 import { MAX_PURCHASE_QUANTITY } from './purchase-limit';
 import { deliveryFeeVnd } from './shipping-fee';
+import { COD_LIMIT_VND, requirePickupLocations } from '../shipping/booking-policy';
 import { CheckoutRunner, CheckoutPlan, commandId, recoveryPending } from './checkout.runner';
 import { queueInventoryCommand } from './order-inventory.runner';
 import { randomUUID } from 'node:crypto';
@@ -278,10 +279,13 @@ export class CheckoutService {
             422,
             'VOUCHER_INVALID',
             `Mã voucher cửa hàng "${storeVoucherCode}" không tồn tại hoặc không thuộc cửa hàng này.`,
+            [{ voucher_code: storeVoucherCode, store_id: storeCalc.store_id }],
           );
         }
         if (voucher.status !== 'ACTIVE') {
-          throw new ApiError(422, 'VOUCHER_INACTIVE', `Voucher cửa hàng "${storeVoucherCode}" không còn hoạt động.`);
+          throw new ApiError(422, 'VOUCHER_INACTIVE', `Voucher cửa hàng "${storeVoucherCode}" không còn hoạt động.`, [
+            { voucher_code: storeVoucherCode, store_id: storeCalc.store_id },
+          ]);
         }
         const startsAt = new Date(voucher.starts_at);
         const endsAt = new Date(voucher.ends_at);
@@ -290,6 +294,7 @@ export class CheckoutService {
             422,
             'VOUCHER_EXPIRED',
             `Voucher cửa hàng "${storeVoucherCode}" đã hết hạn hoặc chưa có hiệu lực.`,
+            [{ voucher_code: storeVoucherCode, store_id: storeCalc.store_id }],
           );
         }
         if (!(await orderRepo.voucherAvailable(voucher, userId))) {
@@ -297,6 +302,7 @@ export class CheckoutService {
             422,
             'VOUCHER_OUT_OF_QUOTA',
             `Voucher cửa hàng "${storeVoucherCode}" đã hết lượt sử dụng.`,
+            [{ voucher_code: storeVoucherCode, store_id: storeCalc.store_id }],
           );
         }
 
@@ -306,6 +312,7 @@ export class CheckoutService {
             422,
             'VOUCHER_MIN_SPEND_NOT_MET',
             `Đơn hàng tại cửa hàng chưa đạt giá trị tối thiểu ${minGoodsVnd.toLocaleString('vi-VN')} VND để sử dụng voucher "${storeVoucherCode}".`,
+            [{ voucher_code: storeVoucherCode, store_id: storeCalc.store_id }],
           );
         }
 
@@ -329,10 +336,13 @@ export class CheckoutService {
           422,
           'PLATFORM_VOUCHER_INVALID',
           `Mã voucher sàn "${platformVoucherCodeInput}" không tồn tại.`,
+          [{ voucher_code: platformVoucherCodeInput }],
         );
       }
       if (voucher.status !== 'ACTIVE') {
-        throw new ApiError(422, 'VOUCHER_INACTIVE', `Voucher sàn "${platformVoucherCodeInput}" không còn hoạt động.`);
+        throw new ApiError(422, 'VOUCHER_INACTIVE', `Voucher sàn "${platformVoucherCodeInput}" không còn hoạt động.`, [
+          { voucher_code: platformVoucherCodeInput },
+        ]);
       }
       const startsAt = new Date(voucher.starts_at);
       const endsAt = new Date(voucher.ends_at);
@@ -341,6 +351,7 @@ export class CheckoutService {
           422,
           'VOUCHER_EXPIRED',
           `Voucher sàn "${platformVoucherCodeInput}" đã hết hạn hoặc chưa có hiệu lực.`,
+          [{ voucher_code: platformVoucherCodeInput }],
         );
       }
       if (!(await orderRepo.voucherAvailable(voucher, userId))) {
@@ -348,6 +359,7 @@ export class CheckoutService {
           422,
           'VOUCHER_OUT_OF_QUOTA',
           `Voucher sàn "${platformVoucherCodeInput}" đã hết lượt sử dụng.`,
+          [{ voucher_code: platformVoucherCodeInput }],
         );
       }
 
@@ -357,6 +369,7 @@ export class CheckoutService {
           422,
           'VOUCHER_MIN_SPEND_NOT_MET',
           `Tổng giá trị hàng sau giảm Store (${totalNetGoodsVnd.toLocaleString('vi-VN')} VND) chưa đạt mức tối thiểu ${minGoodsVnd.toLocaleString('vi-VN')} VND của voucher sàn "${platformVoucherCodeInput}".`,
+          [{ voucher_code: platformVoucherCodeInput }],
         );
       }
 
@@ -519,7 +532,16 @@ export class CheckoutService {
           BigInt(store.platform_discount_vnd) +
           BigInt(store.shipping_vnd),
       );
+      if (input.payment_methods[store.store_id] === 'COD' && store.payable_vnd > COD_LIMIT_VND) {
+        const excess = (store.payable_vnd - COD_LIMIT_VND).toLocaleString('vi-VN');
+        throw new ApiError(
+          422,
+          'COD_LIMIT_EXCEEDED',
+          `Đơn tại ${snapshot.name || 'cửa hàng'} vượt hạn mức COD ${COD_LIMIT_VND.toLocaleString('vi-VN')} ₫ thêm ${excess} ₫. Hãy chọn trả trước hoặc giảm số lượng.`,
+        );
+      }
     }
+    await requirePickupLocations(this.source.manager, contextStores);
 
     const canonicalSnapshot = {
       stores: storeList.map(s => ({
@@ -691,6 +713,7 @@ export class CheckoutService {
     });
     return {
       quote_id: quoteId,
+      address_snapshot: context.address_snapshot,
       stores: storeList.map(store => ({
         store_id: store.store_id,
         ...(context.stores.find((row: any) => row.id === store.store_id)?.return_address
@@ -824,6 +847,8 @@ export class CheckoutService {
   ): Promise<OperationOutputs['confirmCheckout']> {
     const repo = new OrderRepository(manager),
       { storeOrders, purchaseGroupId, userId } = plan;
+    // A location can be disabled while inventory is reserved outside this transaction.
+    await requirePickupLocations(manager, plan.context.stores, true);
     // A second key must not purchase a Cart snapshot already removed or edited by another checkout.
     if (plan.input.source !== 'BUY_NOW') {
       await manager.query(

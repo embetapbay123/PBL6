@@ -151,7 +151,8 @@ function ReviewDialog({
                     variant="secondary"
                     size="sm"
                     disabled={busy || blocked}
-                    onClick={() => setReason(value)}
+                    onClick={() => setReason(previous => previous.includes(value)
+                      ? previous : [previous.trimEnd(), value].filter(Boolean).join("\n"))}
                   >
                     {
                       ["Tên cửa hàng", "Thông tin liên hệ"][
@@ -191,6 +192,7 @@ function ReviewDialog({
               disabled={
                 busy ||
                 blocked ||
+                (approve && app.applicant_status === "LOCKED") ||
                 app.version === undefined ||
                 (!approve && !reason.trim())
               }
@@ -254,6 +256,7 @@ function AdminStoreApplicationPage() {
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<StoreApplication>();
   const [review, setReview] = useState<{
+    fromDetails?: boolean;
     app: StoreApplication;
     decision: "APPROVED" | "REJECTED";
   }>();
@@ -332,7 +335,7 @@ function AdminStoreApplicationPage() {
     }
   }
   const submitReview = async (reason?: string) => {
-    if (!review || decisionInFlight.current || reviewBlocked) return;
+    if (!review || decisionInFlight.current || reviewBlocked || (review.decision === "APPROVED" && review.app.applicant_status === "LOCKED")) return;
     decisionInFlight.current = true;
     setBusy(true);
     setError(undefined);
@@ -492,11 +495,15 @@ function AdminStoreApplicationPage() {
                       <tr key={app.id}>
                         <td data-label="Cửa hàng">
                           <strong>{app.proposed_name}</strong>
-                          <small className="store-app-id">{app.id}</small>
+                          <details className="technical-id">
+                            <summary>Mã hồ sơ</summary>
+                            <small className="store-app-id">{app.id}</small>
+                          </details>
                         </td>
                         <td data-label="Liên hệ">{app.contact}</td>
                         <td data-label="Trạng thái">
                           <StatusBadge status={app.status ?? "PENDING"} />
+                          {app.applicant_status === "LOCKED" && <p>Tài khoản bị khóa, chưa thể duyệt.</p>}
                         </td>
                         <td data-label="Lý do">{app.decision_reason || "—"}</td>
                         <td data-label="Thao tác">
@@ -518,7 +525,7 @@ function AdminStoreApplicationPage() {
                                     onClick={() =>
                                       setReview({ app, decision: "APPROVED" })
                                     }
-                                    disabled={busy}
+                                    disabled={busy || app.applicant_status === "LOCKED"}
                                   >
                                     <Check size={16} /> Duyệt
                                   </button>
@@ -561,21 +568,23 @@ function AdminStoreApplicationPage() {
           onClose={() => setSelected(undefined)}
         >
           <section className="store-app-dialog">
-            <button
-              className="store-app-dialog-close"
-              type="button"
-              aria-label="Đóng"
-              onClick={() => setSelected(undefined)}
-            >
-              <X size={18} />
-            </button>
-            <h2 id="detail-title">{selected.proposed_name}</h2>
+            <div className="store-app-detail-heading">
+              <h2 id="detail-title">{selected.proposed_name}</h2>
+              <button
+                className="store-app-dialog-close"
+                type="button"
+                aria-label="Đóng"
+                onClick={() => setSelected(undefined)}
+              >
+                <X size={18} />
+              </button>
+            </div>
             <dl className="store-app-detail-list">
               <div>
                 <dt>Người nộp</dt>
                 <dd>
-                  {selected.applicant_display_name ?? "Chưa có tên"} ·{" "}
-                  {selected.applicant_email ?? selected.contact}
+                  {selected.applicant_display_name ?? "Chưa có tên"}
+                  <div>{selected.applicant_email ?? selected.contact}</div>
                 </dd>
               </div>
               <div>
@@ -612,8 +621,9 @@ function AdminStoreApplicationPage() {
                     <UiButton
                       type="button"
                       variant="primary"
+                      disabled={selected.applicant_status === "LOCKED"}
                       onClick={() => {
-                        setReview({ app: selected, decision: "APPROVED" });
+                        setReview({ app: selected, decision: "APPROVED", fromDetails:true });
                         setSelected(undefined);
                       }}
                     >
@@ -623,7 +633,7 @@ function AdminStoreApplicationPage() {
                       type="button"
                       variant="danger"
                       onClick={() => {
-                        setReview({ app: selected, decision: "REJECTED" });
+                        setReview({ app: selected, decision: "REJECTED", fromDetails:true });
                         setSelected(undefined);
                       }}
                     >
@@ -644,7 +654,7 @@ function AdminStoreApplicationPage() {
           error={error}
           blocked={reviewBlocked}
           onReload={() => void reloadReview()}
-          onCancel={() => setReview(undefined)}
+          onCancel={() => { if (review.fromDetails) setSelected(review.app); setReview(undefined); }}
           onConfirm={(reason) => void submitReview(reason)}
         />
       )}

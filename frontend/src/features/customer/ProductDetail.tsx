@@ -36,6 +36,8 @@ import { useQuery } from "@tanstack/react-query";
 
 type Product = OperationOutputs["getProduct"];
 const VirtualTryOnModal = lazy(() => import("../../components/customer/VirtualTryOnModal"));
+// Virtual try-on has not passed acceptance with real generated images; enable only with VITE_TRY_ON_ENABLED=1.
+const TRY_ON_VISIBLE = import.meta.env.VITE_TRY_ON_ENABLED === "1";
 
 export function ProductDetail() {
   const { id } = useParams<{ id: string }>();
@@ -54,6 +56,7 @@ export function ProductDetail() {
     })();
   const cache = useQueryClient();
   const [product, setProduct] = useState<Product>();
+  const [partial, setPartial] = useState<Record<string, unknown>>({});
   const [variantId, setVariantId] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [quantityCapped, setQuantityCapped] = useState<number | null>(null);
@@ -92,6 +95,7 @@ export function ProductDetail() {
     setQuantity(1);
     setQuantityCapped(null);
     resumedAdd.current = false;
+    setPartial({});
     setImageIndex(0);
     setTryOnOpen(false);
     setError(undefined);
@@ -179,6 +183,12 @@ export function ProductDetail() {
   }, [id, retry]);
 
   const variant = product?.variants?.find((item) => item.id === variantId);
+  const matching = !variant && Object.keys(partial).length
+    ? product?.variants?.filter(row => variantCanOrder(row) && Object.entries(partial).every(
+        ([axis, value]) => String(row.variant_values[axis]) === String(value))) ?? []
+    : [];
+  const previewId = variantId || matching.find(row => product?.images?.some(image => image.variant_id === row.id))?.id;
+  const prices = matching.map(row => row.price_vnd);
   const images = (product?.images ?? []).filter(
     (image, index, all) =>
       all.findIndex((item) => item.image_url === image.image_url) === index,
@@ -224,8 +234,9 @@ export function ProductDetail() {
     )[key] ??
     key.replaceAll("_", " ");
   useEffect(() => {
+    if (!previewId) return;
     const associated = product?.images?.find(
-      (image) => image.variant_id === variantId,
+      (image) => image.variant_id === previewId,
     );
     if (associated) {
       const index = images.findIndex(
@@ -233,7 +244,7 @@ export function ProductDetail() {
       );
       if (index >= 0) setImageIndex(index);
     }
-  }, [variantId, product?.id]);
+  }, [previewId, product?.id]);
   const stock = availableUnits(variant),
     maximum = Math.min(MAX_PURCHASE_QUANTITY, stock ?? MAX_PURCHASE_QUANTITY),
     tooMany = quantity > maximum;
@@ -289,12 +300,16 @@ export function ProductDetail() {
     });
   }
   function chooseQuantity(next: number) {
+    setSuccess(undefined);
     setQuantityCapped(next > maximum ? next : null);
     const units = Math.min(maximum, next);
     setQuantity(units);
     saveSelection(variantId, units);
   }
-  function chooseVariant(next: string) {
+  function chooseVariant(next: string, values: Record<string, unknown> = {}) {
+    setPartial(values);
+    setStockError(undefined);
+    setSuccess(undefined);
     if (variantId) rememberedQuantities.current.set(variantId,quantity);
     const nextVariant=product?.variants?.find(v=>v.id===next);
     const limit=availableUnits(nextVariant);
@@ -484,7 +499,13 @@ export function ProductDetail() {
                 {variant.price_vnd.toLocaleString("vi-VN")} ₫
               </p>
             )}
-            <div className="product-stock-bar flex items-center gap-2 text-xs text-slate-600" role="status" style={{ margin: 0 }}>
+            {!variant && prices.length > 0 && (
+              <p className="market-detail-price" style={{ margin: 0 }}>
+                {Math.min(...prices).toLocaleString("vi-VN")}
+                {Math.max(...prices) !== Math.min(...prices) && " – " + Math.max(...prices).toLocaleString("vi-VN")} ₫
+              </p>
+            )}
+            {variant && <div className="product-stock-bar flex items-center gap-2 text-xs text-slate-600" role="status" style={{ margin: 0 }}>
               <span>
                 {stock === 0
                   ? "Hết hàng"
@@ -503,7 +524,7 @@ export function ProductDetail() {
                   {checkingStock ? "Đang cập nhật…" : "Kiểm tra"}
                 </button>
               )}
-            </div>
+            </div>}
           </div>
           {!available && stock !== 0 && (variantId || (product?.variants?.length ?? 0) <= 1) && (
             <p>Sản phẩm hoặc phân loại này hiện không được bán.</p>
@@ -515,18 +536,15 @@ export function ProductDetail() {
             </p>
           )}
           <VariantPicker
+            productTitle={product.title}
             variants={product.variants ?? []}
             axes={product.variant_axes}
             value={variantId}
             disabled={busy || checkingStock}
             onChange={chooseVariant}
           />
-          {variant && (product.variants?.length ?? 0) > 1 && (
-            <p className="product-selection-summary">
-              Đã chọn: <strong>{variantLabel(variant.variant_values)}</strong>
-            </p>
-          )}
-          {tryOnCategory && product.status === "ACTIVE" && variant?.status === "ACTIVE" && (
+
+          {TRY_ON_VISIBLE && tryOnCategory && product.status === "ACTIVE" && variant?.status === "ACTIVE" && (
             <button type="button" className="product-try-on-entry" onClick={() => setTryOnOpen(true)}>
               <Shirt size={22} aria-hidden="true" />
               <span><strong>Thử với ảnh của bạn</strong><small>Xem cách phối trước khi chọn mua</small></span>
@@ -579,7 +597,7 @@ export function ProductDetail() {
                 ? "Mua hàng cần tài khoản khách hàng."
                 : !hasStock ? "Sản phẩm tạm hết hàng."
                 : !variant
-                  ? "Chọn màu và kích cỡ trước khi mua."
+                  ? "Chọn đủ phân loại trước khi mua."
                   : stock === 0
                     ? "Phân loại này đã hết hàng. Hãy chọn phân loại còn hàng."
                     : "Chọn số lượng phù hợp với hàng còn sẵn để tiếp tục."}
@@ -729,7 +747,7 @@ export function ProductDetail() {
           </div>
         </section>}
       </div>
-      {tryOnOpen && (
+      {TRY_ON_VISIBLE && tryOnOpen && (
         <Suspense fallback={null}>
           <VirtualTryOnModal
             key={`${session?.context?.user_id ?? "guest"}:${session?.context?.token_version ?? ""}:${session?.context?.roles.join(",") ?? ""}:${product.id}:${variant?.id}`}

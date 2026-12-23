@@ -1,3 +1,4 @@
+import {configurePickup} from './runtime/carrier';
 import {test,expect,type Page,type BrowserContext} from './runtime/isolated';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -19,6 +20,7 @@ test('a certain stock rejection can be corrected and a committed checkout surviv
  try{
   const application=await f.api('/me/store-applications',owner.access,'POST',{proposed_name:f.tag+' Store',contact:owner.email});await f.api('/admin/store-applications/'+application.id,admin,'PATCH',{status:'APPROVED',expected_version:application.version});ownerAccess=(await f.api('/auth/login',undefined,'POST',{email:owner.email,password:f.password,client_type:'MOBILE'})).access_token;
   let store=await f.api('/store',ownerAccess);const address={recipient_name:f.tag+' Người nhận A',phone:'0900000000',line1:'123 Đường phục hồi, cổng A, tầng 15',ward:'Phường Phú Xuân',city:'Thành phố Huế'};store=await f.api('/store',ownerAccess,'PATCH',{expected_version:store.version,shipping_fee_vnd:20000,return_address:address});
+  await configurePickup(f.api,admin,store.id);
   category=await f.api('/admin/categories',admin,'POST',{name:f.tag+' Category'});type=await f.api('/admin/product-types',admin,'POST',{name:f.tag+' Áo12',category_id:category.id});for(const definition of [{name:'Màu',code:'test_color',allowed_values:['Đỏ','Xanh','Đen']},{name:'Cỡ',code:'test_size',allowed_values:['S','M','L','XL']}])await f.api('/admin/attribute-definitions',admin,'POST',{...definition,product_type_id:type.id,data_type:'STRING',required:true,variant_axis:true});
   const variants=['Đỏ','Xanh','Đen'].flatMap((color,c)=>['S','M','L','XL'].map((size,s)=>({sku:f.tag+'-'+(5321+c*137+s*29),variant_values:{test_color:color,test_size:size},price_vnd:100000,is_default:c===0&&s===0})));product=await f.api('/store/products',ownerAccess,'POST',{product_type_id:type.id,title:f.tag+' Áo công sở',attributes:{test_color:'Đỏ',test_size:'S'},status:'ACTIVE',variants});const variant=product.variants.find((v:any)=>v.variant_values.test_color==='Xanh'&&v.variant_values.test_size==='L');expect(product.variants).toHaveLength(12);
   async function stock(){return (await f.api('/store/inventory?variant_id='+variant.id,ownerAccess)).items[0];}

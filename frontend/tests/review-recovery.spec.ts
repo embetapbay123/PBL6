@@ -85,3 +85,20 @@ test('a legacy purchased item without snapshot does not borrow the current produ
  await model(page,{missingSnapshot:true});await page.goto('/products/'+id(1)+'?review_order='+id(3));const select=page.getByRole('combobox',{name:'Mục đơn hàng',exact:true}),option=select.locator('option[value="'+id(4)+'"]');
  await expect(option).toContainText('Chưa có tên món khi đặt');await expect(option).toContainText('Chưa lưu phân loại');await expect(option).not.toContainText('Áo đã mua để đánh giá');
 });
+
+test('D-471 moderation restored while editing changes the warning and submit label',async({page})=>{
+ const s=await model(page,{existing:true,conflict:true});
+ await page.goto('/customer/reviews');
+ await page.getByRole('button',{name:'Sửa đánh giá',exact:true}).click();
+ const modal=page.getByRole('dialog');
+ await expect(modal.getByText('Lưu đánh giá')).toBeDisabled();
+ await modal.locator('textarea').fill('Nội dung đang sửa');
+ await modal.getByText('Lưu đánh giá',{exact:true}).click();
+ const check=modal.getByRole('button',{name:'Kiểm tra',exact:true});
+ await expect(check).toBeVisible();
+ s.review!.status='VISIBLE';
+ await check.click();
+ await expect(modal).not.toContainText('vẫn bị ẩn');
+ await expect(modal.getByRole('button',{name:'Lưu công khai'})).toBeEnabled();
+ expect(s.writes).toHaveLength(1);
+});

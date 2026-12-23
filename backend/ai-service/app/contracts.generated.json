@@ -6312,6 +6312,15 @@
             "minimum": 1,
             "maximum": 2147483647,
             "description": "D-292: the quantity the buyer saw. When the saved line differs, the update is refused with CART_ITEM_CHANGED instead of overwriting it."
+          },
+          "expected_variant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expected_target_quantity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -6408,6 +6417,10 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 2147483647
+          },
+          "expected_variant_id": {
+            "type": "string",
+            "format": "uuid"
           }
         },
         "required": [],
@@ -6807,6 +6820,51 @@
             "expires_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "address_snapshot": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "recipient_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "phone": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "line1": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "ward": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "district": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                },
+                "city": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "is_default": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "recipient_name",
+                "phone",
+                "line1",
+                "ward",
+                "city"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -12327,6 +12385,51 @@
             "expires_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "address_snapshot": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "recipient_name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "phone": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "line1": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "ward": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "district": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                },
+                "city": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "is_default": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "recipient_name",
+                "phone",
+                "line1",
+                "ward",
+                "city"
+              ],
+              "additionalProperties": false
             }
           },
           "required": [
@@ -36571,6 +36674,9 @@
                 "additionalProperties": false
               }
             },
+            "pickup_version_required": {
+              "type": "boolean"
+            },
             "booking_enabled": {
               "type": "boolean"
             }
@@ -36607,6 +36713,11 @@
           "pickup_location_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "expected_pickup_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000000
           },
           "return_request_id": {
             "type": "string",
@@ -42703,6 +42814,51 @@
                 "expires_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "address_snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "recipient_name": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "phone": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "line1": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "ward": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "district": {
+                      "type": "string",
+                      "maxLength": 200,
+                      "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+                    },
+                    "city": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "is_default": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "recipient_name",
+                    "phone",
+                    "line1",
+                    "ward",
+                    "city"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -46692,6 +46848,51 @@
           "address_id": {
             "type": "string",
             "format": "uuid"
+          },
+          "expected_address": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "recipient_name": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "phone": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "line1": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "ward": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "district": {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Không còn dùng từ mô hình 34 tỉnh; giữ cho địa chỉ cũ."
+              },
+              "city": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "is_default": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "recipient_name",
+              "phone",
+              "line1",
+              "ward",
+              "city"
+            ],
+            "additionalProperties": false
           }
         }
       },

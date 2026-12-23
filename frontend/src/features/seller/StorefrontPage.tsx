@@ -30,6 +30,7 @@ function StorefrontForm({initial}:{initial:Draft}){
   void request<Blob>(`/store/storefront/banners/${content.banner.asset_id}/content`,{signal:controller.signal,binaryResponse:true}).then(blob=>{if(controller.signal.aborted)return;object=URL.createObjectURL(blob);setBannerUrl(object);}).catch(e=>{if(!controller.signal.aborted)setError(e);});
   return()=>{controller.abort();if(object)URL.revokeObjectURL(object);};
  },[content.banner?.asset_id]);
+ const curated=useRef(new Map<string,{title:string;product_ids:string[]}>());
  const dirty=stable(content)!==stable(saved.content),blocked=busy||uploading||!!pending;
  const products=useQuery({queryKey:['storefront-picker',initial.store_id,page,query],queryFn:({signal})=>callOperation('listOwnStoreProducts',{query:{page,size:20,...(query?{q:query}:{})}},{signal}),enabled:!!picker});
  const selectedIds=[...new Set([...content.groups.flatMap(g=>g.product_ids),...(content.banner?.product_id?[content.banner.product_id]:[])])];
@@ -48,7 +49,7 @@ function StorefrontForm({initial}:{initial:Draft}){
  useEffect(()=>{
   if(picker&&(picker==='banner'?content.banner?.link_type!=='PRODUCT':!pickerGroup))setPicker(undefined);
  },[picker,pickerGroup,content.banner?.link_type]);
- const accept=(value:Draft)=>{hiddenCampaign.current=undefined;customSchedule.current=!!value.content.campaign;setPicker(undefined);setSaved(value);setContent(value.content);setPreview(undefined);setPending(undefined);setCanReplay(false);setError(undefined);};
+ const accept=(value:Draft)=>{curated.current.clear();hiddenCampaign.current=undefined;customSchedule.current=!!value.content.campaign;setPicker(undefined);setSaved(value);setContent(value.content);setPreview(undefined);setPending(undefined);setCanReplay(false);setError(undefined);};
  async function read(){
   if(flight.current)return;flight.current=true;setBusy(true);setError(undefined);
   try{const value=await callOperation('getOwnStorefront');if(!mounted.current)return;
@@ -70,7 +71,7 @@ function StorefrontForm({initial}:{initial:Draft}){
   catch(e){if(!mounted.current)return;setError(e);if(e instanceof ApiError&&(e.status===0||e.status>=500||e.status===409)){setPending(intent);setNotice('Chưa xác nhận thay đổi. Tải lại bản đã lưu trước khi tiếp tục.');}}
   finally{flight.current=false;if(mounted.current)setBusy(false);}
  }
- async function readSaved(){if(dirty&&!window.confirm('Thay nội dung đang sửa bằng bản đã lưu?'))return;setPending(undefined);setCanReplay(false);if(flight.current)return;flight.current=true;setBusy(true);try{const value=await callOperation('getOwnStorefront');if(mounted.current){accept(value);setNotice('Đã đọc lại bản đã lưu.');}}catch(e){if(mounted.current)setError(e);}finally{flight.current=false;if(mounted.current)setBusy(false);}}
+ async function readSaved(){if(dirty&&!window.confirm('Thay nội dung đang sửa bằng bản đã lưu?'))return;if(flight.current)return;setCanReplay(false);setNotice('');flight.current=true;setBusy(true);try{const value=await callOperation('getOwnStorefront');if(mounted.current){accept(value);setNotice('Đã đọc lại bản đã lưu.');}}catch(e){if(mounted.current)setError(e);}finally{flight.current=false;if(mounted.current)setBusy(false);}}
  const change=(next:Content)=>{setContent(next);setNotice('');setPreview(undefined);};
  const groupChange=(id:string,patch:Partial<Content['groups'][number]>)=>change({...content,groups:content.groups.map(g=>g.id===id?{...g,...patch}:g)});
  function moveGroup(index:number,by:number){const groups=[...content.groups],next=index+by;if(next<0||next>=groups.length)return;[groups[index],groups[next]]=[groups[next],groups[index]];change({...content,groups});}
@@ -88,10 +89,11 @@ function StorefrontForm({initial}:{initial:Draft}){
  async function showPreview(){if(blocked||dirty)return;setBusy(true);setError(undefined);try{const value=await callOperation('previewOwnStorefront');if(mounted.current)setPreview(value);}catch(e){if(mounted.current)setError(e);}finally{if(mounted.current)setBusy(false);}}
  return <>
   <header className="storefront-editor-heading"><div><Link className="seller-page-back" to="/seller/settings">← Hồ sơ Shop</Link><h1>Trang trí Shop</h1><p>{saved.published_at?`Xuất bản lúc ${new Date(saved.published_at).toLocaleString('vi-VN')}`:'Chưa xuất bản'}{dirty?' · Có thay đổi chưa lưu':''}</p></div>
-   <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked} onClick={()=>void readSaved()}>Tải lại bản đã lưu</Button><Button variant="secondary" disabled={blocked||!dirty} onClick={()=>void command('save')}>Lưu nháp</Button><Button disabled={blocked||dirty||saved.version===0} onClick={()=>void command('publish')}>Xuất bản</Button></div>
+   <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked} onClick={()=>void readSaved()}>Tải lại bản đã lưu</Button><Button variant="secondary" disabled={blocked||!dirty} onClick={()=>void command('save')}>Lưu nháp</Button><Button disabled={blocked||dirty||saved.version===0||saved.published_version===saved.version} onClick={()=>void command('publish')}>Xuất bản</Button></div>
   </header>
   {error!==undefined&&<ErrorView error={error}/>}{notice&&<p role="status" className={pending?'storefront-editor-warning':'storefront-editor-notice'}>{notice}</p>}
   {pending&&<div className="storefront-editor-actions"><Button disabled={busy} onClick={()=>void read()}>Đọc trạng thái</Button>{canReplay&&<Button variant="secondary" disabled={busy} onClick={()=>void command(pending.kind,true)}>Thử lại cùng nội dung</Button>}<Button variant="secondary" disabled={busy} onClick={()=>void readSaved()}>Dùng bản đã lưu</Button></div>}
+  {selected.error && <ErrorView error={selected.error} onRetry={()=>void selected.refetch()}/>}
   {uploading&&<p role="status">{percent<100?'Đang tải banner: '+percent+'%':'Đang kiểm tra ảnh…'} <button type="button" onClick={()=>uploadController.current?.abort()}>Hủy tải</button></p>}
   <div className="storefront-editor-fields">
    <label className="storefront-check"><input type="checkbox" checked={content.enabled} disabled={blocked} onChange={e=>change({...content,enabled:e.target.checked})}/>Hiển thị nội dung trên trang Shop</label>
@@ -103,7 +105,7 @@ function StorefrontForm({initial}:{initial:Draft}){
      <label>Tiêu đề banner<input maxLength={90} value={content.banner.title} onChange={e=>change({...content,banner:{...content.banner!,title:e.target.value}})}/></label>
      <label>Mô tả ngắn<input maxLength={160} value={content.banner.subtitle??''} onChange={e=>change({...content,banner:{...content.banner!,subtitle:e.target.value}})}/></label>
      <label>Đích khi bấm banner<select value={content.banner.link_type} onChange={e=>change({...content,banner:{asset_id:content.banner!.asset_id,title:content.banner!.title,subtitle:content.banner!.subtitle,link_type:e.target.value as 'PRODUCT'|'ALL_PRODUCTS'}})}><option value="ALL_PRODUCTS">Danh sách sản phẩm của gian hàng</option><option value="PRODUCT">Một sản phẩm</option></select></label>
-     {content.banner.link_type==='PRODUCT'&&<><p>{content.banner.product_id?names.get(content.banner.product_id)??'Sản phẩm không còn công khai':'Chưa chọn sản phẩm đích'}</p><Button variant="secondary" onClick={()=>setPicker('banner')}>Chọn sản phẩm đích</Button></>}
+     {content.banner.link_type==='PRODUCT'&&<><p>{content.banner.product_id?names.get(content.banner.product_id)??(selected.error?'Chưa đọc được tên sản phẩm':selected.isLoading?'Đang đọc sản phẩm…':'Sản phẩm không còn công khai'):'Chưa chọn sản phẩm đích'}</p><Button variant="secondary" onClick={()=>setPicker('banner')}>Chọn sản phẩm đích</Button></>}
      <Button variant="secondary" onClick={()=>{const {banner,...rest}=content;change(rest);}}>Bỏ banner</Button>
     </>}
    </fieldset>
@@ -131,8 +133,12 @@ function StorefrontForm({initial}:{initial:Draft}){
    </fieldset>
    <fieldset disabled={blocked}><legend>Nhóm sản phẩm</legend>
     {content.groups.map((group,index)=><div className="storefront-group-editor" key={group.id}><header><strong>Nhóm {index+1}</strong><div><Button variant="secondary" size="sm" disabled={index===0} onClick={()=>moveGroup(index,-1)}>Lên</Button><Button variant="secondary" size="sm" disabled={index===content.groups.length-1} onClick={()=>moveGroup(index,1)}>Xuống</Button><Button variant="secondary" size="sm" onClick={()=>change({...content,groups:content.groups.filter(g=>g.id!==group.id)})}>Bỏ nhóm</Button></div></header>
-     <div className="storefront-two-fields"><label>Tên nhóm<input maxLength={60} value={group.title} disabled={group.kind!=='CURATED'} onChange={e=>groupChange(group.id,{title:e.target.value})}/></label><label>Nguồn sản phẩm<select value={group.kind} onChange={e=>{const kind=e.target.value as typeof group.kind;groupChange(group.id,{kind,product_ids:[],title:kind==='NEW'?'Mới lên kệ':kind==='BEST_SELLING'?'Bán chạy 30 ngày':'Gian hàng gợi ý'});}}><option value="CURATED">Gian hàng chọn tay</option><option value="NEW">Mới lên kệ</option><option value="BEST_SELLING">Bán chạy 30 ngày</option></select></label></div>
-     {group.kind==='CURATED'?<><ul className="storefront-selected-products">{group.product_ids.map((id,n)=><li key={id}><span>{names.get(id)??(selected.isLoading?'Đang đọc sản phẩm…':'Sản phẩm không còn công khai')}</span><div><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' lên'} disabled={n===0} onClick={()=>moveProduct(group,n,-1)}>↑</Button><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' xuống'} disabled={n===group.product_ids.length-1} onClick={()=>moveProduct(group,n,1)}>↓</Button><Button variant="secondary" size="sm" onClick={()=>groupChange(group.id,{product_ids:group.product_ids.filter(p=>p!==id)})}>Bỏ</Button></div></li>)}</ul><Button variant="secondary" onClick={()=>setPicker(group.id)}>Chọn sản phẩm ({group.product_ids.length}/12)</Button></>:<small>{group.kind==='NEW'?'Chỉ hiện sản phẩm có ngày xuất bản được ghi nhận.':'Theo số lượng đơn hoàn tất trong 30 ngày, trừ hàng trả đã nhận. Không có dữ liệu thì ẩn nhóm.'}</small>}
+     <div className="storefront-two-fields"><label>Tên nhóm<input maxLength={60} value={group.title} disabled={group.kind!=='CURATED'} onChange={e=>groupChange(group.id,{title:e.target.value})}/></label><label>Nguồn sản phẩm<select value={group.kind} onChange={e=>{const kind=e.target.value as typeof group.kind;
+       if (group.kind==='CURATED') curated.current.set(group.id,{title:group.title,product_ids:group.product_ids});
+       const previous=curated.current.get(group.id);
+       groupChange(group.id,kind==='CURATED' && previous ? {kind,...previous} :
+         {kind,product_ids:[],title:kind==='NEW'?'Mới lên kệ':kind==='BEST_SELLING'?'Bán chạy 30 ngày':'Gian hàng gợi ý'});}}><option value="CURATED">Gian hàng chọn tay</option><option value="NEW">Mới lên kệ</option><option value="BEST_SELLING">Bán chạy 30 ngày</option></select></label></div>
+     {group.kind==='CURATED'?<><ul className="storefront-selected-products">{group.product_ids.map((id,n)=><li key={id}><span>{names.get(id)??(selected.error?'Chưa đọc được tên sản phẩm':selected.isLoading?'Đang đọc sản phẩm…':'Sản phẩm không còn công khai')}</span><div><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' lên'} disabled={n===0} onClick={()=>moveProduct(group,n,-1)}>↑</Button><Button variant="secondary" size="sm" aria-label={'Đưa sản phẩm '+(n+1)+' xuống'} disabled={n===group.product_ids.length-1} onClick={()=>moveProduct(group,n,1)}>↓</Button><Button variant="secondary" size="sm" onClick={()=>groupChange(group.id,{product_ids:group.product_ids.filter(p=>p!==id)})}>Bỏ</Button></div></li>)}</ul><Button variant="secondary" onClick={()=>setPicker(group.id)}>Chọn sản phẩm ({group.product_ids.length}/12)</Button></>:<small>{group.kind==='NEW'?'Chỉ hiện sản phẩm có ngày xuất bản được ghi nhận.':'Theo số lượng đơn hoàn tất trong 30 ngày, trừ hàng trả đã nhận. Không có dữ liệu thì ẩn nhóm.'}</small>}
     </div>)}
     <Button variant="secondary" disabled={content.groups.length>=4} onClick={()=>change({...content,groups:[...content.groups,{id:crypto.randomUUID(),title:'Gian hàng gợi ý',kind:'CURATED',product_ids:[]}]})}>Thêm nhóm</Button>
     {(pickerGroup||picker==='banner'&&content.banner?.link_type==='PRODUCT')&&<div className="storefront-product-picker"><header><h3>{picker==='banner'?'Chọn đích banner':'Chọn sản phẩm cho nhóm '+(pickerGroup?.title||'chưa đặt tên')}</h3><Button variant="secondary" onClick={()=>setPicker(undefined)}>Xong</Button></header><label>Tìm sản phẩm<input type="search" maxLength={200} value={search} onChange={e=>setSearch(e.target.value)}/></label>
@@ -140,7 +146,7 @@ function StorefrontForm({initial}:{initial:Draft}){
     </div>}
    </fieldset>
   </div>
-  <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked||dirty} onClick={()=>void showPreview()}>Xem trước bản đã lưu</Button><Link to={'/stores/'+initial.store_id}>Mở trang công khai →</Link></div>
+  <div className="storefront-editor-actions"><Button variant="secondary" disabled={blocked||dirty} onClick={()=>void showPreview()}>Xem trước bản đã lưu</Button><Link to={'/stores/'+initial.store_id} target="_blank" rel="noopener">Mở trang công khai (tab mới) →</Link></div>
   {preview&&<><label className="storefront-check"><input type="checkbox" checked={mobile} onChange={e=>setMobile(e.target.checked)}/>Xem trên điện thoại</label><div className="storefront-preview" data-mobile={mobile} aria-label="Xem trước trang gian hàng">{!preview.content.enabled?<p>Nội dung đang tắt.</p>:preview.content.banner||preview.content.campaign||preview.content.groups.length?<StorefrontSections data={preview} bannerUrl={bannerUrl} preview/>:<p>Chưa có nội dung đang hiển thị. Kiểm tra banner, lịch ưu đãi và nhóm sản phẩm.</p>}</div></>}
   <details><summary>Lưu nháp và xuất bản</summary><p>Lưu nháp giữ nội dung đang soạn. Xuất bản thay nội dung công khai; tắt hiển thị rồi lưu và xuất bản để thu hồi. Banner cũ chưa dùng được dọn sau một ngày. Tối đa 4 nhóm, 12 sản phẩm mỗi nhóm.</p></details>
  </>;

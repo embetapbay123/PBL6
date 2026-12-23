@@ -22,11 +22,11 @@ function refundSummary(order:AdminOrder){
   if(order.refund_status==='SUCCEEDED'||order.payment_status==='REFUNDED')return 'Đã có lệnh hoàn · xem số tiền trong yêu cầu đổi trả';
   return status??'Chưa có kết quả hoàn';
 }
-function OrderDialog({order,close}:{order:AdminOrder;close:()=>void}){
+function OrderDialog({order,close,stale}:{order:AdminOrder;close:()=>void;stale:boolean}){
   const code='#'+order.id.slice(-8).toUpperCase();
   const [copied,setCopied]=useState('');
   const closed=['CANCELLED','EXPIRED'].includes(order.status);
-  const noCharge=closed&&['CANCELLED','FAILED','PENDING'].includes(order.payment_status??'');
+  const noCharge=!order.carrier_cod_exception_vnd&&closed&&['CANCELLED','FAILED','PENDING'].includes(order.payment_status??'');
   const numbers=[['Mã đơn',order.id],['Mã nhóm mua',order.purchase_group_id],['Mã Shop',order.store_id]];
   const rows=[
     ['Phương thức',paymentMethodLabel(order.payment_method,order.paid_via)],
@@ -43,16 +43,17 @@ function OrderDialog({order,close}:{order:AdminOrder;close:()=>void}){
       <h2 tabIndex={-1} autoFocus>Đơn {code}</h2>
       <UiButton variant="secondary" type="button" onClick={close}>Đóng</UiButton>
     </header>
+    {stale && <p role="alert">Chưa cập nhật được đơn này. Tải lại trước khi tư vấn thanh toán.</p>}
     <OrderStoreLabel id={order.store_id} compact/> · {order.awaiting_return_inspection?'Đã về Shop, chờ kiểm hàng':orderStatusLabel(order.status)}
     <OrderClosureDetails order={order}/>
     <dl className="admin-order-details">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <div className="ui-actions">
-      <Link to={"/admin?tab=audit&source=commerce&target_type=Order&target_id="+order.id}>Nhật ký đơn</Link>
+      <Link className="ui-button ui-button-secondary" to={"/admin?tab=audit&source=commerce&target_type=Order&target_id="+order.id}>Nhật ký đơn</Link>
       {order.has_delivery_return&&<Link className="ui-button ui-button-primary" to={'/admin?tab=delivery-returns&order_id='+order.id}>Xem biên bản chuyển hoàn</Link>}
       {(order.has_return_request||order.has_return_request==null&&!closed)&&<Link className="ui-button ui-button-secondary" to={'/admin?tab=returns&order_id='+order.id}>Xem yêu cầu đổi trả</Link>}
     </div>
-    <details><summary>Đối soát mã</summary>{numbers.map(([label,value])=><p key={label}>{label} <code style={{overflowWrap:'anywhere'}}>{value}</code>{' '}
-      <button type="button" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(label);}catch{setCopied('');}}}>{copied===label?'Đã sao chép':'Sao chép '+label.toLowerCase()}</button>
+    <details className="admin-order-codes"><summary>Đối soát mã</summary>{numbers.map(([label,value])=><p key={label}>{label} <code style={{overflowWrap:'anywhere'}}>{value}</code>{' '}
+      <UiButton variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(label);}catch{setCopied('');}}}>{copied===label?'Đã sao chép':'Sao chép '+label.toLowerCase()}</UiButton>
     </p>)}</details>
     <OrderPackingSheet order={order}/>
     <details><summary>Chính sách đổi trả khi đặt đơn</summary><ReturnPolicyNotice policy={order.return_policy_snapshot}/></details>
@@ -64,6 +65,7 @@ export function AdminOrders() {
   const location = useLocation(), navigate = useNavigate();
   const linkedOrderId: unknown = location.state?.openOrderId;
   const query=useQuery({queryKey:['admin-orders',filters.query],staleTime:0,queryFn:({signal})=>callOperation('listAllOrders',{query:filters.query},{signal})});
+  const current = query.data?.items.find(row => row.id === selected?.id);
   const linkedOrder = typeof linkedOrderId === 'string' && linkedOrderId === filters.query.q
     ? query.data?.items.find(order => order.id === linkedOrderId)
     : undefined;
@@ -76,7 +78,7 @@ export function AdminOrders() {
       <p role="status">{query.data.total.toLocaleString('vi-VN')} đơn phù hợp · trang {filters.page}.</p>
       <OrderQueue admin orders={query.data.items} onOpen={id=>setSelected(query.data.items.find(order=>order.id===id))}/><Pagination page={filters.page} size={query.data.size} total={query.data.total} onPage={page=>filters.set('page',String(page))}/>
     </>}
-    {selected&&<OrderDialog key={selected.id} order={selected} close={()=>location.state?.fromReport && selected.id===linkedOrderId ? navigate(-1) : setSelected(undefined)}/>}
+    {selected&&<OrderDialog key={selected.id} order={current ?? selected} stale={!!query.error || !current} close={()=>location.state?.fromReport && selected.id===linkedOrderId ? navigate(-1) : setSelected(undefined)}/>}
   </section>;
 }
 
@@ -137,7 +139,7 @@ export function AdminDashboardSummary() {
   };
   return <><AdminTodoList /><section className="boot-card"><h3>Tổng quan nền tảng</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
     <dl className="admin-metric-grid">{Object.entries(data).map(([key, value]) => <div key={key}><dt>{metricLabels[key] ?? key}</dt><dd>{value == null ? 'Chưa có dữ liệu' : key.endsWith('_vnd') ? money(value) : value.toLocaleString('vi-VN')}</dd></div>)}</dl>
-    <div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={() => void load()}>Tải lại</UiButton><Link className="ui-button ui-button-primary" to="/admin?tab=orders">Quản lý đơn hàng</Link><Link className="ui-button ui-button-secondary" to="/admin/store-applications">Duyệt gian hàng</Link></div>
+    <div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={() => void load()}>Tải lại</UiButton><Link className="ui-button ui-button-primary" to="/admin?tab=orders">Quản lý đơn hàng</Link></div>
   </>}</section></>;
 }
 

@@ -1,17 +1,18 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { MessageCircle, Package } from "lucide-react";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { callOperation } from "../../api/operations";
 import { paymentMethodLabel, orderPaymentLabel } from "../../components/OrderListTools";
 import { beforeHandover } from "../../components/order-actions";
 import { orderClosureReason, orderStatusWithCancellation } from "../../components/OrderPresentation";
+import { variantLabel } from "../../components/variant-identity";
 import { SortHeader } from "../../components/SortHeader";
 import { ProductImage } from "../../components/ProductImage";
 import { useProductBatch } from "../../features/customer/useProductBatch";
 
 type Order = OperationOutputs["listStoreOrders"]["items"][number];
-const money = (amount: number) => amount.toLocaleString("vi-VN") + " ₫";
+const money = (amount: number) => amount.toLocaleString("vi-VN") + "\u00a0₫";
 const shortId = (id: string) => "#" + id.slice(-8).toUpperCase();
 const record = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -30,11 +31,12 @@ export function staleShipping(order: Order, now = Date.now()) {
 }
 
 /** Confirming also starts preparation (D-41), so the Store goes straight to booking pickup. */
-export async function confirmStoreOrder(order: Pick<Order, "id" | "version">) {
+export async function confirmStoreOrder(order: Pick<Order, "id" | "version">, onConfirmed?: () => void) {
   const confirmed = await callOperation("transitionStoreOrder", {
     path: { id: order.id },
     body: { to_status: "CONFIRMED", expected_version: order.version },
   });
+  onConfirmed?.();
   return confirmed.status === "CONFIRMED"
     ? callOperation("transitionStoreOrder", {
         path: { id: order.id },
@@ -76,7 +78,9 @@ function recipient(order: Order) {
 function ItemRow({ item, images }: { item: Item; images: Map<string, string> }) {
   const snapshot = record(item.product_snapshot);
   const title = typeof snapshot.title === "string" ? snapshot.title : "Mục đơn cũ chưa lưu tên";
-  const variant = typeof snapshot.variant_title === "string" && snapshot.variant_title !== "Phân loại tiêu chuẩn" ? snapshot.variant_title : "";
+  const values = snapshot.variant_values;
+  const variant = (values && typeof values === "object" ? variantLabel(values as Record<string, unknown>, "", title) : "")
+    || (typeof snapshot.variant_title === "string" && snapshot.variant_title !== title && snapshot.variant_title !== "Phân loại tiêu chuẩn" ? snapshot.variant_title : "");
   const productId = typeof item.product_id === "string" ? item.product_id : undefined;
   const image =
     typeof snapshot.image_url === "string" && snapshot.image_url.trim()
@@ -111,8 +115,7 @@ function ItemRow({ item, images }: { item: Item; images: Map<string, string> }) 
         )}
         <span className="store-order-muted">
           {variant && "Phân loại: " + variant}
-          {variant && sku && " · "}
-          {sku && "SKU: " + sku}
+          {sku && <span className="store-order-sku">SKU: {sku}</span>}
         </span>
       </span>
       <span className="store-order-item-qty">
@@ -225,6 +228,38 @@ function Paid({ order }: { order: Order }) {
   );
 }
 
+function OrderConversation({orderId}: {orderId:string}) {
+  const navigate = useNavigate();
+  const [busy,setBusy] = useState(false), [notice,setNotice] = useState("");
+  async function find() {
+    if (busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      for (const archived of [false,true]) {
+        for (let page = 1; ; page++) {
+          const batch = await callOperation("listStoreConversations", {query:{page,size:100,archived}});
+          const thread = batch.items.find(row => row.last_order_id === orderId);
+          if (thread) {
+            navigate("/seller/messages/"+thread.id+(archived?"?archived=true":""));
+            return;
+          }
+          if (!batch.items.length || page * batch.size >= batch.total) break;
+        }
+      }
+      setNotice("Chưa tìm thấy hội thoại có đơn này là đơn được nhắc gần nhất.");
+    } catch {
+      setNotice("Chưa đọc được danh sách hội thoại. Thử lại sau.");
+    } finally { setBusy(false); }
+  }
+  return <>
+    <button type="button" disabled={busy} className="store-order-chat" onClick={() => void find()}>
+      <MessageCircle size={14} aria-hidden="true" /> {busy ? "Đang tìm…" : "Nhắn khách"}
+    </button>
+    {notice && <small role="status">{notice}</small>}
+  </>;
+}
+
 function OrderHead({ order, pick }: { order: Order; pick?: React.ReactNode }) {
   const { name } = recipient(order);
   return (
@@ -241,15 +276,7 @@ function OrderHead({ order, pick }: { order: Order; pick?: React.ReactNode }) {
       <span className="store-order-buyer">
         Người nhận: <strong>{name || "Chưa lưu"}</strong>
       </span>
-      {name && (
-        <Link
-          className="store-order-chat"
-          to={"/seller/messages?q=" + encodeURIComponent(name)}
-          aria-label={"Tìm tin nhắn với " + name}
-        >
-          <MessageCircle size={14} aria-hidden="true" /> Nhắn khách
-        </Link>
-      )}
+      <OrderConversation orderId={order.id} />
     </div>
   );
 }
@@ -257,14 +284,16 @@ function OrderHead({ order, pick }: { order: Order; pick?: React.ReactNode }) {
 export function StoreOrderQueue({
   orders,
   onOpen,
-  onConfirmed,
+  busy, onBusy, onConfirmed,
   canConfirm,
   sort,
   onSort,
 }: {
   orders: Order[];
   onOpen: (id: string) => void;
-  onConfirmed: () => void;
+  busy: boolean;
+  onBusy: () => void;
+  onConfirmed: (result: {done:number;failed:string[];partial:string[]}) => void;
   canConfirm: boolean;
   sort?: string;
   onSort?: (value: string) => void;
@@ -279,8 +308,6 @@ export function StoreOrderQueue({
       if (product.id && product.images?.[0]?.image_url) images.set(product.id, product.images[0].image_url);
   const pending = orders.filter((order) => order.status === "PENDING");
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ done: number; failed: string[] }>();
   const chosen = pending.filter((order) => picked.has(order.id));
   const allPicked = pending.length > 0 && chosen.length === pending.length;
   const toggle = (id: string) =>
@@ -291,22 +318,21 @@ export function StoreOrderQueue({
       return next;
     });
   async function confirm(list: Order[]) {
-    setBusy(true);
-    setResult(undefined);
-    const failed: string[] = [];
+    if (busy) return;
+    onBusy();
+    const failed: string[] = [], partial: string[] = [];
     let done = 0;
     for (const order of list) {
+      let confirmed = false;
       try {
-        await confirmStoreOrder(order);
+        await confirmStoreOrder(order, () => { confirmed = true; });
         done++;
       } catch {
-        failed.push(shortId(order.id));
+        (confirmed ? partial : failed).push(shortId(order.id));
       }
     }
-    setBusy(false);
     setPicked(new Set());
-    setResult({ done, failed });
-    onConfirmed();
+    onConfirmed({ done, failed, partial });
   }
   if (!orders.length) return <p>Không có đơn hàng phù hợp.</p>;
   const action = (order: Order) => (
@@ -323,7 +349,7 @@ export function StoreOrderQueue({
         </button>
       )}
       <button type="button" className="ui-button ui-button-secondary" onClick={() => onOpen(order.id)}>
-        Xem đơn
+        Xem chi tiết
       </button>
     </span>
   );
@@ -358,13 +384,6 @@ export function StoreOrderQueue({
           )}
         </div>
       )}
-      {result && (
-        <p role="status" className={"store-order-bulk-result" + (result.failed.length ? " has-errors" : "")}>
-          {result.done > 0 && "Đã xác nhận " + result.done + " đơn. "}
-          {result.failed.length > 0 &&
-            "Chưa xác nhận được " + result.failed.join(", ") + ". Mở đơn để xem lý do."}
-        </p>
-      )}
       <div
         className="market-table-scroll order-queue-table store-order-table"
         role="region"
@@ -386,9 +405,7 @@ export function StoreOrderQueue({
               )}
               <th>Trạng thái</th>
               <th>Vận chuyển</th>
-              <th>
-                <span className="sr-only">Thao tác</span>
-              </th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           {orders.map((order) => (

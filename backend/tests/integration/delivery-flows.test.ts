@@ -66,6 +66,12 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
     await db.query('UPDATE "order" SET status=$2 WHERE id=$1',[id,'PROCESSING']);
     return {id,item};
   }
+  it('D-491 keeps the platform location enabled while a parcel awaits booking',async()=>{
+    const {id}=await orderFixture();
+    await expect(platform.savePickup({id:pickup,store_id:store,name:'Kho thử',address:warehouse,enabled:false,expected_version:0},admin,'test'))
+      .rejects.toMatchObject({response:{code:'PICKUP_IN_USE'}});
+    expect((await shipping.timeline(id,owner,'STORE')).locations).toMatchObject([{id:pickup,enabled:true}]);
+  });
   async function book(order:string,request?:string){
     const [current]=await db.query('SELECT version FROM "order" WHERE id=$1',[order]);
     const operation=randomUUID();
@@ -220,7 +226,14 @@ const url=process.env.SHIPPING_TEST_DATABASE_URL;
       if(scenario==='lateCOD'){
         await db.query("UPDATE \"order\" SET status='CANCELLED' WHERE id=$1",[id])
         await db.query("UPDATE payment SET status='CANCELLED' WHERE order_id=$1",[id])
-        await dispatch(row.client_order_code);const delivery=await act(row.client_order_code,'DELIVER',{note:'ok',collected_vnd:120000});const remit=await act(row.client_order_code,'REMIT_COD',{note:'test'})
+        await dispatch(row.client_order_code);const delivery=await act(row.client_order_code,'DELIVER',{note:'ok',collected_vnd:120000});
+        for (const note of ['.', 'Đã nộp 120.000 ₫. Tham chiếu: .']) {
+          const invalid = await fetch(base+'/ops/api/parcels/'+row.client_order_code+'/actions',{
+            method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},
+            body:JSON.stringify({operation_id:randomUUID(),expected_version:delivery.version,action:'REMIT_COD',note})});
+          expect(invalid.status).toBe(422);
+        }
+        const remit=await act(row.client_order_code,'REMIT_COD',{note:'test'})
         for(const event of [remit,delivery,remit])await worker.apply(event)
         expect((await local(row.id)).last_error).toBe('COD_ON_CLOSED_ORDER')
         const evidence={carrier_cod_exception_vnd:120000,payment_status:'CANCELLED',collected_vnd:0}

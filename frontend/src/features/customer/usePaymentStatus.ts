@@ -40,13 +40,11 @@ export function usePaymentStatus({ enabled, fetchStatus, expiresAt, intervalMs =
     let failures = 0;
     let cancelled = false;
 
-    setPhase('waiting');
-    setRawStatus(null);setLastError(null);
+    setPhase(previous => previous === 'idle' ? 'waiting' : previous);
 
     const tick = async () => {
       if (cancelled) return;
       if(document.hidden){timer=setTimeout(tick,intervalMs);return;}
-      const pastExpiry = !Number.isNaN(expiryMs) && Date.now() >= expiryMs;
       try {
         const { status } = await fetchRef.current(controller.signal);
         if (cancelled) return;
@@ -54,7 +52,7 @@ export function usePaymentStatus({ enabled, fetchStatus, expiresAt, intervalMs =
         setLastError(null);
         setRawStatus(status);
         const next = classify(status);
-        if (next === 'waiting' && pastExpiry) { setPhase('expired'); return; }
+        if (next === 'waiting' && Date.now() >= expiryMs) { setPhase('expired'); return; }
         setPhase(next);
         if (next !== 'waiting') return;
       } catch (e) {

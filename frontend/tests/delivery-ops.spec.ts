@@ -49,6 +49,37 @@ async function model(page:Page){
   return state;
 }
 
+test('D-499 D-505 show declared weight, retain oversized evidence and block submission',async({page})=>{
+  const state=await model(page);
+  Object.assign(state.items[40],{weight:5000});
+  await page.goto(url+'?tracking=DLV-00000041');
+  await page.getByText('Xem thông tin #00000041').click();
+  await expect(page.locator('.details')).toContainText('5.000 g');
+  await page.getByText('Nộp COD',{exact:true}).click();
+  const evidence='A'.repeat(300)+'B';
+  await page.locator('#confirm-input').fill(evidence);
+  await page.locator('#cod').check();
+  await expect(page.locator('#confirm-input')).toHaveValue(evidence);
+  await expect(page.locator('#confirm-error')).toContainText('1 ký tự');
+  await expect(page.locator('#confirm-delivery')).toBeDisabled();
+  await page.locator('#confirm-input').fill(evidence.slice(1));
+  await page.locator('#confirm-delivery').click();
+  await expect.poll(()=>state.writes.length).toBe(1);
+  expect(state.writes[0].note.endsWith(evidence.slice(1))).toBe(true);
+});
+for(const assigned of [true,false])test('D-500 D-501 lost pickup step and keyboard return, assigned='+assigned,async({page})=>{
+  const state=await model(page);state.lost=true;
+  if(assigned)state.items[0].courier_name='An';
+  await page.goto(url);
+  const row=page.locator('[data-key="order-1"]');
+  await row.getByRole('button',{name:'Lấy hàng'}).click();
+  const check=row.getByText(/Kiểm tra kết quả/);
+  await check.click();
+  await expect(page.locator('#review-evidence')).toContainText(assigned?'Đã phân công An':'Chưa xác nhận phân công');
+  await page.locator('#close-review').click();
+  await expect(check).toBeFocused();
+  expect(state.writes).toHaveLength(1);
+});
 test('D-267 D-268 D-269 D-318 D-226 COD across pages and lost receipt check',async({page})=>{
   const s=await model(page);s.lost=true;s.commit=true;
   await page.goto(url);
@@ -213,4 +244,36 @@ test('D-261 D-262 D-263 D-264 D-265 D-266 parcel identity, failure, return and C
   await expect(page.locator('#confirm')).toBeHidden();
   expect(s.writes).toHaveLength(1);
   expect(s.writes[0]).toMatchObject({action:'FAIL',note:'Kho đã đóng cửa'});
+});
+
+test('D-444 D-442 punctuation cannot serve as COD evidence and search keeps pending filter',async({page})=>{
+  const s=await model(page);
+  await page.goto(url);
+  await page.locator('#pending-cod').click();
+  await page.locator('#tracking').fill('00000041');
+  await page.locator('#tracking').press('Enter');
+  await expect(page).toHaveURL(/tracking=00000041/);
+  await page.reload();
+  await expect(page.locator('#pending-cod')).toHaveAttribute('aria-pressed','true');
+  await page.locator('[data-action="REMIT_COD"]').click();
+  await page.locator('#cod').check();
+  await page.locator('#confirm-input').fill('.');
+  await expect(page.locator('#confirm-delivery')).toBeDisabled();
+  await expect(page.locator('#confirm-error')).toBeVisible();
+  expect(s.writes).toHaveLength(0);
+});
+test('D-472 insertion during poll leaves pickup under the same pointer',async({page})=>{
+  await page.clock.install();
+  const s=await model(page);
+  await page.goto(url);
+  const first=page.locator('[data-key="order-1"] [data-action="PICK_UP"]');
+  await first.hover();
+  const rect=await first.boundingBox();
+  s.items.unshift(parcel(50));
+  await page.clock.fastForward(11000);
+  await expect.poll(()=>s.reads.length).toBeGreaterThan(1);
+  await page.mouse.click(rect!.x+rect!.width/2,rect!.y+rect!.height/2);
+  await expect.poll(()=>s.writes.length).toBe(2);
+  expect(s.items[0].version).toBe(1);
+  expect(s.items[1].status).toBe('PICKED_UP');
 });

@@ -21,7 +21,7 @@ const shortDateTime = (value: string) =>
 
 type Voucher = OperationOutputs["createStoreVoucher"];
 const localDateTime = (date: Date) =>
-  new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+  new Date(date.getTime() + 7 * 3600000)
     .toISOString()
     .slice(0, 19);
 
@@ -69,6 +69,11 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
     requested: "ACTIVE" | "STOPPED";
   }>();
   const client = useQueryClient();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const listKey = ["vouchers", scope, "all"] as const;
   const [stopped, setStopped] = useState<string>();
   const [usageError, setUsageError] = useState<string>();
@@ -276,7 +281,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
       ) : (
         <>
           {(() => {
-            const now = Date.now();
+
             const allVouchers = list.data;
             const filteredVouchers = allVouchers.filter((v) => {
               if (voucherFilter === "ALL") return true;
@@ -316,7 +321,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                   ]}
                 />
 
-                <div className="boot-card market-table-scroll">
+                <div className="boot-card market-table-scroll voucher-list-table">
                   <table>
                     <thead>
                       <tr>
@@ -366,11 +371,11 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                                 <span>{v.usage_limit} lượt · {v.per_customer_limit}/khách</span>
                                 {v.usage_summary && <small role="status">
                                   <span className="sr-only">Lượt dùng {v.code} · </span>
-                                  Còn {v.usage_summary.remaining_count} lượt · Đã dùng: {v.usage_summary.redeemed_count} · Đang giữ: {v.usage_summary.reserved_count}
+                                  <span className="voucher-remaining whitespace-nowrap">Còn {v.usage_summary.remaining_count} lượt</span><span className="voucher-usage-separator"> · </span><span className="whitespace-nowrap">Đã dùng: {v.usage_summary.redeemed_count}</span> · <span className="whitespace-nowrap">Đang giữ: {v.usage_summary.reserved_count}</span>
                                   <br />Cập nhật lúc {new Date(v.readAt).toLocaleTimeString("vi-VN")}
                                 </small>}
                                 {usageError && usageError === v.id && <small role="alert">Chưa cập nhật được lượt dùng. Hãy thử lại.</small>}
-                                <button type="button" className="voucher-action-btn"
+                                <button type="button" className="voucher-action-btn ui-button ui-button-secondary ui-button-size-sm"
                                   disabled={controlsLocked || list.isFetching || !v.id}
                                   onClick={() => refreshUsage(v)}>Làm mới lượt dùng</button>
                               </td>
@@ -485,6 +490,7 @@ function CreateVoucher({
   const submitted = useRef<
     OperationInputs["createStoreVoucher"]["body"] | undefined
   >(undefined);
+  const serverRef = useRef(initial);
   const [code, setCode] = useState(initial?.code ?? ""),
     [type, setType] = useState<"FIXED" | "PERCENT">(
       initial?.discount_type ?? "FIXED",
@@ -513,7 +519,8 @@ function CreateVoucher({
         : new Date(Date.now() + 30 * 86400000),
     ),
   );
-  const timeInvalid = !start || !end || new Date(end).getTime() <= new Date(start).getTime();
+  const baseline = serverRef.current;
+  const timeInvalid = !start || !end || Date.parse(end + "+07:00") <= Date.parse(start + "+07:00");
   const percentCap = type === "PERCENT" && capped ? cap : undefined;
   const capInvalid = percentCap !== undefined && (!Number.isSafeInteger(cap) || cap <= 0);
   const discountValid =
@@ -555,13 +562,13 @@ function CreateVoucher({
         min_goods_vnd: minimum,
         ...(type === "PERCENT" && capped ? { max_discount_vnd: cap } : {}),
         starts_at:
-          initial && start === localDateTime(new Date(initial.starts_at))
-            ? new Date(initial.starts_at).toISOString()
-            : new Date(start).toISOString(),
+          baseline && start === localDateTime(new Date(baseline.starts_at))
+            ? new Date(baseline.starts_at).toISOString()
+            : new Date(start + "+07:00").toISOString(),
         ends_at:
-          initial && end === localDateTime(new Date(initial.ends_at))
-            ? new Date(initial.ends_at).toISOString()
-            : new Date(end).toISOString(),
+          baseline && end === localDateTime(new Date(baseline.ends_at))
+            ? new Date(baseline.ends_at).toISOString()
+            : new Date(end + "+07:00").toISOString(),
         usage_limit: limit,
         per_customer_limit: perCustomer,
       };
@@ -704,7 +711,7 @@ function CreateVoucher({
           />
         </label>
         <label className="voucher-field-wide">
-          Bắt đầu
+          Bắt đầu (giờ Việt Nam)
           <input
             required
             type="datetime-local"
@@ -714,7 +721,7 @@ function CreateVoucher({
           />
         </label>
         <label className="voucher-field-wide">
-          Kết thúc
+          Kết thúc (giờ Việt Nam)
           <input
             required
             type="datetime-local"
@@ -756,12 +763,27 @@ function CreateVoucher({
                 throw new Error(
                   "Chưa tìm được phiên bản voucher để đối chiếu. Chưa gửi thay đổi mới.",
                 );
+              // Rebase the draft on the exact revision we will submit. Server edits win conflicts.
+              const previous = serverRef.current!;
+              if (fresh.discount_type !== previous.discount_type || fresh.discount_value !== previous.discount_value ||
+                  fresh.max_discount_vnd !== previous.max_discount_vnd) {
+                setType(fresh.discount_type);
+                setDiscounts(values => ({...values, [fresh.discount_type]:fresh.discount_value}));
+                setCapInput(String(fresh.max_discount_vnd ?? 50000));
+                setCapped(fresh.max_discount_vnd != null);
+              }
+              if (fresh.min_goods_vnd !== previous.min_goods_vnd) setMinimum(fresh.min_goods_vnd ?? 0);
+              if (fresh.usage_limit !== previous.usage_limit) setLimit(fresh.usage_limit ?? 100);
+              if (fresh.per_customer_limit !== previous.per_customer_limit) setPerCustomer(fresh.per_customer_limit ?? 1);
+              if (fresh.starts_at !== previous.starts_at) setStart(localDateTime(new Date(fresh.starts_at)));
+              if (fresh.ends_at !== previous.ends_at) setEnd(localDateTime(new Date(fresh.ends_at)));
+              serverRef.current = fresh;
               setVersion(fresh.version);
               setServer(fresh);
               setBlocked(false);
               onReview(false);
               setMessage(
-                "Đã đọc phiên bản mới. Giữ bản nháp; so sánh dữ liệu server bên dưới trước khi bấm lưu.",
+                "Đã cập nhật các trường thay đổi từ lần lưu khác. Kiểm tra lại mức giảm và thời hạn trước khi lưu.",
               );
             })
           }
@@ -851,8 +873,8 @@ function CreateVoucher({
             · {server.usage_limit} lượt / {server.per_customer_limit} mỗi khách
           </p>
           <p>
-            {new Date(server.starts_at).toLocaleString("vi-VN")} →{" "}
-            {new Date(server.ends_at).toLocaleString("vi-VN")} · {server.status}
+            {shortDateTime(server.starts_at)} →{" "}
+            {shortDateTime(server.ends_at)} · {server.status}
           </p>
         </div>
       )}

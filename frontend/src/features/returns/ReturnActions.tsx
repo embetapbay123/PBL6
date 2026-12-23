@@ -112,8 +112,8 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
   const [resolutionNote, setResolutionNote] = useState(
       resolve.saved?.note ?? "",
     ),
-    [resolutionFault, setResolutionFault] = useState<"STORE" | "CUSTOMER">(
-      resolve.saved?.fault_party ?? "STORE",
+    [resolutionFault, setResolutionFault] = useState<"STORE" | "CUSTOMER" | undefined>(
+      resolve.saved?.fault_party,
     );
   const canInspect = canInspectReturn(request, scope);
   const invalidLine = items.findIndex((item, index) => {
@@ -238,12 +238,13 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
     );
   }
   async function decide(action: Resolution["action"]) {
+    if (action === "RESOLVE" && !resolutionFault) return;
     await resolve.run(
       () => ({
         operation_id: crypto.randomUUID(),
         expected_version: request.version,
         action,
-        note: resolutionNote.trim(),
+        note: resolutionNote.trim() || (action === "ACCEPT_REFUND" ? "Đồng ý hoàn tiền" : action === "DECLINE_REFUND" ? "Tiếp tục đổi hàng" : ""),
         ...(action === "RESOLVE" ? { fault_party: resolutionFault } : {}),
       }),
       (body) =>
@@ -588,11 +589,11 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
               : <h3>Thống nhất cách xử lý</h3>}
             {scope === "ADMIN" && (request.dispute_note?<blockquote className="return-dispute-complaint"><strong>Khách khiếu nại</strong><p>{request.dispute_note}</p></blockquote>:<DisputeComplaint orderId={request.order_id} />)}
             <label htmlFor={fieldId + "-resolution"}>
-              Nội dung trao đổi / căn cứ
+              {scope === "STORE" ? "Lý do đề nghị hoàn tiền thay cho đổi hàng" : "Nội dung trao đổi / căn cứ"}{scope === "CUSTOMER" && request.conversion_status === "PROPOSED" ? " (chỉ bắt buộc khi tranh chấp)" : ""}
             </label>
             <textarea
               id={fieldId + "-resolution"}
-              required
+              required={scope !== "CUSTOMER" || request.conversion_status !== "PROPOSED"}
               maxLength={2000}
               disabled={locked}
               value={resolutionNote}
@@ -602,6 +603,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
               request.type === "EXCHANGE" &&
               request.conversion_status !== "PROPOSED" && (
                 <button
+                  className="ui-button ui-button-secondary"
                   disabled={locked || !resolutionNote.trim()}
                   onClick={() => void decide("PROPOSE_REFUND")}
                 >
@@ -613,23 +615,23 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
               request.conversion_status === "PROPOSED" && (
                 <>
                   <p>
-                    Store đề nghị hoàn toàn bộ tiền đã thu, gồm phí giao ban
-                    đầu. Chỉ chuyển sau khi bạn đồng ý; lịch sử yêu cầu đổi được
-                    giữ.
+                    Shop đề nghị hoàn <strong>{formatVnd(expectedRefund(request, request.fee_payer ?? request.fault_party))}</strong> vào ví sau khi bạn đồng ý.
+                    {(request.fee_payer ?? request.fault_party) === "CUSTOMER" && !!request.shipping_vnd &&
+                      ` Không hoàn phí giao ban đầu ${formatVnd(request.shipping_vnd)}.`}
                   </p>
                   {request.exchange_returned && (
                     <p>Kiện đổi đã hoàn về nên không gửi đổi lần hai. Nếu không đồng ý hoàn tiền, hãy nhờ Admin xem xét.</p>
                   )}
                   <div className="ui-actions">
                     <button
-                      disabled={locked || !resolutionNote.trim()}
+                      disabled={locked}
                       onClick={() => void decide("ACCEPT_REFUND")}
                     >
                       Đồng ý hoàn tiền
                     </button>
                     {!request.exchange_returned && (
                       <button
-                        disabled={locked || !resolutionNote.trim()}
+                        disabled={locked}
                         onClick={() => void decide("DECLINE_REFUND")}
                       >
                         Tiếp tục đổi
@@ -675,9 +677,14 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
                   <p className="text-xs text-slate-500">Yêu cầu được duyệt và hệ thống đặt lấy hàng trả.</p>
                 )}
                 <button
-                  disabled={locked || !resolutionNote.trim()}
+                  disabled={locked || !resolutionNote.trim() || !resolutionFault}
                   onClick={() => {
-                    if (window.confirm("Phán quyết là cuối cùng. Lưu phán quyết?")) void decide("RESOLVE");
+                    if (!resolutionFault) return;
+                    const ruling = request.status === "REQUESTED" && resolutionFault === "CUSTOMER"
+                      ? "Từ chối yêu cầu"
+                      : (resolutionFault === "STORE" ? "Shop chịu phí" : "Khách chịu phí") +
+                        (request.type === "REFUND" ? ` · hoàn ${formatVnd(expectedRefund(request, resolutionFault))}` : " · đổi hàng");
+                    if (window.confirm(`Đơn #${request.order_id.slice(-8).toUpperCase()} · ${ruling}. Lưu phán quyết cuối cùng?`)) void decide("RESOLVE");
                   }}
                 >
                   Lưu phán quyết

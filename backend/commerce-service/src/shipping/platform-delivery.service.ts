@@ -7,6 +7,7 @@ import {audit} from '../../../shared/src/audit';
 import type {OperationInputs} from '../../../shared/src/operations.generated';
 import {authorizeShippingOrder,shipmentView,shippingScope} from './shipping.service';
 import {deliveryApiConfigured} from './delivery-api';
+import {checkPickupDeactivation} from './booking-policy';
 
 export class PlatformDeliveryService {
   constructor(private readonly source:DataSource=database){}
@@ -18,6 +19,7 @@ export class PlatformDeliveryService {
       const [old]=await manager.query('SELECT * FROM shipping_pickup_location WHERE id=$1 FOR UPDATE',[input.id]);
       if(old&&(old.provider!=='PLATFORM'||old.store_id!==input.store_id))throw new ApiError(409,'PICKUP_IDENTITY_IMMUTABLE','Kho không thuộc hệ thống giao hàng này.');
       if((old?.version??0)!==input.expected_version)throw new ApiError(409,'VERSION_CONFLICT','Kho đã thay đổi.');
+      if(old?.enabled&&!input.enabled)await checkPickupDeactivation(manager,old.store_id,old.provider);
       const [other]=await manager.query('SELECT id FROM shipping_pickup_location WHERE store_id=$1 AND enabled AND id<>$2',[input.store_id,input.id]);
       if(input.enabled&&other)throw new ApiError(409,'PICKUP_ALREADY_ASSIGNED','Cửa hàng đã có kho đang hoạt động. Tắt kho đó trước khi thay đổi.');
       const [row]=await manager.query(`INSERT INTO shipping_pickup_location(id,store_id,name,environment,account_key,address_json,enabled,provider)

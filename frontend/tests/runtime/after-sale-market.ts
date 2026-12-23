@@ -1,3 +1,4 @@
+import {configurePickup} from './carrier';
 import {expect} from '@playwright/test';
 import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -11,6 +12,7 @@ export async function afterSaleMarket(price=100000,shipping=20000){
  owner.access=(await f.api('/auth/login',undefined,'POST',{email:owner.email,password:f.password,client_type:'MOBILE'})).access_token;
  const store=await f.api('/store',owner.access),address={recipient_name:f.tag+' Người mua',phone:'0900000000',line1:'123 Đường giao hàng, cổng B',ward:'Phường Phú Xuân',city:'Huế'};
  await f.api('/store',owner.access,'PATCH',{expected_version:store.version,shipping_fee_vnd:shipping,return_address:{...address,recipient_name:f.tag+' Kho nhận trả',line1:'456 Kho nhận trả, cổng kiểm hàng C'}});
+  await configurePickup(f.api,admin,store.id);
  const book=await f.api('/me/addresses',buyer.access,'POST',{...address,is_default:true}),category=await f.api('/admin/categories',admin,'POST',{name:f.tag+' After category'}),type=await f.api('/admin/product-types',admin,'POST',{name:f.tag+' After axes',category_id:category.id});
  const product=await f.api('/store/products',owner.access,'POST',{product_type_id:type.id,title:f.tag+' Áo đổi trả',attributes:{},status:'ACTIVE',variants:[{sku:f.tag+'-OPAQUE-009264',price_vnd:price,variant_values:{},is_default:true}]});const variant=product.variants[0];
  await f.api('/store/inventory/adjustments',owner.access,'POST',{variant_id:variant.id,delta_quantity:10,expected_version:0,reason:f.tag+' initial stock',operation_id:randomUUID()});

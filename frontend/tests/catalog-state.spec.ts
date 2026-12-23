@@ -45,3 +45,28 @@ for (const [width,height] of [[1366,768],[1440,900]]) {
     await expect(page).not.toHaveURL(/min=/);
   });
 }
+
+test('desktop catalog aligns prices and keeps the price filter visible', async ({page}) => {
+  const products = ['Ấm trà', 'Áo khoác màu xanh có mũ tháo rời'].map((title, i) => ({
+    id: '10000000-0000-4000-8000-00000000000' + i, title, status: 'ACTIVE', images: [],
+    variants: [], review_summary: {count: i, average: 4.5},
+  }));
+  const categories = Array.from({length: 4}, (_, i) => ({id: products[0].id.slice(0, -1) + i, name: 'Ngành ' + i}));
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const items = path.endsWith('/products') ? products : path.endsWith('/categories') ? categories : [];
+    return route.fulfill({json: {items, total: items.length, page: 1, size: 20}});
+  });
+  await page.goto('/');
+  const grid = page.locator('.market-product-grid').first();
+  const prices = grid.locator('.market-price');
+  await expect(prices).toHaveCount(2);
+  await expect(grid.locator('.star-rating')).toHaveCount(1);
+  for (const [width, height] of [[1024,768],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width, height});
+    const tops = await prices.evaluateAll(nodes => nodes.map(el => Math.round(el.getBoundingClientRect().top)));
+    expect(tops[0]).toBe(tops[1]);
+    const filters = page.locator('.catalog-filters:visible');
+    expect(await filters.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  }
+});

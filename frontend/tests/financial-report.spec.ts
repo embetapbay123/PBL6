@@ -187,7 +187,7 @@ test("D-242 Owner sees event cash separately from zero orders created in period 
     }),
   ).toHaveAttribute("href", "/seller/orders?q=" + m.entries[0].order_id);
   for (const width of process.env.CORE_FIX_DESKTOP_ONLY === "1"
-    ? [1440]
+    ? [1440, 1024]
     : [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -195,6 +195,17 @@ test("D-242 Owner sees event cash separately from zero orders created in period 
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    if (width >= 1024) {
+      const badges = await events.locator(".money-kind").evaluateAll(nodes =>
+        nodes.map(el => el.getClientRects().length),
+      );
+      expect(badges.length).toBeGreaterThan(0);
+      expect(badges.every(lines => lines === 1)).toBe(true);
+      const bottoms = await page.locator(".seller-financial-report > form :is(input, select, button[type=submit])")
+        .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().bottom));
+      expect(bottoms.length).toBeGreaterThanOrEqual(4);
+      expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(1);
+    }
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({
       path: info.outputPath("financial-report-" + width + ".png"),
@@ -550,4 +561,50 @@ test('D-169 D-185 D-350 D-310 D-345 seller overview follows the same week and se
  await expect(page.locator('.store-fee')).toContainText('22.000');
  expect((await all.boundingBox())!.y).toBeLessThan((await page.getByRole('button',{name:'Sửa tên gian hàng'}).boundingBox())!.y);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for (const scope of ["STORE", "ADMIN"] as const) {
+  test("desktop report totals align by row " + scope, async ({page}) => {
+    const {summary} = await model(page, scope);
+    summary.order_count = 125;
+    await page.goto(scope === "ADMIN" ? "/admin?tab=reports" : "/seller/reports");
+    const amounts = page.locator(".shopee-settlement-amount");
+    await expect(amounts).toHaveCount(4);
+    for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900]]) {
+      await page.setViewportSize({width, height});
+      const categories = page.locator(".financial-summary-table tbody tr td:nth-child(2)");
+      await expect(categories.first()).toBeVisible();
+      expect(await categories.evaluateAll(nodes => nodes.every(el =>
+        ["left", "start"].includes(getComputedStyle(el).textAlign)))).toBe(true);
+      const positions = await amounts.evaluateAll(nodes => nodes.map(el => Math.round(el.getBoundingClientRect().top)));
+      const heading = page.locator(".shopee-settlement-card.is-gmv .shopee-settlement-card-header");
+      expect(await heading.evaluate(el => {
+        const [title, count] = Array.from(el.children);
+        return title.clientHeight <= parseFloat(getComputedStyle(title).lineHeight) + 1 &&
+          title.getBoundingClientRect().right <= count.getBoundingClientRect().left && el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
+      expect(positions[0]).toBe(positions[1]);
+      expect(positions[2]).toBe(positions[3]);
+      if (width >= 1280) expect(positions[0]).toBe(positions[3]);
+      expect(await amounts.evaluateAll(nodes => nodes.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
+    }
+  });
+}
+
+test("desktop shop header ends at the profile card edge", async ({page}) => {
+  const m = await model(page);
+  await page.route("**/api/v1/store", r => r.fulfill({json: {
+    id: m.store, name: "Shop kiểm tra", shipping_fee_vnd: 22000, status: "ACTIVE", version: 9,
+  }}));
+  await page.goto("/seller/settings");
+  const card = page.locator(".store-settings-form");
+  await expect(card).toBeVisible();
+  for (const [width, height] of [[1024,768],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width, height});
+    const action = (await page.locator("main a[href='/seller/storefront']").boundingBox())!;
+    const title = (await page.locator(".seller-page-title").boundingBox())!;
+    expect(Math.abs(title.y + title.height / 2 - action.y - action.height / 2)).toBeLessThanOrEqual(1);
+    const panel = (await card.boundingBox())!;
+    expect(Math.abs(action.x + action.width - panel.x - panel.width)).toBeLessThanOrEqual(1);
+  }
 });

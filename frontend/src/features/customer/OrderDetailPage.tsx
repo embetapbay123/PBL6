@@ -315,7 +315,7 @@ function Detail({ id }: { id?: string }) {
                 </div>
                 <div className="order-detail-address-body">
                   <OrderDeliveryAddress order={data} />
-                  <ChangeOrderAddress order={data} onChanged={(value) => { setData(value); setNotice("Đã đổi địa chỉ giao hàng."); }} />
+                  <ChangeOrderAddress order={data} onChanged={(value, notice) => { setData(value); setNotice(notice ?? "Đã đổi địa chỉ giao hàng."); }} />
                 </div>
               </div>
 
@@ -423,9 +423,11 @@ function Detail({ id }: { id?: string }) {
                 <div className="order-bill-row order-bill-payment-method">
                   <span className="order-bill-label">Phương thức thanh toán:</span>
                   <span className="order-bill-value text-slate-700">
-                    {data.carrier_cod_exception_vnd ? <>{orderPaymentLabel(data)}
+                    {data.carrier_cod_exception_vnd != null ? <>{orderPaymentLabel(data)}
                       {data.collected_vnd != null && <span className="block">Sàn đã hạch toán {money(data.collected_vnd)}</span>}</>
-                      : <>{paymentMethodLabel(data.payment_method, data.paid_via)} ({orderPaymentLabel(data)})</>}
+                      : data.payment_method==='COD'&&data.payment_status==='PENDING'
+                        ? paymentMethodLabel(data.payment_method)
+                        : <>{paymentMethodLabel(data.payment_method, data.paid_via)} ({orderPaymentLabel(data)})</>}
                   </span>
                 </div>
               </div>

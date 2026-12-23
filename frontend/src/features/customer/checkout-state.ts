@@ -30,6 +30,7 @@ export interface Address {
 }
 
 export interface Quote {
+  address_snapshot?: OperationOutputs["quoteCheckout"]["address_snapshot"];
   quote_id: string;
   payable_total_vnd: number;
   expires_at: string;
@@ -37,6 +38,28 @@ export interface Quote {
 }
 
 export type ConfirmPayload = OperationInputs["confirmCheckout"]["body"];
+
+/** Narrow the rejected code to one scope. Don't discard unrelated discounts on an ambiguous failure. */
+export function withoutRejectedVoucher(error: ApiError, selection: Pick<ConfirmPayload, "platform_voucher_code" | "store_vouchers">) {
+  const platform = selection.platform_voucher_code;
+  const stores = { ...selection.store_vouchers };
+  const entries = Object.entries(stores);
+  if (platform) entries.push(["", platform]);
+  const detail = error.details?.[0] as {voucher_code?: string; store_id?: string} | undefined;
+  const rejected = detail?.voucher_code
+    ? entries.find(([id,code]) => (detail.store_id ?? "") === id && detail.voucher_code === code)
+    : entries.length === 1 ? entries[0] : entries.find(([,code]) => error.message.includes(`"${code}"`));
+  if (!rejected) return;
+  const [store, code] = rejected;
+  if (store) delete stores[store];
+  return {
+    code,
+    remaining: {
+      ...(store && platform ? {platform_voucher_code: platform} : {}),
+      ...(Object.keys(stores).length ? {store_vouchers: stores} : {}),
+    },
+  };
+}
 
 export interface Attempt {
   quote: Quote;
@@ -130,6 +153,7 @@ export const getSelectionKey = (userId?: string) =>
 
 export const describe = (error: unknown): string => {
   if (error instanceof ApiError) {
+    if (error.status === 429) return error.message;
     return error.correlationId
       ? `${error.message} (${error.correlationId})`
       : error.message;

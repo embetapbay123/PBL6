@@ -25,9 +25,17 @@ test('global Pending count includes applications beyond page two; server filters
 });
 test('D-317 decision dialog identifies the exact applicant and cancellation does not write',async({page})=>{
  const m=await model(page);await page.getByRole('button',{name:/Chờ duyệt/}).click();const row=page.locator('tbody tr').filter({hasText:'Gian hàng 24'});
+ await expect(row.getByRole('button')).toHaveCount(3);
+ const actions=await row.getByRole('button').evaluateAll(items=>items.map(item=>item.getBoundingClientRect()));
+ expect(actions.map(item=>item.height)).toEqual([32,32,32]);
+ expect(new Set(actions.map(item=>item.top)).size).toBe(1);
  await row.getByRole('button',{name:'Xem hồ sơ Gian hàng 24'}).click();
  const dialog=page.getByRole('dialog');
  await expect(dialog.getByText('Thông tin đối soát')).toBeVisible();
+ const title=await dialog.getByRole('heading').boundingBox();
+ const close=await dialog.getByRole('button',{name:'Đóng',exact:true}).first().boundingBox();
+ expect(Math.abs(title!.y+title!.height/2-close!.y-close!.height/2)).toBeLessThan(1);
+ expect(close!.x-title!.x-title!.width).toBeGreaterThanOrEqual(12);
  await expect(dialog.locator('details[open]')).toHaveCount(0);
  await expect(dialog.getByText(/Người nộp 24/)).toBeVisible();
  await dialog.getByRole('button',{name:'Đóng',exact:true}).first().click();

@@ -24,6 +24,7 @@ test('return details restore the filter, page, scroll and keyboard opener',async
  await expect(page).toHaveURL(/status=APPROVED&page=2/);
  const table=page.locator('.seller-returns-summary-table');
  await expect(table.getByRole('link',{name:/Xem chi tiết/})).toHaveCount(20);
+ expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
  const opener=table.getByRole('link',{name:/Xem chi tiết/}).last();
  await opener.focus();
  await expect(opener).toBeFocused();
@@ -175,6 +176,24 @@ test('D-284 returned replacement allows refund consent but no resend',async({pag
 for(const credit of [true,false])test('D-195 seller refund wallet evidence '+credit,async({page})=>{
  const initial={...request,status:'COMPLETED',type:'REFUND',refunded_vnd:40000,refund_status:'SUCCEEDED',...(credit?{wallet_refund:{amount_vnd:40000,reference_code:'WALLET-R52',created_at:request.created_at}}:{})}
  await setup(page,{seller:true,sellerDetail:true,initial})
- await expect(page.getByText(credit?/vào ví PBL6 · mã WALLET-R52/:/đang đối chiếu nơi nhận/).first()).toBeVisible()
- if(!credit)await expect(page.getByText(/vào ví PBL6/)).toHaveCount(0)
+ const refund = page.getByRole('row').filter({hasText:'Trạng thái hoàn tiền'})
+ if (credit) {
+   await expect(refund.getByText('Đã hoàn 40.000 ₫ vào ví PBL6')).toBeVisible()
+   await expect(refund.locator('time')).toHaveAttribute('datetime',request.created_at)
+   await expect(refund.locator('code')).toHaveText('WALLET-R52')
+   await expect(refund.locator('code')).toBeVisible()
+ } else {
+   await expect(refund.getByText(/đang đối chiếu nơi nhận/)).toBeVisible()
+   await expect(page.getByText(/vào ví PBL6/)).toHaveCount(0)
+ }
 })
+
+test('D-405 D-415 exchange conversion displays net wallet credit before accepting',async({page})=>{
+ const initial={...request,type:'EXCHANGE',status:'RECEIVED',conversion_status:'PROPOSED',fault_party:'CUSTOMER',
+   fee_payer:'CUSTOMER',amount_vnd:320000,shipping_vnd:20000};
+ await setup(page,{initial});
+ await page.getByRole('link',{name:/Xem chi tiết/}).first().click();
+ await expect(page.getByRole('button',{name:'Đồng ý hoàn tiền'})).toBeEnabled();
+ await expect(page.getByText(/Shop đề nghị hoàn .*300.000.*vào ví/)).toBeVisible();
+ await expect(page.getByText(/Không hoàn phí giao ban đầu/)).toBeVisible();
+});

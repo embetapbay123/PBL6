@@ -1,5 +1,9 @@
 .shipping-panel{min-width:0;margin:1rem 0;border:1px solid #dbe3eb;border-radius:12px;padding:1rem;background:#fff;color:#172a3a}
 .shipping-card{padding:.8rem 0;border-bottom:1px solid #e5eaf0}.shipping-card:last-child{border:0}
+.shipping-admin .pickup-actions{display:flex;gap:.75rem;flex-wrap:wrap}
+.shipping-admin .pickup-actions button{width:auto}
+.shipping-admin .pickup-actions button[type=button]{background:#fff;color:#344555;border:1px solid #bac7d3}
+.shipping-admin .shipping-title,.shipping-booking{overflow-wrap:anywhere}
 .shipping-title{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
 .shipping-status{font-size:.82rem;font-weight:600;background:#edf5f4;color:#155e55;padding:.3rem .65rem;border-radius:6px}
 .shipping-muted,.shipping-timeline time{color:#526475;font-size:.85rem}
@@ -34,4 +38,43 @@
   .shipping-queue .shipping-queue-leg{display:none}
   .shipping-queue-mobile-leg{display:block}
   .shipping-queue .shipping-controls .ui-actions button{max-width:100%;padding-inline:.35rem;white-space:normal}
+}
+@media (min-width: 1024px) {
+  .shipping-queue .shipping-table :is(th, td) {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+  .shipping-queue .shipping-table :is(.shipping-queue-leg, small) { white-space: nowrap; }
+  .shipping-queue .shipping-table td:first-child { min-width: 276px; }
+  .seller-workspace .seller-order-page .shipping-panel { padding-inline: 8px; }
+  .shipping-card .shipping-tracking-code { display: block; }
+  .shipping-queue .shipping-table .shipping-tracking-code,
+  .shipping-card .shipping-tracking-code {
+    font: 12px/1.6 Consolas, monospace;
+    letter-spacing: -.1px;
+    word-break: break-all;
+    user-select: all;
+  }
+  .shipping-queue .shipping-table .shipping-controls,
+  .shipping-queue .shipping-table .shipping-controls p { margin: 0; padding: 0; }
+  .shipping-queue .shipping-table .shipping-controls a.ui-button { white-space: nowrap; }
+  .shipping-queue .shipping-table:not(:has(.shipping-controls > :not(.ui-actions), .shipping-controls > .ui-actions > *)) :is(th, td):last-child { display: none; }
+}
+@media (min-width: 1024px) {
+  /* A narrow order sidebar cannot fit two full parcel descriptions side by side. */
+  .shipping-parcel-sizes {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr));
+  }
+  .shipping-booking .shipping-parcel-sizes label { padding-block: 6px; }
+  .shipping-booking .shipping-parcel-sizes small {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 500;
+    color: #475569;
+    text-wrap: balance;
+  }
+  .shipping-pickup-summary strong { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .shipping-pickup-summary strong > span { display: flex; flex-wrap: wrap; column-gap: .25em; }
+  .shipping-pickup-summary .pickup-separator { display: none; }
+  .shipping-pickup-summary .pickup-part { min-width: 0; text-wrap: balance; }
 }

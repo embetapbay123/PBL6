@@ -28,7 +28,10 @@ describe('checkout source boundary',()=>{
  }
  test('direct quote takes only the requested quantity without reading or changing a cart',async()=>{
   const h=harness(),quote=await h.service.quoteCheckout(direct,{user_id:user,access_token:'fixture-unit-token'},'test');
-  expect(h.reads).not.toHaveBeenCalled();expect(quote.payable_total_vnd).toBe(220000);
+  expect(h.reads).toHaveBeenCalledTimes(1);
+  expect(h.reads).toHaveBeenCalledWith(expect.stringContaining('shipping_pickup_location'),expect.arrayContaining([[store]]));
+  expect(h.reads.mock.calls[0][0]).not.toMatch(/cart/i);
+  expect(quote.payable_total_vnd).toBe(220000);
   expect(quote.stores[0].items[0]).toMatchObject({product_id:product,variant_id:variant,quantity:2,variant_title:'Phân loại tiêu chuẩn',variant_values:{color:'Đỏ',size:'M'},sku:'009264',line_total_vnd:200000});
   expect(h.records.get(quote.quote_id)).toMatchObject({user_id:user,snapshot_version:2});
  });

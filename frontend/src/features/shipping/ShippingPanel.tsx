@@ -2,6 +2,7 @@ import {useRef,useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {useConfirm} from '../../components/ConfirmDialog';
 import {ApiError} from '../../api/client';
+import {COD_LIMIT_VND} from './policy';
 import {callOperation} from '../../api/operations';
 import type {OperationOutputs} from '../../api/operations.generated';
 import {ExchangeReceiptForm} from './ExchangeReceiptForm';
@@ -25,7 +26,7 @@ const money=(value:number)=>new Intl.NumberFormat('vi-VN',{style:'currency',curr
 export function ShippingTimeline({shipment}:{shipment:OperationOutputs['getOwnShipping']['items'][number]}){
   return <article id={"parcel-"+shipment.id} className="shipping-card">
     <div className="shipping-title"><strong>{legLabels[shipment.leg]}</strong><span className="shipping-status">{shipmentStatusLabel(shipment.leg,shipment.status)}</span></div>
-    <p>{shipment.provider==='PLATFORM'?'PBL6 Delivery':shipment.provider==='GHN'?'GHN':'Hãng do khách tự gửi'}{shipment.tracking_code&&<> · <strong>{shipment.tracking_code}</strong></>}</p>
+    <p>{shipment.provider==='PLATFORM'?'PBL6 Delivery':shipment.provider==='GHN'?'GHN':'Hãng do khách tự gửi'}{shipment.tracking_code&&<> <strong className="shipping-tracking-code">{shipment.tracking_code}</strong></>}</p>
     {shipment.expected_delivery_at&&!['DELIVERED','RETURNED','CANCELLED'].includes(shipment.status)&&<p>Dự kiến giao {date(shipment.expected_delivery_at)}</p>}
     {shipment.events.length>0&&<details open={!['DELIVERED','RETURNED','CANCELLED'].includes(shipment.status)}><summary>Xem hành trình ({shipment.events.length})</summary><ol className="shipping-timeline">{shipment.events.map((e,i)=><li key={i}><span>{shipmentStatusLabel(shipment.leg,e.status)}</span><time dateTime={e.occurred_at}>{date(e.occurred_at)}</time></li>)}</ol></details>}
   </article>;
@@ -41,11 +42,11 @@ export function ShipmentControls({shipment,admin=false,refresh}:{shipment:Shipme
   const canRedeliver=shipment.provider==='PLATFORM'?shipment.status==='DELIVERY_ATTEMPT_FAILED':shipment.provider==='GHN'&&['storing','waiting_to_return'].includes(shipment.provider_status??'');
   const canReturn=shipment.provider==='PLATFORM'?shipment.status==='DELIVERY_ATTEMPT_FAILED':shipment.provider==='GHN'&&['delivery_fail','storing','waiting_to_return'].includes(shipment.provider_status??'');
   return <div className="shipping-controls">
-    {shipment.provider==='PLATFORM'&&admin&&<p><a href={'/delivery/ops'+(shipment.tracking_code?'?tracking='+encodeURIComponent(shipment.tracking_code):'')} target="_blank" rel="noopener noreferrer">Mở cổng điều phối Delivery ↗</a></p>}
+    {shipment.provider==='PLATFORM'&&admin&&<p><a href={'/delivery/ops'+(shipment.tracking_code?'?tracking='+encodeURIComponent(shipment.tracking_code):'')} target="_blank" rel="noopener noreferrer" className="ui-button ui-button-secondary ui-button-size-sm" aria-label="Mở cổng điều phối Delivery">Điều phối ↗</a></p>}
     {shipment.last_error&&<p role="status">{shipment.status==='CREATE_FAILED'?'Chưa tạo được kiện. Hủy yêu cầu lỗi để sửa và đặt lại.'
       :shipment.last_error==='EXCHANGE_RETURN_RECONCILIATION_REQUIRED'?'Cần kiểm tra kiện đổi đã hoàn về.'
       :shipment.last_error==='COD_ON_CLOSED_ORDER'?`Hãng đã thu ${money(shipment.cod_vnd)} cho đơn đã đóng. Cần đối soát với hãng trước khi hoàn hoặc ghi thu.`
-      :`Đang kiểm tra vận đơn với hãng${shipment.cod_vnd>0?` · thu hộ ${money(shipment.cod_vnd)}`:''}.`}</p>}
+      :<>Đang kiểm tra vận đơn với hãng.{shipment.cod_vnd>0 && <> <span className="shipping-cod">Thu hộ {money(shipment.cod_vnd)}.</span></>}</>}</p>}
     {pending&&<p role="status">{shipment.pending_command_status==='UNKNOWN'?'Đang xác minh kết quả với hãng.':'Đang gửi yêu cầu tới hãng.'}</p>}
     {shipment.status==='DELIVERED'&&shipment.cod_vnd>0&&!shipment.cod_collected_at&&<p role="status">Đã giao · Chờ nền tảng xác nhận thu hộ {money(shipment.cod_vnd)}</p>}
     <div className="ui-actions">
@@ -70,15 +71,36 @@ const parcelPresets = {
   large: {label:'Hàng to',weight:5000,length:50,width:35,height:30},
 };
 
-function BookingForm({order,locations,returnRequestId,onBooked}:{order:OperationOutputs['getStoreOrder'];locations:OperationOutputs['getStoreShipping']['locations'];returnRequestId?:string;onBooked:()=>Promise<unknown>}){
-  const [pickup,setPickup]=useState(locations[0]?.id??''),[weight,setWeight]=useState(''),[length,setLength]=useState(''),[width,setWidth]=useState(''),[height,setHeight]=useState(''),[note,setNote]=useState('');
+type Shipping=OperationOutputs['getStoreShipping'];
+type Pickup=Shipping['locations'][number];
+function PickupLabel({location:{name,address:a}}:{location:Pickup}){
+  const groups = [
+    [name],
+    [a.line1],
+    [a.ward,a.district,a.city],
+    [a.recipient_name === name ? undefined : a.recipient_name,a.phone],
+  ].map(group => group.filter(Boolean)).filter(group => group.length);
+  return groups.map((group, i) => <span key={i}>
+    {i > 0 && <span className="pickup-separator"> · </span>}
+    {group.map((part, j) => <span key={j} className="pickup-part">{part}{j < group.length - 1 && ' · '}</span>)}
+  </span>);
+}
+function BookingForm({order,shipping,reload,returnRequestId,onBooked}:{order:OperationOutputs['getStoreOrder'];shipping:Shipping;reload:()=>Promise<Shipping>;returnRequestId?:string;onBooked:()=>Promise<unknown>}){
+  const {locations}=shipping;
+  const [pickup,setPickup]=useState(locations[0]),[weight,setWeight]=useState(''),[length,setLength]=useState(''),[width,setWidth]=useState(''),[height,setHeight]=useState(''),[note,setNote]=useState('');
   const [size,setSize]=useState<keyof typeof parcelPresets>();
   const [fragile,setFragile]=useState(false);
   const [busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
   const operation=useRef<string|undefined>(undefined),inFlight=useRef(false);
   const delivery=order.shipping_mode==='PLATFORM';
-  const selectedPickup=locations.find(location=>location.id===pickup);
-  const conflict=error instanceof ApiError && error.status===409;
+  const current=locations.find(location=>location.id===pickup.id)??locations[0];
+  const matches=(location:Pickup)=>location.id===pickup.id&&location.version===pickup.version;
+  const changed=!matches(current);
+  const code=error instanceof ApiError?error.code:'';
+  const overLimit=code==='COD_LIMIT_EXCEEDED'||(!returnRequestId&&order.payment_method==='COD'&&order.amounts.payable_vnd>COD_LIMIT_VND);
+  const pickupError=code==='PICKUP_CHANGED'||code==='PICKUP_NOT_AVAILABLE';
+  const conflict=error instanceof ApiError && error.status===409&&!pickupError;
+  const choose=(location:Pickup)=>{setPickup(location);operation.current=undefined;if(pickupError)setError(undefined);};
   async function refreshBooking(){
     if(busy)return;
     setBusy(true);
@@ -86,26 +108,38 @@ function BookingForm({order,locations,returnRequestId,onBooked}:{order:Operation
     finally{setBusy(false);}
   }
   async function book(){
-    if(conflict||inFlight.current||!selectedPickup||(delivery&&!size))return;
+    if(busy||overLimit||conflict||pickupError||inFlight.current||changed||(delivery&&!size))return;
     const parcel=size?parcelPresets[size]:{weight:Number(weight),length:Number(length),width:Number(width),height:Number(height)};
     inFlight.current=true;
     setBusy(true);
     setError(undefined);
     operation.current??=crypto.randomUUID();
     try{
+      // During a rolling upgrade, older servers reject unknown request fields.
+      const latest=shipping.pickup_version_required?shipping:await reload();
+      if(!latest.booking_enabled||!latest.locations.some(matches))return;
       await callOperation('bookStoreShipment',{path:{id:order.id},body:{
-        operation_id:operation.current,expected_order_version:order.version,pickup_location_id:pickup,
+        operation_id:operation.current,expected_order_version:order.version,pickup_location_id:pickup.id,
+        ...(latest.pickup_version_required?{expected_pickup_version:pickup.version}:{}),
         weight:parcel.weight,length:parcel.length,width:parcel.width,height:parcel.height,
         note:delivery?(fragile?'Hàng dễ vỡ':''):note,
         ...(returnRequestId?{return_request_id:returnRequestId}:{}),
       }});
       await onBooked();
-    }catch(cause){setError(cause);}finally{setBusy(false);inFlight.current=false;}
+    }catch(cause){
+      setError(cause);
+      if(cause instanceof ApiError&&['PICKUP_CHANGED','PICKUP_NOT_AVAILABLE'].includes(cause.code)){
+        await reload().catch(setError);
+      }
+    }finally{setBusy(false);inFlight.current=false;}
   }
+  if(overLimit)return <p role="alert">Không thể đặt lịch vì tiền thu hộ vượt {money(COD_LIMIT_VND)}. Liên hệ quản trị để xử lý đơn trước khi bàn giao.</p>;
   return <form className="shipping-booking" onSubmit={e=>{e.preventDefault();void book();}}>
     <h3>{returnRequestId?'Kiện hàng đổi':'Thông tin kiện hàng'}</h3>
-    {delivery&&locations.length===1?<small className="shipping-muted">{locations[0].name}</small>:
-      <label>Kho lấy hàng<select required value={pickup} disabled={busy} onChange={e=>{setPickup(e.target.value);operation.current=undefined;}}><option value="" disabled>Chọn kho</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
+    {locations.length>1&&<label>Kho lấy hàng<select required value={current.id} disabled={busy} onChange={e=>choose(locations[e.target.selectedIndex])}>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>}
+    {changed&&<p role="alert">Kho lấy hàng đã thay đổi. Trước đó là <PickupLabel location={pickup}/>.</p>}
+    <div className="shipping-pickup-summary">Lấy tại <strong><PickupLabel location={current}/></strong></div>
+    {changed&&<button type="button" disabled={busy} onClick={()=>choose(current)}>Xác nhận kho mới</button>}
     {delivery?<fieldset className="shipping-parcel-options" disabled={busy}>
       <legend>Cỡ kiện</legend>
       <div className="shipping-parcel-sizes">
@@ -126,9 +160,10 @@ function BookingForm({order,locations,returnRequestId,onBooked}:{order:Operation
       <details><summary>Ghi chú lấy hàng</summary><label>Lời nhắn cho tài xế<input maxLength={500} value={note} disabled={busy} onChange={e=>{setNote(e.target.value);operation.current=undefined;}}/></label></details>
       <small className="shipping-muted">Một kiện dưới 20 kg.</small>
     </>}
-    {error!=null&&<ErrorView error={error}/>}
-    {conflict?<button type="button" disabled={busy} onClick={()=>void refreshBooking()}>Đọc lại vận đơn</button>:
-      <button disabled={busy||!selectedPickup||(delivery&&!size)}>{busy?'Đang đặt lịch…':delivery?'Gọi Delivery':'Đặt lịch'}</button>}
+    {error!=null&&!(changed&&pickupError)&&<ErrorView error={error}/>}
+    {pickupError&&!changed?<button type="button" disabled={busy} onClick={()=>void reload().catch(setError)}>Đọc lại kho</button>:
+      conflict?<button type="button" disabled={busy} onClick={()=>void refreshBooking()}>Đọc lại vận đơn</button>:
+      <button type="submit" className="ui-button ui-button-primary" disabled={busy||changed||(delivery&&!size)}>{busy?'Đang đặt lịch…':delivery?'Gọi Delivery':'Đặt lịch'}</button>}
   </form>;
 }
 export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeReady=false}:{order:OperationOutputs['getStoreOrder'];onChanged:()=>Promise<unknown>;returnRequestId?:string;exchangeReady?:boolean}){
@@ -149,7 +184,7 @@ export function StoreShippingPanel({order,onChanged,returnRequestId,exchangeRead
       {relevant.some(s=>s.status==='READY_FOR_PICKUP')&&<p role="status">Chờ Delivery lấy hàng.</p>}
     </>}
     {relevant.map(s=><div key={s.id}><ShippingTimeline shipment={s}/><ShipmentControls shipment={s} refresh={refresh}/></div>)}
-    {!cancelling&&!active&&(returnRequestId?exchangeReady:order.status==='PROCESSING')&&(query.data.booking_enabled&&query.data.locations.length>0?<BookingForm key={order.version} order={order} locations={query.data.locations} returnRequestId={returnRequestId} onBooked={refresh}/>:<p role="status">Chưa thể đặt lịch. Nhờ quản trị bật kho và kết nối vận chuyển.</p>)}
+    {!cancelling&&!active&&(returnRequestId?exchangeReady:order.status==='PROCESSING')&&(query.data.booking_enabled&&query.data.locations.length>0?<BookingForm key={order.version} order={order} shipping={query.data} reload={async()=>(await query.refetch({throwOnError:true})).data!} returnRequestId={returnRequestId} onBooked={refresh}/>:<p role="status">Chưa thể đặt lịch. Nhờ quản trị bật kho và kết nối vận chuyển.</p>)}
   </section>;
 }
 export function CustomerShippingPanel({orderId,closed=false}:{orderId:string;closed?:boolean}){

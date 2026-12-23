@@ -60,7 +60,7 @@ export function AttributeDefinitions({
               value={definitionId}
               onChange={(event) => {
                 setDefinitionId(event.target.value);
-                if (event.target.value) setFormOpen(true);
+                setFormOpen(false);
               }}
             >
               <option value="">Chọn thuộc tính để xem</option>
@@ -76,15 +76,7 @@ export function AttributeDefinitions({
               <div>
                 <dt>Thuộc tính</dt>
                 <dd>
-                  {definition.name} · {definition.code}
-                </dd>
-              </div>
-              <div>
-                <dt>Kiểu / giá trị</dt>
-                <dd>
-                  {definition.data_type} ·{" "}
-                  {definition.allowed_values?.join(", ") ||
-                    "Không giới hạn danh sách"}
+                  {definition.name} · {definition.allowed_values?.join(", ") || "Không giới hạn danh sách"}
                 </dd>
               </div>
             </dl>
@@ -164,7 +156,7 @@ function DefinitionForm({
     ]);
   useUnsavedChanges(dirty);
   async function cancel() {
-    if (busy || blocked) return;
+    if (busy) return;
     if (
       dirty &&
       !(await confirm({
@@ -179,10 +171,23 @@ function DefinitionForm({
   const [busy, setBusy] = useState(false),
     [blocked, setBlocked] = useState(false),
     [error, setError] = useState<unknown>();
+  const valuesList = options.split("\n").filter(Boolean);
+  const duplicate = valuesList.some(value => value.toLocaleLowerCase("vi") === optionDraft.trim().toLocaleLowerCase("vi"));
+  function addOption() {
+    if (duplicate || !optionDraft.trim() || valuesList.length >= 100) return;
+    setOptions([...valuesList, optionDraft.trim()].join("\n"));
+    setOptionDraft("");
+  }
   const missingVersion = !!definition && definition.version === undefined;
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || blocked || missingVersion) return;
+    if (busy || blocked || missingVersion || duplicate) return;
+    const removed = definition?.allowed_values?.filter(value => !valuesList.includes(value) && optionDraft.trim() !== value);
+    if (removed?.length && !(await confirm({
+      title: "Xóa giá trị đang dùng?",
+      description: `Bỏ ${removed.join(", ")} có thể khiến các Shop không bán được phân loại tương ứng. Lưu thay đổi?`,
+      confirmLabel: "Lưu thay đổi",
+    }))) return;
     setBusy(true);
     setError(undefined);
     const values = {
@@ -243,7 +248,7 @@ function DefinitionForm({
       {dialog}
       <Modal
         label={definition ? "Sửa thuộc tính" : "Tạo thuộc tính mới"}
-        busy={busy || blocked}
+        busy={busy}
         onClose={() => void cancel()}
       >
         <form onSubmit={submit}>
@@ -318,30 +323,23 @@ function DefinitionForm({
                 <input
                   maxLength={200}
                   value={optionDraft}
+                  onKeyDown={event => {
+                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                      event.preventDefault();
+                      addOption();
+                    }
+                  }}
                   onChange={(e) => setOptionDraft(e.target.value)}
                 />
               </label>
               <button
                 type="button"
-                disabled={
-                  !optionDraft.trim() ||
-                  options.split("\n").filter(Boolean).length >= 100
-                }
-                onClick={() => {
-                  setOptions(
-                    [
-                      ...new Set([
-                        ...options.split("\n").filter(Boolean),
-                        optionDraft.trim(),
-                      ]),
-                    ].join("\n"),
-                  );
-                  setOptionDraft("");
-                }}
+                disabled={duplicate || !optionDraft.trim() || valuesList.length >= 100}
+                onClick={addOption}
               >
                 Thêm giá trị
               </button>
-              {optionDraft.trim() && <p>Giá trị sẽ lưu cùng danh sách · {optionDraft.trim()}</p>}
+              {duplicate ? <p role="alert">Giá trị này đã có trong danh sách.</p> : optionDraft.trim() && <p>Giá trị sẽ lưu cùng danh sách · {optionDraft.trim()}</p>}
               <ul>
                 {options
                   .split("\n")
@@ -368,7 +366,7 @@ function DefinitionForm({
               </ul>
               <p>Để trống nếu không giới hạn danh sách. Tối đa 100 giá trị.</p>
             </div>
-            <button disabled={invalidCode || !name.trim() || !code.trim()}>
+            <button disabled={duplicate || invalidCode || !name.trim() || !code.trim()}>
               {busy
                 ? "Đang lưu…"
                 : definition
@@ -379,7 +377,7 @@ function DefinitionForm({
           <UiButton
             type="button"
             variant="secondary"
-            disabled={busy || blocked}
+            disabled={busy}
             onClick={() => void cancel()}
           >
             Hủy
@@ -387,8 +385,7 @@ function DefinitionForm({
           {error !== undefined && <ErrorView error={error} />}{" "}
           {(blocked || missingVersion) && (
             <p>
-              Cần tải lại taxonomy trước khi lưu tiếp. Việc tải lại sẽ bỏ nội
-              dung chưa lưu.
+              Hủy bản nháp và tải lại danh mục trước khi sửa tiếp.
             </p>
           )}
         </form>

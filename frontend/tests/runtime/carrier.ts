@@ -5,11 +5,20 @@ import type {privateMarket} from './private-market';
 
 type Api = ReturnType<typeof privateMarket>['api'];
 
+// Checkout requires an active warehouse before the buyer can place an order.
+export async function configurePickup(api:Api,admin:string,storeId:string){
+  const pickup=randomUUID();
+  await api('/admin/shipping/platform/locations',admin,'POST',{
+    id:pickup,store_id:storeId,name:'Kho '+pickup.slice(-8),enabled:true,expected_version:0,
+    address:{recipient_name:'Kho nhận hàng',phone:'0901234567',line1:'125 Đường thử nghiệm',ward:'Phường Phú Xuân',city:'Huế'}
+  });
+}
+
 export async function prepare(page:Page,id:string){
   await page.goto('/seller/orders?q='+id);
-  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Xem đơn',exact:true})});
+  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Xem chi tiết',exact:true})});
   await expect(row).toHaveCount(1);
-  await row.getByRole('button',{name:'Xem đơn',exact:true}).click();
+  await row.getByRole('button',{name:'Xem chi tiết',exact:true}).click();
   const dialog=page.locator('.seller-order-page');
   const reply=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().endsWith('/orders/'+id+'/status')&&r.request().postDataJSON().to_status==='PROCESSING');
   await dialog.getByRole('button',{name:'Xác nhận đơn',exact:true}).click();
@@ -19,16 +28,14 @@ export async function prepare(page:Page,id:string){
 
 // The operator session stays inside the private carrier container. Use its HTTP
 // commands so both the signed callback and the commerce worker run as deployed.
-export async function deliver(api:Api,admin:string,owner:string,id:string,collect:number){
+export async function deliver(api:Api,_admin:string,owner:string,id:string,collect:number){
   const path='/store/orders/'+id;
   const order=await api(path,owner);
   expect(order.status).toBe('PROCESSING');
-  const pickup=randomUUID();
-  await api('/admin/shipping/platform/locations',admin,'POST',{
-    id:pickup,store_id:order.store_id,name:'Kho '+pickup.slice(-8),enabled:true,expected_version:0,
-    address:{recipient_name:'Kho nhận hàng',phone:'0901234567',line1:'125 Đường thử nghiệm',ward:'Phường Phú Xuân',city:'Huế'}
-  });
-  const parcel=await api(path+'/shipping',owner,'POST',{operation_id:randomUUID(),expected_order_version:order.version,pickup_location_id:pickup,weight:500,length:10,width:10,height:10});
+  const shipping=await api(path+'/shipping',owner);
+  const pickup=shipping.locations.find((row:any)=>row.provider==='PLATFORM');
+  expect(pickup).toBeDefined();
+  const parcel=await api(path+'/shipping',owner,'POST',{operation_id:randomUUID(),expected_order_version:order.version,pickup_location_id:pickup.id,expected_pickup_version:pickup.version,weight:500,length:10,width:10,height:10});
   const code=`
    (async()=>{
     const [ref,amount]=process.argv.slice(1);

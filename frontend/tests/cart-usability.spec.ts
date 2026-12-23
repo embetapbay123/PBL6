@@ -17,12 +17,12 @@ const user = id(1),
 const title = "Áo công sở cùng tên";
 const rowName = (color: string) => "Dòng giỏ: " + title + " · " + color;
 
-async function model(page: Page, { brokenImage = false, singleVariant = false, loseChangeAck = false } = {}) {
+async function model(page: Page, { brokenImage = false, singleVariant = false, loseChangeAck = false, productTitle = title } = {}) {
   const productData = {
     ...fixtures.getProduct.response,
     id: product,
     store_id: store,
-    title,
+    title: productTitle,
     status: "ACTIVE",
     moderation_status: "VISIBLE",
     images: [],
@@ -218,9 +218,42 @@ test("UX02: keyboard users distinguish same-product variants and see line and se
   ).toContainText("Số lượng: 2");
   expect(s.cart.map((row) => row.quantity)).toEqual([2, 1]);
   expect(s.writes.filter((call) => call.path.startsWith("/cart"))).toEqual([
-    { path: "/cart/items/" + id(6), method: "PATCH", body: { quantity: 2, expected_quantity: 3 } },
+    { path: "/cart/items/" + id(6), method: "PATCH", body: { quantity: 2, expected_quantity: 3, expected_variant_id: red } },
   ]);
 });
+
+test("desktop bulk removal requires confirmation and an unsaved variant blocks checkout", async ({page}) => {
+  const state = await model(page);
+  const checkout = page.getByRole("button", {name:"Thanh toán", exact:true});
+  await page.getByRole("button", {name:"Xóa (2)", exact:true}).click();
+  await page.getByRole("dialog").getByRole("button", {name:"Giữ lại"}).click();
+  const row = page.getByRole("group", {name:rowName("Đỏ / M"), exact:true});
+  await row.getByRole("button", {name:/^Đổi phân loại/}).click();
+  await row.getByLabel("Đổi phân loại", {exact:true}).selectOption(blue);
+  await expect(checkout).toBeDisabled();
+  await row.getByRole("button", {name:"Hủy", exact:true}).click();
+  await expect(checkout).toBeEnabled();
+  expect(state.writes.filter(call => call.path.startsWith("/cart"))).toHaveLength(0);
+});
+
+for (const success of [true, false]) {
+  test("desktop checkout waits for typed quantity, PATCH success = " + success, async ({page}) => {
+    const state = await model(page);
+    const row = page.getByRole("group", {name:rowName("Đỏ / M"), exact:true});
+    if (!success) await page.route("**/cart/items/" + id(6), route =>
+      route.fulfill({status:503, json:{code:"UNAVAILABLE"}}));
+    await row.getByRole("spinbutton").fill("2");
+    await page.getByRole("button", {name:"Thanh toán", exact:true}).click();
+    if (success) {
+      await expect(page).toHaveURL(/\/checkout/);
+      expect(state.cart[0].quantity).toBe(2);
+    } else {
+      await expect(page.getByRole("alert").getByRole("button", {name:"Làm mới"})).toBeVisible();
+      await expect(page).toHaveURL(/\/cart$/);
+      await expect(page.getByRole("button", {name:"Thanh toán", exact:true})).toBeDisabled();
+    }
+  });
+}
 
 test("UX02: changing the variant in the cart merges the quantity and restores focus", async ({
   page,
@@ -235,6 +268,12 @@ test("UX02: changing the variant in the cart merges the quantity and restores fo
   );
   const blueRow = page.getByRole("group", { name: rowName("Xanh / L"), exact: true });
   await blueRow.getByRole("checkbox").uncheck();
+  await redRow.getByRole("button", {name:"Đổi", exact:true}).click();
+  await expect(page.getByText(/Hãy chọn cả hai dòng/)).toBeVisible();
+  expect(s.writes.filter(call => call.path.startsWith("/cart"))).toHaveLength(0);
+  await blueRow.getByRole("checkbox").check();
+  await changeBtn.click();
+  await redRow.getByLabel("Đổi phân loại", { exact: true }).selectOption(blue);
   await redRow.getByRole("button", { name: "Đổi", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/cart$/);
@@ -256,7 +295,7 @@ test("UX02: changing the variant in the cart merges the quantity and restores fo
       .filter((call) => call.path.startsWith("/cart"))
       .map((call) => [call.method, call.path, call.body]),
   ).toEqual([
-    ["PATCH", "/cart/items/" + id(6), { variant_id: blue, quantity: 3 }],
+    ["PATCH", "/cart/items/" + id(6), { variant_id: blue, quantity: 3, expected_quantity: 3, expected_variant_id: red, expected_target_quantity: 1 }],
   ]);
 });
 
@@ -346,4 +385,15 @@ test("broken cart thumbnails have an accessible fallback while ordered identity 
     page.getByRole("group", { name: rowName("Đỏ / M"), exact: true }),
   ).toContainText(/Áo công sở cùng tên.*Đỏ \/ M.*100\.000\s*₫/);
   await expect(page.locator(".cart-summary-purchase")).toContainText("450.000");
+});
+
+test("desktop cart shows the complete product name including the distinguishing suffix", async ({page}) => {
+  const productTitle = "Ba lô canvas đi học ngăn đựng laptop 15 inch Q619";
+  await model(page, { productTitle });
+  const link = page.getByRole("link", { name: productTitle, exact: true }).first();
+  await expect(link).toBeVisible();
+  for (const [width,height] of [[1024,768],[1280,720],[1440,900]]) {
+    await page.setViewportSize({width,height});
+    expect(await link.evaluate(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1)).toBe(true);
+  }
 });

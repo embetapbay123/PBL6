@@ -1,6 +1,8 @@
 services:
   m1:
     image: pbl6-pw-node:local
+    environment:
+      CATALOG_READS_PER_MINUTE: &catalog_read_limit '6000'
   m2:
     image: pbl6-pw-node:local
     environment:
@@ -49,7 +51,7 @@ services:
     image: pbl6-pw-ai:local
     environment:
       EDGE_API_BURST: '1200'
-      EDGE_API_PER_MINUTE: '6000'
+      EDGE_API_PER_MINUTE: *catalog_read_limit
       EDGE_LOGIN_BURST: '300'
       EDGE_LOGIN_PER_MINUTE: '1200'
       EDGE_SEARCH_BURST: '300'

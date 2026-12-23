@@ -47,7 +47,7 @@ export function StoreSettings() {
       />
     );
   return (
-    <section>
+    <section className="store-settings-page">
       <SellerPageHeader title="Hồ sơ Shop" actions={<Link className="ui-button ui-button-secondary" to="/seller/storefront">Trang trí Shop</Link>} />
       {state.error ? (
         <ErrorView
@@ -179,7 +179,7 @@ function StoreSettingsForm({
           <div>
             <dt>Tên Shop</dt>
             <dd>{store.name}</dd>
-            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
+            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
           </div>
           <div>
             <dt>Trạng thái</dt>
@@ -191,7 +191,7 @@ function StoreSettingsForm({
               <strong className="store-fee">{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
               <p className="text-xs text-slate-500 m-0 mt-0.5">Phí cố định cho đơn cùng tỉnh với Shop; đơn khác tỉnh cộng thêm phụ phí. Shop cần bàn giao hàng trong 72 giờ sau khi xác nhận đơn.</p>
             </dd>
-            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
+            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
           </div>
           <div>
             <dt>Địa chỉ nhận hàng trả</dt>
@@ -222,7 +222,7 @@ function StoreSettingsForm({
                 <span className="text-rose-600 font-medium">Chưa hoàn thiện. Cần bổ sung trước khi nhận đơn mới.</span>
               )}
             </dd>
-            <UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
+            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
           </div>
         </dl>
         {command.notice && <p role="status">{command.notice}</p>}

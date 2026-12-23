@@ -24,6 +24,9 @@ async function model(page:Page,{delay=0,status='PENDING'}={}){
 test('cancel deep link waits for order data, then opens the cancel form with focus on its first reason',async({page})=>{
  const m=await model(page,{delay:1});const dialog=page.getByRole('dialog',{name:'Hủy đơn hàng'});const firstReason=dialog.getByRole('group',{name:'Lý do hủy'}).getByRole('radio').first();
  await page.goto('/customer/orders/'+id(1)+'#cancel');await expect(dialog).toHaveCount(0);await m.release();await expect(dialog).toBeVisible();await expect(firstReason).toBeFocused();
+ const circle=(await firstReason.boundingBox())!, label=(await firstReason.locator('..').locator('span').boundingBox())!;
+ expect(label.x-circle.x-circle.width).toBeGreaterThanOrEqual(8);
+ expect(Math.abs(label.y+label.height/2-circle.y-circle.height/2)).toBeLessThanOrEqual(1);
  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);
  if(process.env.CORE_FIX_DESKTOP_ONLY!=='1'){await page.setViewportSize({width:390,height:844});await page.goto('/customer/orders');m.pause();await page.getByRole('link',{name:'Hủy đơn',exact:true}).click();await m.release();await expect(firstReason).toBeFocused();await expect(firstReason).toBeInViewport();}
  expect(m.errors).toEqual([]);

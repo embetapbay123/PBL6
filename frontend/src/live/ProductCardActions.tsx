@@ -48,13 +48,21 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
       (maxVal === undefined || v.price_vnd <= maxVal);
     const inRangeOrderable = (minVal !== undefined || maxVal !== undefined) ? orderable.filter(inRange) : [];
     const pool = inRangeOrderable.length ? inRangeOrderable : orderable;
-    const defaultChoice = pool.find(v=>v.is_default) ?? pool[0] ?? variants[0];
+    const defaultChoice = (added ? pool.find(v=>v.id===selected) : undefined) ?? pool.find(v=>v.is_default) ?? pool[0] ?? variants[0];
     setSelected(defaultChoice?.id ?? '');
     setChoose(true);
   }
  }
  async function favorite(){
-  if(!session){navigate('/login');return;}if(saving||!product.id)return;setSaving(true);setError(undefined);
+  if(!session && product.id){
+    rememberAuthReturn('/products/'+product.id, {
+      saveFavorite: true,
+      catalogSearch: window.location.pathname==='/' ? window.location.search : undefined,
+    });
+    navigate('/login');
+    return;
+  }
+  if(saving||!product.id)return;setSaving(true);setError(undefined);
   try{await favoriteState.toggle();}catch(e){setError(e);}finally{setSaving(false);}
  }
  const permitted=!session||!!session.context?.roles.includes('CUSTOMER');

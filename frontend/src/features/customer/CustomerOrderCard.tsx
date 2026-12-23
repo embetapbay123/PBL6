@@ -31,7 +31,7 @@ export function CustomerOrderCard({
       <div className="order-history-total-row">
         <span className="order-total-label">{amountLabel}:</span>
         <span className="order-total-price-highlight">
-          {amount.toLocaleString("vi-VN")}<span className="order-currency">₫</span>
+          {amount.toLocaleString("vi-VN")}{" "}<span className="order-currency">₫</span>
         </span>
       </div>
       <div className="order-history-footer">

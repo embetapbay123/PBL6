@@ -80,3 +80,18 @@ test('D-302 D-219 D-299 D-348 wallet reference links to full order with consiste
  await expect(page.getByText(/ABCDEF12$/)).toHaveCount(0)
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
 })
+
+test('desktop wallet title and dialogs are centered', async ({page}) => {
+  await setup(page);
+  for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900]]) {
+    await page.setViewportSize({width, height});
+    const title = (await page.getByRole('heading', {name:'Ví của tôi', exact:true}).boundingBox())!;
+    const reload = (await page.getByRole('button', {name:'Làm mới dữ liệu'}).boundingBox())!;
+    expect(Math.abs(title.y + title.height / 2 - reload.y - reload.height / 2)).toBeLessThanOrEqual(1);
+    await page.getByRole('button', {name:/Nạp tiền qua SePay/}).click();
+    const dialog = page.getByRole('dialog');
+    const box = (await dialog.boundingBox())!;
+    expect(Math.abs(box.y * 2 + box.height - height)).toBeLessThanOrEqual(1);
+    await dialog.getByRole('button', {name:'Đóng'}).click();
+  }
+})

@@ -1,3 +1,4 @@
+import {configurePickup} from './runtime/carrier';
 import {test,expect,type Page} from './runtime/isolated';
 import {randomUUID} from 'node:crypto';
 import {execFileSync,spawn} from 'node:child_process';
@@ -34,6 +35,7 @@ async function market(names:string[]){
   const app=await f.api('/me/store-applications',owner.access,'POST',{proposed_name:f.tag+' Store '+index,contact:owner.email});await f.api('/admin/store-applications/'+app.id,admin,'PATCH',{status:'APPROVED',expected_version:app.version});
   owner.access=(await f.api('/auth/login',undefined,'POST',{email:owner.email,password:f.password,client_type:'MOBILE'})).access_token;
   const store=await f.api('/store',owner.access);await f.api('/store',owner.access,'PATCH',{expected_version:store.version,shipping_fee_vnd:index?25000:15000,return_address:address});
+  await configurePickup(f.api,admin,store.id);
   const colors=index?['Đen']:['Đỏ','Xanh','Lá'];
   const product=await f.api('/store/products',owner.access,'POST',{product_type_id:type.id,title:f.tag+' '+(index?'Quần công sở':'Áo công sở'),status:'ACTIVE',attributes:{color:colors[0]},variants:colors.map((color,i)=>({sku:f.tag+'-'+index+'-'+i,price_vnd:index?80003:100001+i*20000,variant_values:{color},is_default:i===0}))});
   for(const variant of product.variants)await f.api('/store/inventory/adjustments',owner.access,'POST',{variant_id:variant.id,delta_quantity:30,expected_version:0,reason:f.tag+' stock setup',operation_id:randomUUID()});

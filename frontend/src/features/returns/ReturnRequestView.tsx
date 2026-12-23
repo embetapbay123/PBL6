@@ -15,10 +15,14 @@ import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
 import "./customer-return.css";
 export type ReturnRequest =
   OperationOutputs["listOwnReturnRequests"]["items"][number];
-export function confirmedRefund(request: ReturnRequest) {
+function verifiedWalletRefund(request: ReturnRequest) {
   const credit = request.wallet_refund;
-  return credit && credit.amount_vnd === (request.refunded_vnd ?? request.amount_vnd)
-    ? `Đã hoàn ${credit.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6 · mã ${credit.reference_code}.`
+  return credit && credit.amount_vnd === (request.refunded_vnd ?? request.amount_vnd) ? credit : undefined;
+}
+export function confirmedRefund(request: ReturnRequest) {
+  const credit = verifiedWalletRefund(request);
+  return credit
+    ? <>Đã hoàn {credit.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6 <span className="wallet-refund-reference">Mã hoàn tiền {credit.reference_code}</span></>
     : `Đã xác nhận hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ · đang đối chiếu nơi nhận.`;
 }
 
@@ -37,11 +41,11 @@ export const returnStatus: Record<string, string> = {
   COMPLETED: "Đã hoàn tất",
 };
 export function refundAmount(request:ReturnRequest) {
-  if(request.type!=='REFUND')return request.amount_vnd;
+  if(request.type!=='REFUND' && request.conversion_status!=='PROPOSED')return request.amount_vnd;
   if(request.refund_status==='SUCCEEDED')return request.refunded_vnd??request.amount_vnd;
   if(request.expected_refund_vnd!=null)return request.expected_refund_vnd;
   const fee=request.shipping_vnd??0;
-  return !isOpenDispute(request)&&request.fee_payer==='CUSTOMER'&&request.amount_vnd>fee
+  return !isOpenDispute(request)&&(request.fee_payer ?? request.fault_party)==='CUSTOMER'&&request.amount_vnd>fee
     ? request.amount_vnd-fee : request.amount_vnd;
 }
 export function requestLabel(request:ReturnRequest){
@@ -103,6 +107,7 @@ export function ReturnRequestView({
   const inspecting = canInspectReturn(request, scope);
   const images = useCurrentOrderImages(inspecting ? [] : request.items ?? []);
   const customer = scope === "CUSTOMER";
+  const walletRefund = verifiedWalletRefund(request);
   const dispute=isOpenDispute(request);
   const converting = !dispute && request.conversion_status === "PROPOSED" && request.type==='EXCHANGE' && ['APPROVED','RECEIVED'].includes(request.status);
   const platformPickup=request.shipping_mode==='PLATFORM'&&request.status==='APPROVED';
@@ -155,7 +160,7 @@ export function ReturnRequestView({
         <>
           <p className="customer-return-meta">
             <span>Đơn #{request.order_id.slice(-8).toUpperCase()}</span>
-            <strong>{request.type==='REFUND'&&(request.refund_status==='SUCCEEDED'?'Đã hoàn ':request.fee_payer?'Dự kiến hoàn ':'')}{amount.toLocaleString("vi-VN")} ₫</strong>
+            <strong>{converting?'Dự kiến hoàn ':request.type==='REFUND'&&(request.refund_status==='SUCCEEDED'?'Đã hoàn ':request.fee_payer?'Dự kiến hoàn ':'')}{amount.toLocaleString("vi-VN")} ₫</strong>
             {showOrderLink && <Link to={"/customer/orders/" + request.order_id}>Xem đơn hàng</Link>}
           </p>
           {amount<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>Giá trị yêu cầu {request.amount_vnd.toLocaleString('vi-VN')} ₫ · {request.amount_vnd-amount===request.shipping_vnd?'Phí giao không hoàn':'Chênh lệch'} {(request.amount_vnd-amount).toLocaleString('vi-VN')} ₫</details>}
@@ -340,7 +345,17 @@ export function ReturnRequestView({
                   {request.amount_vnd === 0 ? (
                     <span className="market-badge">{customer ? "Đơn 0đ không phát sinh khoản hoàn." : "Đơn 0đ: Không phát sinh khoản tiền thu cần hoàn trả."}</span>
                   ) : request.refund_status === "SUCCEEDED" ? (
-                    <span className="market-badge is-success">{confirmedRefund(request)}{request.wallet_refund&&' · '+new Date(request.wallet_refund.created_at).toLocaleString('vi-VN')}</span>
+                    <div className="return-refund-details">
+                      {walletRefund ? (
+                        <>
+                          <strong>Đã hoàn {walletRefund.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6</strong>
+                          <time dateTime={walletRefund.created_at}>
+                            {new Date(walletRefund.created_at).toLocaleString("vi-VN")}
+                          </time>
+                          <span>Mã hoàn tiền <code>{walletRefund.reference_code}</code></span>
+                        </>
+                      ) : confirmedRefund(request)}
+                    </div>
                   ) : request.refund_status ? (
                     <span className="market-badge">{"Kết quả hoàn tiền: " + refundStatusLabel(request.refund_status)}</span>
                   ) : (
@@ -395,7 +410,7 @@ export function ReturnRequestView({
       {request.last_error && scope === 'ADMIN' && <details><summary>Chi tiết lỗi</summary><code>{request.last_error}</code></details>}
       {!customer && converting && (
         <p role="status">
-          Store đề nghị hoàn đủ tiền, đang chờ khách xác nhận:{" "}
+          Shop đề nghị hoàn {amount.toLocaleString('vi-VN')} ₫, đang chờ khách xác nhận.{" "}
           {request.conversion_note}
         </p>
       )}

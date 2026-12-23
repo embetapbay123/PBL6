@@ -1,7 +1,7 @@
 import {orderCode} from "./order-code";
 import {orderHistory,reviewedLines,repurchase} from './order-history';
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { callOperation } from "../../api/operations";
@@ -25,7 +25,7 @@ import { useProductBatch } from "./useProductBatch";
 import { ContactStoreButton } from "./ContactStoreButton";
 
 export function OrderHistoryPage() {
-  const filters = useOrderListFilters(),
+  const filters = useOutletContext<ReturnType<typeof useOrderListFilters>>(),
     location = useLocation(),
     navigate = useNavigate(),
     cache = useQueryClient();
@@ -33,11 +33,7 @@ export function OrderHistoryPage() {
   const userId = session?.context?.user_id;
   const [repurchasingId, setRepurchasingId] = useState<string | null>(null);
   const [repurchaseNotice, setRepurchaseNotice] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState(filters.query.q ?? "");
-
-  useEffect(() => {
-    setSearchQuery(filters.query.q ?? "");
-  }, [filters.query.q]);
+  const { search:searchQuery, setSearch:setSearchQuery } = filters;
 
   const handleRepurchase = async (order: NonNullable<typeof query.data>["items"][number]) => {
     if (!order.items?.length) return;

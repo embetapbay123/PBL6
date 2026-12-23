@@ -218,7 +218,7 @@ export const ProfilePage: React.FC = () => {
               <dt>Tên hiển thị</dt>
               <dd>{original?.displayName || "Chưa có tên hiển thị"}</dd>
               <UiButton
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   setSaveError(null);
@@ -237,7 +237,7 @@ export const ProfilePage: React.FC = () => {
               <dt>Số điện thoại</dt>
               <dd>{original?.phone || "Chưa bổ sung"}</dd>
               <UiButton
-                variant="ghost"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   setSaveError(null);
@@ -258,7 +258,7 @@ export const ProfilePage: React.FC = () => {
             >
               Chỉnh sửa
             </UiButton>
-            <Link to="/change-password">Đổi mật khẩu</Link>
+            <Link className="ui-button ui-button-secondary" to="/change-password">Đổi mật khẩu</Link>
           </div>
         </section>
       ) : (

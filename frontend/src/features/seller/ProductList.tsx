@@ -261,6 +261,8 @@ export function SellerProductList() {
                   const prices = (product.variants ?? []).filter(v => v.status === "ACTIVE").map((variant) => variant.price_vnd);
                   const low = prices.length ? Math.min(...prices) : undefined,
                     high = prices.length ? Math.max(...prices) : undefined;
+                  const multiple = (product.variants?.length ?? 0) > 1;
+                  const sku = product.variants?.[0]?.sku ?? "—";
                   const expanded = open === product.id,
                     total = stockOf(index);
                   return (
@@ -282,18 +284,18 @@ export function SellerProductList() {
                           <button
                             type="button"
                             className="pl-toggle"
+                            aria-label={multiple ? undefined : "Sửa giá, kho · SKU: " + sku}
                             aria-expanded={expanded}
                             onClick={() => setOpen(expanded ? undefined : product.id)}
                           >
                             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                            Sửa giá, kho · {(product.variants?.length ?? 0) > 1
-                              ? `${product.variants!.length} phân loại`
-                              : `SKU: ${product.variants?.[0]?.sku ?? "—"}`}
+                            Sửa giá, kho{multiple && ` · ${product.variants!.length} phân loại`}
                           </button>
+                          {!multiple && <span className="pl-sku">SKU: {sku}</span>}
                         </div>
                       </div>
                     </td>
-                    <td data-label="Giá bán">
+                    <td className="product-price-range" data-label="Giá bán">
                       {low === undefined
                         ? "Chưa có giá"
                         : low === high
@@ -325,7 +327,6 @@ export function SellerProductList() {
                           state={{ returnTo }}
                           to={"/seller/products/" + product.id + "/edit"}
                           aria-label={"Sửa " + product.title}
-                          style={{ display: "inline-flex", alignItems: "center", gap: "5px", padding: "6px 11px", fontSize: '13px', textDecoration: "none" }}
                         >
                           <SquarePen size={14} />
                           Sửa sản phẩm
@@ -601,7 +602,7 @@ function QuickEdit({
           </thead>
           <tbody>
             {variants.map((variant) => {
-              const label = variantLabel(variant.variant_values, "Tiêu chuẩn"),
+              const label = variantLabel(variant.variant_values, "Tiêu chuẩn", product.title),
                 current = inventory?.find((item) => item.variant_id === variant.id);
               const set = (key: "price" | "stock", value: string) => {
                 setMessage(undefined);

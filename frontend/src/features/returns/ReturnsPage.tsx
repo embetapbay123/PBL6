@@ -438,17 +438,16 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
               actions={<SellerRefreshButton busy={query.isFetching || waiting.isFetching} onClick={() => { setPolling(true); void query.refetch(); void waiting.refetch(); }} />}
             />
           ) : (
-            <>
+            <div className="admin-workspace-heading">
               <h1 ref={listHeading} tabIndex={-1}>Quản lý yêu cầu đổi trả</h1>
-              <div className="seller-refresh-bar"><button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}>Làm mới</button></div>
-            </>
+              <SellerRefreshButton busy={query.isFetching} onClick={() => void query.refetch()} />
+            </div>
           )}
         </>
       )}
       {scope === "ADMIN" && (
         <form
           className="admin-return-search-form"
-          style={{ display: "flex", gap: "8px", margin: "10px 0" }}
           onSubmit={(e) => {
             e.preventDefault();
             const val = ((e.currentTarget.elements.namedItem("q") as HTMLInputElement)?.value ?? "").trim();
@@ -467,16 +466,15 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             type="search"
             placeholder="Tìm theo mã yêu cầu, mã đơn hàng, gian hàng..."
             defaultValue={params.get("q") ?? ""}
-            style={{ maxWidth: "360px", padding: "6px 12px", fontSize: "13px" }}
+            aria-label="Tìm theo mã yêu cầu, mã đơn hàng hoặc gian hàng"
           />
-          <button type="submit" className="ui-button ui-button-secondary" style={{ padding: "6px 14px", fontSize: "13px" }}>
+          <button type="submit" className="ui-button ui-button-primary">
             Tìm kiếm
           </button>
           {params.get("q") && (
             <button
               type="button"
               className="ui-button ui-button-secondary"
-              style={{ padding: "6px 10px", fontSize: "13px" }}
               onClick={() => {
                 if (searchInputRef.current) searchInputRef.current.value = "";
                 setParams((current) => {
@@ -684,8 +682,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                   <tr>
                     <th>Mã yêu cầu</th>
                     <th>Mã đơn hàng</th>
-                    <th>Gian hàng</th>
-                    <th>Khách mua</th>
+                    <th>Gian hàng / Khách mua</th>
                     <th>Loại</th>
                     <th>Giá trị</th>
                     <th>Trạng thái</th>
@@ -728,11 +725,9 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                             #{r.order_id.slice(-8).toUpperCase()}
                           </code>
                         </td>
-                        <td>
-                          <span style={{ fontSize: "13px", color: "#0f172a", fontWeight: 500 }}>{storeName}</span>
-                        </td>
-                        <td>
-                          <span style={{ fontSize: '13px', color: "#475569" }}>{buyerEmail}</span>
+                        <td className="return-parties">
+                          <span>{storeName}</span>
+                          <span>{buyerEmail}</span>
                         </td>
                         <td>
                           <span className={`market-badge ${r.type === "EXCHANGE" ? "is-info" : "is-warning"}`}>
@@ -748,7 +743,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                           </span>
                         </td>
                         <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                          {isSelected?<span aria-current="true">Đang xem</span>:<button type="button" className="audit-sub-btn" onClick={()=>setSelectedReturnId(r.id)}>Xem hồ sơ</button>}
+                          {isSelected?<span aria-current="true">Đang xem</span>:<button type="button" className="ui-button ui-button-secondary" onClick={()=>setSelectedReturnId(r.id)}>Xem hồ sơ</button>}
                         </td>
                       </tr>
                     );

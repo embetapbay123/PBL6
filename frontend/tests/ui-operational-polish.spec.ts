@@ -213,6 +213,28 @@ async function model(page: Page, owner = false, numericAxis = false) {
   ).toBeVisible();
   return { s, order };
 }
+test("desktop profile actions stay centered and both edit fields share their edges", async ({ page }) => {
+  await model(page);
+  await page.goto("/customer/profile");
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const rows = page.locator(".account-read-view .read-only-fields > div:has(button)");
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all()) {
+      const value = await row.locator("dd").boundingBox();
+      const action = await row.getByRole("button").boundingBox();
+      expect(action!.height).toBe(32);
+      expect(Math.abs(action!.y + action!.height / 2 - value!.y - value!.height / 2)).toBeLessThan(1);
+    }
+    await page.getByRole("button", { name: "Chỉnh sửa", exact: true }).click();
+    const name = await page.locator("#profile-display-name").boundingBox();
+    const phone = await page.locator("#profile-phone").boundingBox();
+    expect(phone!.x).toBe(name!.x);
+    expect(phone!.width).toBe(name!.width);
+    await page.getByRole("button", { name: "Hủy", exact: true }).click();
+  }
+});
+
 test("editing just a phone does not send the name, and cancellation restores saved data", async ({
   page,
 }) => {
@@ -308,9 +330,19 @@ test("permission selection is a draft until explicit save and contains only actu
 }) => {
   const { s } = await model(page, true);
   await page.goto("/seller/staff");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const row = page.locator(".seller-staff-row").first();
+  await expect(row.locator(".seller-status")).toBeVisible();
+  expect((await row.locator(".seller-status").boundingBox())!.height).toBeLessThanOrEqual(32);
+  const buttons = await row.locator(".seller-staff-actions > button").evaluateAll(items =>
+    items.map(item => item.getBoundingClientRect()));
+  expect(buttons.map(button => button.height)).toEqual([32, 32]);
+  expect(buttons[1].left - buttons[0].right).toBe(8);
   await page.getByRole("button", { name: "Sửa quyền", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sửa quyền nhân viên" });
   await dialog.getByLabel("Quản lý sản phẩm").uncheck();
+  await expect(dialog.getByRole("button", { name: "Bỏ thay đổi" })).toHaveClass(/ui-button-secondary/);
+  await expect(dialog.getByRole("button", { name: "Lưu quyền" })).toHaveClass(/ui-button-primary/);
   await dialog.getByLabel("Xem và điều chỉnh kho").check();
   await expect(
     dialog.getByLabel("Xem và điều chỉnh kho", { exact: true }),
@@ -361,7 +393,7 @@ test("packing print uses order snapshots as text and does not collect money or t
   });
   const { s } = await model(page, true);
   await page.goto("/seller/orders");
-  await page.getByRole("button", { name: "Xem đơn", exact: true }).click();
+  await page.getByRole("button", { name: "Xem chi tiết", exact: true }).click();
   await page
     .getByRole("button", { name: "In phiếu gửi hàng (AWB)", exact: true })
     .click();

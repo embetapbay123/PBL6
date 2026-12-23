@@ -16,7 +16,7 @@ async function model(page:Page,owner=true){
  });await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill(owner?'owner@example.test':'staff@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();return s;
 }
 test('invitation identity and permissions cannot change while the submitted request is pending',async({page})=>{
- const s=await model(page);await page.goto('/seller/staff');await expect(page.getByRole('button',{name:/^Nhân viên \(/})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Mời nhân viên',exact:true}).click();await page.getByLabel('Email nhân viên',{exact:false}).fill('staff@example.test');s.hold=true;await page.getByRole('button',{name:'Gửi lời mời',exact:true}).click();await expect(page.getByLabel('Email nhân viên',{exact:false})).toBeDisabled();await expect(page.getByRole('group',{name:'Quyền được cấp',exact:true}).getByRole('checkbox').first()).toBeDisabled();await expect.poll(()=>!!s.pending).toBe(true);await s.pending!.fulfill({status:201,json:s.invite});await expect(page.getByRole('status').filter({hasText:'Đã tạo lời mời'})).toBeVisible();expect(s.posts).toHaveLength(1);
+ const s=await model(page);await page.goto('/seller/staff');await expect(page.getByRole('button',{name:/^Nhân viên \(/})).toHaveAttribute('aria-pressed','true');await page.getByRole('button',{name:'Mời nhân viên',exact:true}).click();await page.getByLabel('Email nhân viên',{exact:false}).fill('staff@example.test');await expect(page.getByRole('button',{name:'Gửi lời mời',exact:true})).toBeDisabled();await page.getByLabel('Email nhân viên',{exact:false}).fill('another@example.test');s.hold=true;await page.getByRole('button',{name:'Gửi lời mời',exact:true}).click();await expect(page.getByLabel('Email nhân viên',{exact:false})).toBeDisabled();await expect(page.getByRole('group',{name:'Quyền được cấp',exact:true}).getByRole('checkbox').first()).toBeDisabled();await expect.poll(()=>!!s.pending).toBe(true);await s.pending!.fulfill({status:201,json:s.invite});await expect(page.getByRole('status').filter({hasText:'Đã tạo lời mời'})).toBeVisible();expect(s.posts).toHaveLength(1);
 });
 test('accept lost ACK freezes another POST and reads membership outcome before opening the Store',async({page})=>{
  const s=await model(page,false);s.lost=true;await page.goto('/customer/invitations');await page.getByRole('button',{name:'Chấp nhận',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Chưa rõ kết quả');await expect(page.getByRole('button',{name:'Chấp nhận',exact:true})).toBeDisabled();await page.getByRole('button',{name:'Đọc lại lời mời',exact:true}).click();await expect(page.getByRole('article')).toContainText('Đã chấp nhận');await expect(page.getByRole('button',{name:'Chấp nhận',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Mở shop',exact:true})).toBeVisible();expect(s.posts).toEqual([{accept:id(1)}]);
@@ -50,4 +50,40 @@ test('D-186 D-314 D-369 invitations have explicit permissions without a COD coll
  await expect(group.getByRole('checkbox',{name:/COD/})).toHaveCount(0);
  await expect(group.getByRole('button')).toHaveCount(0);
  await expect(page.locator('main')).toContainText('Hãng vận chuyển thu COD');
+});
+
+test('D-473 namesakes have different links and require a deliberate choice',async({page})=>{
+ const s=await model(page,false);
+ await page.route('**/api/v1/me/invitations?*',route=>route.fulfill({json:{
+   items:[s.invite,{...s.invite,id:id(8),store_id:id(7)}],page:1,size:20,total:2}}));
+ await page.goto('/customer/invitations');
+ await expect(page.locator('a[href="/stores/'+id(2)+'"]')).toBeVisible();
+ await expect(page.locator('a[href="/stores/'+id(7)+'"]')).toBeVisible();
+ await page.getByRole('button',{name:'Chấp nhận',exact:true}).first().click();
+ await expect(page.getByRole('dialog')).toContainText(id(2));
+ expect(s.posts).toHaveLength(0);
+});
+
+test("desktop staff email and actions share one row", async ({page}) => {
+  await model(page);
+  await page.goto("/seller/staff");
+  const row = page.locator(".seller-staff-row").first();
+  await expect(row).toBeVisible();
+  for (const [width, height] of [[1024,768], [1280,720], [1440,900]]) {
+    await page.setViewportSize({width, height});
+    const layout = await row.evaluate(el => {
+      const email = el.querySelector("strong")!;
+      const buttons = [...el.querySelectorAll(".seller-staff-actions button")]
+        .map(b => b.getBoundingClientRect()).filter(b => b.height > 0);
+      const table = el.closest(".market-table-scroll")!;
+      return {
+        lines: email.getClientRects().length,
+        heights: new Set(buttons.map(b => b.height)).size,
+        tops: new Set(buttons.map(b => Math.round(b.top))).size,
+        count: buttons.length,
+        scroll: table.scrollWidth - table.clientWidth,
+      };
+    });
+    expect(layout).toEqual({lines: 1, heights: 1, tops: 1, count: 2, scroll: 0});
+  }
 });

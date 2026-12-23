@@ -86,7 +86,7 @@ export function ProductModeration() {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <button>Tìm sản phẩm</button>
+        <button className="ui-button ui-button-primary">Tìm sản phẩm</button>
       </form>
       <label>
         Hiển thị sản phẩm
@@ -102,10 +102,12 @@ export function ProductModeration() {
         </select>
       </label>
       <button
+        className="ui-button ui-button-secondary moderation-refresh"
+        aria-label="Đọc lại danh sách sản phẩm"
         disabled={query.isFetching}
         onClick={() => void reload().catch(() => {})}
       >
-        Đọc lại danh sách sản phẩm
+        Làm mới
       </button>
       {query.isLoading && <Loading />}
       {query.error && (

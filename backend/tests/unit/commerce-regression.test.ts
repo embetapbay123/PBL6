@@ -31,7 +31,7 @@ beforeEach(()=>{
   jest.restoreAllMocks();manager.query.mockReset();manager.query.mockResolvedValue([]);records=new Map();
   call=jest.fn(async(operation:string,payload:any)=>{
     if(operation==='QuoteVariants') return {items:[{variant_id:VARIANT,store_id:STORE,quantity:1,price_vnd:100000,available_quantity:10,version:0}]};
-    if(operation==='ResolveCheckoutContext') return {address_snapshot:{id:ADDRESS},stores:[{id:STORE,name:'Store thật',shipping_fee_vnd:30000,version:2,return_address:{recipient_name:'Kho nhận trả',phone:'0900000000',line1:'12 Đường Test',ward:'A',district:'B',city:'Huế'}}]};
+    if(operation==='ResolveCheckoutContext') return {address_snapshot:{id:ADDRESS,recipient_name:'An',phone:'0900000001',line1:'12 Đường A',ward:'Phường A',city:'Huế'},stores:[{id:STORE,name:'Store thật',shipping_fee_vnd:30000,version:2,return_address:{recipient_name:'Kho nhận trả',phone:'0900000000',line1:'12 Đường Test',ward:'A',district:'B',city:'Huế'}}]};
     if(operation==='ReserveInventory') return {reservations:[{id:randomUUID(),order_id:payload?.items?.[0]?.order_id ?? randomUUID(),variant_id:VARIANT,quantity:1,expires_at:new Date(Date.now()+600000).toISOString()}]};
     if(operation==='ConsumeReservation') return {operation_id:payload?.operation_id ?? randomUUID(),status:'APPLIED'};
     if(operation==='ReleaseReservation') return {operation_id:randomUUID(),status:'APPLIED'};
@@ -44,6 +44,7 @@ test('quote uses current M1 price, M3 shipping and persists Customer binding',as
   const result=await service().quoteCheckout(input,customer,'corr');
   expect(result.payable_total_vnd).toBe(130000);
   expect(result.stores[0].items[0]).toMatchObject({product_id:PRODUCT,sku:'SKU-REAL'});
+  expect(result.address_snapshot).toMatchObject({id:ADDRESS,recipient_name:'An',phone:'0900000001'});
   expect(records.get(result.quote_id)?.user_id).toBe(USER);
   expect(call).toHaveBeenCalledWith('ResolveCheckoutContext',{token:'current-token',address_id:ADDRESS,store_ids:[STORE]},'corr');
   expect(schemaErrors(result,bundle.operations.quoteCheckout.responses['200'])).toEqual([]);

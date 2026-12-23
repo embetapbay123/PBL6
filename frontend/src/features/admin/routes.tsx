@@ -4,6 +4,7 @@ import { useSearchParams, Link } from 'react-router-dom';
 import { ProtectedRoute, ErrorView, Loading, Pagination } from '../../bootstrap/components';
 import { request, ApiError } from '../../api/client';
 import { callOperation } from '../../api/operations';
+import { Button } from '../../components/ui/Button';
 import {storeApplicationAdminRoutes} from './StoreApplicationAdminPage';
 import { AdminAiMetrics, AdminDashboardSummary, AdminOrders } from './AdminLiveData';
 import {AccountDirectory} from './AccountDirectory';
@@ -40,13 +41,13 @@ function RolesManagement() {
   const selectedRole = roles.find(role => role.id === selectedId);
 
   const load = useCallback(async () => {
-    setLoading(true); setError(undefined); setNotice('');
+    setLoading(true); setError(undefined);
     try {
       const result = await callOperation('listRoles', {});
       setRoles(result.roles as unknown as AdminRole[]); setPermissions(result.permissions as unknown as AdminPermission[]);
       setSelectedId(current => result.roles.some(role => role.id === current) ? current : result.roles[0]?.id ?? '');
 
-    } catch (e) { setError(e); }
+    } catch (e) { setRoles([]); setPermissions([]); setError(e); }
     finally { setLoading(false); }
   }, []);
 
@@ -71,7 +72,7 @@ function RolesManagement() {
           expected_version: selectedRole.version,
         },
       });
-      setNotice('Đã cập nhật quyền. Thay đổi có hiệu lực ở request tiếp theo.');
+      setNotice('Đã cập nhật quyền. Quyền mới có hiệu lực từ lần truy cập tiếp theo.');
       await load();
     } catch (e) { setError(e); }
     finally { setBusy(false); }
@@ -79,7 +80,7 @@ function RolesManagement() {
 
   return <section className="boot-card">
     <h3>Vai trò và quyền hệ thống</h3>
-    {error !== undefined && <ErrorView error={error} />}
+    {error !== undefined && <ErrorView error={error} onRetry={() => void load()} />}
     {notice && <p role="status">{notice}</p>}
     {loading ? <Loading /> : <>
       <label>Vai trò <select value={selectedId} disabled={busy || loading} onChange={event => {
@@ -91,31 +92,36 @@ function RolesManagement() {
       {selectedRole && <>
         <p>Phiên bản {selectedRole.version}. Quyền áp dụng trên mọi dịch vụ từ request tiếp theo.</p>
         {selectedRole.name === 'ADMIN' && (
-          <p role="note" style={{ color: '#475569', fontSize: '13px', margin: '8px 0' }}>Quyền <code>platform.admin</code> được khóa bắt buộc cho vai trò ADMIN để đảm bảo không mất quyền quản trị hệ thống.</p>
+          <p role="note" className="permission-note" style={{ color: '#475569', fontSize: '13px', margin: '8px 0' }}>Quyền <code>platform.admin</code> được khóa bắt buộc cho vai trò ADMIN để đảm bảo không mất quyền quản trị hệ thống.</p>
         )}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: '.6rem', margin: '1rem 0' }}>
           {permissions.map(permission => {
             const lockedForCustomer = selectedRole.name === 'CUSTOMER';
             const lockedPlatformAdmin = permission.code === 'platform.admin' && (selectedRole.name === 'ADMIN' || !selectedPermissionIds.includes(permission.id));
             const disabled = busy || loading || lockedForCustomer || lockedPlatformAdmin;
-            return <label key={permission.id} style={{ display: 'flex', gap: '.6rem', alignItems: 'flex-start', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', background: disabled ? '#f1f5f9' : '#f8fafc', opacity: disabled ? 0.78 : 1 }}>
+            return <label key={permission.id} style={{ margin: 0, display: 'flex', gap: '.6rem', alignItems: 'flex-start', padding: '8px 10px', borderRadius: '8px', border: '1px solid #e2e8f0', background: disabled ? '#f1f5f9' : '#f8fafc', opacity: disabled ? 0.78 : 1 }}>
               <input type="checkbox" style={{ marginTop: '3px' }} checked={selectedPermissionIds.includes(permission.id)} disabled={disabled}
                 onChange={event => setSelectedPermissionIds(current => event.target.checked
                   ? [...new Set([...current, permission.id])]
                   : current.filter(id => id !== permission.id))} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <strong style={{ fontSize: '13px', color: '#0f172a' }}>{permissionLabels[permission.code] ?? permission.code}{lockedPlatformAdmin ? ' (Khóa bảo vệ)' : ''}</strong>
-                <code style={{ fontSize: '11px', color: '#64748b' }}>{permission.code}</code>
+                <strong style={{ fontSize: '13px', color: '#0f172a' }}>{permissionLabels[permission.code] ?? permission.code}{lockedPlatformAdmin && <> <span className="permission-lock">(Khóa bảo vệ)</span></>}</strong>
+                <code className="permission-code" style={{ color: '#64748b' }}>{permission.code}</code>
               </div>
             </label>;
           })}
         </div>
-        {dirty && <p role="status">Thêm {added} quyền · Bỏ {removed} quyền
-          <button type="button" disabled={busy} onClick={()=>setSelectedPermissionIds(selectedRole.permission_ids)}>Bỏ thay đổi</button>
-        </p>}
-        <button disabled={busy || loading || !dirty || selectedRole.name === 'CUSTOMER'} onClick={save}>
-          {busy ? 'Đang lưu…' : 'Lưu quyền'}
-        </button>
+        <div className="ui-actions">
+          {dirty && <>
+            <span role="status">Thêm {added} quyền · Bỏ {removed} quyền</span>
+            <Button variant="secondary" disabled={busy} onClick={() => setSelectedPermissionIds(selectedRole.permission_ids)}>
+              Bỏ thay đổi
+            </Button>
+          </>}
+          <Button disabled={busy || loading || !dirty || selectedRole.name === 'CUSTOMER'} onClick={save}>
+            {busy ? 'Đang lưu…' : 'Lưu quyền'}
+          </Button>
+        </div>
         {selectedRole.name === 'CUSTOMER' && <p>Không chỉnh trực tiếp quyền CUSTOMER trên màn quản trị.</p>}
       </>}
     </>}
@@ -148,7 +154,7 @@ function AdminDashboard() {
   return (
     <section className="admin-workspace">
       {showShellHeading && (
-        <header className="admin-workspace-heading"><div><p className="market-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h1>{adminTabHeadingTitles[tab] ?? 'Quản trị hệ thống'}</h1></div><div><Link to="/admin/store-applications">Duyệt gian hàng →</Link><Link to="/">Về cửa hàng</Link></div></header>
+        <header className="admin-workspace-heading"><div><p className="market-eyebrow">QUẢN TRỊ HỆ THỐNG</p><h1>{adminTabHeadingTitles[tab] ?? 'Quản trị hệ thống'}</h1></div><div><Link className="ui-button ui-button-secondary" to="/admin/store-applications">Duyệt gian hàng</Link><Link className="ui-button ui-button-secondary" to="/">Về cửa hàng</Link></div></header>
       )}
       {tab === 'users' ? <AccountDirectory key="users" kind="users" /> : tab === 'stores' ? <AccountDirectory key="stores" kind="stores" /> : tab === 'roles' ? <RolesManagement />
         : tab === 'catalog' ? <AdminCatalogManagement /> : tab === 'orders' ? <AdminOrders /> : tab === 'returns' ? <ReturnsPage scope="ADMIN"/> : tab === 'delivery-returns' ? <DeliveryReturnsPage admin/> : tab === 'vouchers' ? <VoucherPanel scope="PLATFORM"/>

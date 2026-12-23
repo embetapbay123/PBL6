@@ -110,6 +110,24 @@ test('D-227 reselect restores typed price, stock and SKU',async({page})=>{
  for(const [name,value] of [['Giá','177000'],['Kho','8'],['SKU','RED-52']])await expect(red.getByLabel(new RegExp('^'+name+' '))).toHaveValue(value)
 })
 
+test('desktop product prices and quick edits stay inside the table',async({page})=>{
+ const {product}=await model(page)
+ await page.route('**/api/v1/store/products?*',route=>route.fulfill({json:{items:[product],total:1,page:1,size:20}}))
+ await page.goto('/seller/products')
+ const table=page.locator('.seller-product-list .market-table-scroll').first()
+ const toggle=table.locator('.pl-toggle').first()
+ await expect(toggle).toBeVisible()
+ for(const width of [1024,1201,1280,1440]){
+   await page.setViewportSize({width,height:800})
+   for(const expanded of [false,true]){
+     if(expanded) await toggle.click()
+     await expect(toggle).toHaveAttribute('aria-expanded',String(expanded))
+     expect(await table.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+     expect(await toggle.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
+     if(expanded) await toggle.click()
+   }
+ }
+})
 test('D-161 D-163 D-168 D-311 D-341 quick edit keeps drafts and accepts zero on narrow screens',async({page})=>{
  const {product}=await model(page)
  await page.route('**/api/v1/store/products?*',route=>route.fulfill({json:{items:[product],total:1,page:1,size:20}}))
