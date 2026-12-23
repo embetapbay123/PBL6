@@ -18,9 +18,9 @@ void main() {
         ? Directory('$root/bin/cache/artifacts')
         : File(Platform.resolvedExecutable).parent.parent.parent;
     final font = FontLoader('Roboto');
-    for (final name in ['regular', 'bold']) {
+    for (final name in ['Regular', 'Bold']) {
       final bytes = await File(
-        '${artifacts.path}/material_fonts/roboto-$name.ttf',
+        '${artifacts.path}/material_fonts/Roboto-$name.ttf',
       ).readAsBytes();
       font.addFont(Future.value(ByteData.sublistView(bytes)));
     }
