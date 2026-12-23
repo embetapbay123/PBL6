@@ -139,7 +139,9 @@ test('desktop stock history keeps a laptop SKU together', async ({page}) => {
   const code = page.locator('.stock-history-table .stock-sku').first();
   await expect(code).toHaveText('SKU: ' + sku);
   await expect(page.locator('.stock-history-table tbody tr').first().locator('td:last-child')).toHaveText('Giữ hàng');
-  for (const [width, height] of [[1024,768], [1280,720], [1440,900]]) {
+  for (const font of ['Consolas', 'Courier New']) for (const [width, height] of [[1024,768], [1280,720], [1440,900]]) {
+    // Courier New is as wide as the monospace fonts on macOS and Linux.
+    await code.evaluate((el, family) => { el.style.fontFamily = `"${family}", monospace`; }, font);
     await page.setViewportSize({width,height});
     expect(await code.evaluate(el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1 &&
       el.scrollWidth <= el.clientWidth + 1)).toBe(true);

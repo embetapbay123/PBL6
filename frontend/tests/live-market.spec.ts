@@ -773,9 +773,10 @@ test('guest product action requests login without issuing a cart write',async({p
 });
 
 test('catalog favorite button reads persisted favorites after a reload',async({page})=>{
+  let saved=true;
   const calls=await setup(page,'CUSTOMER',(route,c)=>{
-    if(c.path==='/me/favorites')return route.fulfill({json:pageData([product],100)});
-    if(c.path==='/me/favorites/'+product)return route.fulfill({json:{product_id:product}});
+    if(c.path==='/me/favorites')return route.fulfill({json:pageData(saved?[product]:[],100)});
+    if(c.path==='/me/favorites/'+product){saved=c.method!=='DELETE';return route.fulfill({json:{product_id:product}});}
   });
   await page.goto('/');await expect(page.getByRole('button',{name:'Bỏ yêu thích Live product from API'})).toHaveAttribute('aria-pressed','true');
   await page.reload();await page.getByRole('button',{name:'Bỏ yêu thích Live product from API'}).click();await expect(page.getByRole('button',{name:'Yêu thích Live product from API',exact:true})).toHaveAttribute('aria-pressed','false');expect(calls.filter(c=>c.path==='/me/favorites/'+product).map(c=>c.method)).toEqual(['DELETE']);

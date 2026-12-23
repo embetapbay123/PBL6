@@ -154,13 +154,14 @@ test('cart and checkout routes require a session', async ({ page }) => {
 });
 
 test('cart load failure is shown as error rather than an empty cart', async ({ page }) => {
-  await login(page);
+  // Mock first: the header also reads the cart right after login, and that reply can arrive late.
   await mockCart(page, route =>
     route.fulfill({
       status: 503,
       json: { code: 'UNAVAILABLE', message: 'Cart unavailable', details: [] },
     }),
   );
+  await login(page);
 
   const cartLoaded = waitForCartGet(page);
   await page.goto('/cart');

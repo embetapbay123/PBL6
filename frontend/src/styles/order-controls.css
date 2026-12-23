@@ -438,6 +438,8 @@
 }
 @media (min-width: 1024px) and (max-width: 1199px) {
   .seller-workspace #stock-history .stock-history-table :is(th,td) { font-size: 13px; padding-inline: 4px; }
+  /* Menlo and Liberation Mono are wider than Consolas; keep a full SKU on one line. */
+  .stock-history-table th:nth-child(2) { width: 30.5%; }
   .stock-history-table th:nth-child(4) { width: 15.5%; }
   .stock-history-table th:nth-child(5) { width: 20.5%; }
   .seller-workspace .inv-table thead th:nth-child(3) { width: 94px; white-space: normal; text-wrap: balance; }
