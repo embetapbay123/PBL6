@@ -11,6 +11,8 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 IMAGE=os.getenv('PBL6_DEPLOY_SCRIPT_TEST_IMAGE')
+# On Linux the bind mount keeps container ownership; root-owned backups could not be cleaned up.
+CONTAINER_USER=f'{os.getuid()}:{os.getgid()}' if hasattr(os,'getuid') else 'root'
 COHORT={'m1','m2','m3','delivery','worker-m1','worker-m2','worker-m3','worker-refund'}
 
 @unittest.skipUnless(IMAGE,'Set PBL6_DEPLOY_SCRIPT_TEST_IMAGE to a built Node tools image')
@@ -36,7 +38,7 @@ const fs=require('fs'),[file,image,...services]=process.argv.slice(3);fs.writeFi
 '''
             for name,code in [('docker',docker),('python3',python),('curl','#!/bin/sh\nexit 0\n')]:
                 (root/'bin'/name).write_text(code,encoding='utf-8',newline='\n')
-            command=['docker','run','--rm','--user','root','-v',str(root)+':/task','-v',str(ROOT/'scripts/deploy-demo-backend.sh')+':/source.sh:ro','-e','HOME=/task','-e','REVISION='+revision,'-e','FAIL='+failure,IMAGE,'bash','-c','chmod +x /task/bin/*; export PATH=/task/bin:$PATH; bash /source.sh "$REVISION"']
+            command=['docker','run','--rm','--user',CONTAINER_USER,'-v',str(root)+':/task','-v',str(ROOT/'scripts/deploy-demo-backend.sh')+':/source.sh:ro','-e','HOME=/task','-e','REVISION='+revision,'-e','FAIL='+failure,IMAGE,'bash','-c','chmod +x /task/bin/*; export PATH=/task/bin:$PATH; bash /source.sh "$REVISION"']
             result=subprocess.run(command,capture_output=True,text=True)
             calls=[json.loads(line) for line in (root/'commands.jsonl').read_text().splitlines()]
             overlay=json.loads((runtime/'.backend-current.json').read_text())

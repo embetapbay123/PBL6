@@ -23,7 +23,9 @@ jobs:
       - run: git diff --exit-code -- frontend/src/api/generated.d.ts backend/shared/src/contracts.generated.d.ts backend/shared/src/contracts.internal.generated.d.ts
       - run: npm --prefix backend run format:check && npm run build:backend && npm run test:backend && npm run build
       - run: python scripts/setup_local.py
-      - run: docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml build
+      - name: Build images with hidden web features on, so their browser tests can run
+        env: {VITE_TRY_ON_ENABLED: '1', VITE_WALLET_TOPUP_ENABLED: '1'}
+        run: docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml build
       - run: docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml up -d --wait postgres redis rabbitmq
       - name: Start disposable M3 integration PostgreSQL
         run: docker compose --env-file infrastructure/.env -f infrastructure/compose.yaml -f infrastructure/compose.m3-integration.yaml --profile m3-integration up -d --wait m3-test-postgres

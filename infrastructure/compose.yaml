@@ -160,7 +160,7 @@ services:
     environment: {<<: *app-env, SERVICE_ID: M2, M2_DATABASE_URL: 'postgresql://m2:${M2_DB_PASSWORD}@postgres:5432/m2', REFUND_PROVIDER: disabled}
     command: [node, dist/commerce-service/src/payment/refund.worker.js]
   web:
-    build: {context: .., dockerfile: frontend/Dockerfile}
+    build: {context: .., dockerfile: frontend/Dockerfile, args: {VITE_TRY_ON_ENABLED: '${VITE_TRY_ON_ENABLED:-0}', VITE_WALLET_TOPUP_ENABLED: '${VITE_WALLET_TOPUP_ENABLED:-0}'}}
     restart: unless-stopped
   edge-guard:
     image: pbl6-edge-guard:latest
