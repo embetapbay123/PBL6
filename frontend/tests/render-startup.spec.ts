@@ -1,3 +1,4 @@
+import {chatOpener} from './chat-helpers';
 import {test,expect} from '@playwright/test';
 import {installRenderDiagnostics} from './runtime/render-diagnostics';
 
@@ -17,7 +18,7 @@ for(let n=1;n<=12;n++)test('isolated desktop startup renders its document and mo
  });
  const response=await page.goto(n%2?'/login':'/');expect(response?.status()).toBe(200);
  await expect(page.getByRole('link',{name:'Trang chủ PBL6',exact:true})).toBeVisible();
- if(n%2)await expect(page.getByLabel('Email',{exact:true})).toBeVisible();else await expect(page.getByRole('button',{name:'Mở chat',exact:true})).toBeVisible();
+ if(n%2)await expect(page.getByLabel('Email',{exact:true})).toBeVisible();else await expect(chatOpener(page)).toBeVisible();
  expect(errors).toEqual([]);expect(failed).toEqual([]);expect(modules.some(m=>m.path==='/src/main.tsx'&&m.status===200)).toBe(true);expect(modules.filter(m=>m.status>=400)).toEqual([]);
  await info.attach('startup-modules',{body:JSON.stringify({sample:n,document_status:response?.status(),module_responses:modules.length,errors,failed,limits:'Render probe only; not an operational task or proof of all startup reliability.'},null,2),contentType:'application/json'});
 });

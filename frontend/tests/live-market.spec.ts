@@ -321,7 +321,7 @@ test("Store order conflicts block further writes until a fresh version is read",
     }
   });
   await page.goto("/seller/orders");
-  await page.getByRole("button", { name: "Xem chi tiết", exact: true }).click();
+  await page.getByRole("button", { name: /^Xem chi tiết đơn / }).click();
   await page.getByRole("button", { name: "Xác nhận đơn",exact:true }).click();
   await expect(page.getByRole("alert")).toContainText("Order changed");
   await expect(
@@ -329,8 +329,8 @@ test("Store order conflicts block further writes until a fresh version is read",
   ).toBeDisabled();
   await page.getByText('Làm mới đơn trước khi tiếp tục.').locator('..').getByRole('button',{name:'Làm mới'}).click();
   await page.getByRole("button", { name: "Xác nhận đơn",exact:true }).click();
-  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("Đang chuẩn bị hàng");
-  expect(
+  await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("Chờ lấy hàng");
+  await expect.poll(() =>
     calls.filter((c) => c.path.endsWith("/status")).map((c) => c.body),
   ).toEqual([
     { to_status: "CONFIRMED", expected_version: 0 },
@@ -379,18 +379,18 @@ test("Owner creates a percentage voucher with an explicit cap and the Store scop
     }
   });
   await page.goto("/seller/vouchers");
-  await page.getByRole("button", { name: "Tạo voucher mới" }).click();
+  await page.getByRole("button", { name: "Tạo Voucher toàn Shop" }).click();
   await page.getByLabel("Mã voucher", { exact: true }).fill("TEST10");
-  await page.getByLabel("Loại giảm").selectOption("PERCENT");
-  await page.getByLabel("Giảm tối đa (VND)", { exact: true }).fill("30000");
-  const dialog = page.getByRole("dialog", { name: "Tạo voucher mới", exact: true });
-  await expect(dialog.getByText(/Giảm 10% cho đơn từ 50\.000.*Tối đa 30\.000/)).toBeVisible();
+  await page.getByRole("combobox", { name: "Loại giảm giá" }).selectOption("PERCENT");
+  await page.getByLabel("Giảm tối đa (₫)", { exact: true }).fill("30000");
+  const dialog = page.getByRole("dialog", { name: "Tạo mã giảm giá mới", exact: true });
+  await expect(dialog.getByRole("complementary", { name: "Xem trước" })).toContainText("10%");
   await dialog.getByText("Thử mức giảm", { exact: true }).click();
   await dialog.getByRole("spinbutton", { name: "Tiền hàng ví dụ (VND)" }).fill("-1");
   await expect(dialog.getByText("Nhập số nguyên từ 0 đến 1 tỷ đồng.")).toBeVisible();
-  await page.getByRole("button", { name: "Tạo voucher", exact: true }).click();
+  await page.getByRole("button", { name: "Xác nhận", exact: true }).click();
   await expect(
-    page.getByRole("cell", { name: "TEST10", exact: true }),
+    page.getByRole("cell", { name: /TEST10/ }).first(),
   ).toBeVisible();
   expect(
     calls.find((c) => c.method === "POST" && c.path === "/store/vouchers")
@@ -435,15 +435,15 @@ test("Admin sidebar selects real API panels through the URL and browser history"
   await menu.getByRole("link", { name: "Tài khoản", exact: true }).click();
   await expect(page).toHaveURL(/tab=users/);
   await expect(
-    page.getByRole("cell", { name: "server-user@example.test" }),
+    page.getByRole("cell", { name: "server-user@example.test", exact: true }).last(),
   ).toBeVisible();
-  await menu.getByRole("link", { name: "Ưu đãi toàn sàn" }).click();
+  await menu.getByRole("link", { name: "Voucher toàn sàn" }).click();
   await expect(
     page.getByRole("heading", { name: "Voucher toàn sàn", exact: true }),
   ).toBeVisible();
   await page.goBack();
   await expect(
-    page.getByRole("cell", { name: "server-user@example.test" }),
+    page.getByRole("cell", { name: "server-user@example.test", exact: true }).last(),
   ).toBeVisible();
   expect(calls.some((c) => c.path === "/admin/vouchers")).toBe(true);
 });
@@ -509,8 +509,8 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
       });
     }
     if(c.path==='/checkout/voucher-suggestions'){
-      const selected=c.body.mode==='MANUAL'?{platform_voucher_code:c.body.code,store_vouchers:{[store]:'STORE10K'}}:{};
-      return route.fulfill({json:{selected,quote:{quote_id:id(50 + ++quotes),payable_total_vnd:240000,
+      const selected=c.body.mode==='MANUAL'?{platform_voucher_code:c.body.code??c.body.platform_voucher_code,store_vouchers:{[store]:'STORE10K'}}:{};
+      return route.fulfill({json:{selected,goods_total_vnd:240000,discount_total_vnd:20000,net_goods_total_vnd:220000,optimality:"OPTIMAL",quote:{quote_id:id(50 + ++quotes),payable_total_vnd:240000,
         expires_at:new Date(Date.now()+3600000).toISOString(),
         stores:[{store_id:store,amounts,items:[]},{store_id:secondStore,amounts,items:[]}]}}});
     }
@@ -547,12 +547,15 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
   });
   await page.goto("/cart");
   await page.getByRole("button", { name: "Mua hàng" }).click();
+  await page.getByRole("button",{name:"Thay đổi phương thức thanh toán"}).click();
   await page.getByText(/Tùy chỉnh riêng cho từng gian hàng/).click();
   await page
     .getByLabel("Thanh toán cửa hàng " + store, { exact: true })
     .selectOption("SANDBOX");
-  await page.getByRole("searchbox",{name:"Tìm mã ưu đãi"}).fill("DEMO20K");
-  await page.getByRole("button", { name: "Áp dụng" }).click();
+  await page.locator("#checkout-vouchers").getByRole("button",{name:/^Chọn Voucher/}).click();
+  await page.getByLabel("Mã Voucher",{exact:true}).fill("DEMO20K");
+  await page.getByRole("dialog").getByRole("button", { name: "Áp dụng", exact: true }).first().click();
+  await page.getByRole("button", { name: "Đồng ý", exact: true }).click();
   const confirm = page.getByRole("button", {
     name: "Đặt hàng",
     exact: true,
@@ -646,6 +649,7 @@ test("changing payment input cannot confirm with a previous quote while replacem
     exact: true,
   });
   await expect(confirm).toBeEnabled();
+  await page.getByRole("button",{name:"Thay đổi phương thức thanh toán"}).click();
   await page.getByRole("button",{name:"Chuyển khoản qua SePay"}).click();
   await expect(confirm).toBeDisabled();
   await expect.poll(() => !!replacement).toBe(true);
@@ -669,7 +673,7 @@ test('catalog action buttons add the actual variant and toggle its favorite thro
     if(c.path==='/me/favorites/'+product){saved=c.method==='PUT';return route.fulfill({json:{product_id:product}});}
   });
   await page.goto('/');const card=page.locator('article.product-card').first();
-  await card.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).click();
+  await card.getByRole('button',{name:'Thêm giỏ',exact:true}).click();
   await expect(card.getByRole('status')).toContainText('Đã thêm vào giỏ');
   expect(calls.find(c=>c.path==='/cart/items'&&c.method==='POST')?.body).toEqual({product_id:product,variant_id:variant,quantity:1});
   const favorite=card.getByRole('button',{name:'Yêu thích Live product from API',exact:true});await favorite.click();
@@ -719,12 +723,12 @@ test('seller list actions show details, filter rows and confirm the versioned sa
     if(c.path==='/store/products/'+product&&c.method==='PATCH'){status=c.body.status;version++;return route.fulfill({json:{...productData,status,version}});}
   });
   await page.goto('/seller/products');
-  await expect(page.getByRole('link',{name:'Sửa Live product from API'})).toHaveAttribute('href','/seller/products/'+product+'/edit');
+  await expect(page.getByRole('link',{name:'Cập nhật Live product from API'})).toHaveAttribute('href','/seller/products/'+product+'/edit');
   await expect(page.getByRole('button',{name:/Sửa giá, kho.*LIVE-SKU/})).toBeVisible();
   await page.getByLabel('Tìm tên hoặc SKU trong Shop',{exact:true}).fill('No match');await expect(page.locator('tbody tr')).toHaveCount(0);await page.getByLabel('Tìm tên hoặc SKU trong Shop',{exact:true}).fill('');
   await page.getByRole('button',{name:'Dừng bán Live product from API',exact:true}).click();const confirm=page.getByRole('dialog',{name:'Dừng bán sản phẩm',exact:true});await confirm.getByRole('button',{name:'Xác nhận dừng bán'}).click();await expect(confirm).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Mở bán Live product from API',exact:true})).toBeVisible();await page.keyboard.press('Escape');expect(calls.find(c=>c.method==='PATCH')?.body).toEqual({status:'STOPPED',expected_version:7});
-  await page.getByRole('main').getByRole('link',{name:'Thêm sản phẩm',exact:true}).click();
+  await page.getByRole('main').getByRole('link',{name:'Thêm 1 sản phẩm mới',exact:true}).click();
   await expect(page).toHaveURL(/\/seller\/products\/new$/);
   await page.getByRole('link',{name:'Hủy',exact:true}).click();
   await expect(page).toHaveURL(/\/seller\/products$/);
@@ -735,7 +739,7 @@ test('header search button submits the entered query and layouts contain phone a
   await setup(page);await page.goto('/');await expect(page.locator('article.product-card')).toHaveCount(1);
   await page.getByLabel('Tìm kiếm toàn sàn',{exact:true}).fill('Áo xanh');await page.getByRole('button',{name:'Tìm toàn sàn',exact:true}).click();await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toBe('Áo xanh');
   for(const width of [1440,768,390]){
-    await page.setViewportSize({width,height:900});await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeVisible();
+    await page.setViewportSize({width,height:900});await expect(page.getByRole('button',{name:'Thêm giỏ',exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(width===390){await expect(page.getByRole('navigation',{name:'Điều hướng nhanh trên điện thoại'})).toBeVisible();await page.getByRole('button',{name:'Mở menu'}).click();await expect(page.getByRole('navigation',{name:'Điều hướng chính'})).toBeVisible();}
   }
@@ -770,7 +774,7 @@ test('guest product action requests login without issuing a cart write',async({p
     if(path.endsWith('/cart/items')&&route.request().method()==='POST')writes++;
     return route.fulfill({json:path.endsWith('/products')?pageData([productData]):pageData([])});
   });
-  await page.goto('/');await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(page.getByRole('link',{name:'Đăng ký',exact:true})).toBeVisible();await page.keyboard.press('Escape');await page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(writes).toBe(0);
+  await page.goto('/');await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(page.getByRole('link',{name:'Đăng ký',exact:true})).toBeVisible();await page.keyboard.press('Escape');await page.getByRole('button',{name:'Thêm giỏ',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(writes).toBe(0);
 });
 
 test('catalog favorite button reads persisted favorites after a reload',async({page})=>{

@@ -8,7 +8,7 @@ async function probe(p:Page,path:string,options:any={}){return p.evaluate(async(
 
 test('Store assertions accompany only own-Store requests and cannot be overridden by callers',async({page:p})=>{
  const seen:{path:string;store?:string}[]=[];
- await p.route('**/api/v1/**',r=>{const path=new URL(r.request().url()).pathname;if(path.endsWith('/auth/login'))return r.fulfill({json:auth(),headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});seen.push({path,store:r.request().headers()['x-store-context']});return r.fulfill({json:{ok:true}});});await login(p);seen.length=0;
+ await p.route('**/api/v1/**',r=>{const path=new URL(r.request().url()).pathname;if(path.endsWith('/auth/login'))return r.fulfill({json:auth(),headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});seen.push({path,store:r.request().headers()['x-store-context']});return r.fulfill({json:path.endsWith('/conversations')?{items:[],page:1,size:20,total:0,unread_total:0}:{ok:true}});});await login(p);seen.length=0;
  const paths=['/store','/store?view=summary','/store/products','/store/inventory','/store/orders','/store/staff','/stores/'+a,'/me','/cart/items','/checkout/quotes','/admin/stores/'+a];
  for(const path of paths)expect((await probe(p,path)).data).toEqual({ok:true});
  expect(seen.map(x=>x.store)).toEqual(paths.map(x=>/^\/store(?:\/|\?|$)/.test(x)?a:undefined));

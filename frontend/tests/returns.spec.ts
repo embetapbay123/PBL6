@@ -5,9 +5,9 @@ const order='64000000-0000-4000-8000-000000000001',id='64000000-0000-4000-8000-0
 const request={inventory_status:'APPLIED',exchange_status:'NOT_STARTED',fault_party:'STORE',fee_payer:'STORE',items:[],id,order_id:order,type:'EXCHANGE',reason:'Sai kích thước',status:'REQUESTED',version:0,payment_method:'COD',amount_vnd:100000,created_at:'2026-10-28T00:00:00Z',updated_at:'2026-10-28T00:00:00Z'};
 test('Seller status filter requests the complete Store feed and survives reload',async({page})=>{
  const reads:string[]=[];page.on('request',r=>{if(new URL(r.url()).pathname==='/api/v1/store/returns')reads.push(r.url());});
- await setup(page,{seller:true});await page.getByRole('navigation',{name:'Lọc trạng thái đổi trả'}).getByRole('button',{name:'Chờ duyệt'}).click();
+ await setup(page,{seller:true});await page.getByRole('navigation',{name:'Trạng thái'}).getByRole('button',{name:'Chờ Shop phản hồi'}).click();
  await expect(page).toHaveURL(/status=REQUESTED/);await expect.poll(()=>reads.some(url=>new URL(url).searchParams.get('status')==='REQUESTED')).toBe(true);
- await page.reload();await expect(page.getByRole('navigation',{name:'Lọc trạng thái đổi trả'}).getByRole('button',{name:'Chờ duyệt'})).toHaveAttribute('aria-pressed','true');
+ await page.reload();await expect(page.getByRole('navigation',{name:'Trạng thái'}).getByRole('button',{name:'Chờ Shop phản hồi'})).toHaveAttribute('aria-pressed','true');
 });
 test('return details restore the filter, page, scroll and keyboard opener',async({page})=>{
  await page.setViewportSize({width:1024,height:768});
@@ -18,13 +18,14 @@ test('return details restore the filter, page, scroll and keyboard opener',async
    const n=Number(params.get('page'));
    return route.fulfill({json:{items:approved,page:n,size:20,total:params.has('order_id')?20:40}});
  });
- const filter=page.getByRole('button',{name:'Đã duyệt',exact:true});
+ const filter=page.getByRole('navigation',{name:'Trạng thái'}).getByRole('button',{name:'Đang trả hàng cho Shop',exact:true});
  await filter.click();
  await page.getByRole('button',{name:'Trang sau',exact:true}).click();
  await expect(page).toHaveURL(/status=APPROVED&page=2/);
- const table=page.locator('.seller-returns-summary-table');
+ const table=page.locator('.after-sale-table');
  await expect(table.getByRole('link',{name:/Xem chi tiết/})).toHaveCount(20);
- expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+ // A table still being mounted measures 0 by 0, so only a drawn one counts.
+ await expect.poll(() => table.evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
  const opener=table.getByRole('link',{name:/Xem chi tiết/}).last();
  await opener.focus();
  await expect(opener).toBeFocused();
@@ -204,7 +205,7 @@ test('a return photo opens in a new tab',async({page,context})=>{
  await page.route('**/api/v1/store/returns/'+id,route=>route.fulfill({json:withPhoto}));
  await page.route('**/evidence/'+photo,route=>route.fulfill({json:{id:photo,content_type:'image/png',data_base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='}}));
  await page.reload();
- await page.getByRole('link',{name:/Xem chi tiết/}).first().click();
+ await page.getByRole('link',{name:/^Phản hồi/}).first().click();
  const link=page.getByRole('link',{name:'Ảnh bằng chứng 1'});
  await expect(link).toHaveAttribute('href',/^blob:/);
  const opened=context.waitForEvent('page');await link.click();

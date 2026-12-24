@@ -21,10 +21,11 @@ function ChatGlyph({ size = 24 }: { size?: number }) {
 export function ChatCenter() {
   const chat = useChat(),
     { ui } = chat,
-    { session } = useAuth(),
+    { session, restoring } = useAuth(),
     location = useLocation(),
     dialog = useRef<HTMLDialogElement>(null),
-    opener = useRef<HTMLElement | null>(null);
+    opener = useRef<HTMLElement | null>(null),
+    wasOpen = useRef(false);
   const [mobile, setMobile] = useState(
     () => matchMedia("(max-width:767px)").matches,
   );
@@ -62,6 +63,7 @@ export function ChatCenter() {
     if (!element) return;
     if (element.open) element.close();
     if (open) {
+      wasOpen.current = true;
       if (!opener.current)
         opener.current =
           document.activeElement instanceof HTMLElement &&
@@ -72,9 +74,10 @@ export function ChatCenter() {
               ).find((element) => element.getClientRects().length > 0) ?? null);
       if (mobile) element.showModal();
       else element.show();
-    } else if (opener.current) {
+    } else if (wasOpen.current) {
+      wasOpen.current = false;
       const target =
-        opener.current.isConnected && opener.current.getClientRects().length > 0
+        opener.current?.isConnected && opener.current.getClientRects().length > 0
           ? opener.current
           : Array.from(
               document.querySelectorAll<HTMLElement>("[data-chat-opener]"),
@@ -120,10 +123,11 @@ export function ChatCenter() {
       {!open && (
         <button
           type="button"
+          disabled={restoring}
           className={"shopee-chat-dock" + (/^\/customer\/(orders|reviews|notifications)(\/|$)/.test(location.pathname) ? " is-desktop-only" : "")}
           onClick={() => chat.openChat(!session ? { tab: "ai" } : unreadTotal > 0 ? { tab: "store" } : {})}
           aria-label="Mở cửa sổ Chat"
-          title="Chat với Shop và Trợ lý AI"
+          title={restoring ? "Đang khôi phục phiên đăng nhập…" : "Chat với Shop và Trợ lý AI"}
           data-chat-opener
         >
           <ChatGlyph />

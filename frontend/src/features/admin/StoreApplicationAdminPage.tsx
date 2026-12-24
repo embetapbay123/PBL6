@@ -3,7 +3,7 @@ import { Button as UiButton } from "../../components/ui/Button";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RouteObject } from "react-router-dom";
-import { useSearchParams } from "react-router-dom";
+import { useNavigationType, useSearchParams } from "react-router-dom";
 import {
   ProtectedRoute,
   Empty,
@@ -229,6 +229,12 @@ function AdminStoreApplicationPage() {
       },
       { replace: true },
     );
+  // The box keeps its own text: the address updates later than typing does.
+  const [text, setText] = useState(q);
+  const navigation = useNavigationType();
+  useEffect(() => {
+    if (navigation !== "REPLACE") setText(q);
+  }, [q, navigation]);
   const [reviewBlocked, setReviewBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -400,8 +406,11 @@ function AdminStoreApplicationPage() {
               type="search"
               maxLength={200}
               placeholder="Tên Shop, người nộp hoặc mã hồ sơ"
-              value={q}
-              onChange={(e) => setSearch(e.target.value)}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                setSearch(e.target.value);
+              }}
             />
           </label>
         </div>

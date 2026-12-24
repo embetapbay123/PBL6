@@ -86,7 +86,7 @@ test('a mismatched history response is an error and cannot enable a message to a
 test('order-reference chat retains a readable history instead of shrinking it below its messages',async({page})=>{
  const f=await model(page);await page.goto('/customer/orders/'+id(900));await page.getByRole('button',{name:'Chat ngay',exact:true}).click();
  const chat=page.getByRole('dialog',{name:'Trung tâm chat',exact:true}),log=chat.getByRole('log');
- await expect(chat.getByRole('region',{name:'Đơn hàng tham chiếu khi gửi',exact:true})).toBeVisible();
+ await expect(chat.getByRole('group',{name:'Đơn hàng gửi kèm',exact:true})).toBeVisible();
  await expect.poll(()=>log.evaluate(element=>element.clientHeight)).toBeGreaterThanOrEqual(160);
  await log.scrollIntoViewIfNeeded();await expect(log.getByText('Store riêng 2 tin 1',{exact:true})).toBeInViewport();
 });
@@ -98,17 +98,17 @@ test('polling while reading older messages preserves position and draft, with an
  const input=page.getByRole('textbox',{name:'Nội dung tin nhắn',exact:true});await input.fill('Đang viết, vẫn đọc phần cũ');
  await log.evaluate(element=>{element.scrollTop=0;element.dispatchEvent(new Event('scroll'));});
  f.messages.get(f.threads[0].id)!.unshift({id:id(9990),conversation_id:f.threads[0].id,sender_side:'STORE',content:'Tin mới cần đọc sau',created_at:'2026-11-02T00:40:00Z'});
- await page.clock.fastForward(11000);const latest=page.getByRole('button',{name:'Có tin nhắn mới · Xem cuối hội thoại',exact:true});await expect(latest).toBeVisible();
+ await page.clock.fastForward(11000);const latest=page.getByRole('button',{name:'Có tin nhắn mới, xem cuối hội thoại',exact:true});await expect(latest).toBeVisible();
  expect(await log.evaluate(element=>element.scrollTop)).toBe(0);await expect(input).toBeFocused();await expect(input).toHaveValue('Đang viết, vẫn đọc phần cũ');
  await latest.focus();await page.keyboard.press('Enter');await expect(log.getByText('Tin mới cần đọc sau',{exact:true})).toBeInViewport();expect(f.sends).toHaveLength(0);
 });
 
 test('an older history page is not shifted by automatic polling or returning to the tab',async({page})=>{
  await page.clock.install();const f=await model(page);await page.goto('/customer/messages/'+f.threads[0].id);
- const history=page.getByRole('main').locator('.market-messages>div');await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 22');
- await history.getByRole('button',{name:'Trang sau',exact:true}).click();await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 1');
+ const history=page.getByRole('main');await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 22');
+ await history.getByRole('button',{name:'Xem tin nhắn cũ hơn',exact:true}).click();await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 1');
  const before=f.reads.length;await page.clock.fastForward(21000);
  await page.evaluate(()=>{document.dispatchEvent(new Event('visibilitychange',{bubbles:true}));});
  expect(f.reads).toHaveLength(before);await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 1');
- await history.getByRole('button',{name:'Trang trước',exact:true}).click();await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 22');
+ await history.getByRole('button',{name:'Xem tin nhắn mới hơn',exact:true}).click();await expect(history.getByRole('log')).toContainText('Store riêng 1 tin 22');
 });

@@ -10,57 +10,55 @@ async function model(page:Page,{failure=false,missingPayment=false,legacy=false}
  await page.route('**/api/v1/**',async route=>{const r=route.request(),u=new URL(r.url()),p=u.pathname.replace('/api/v1','');if(p==='/auth/login'||p==='/auth/refresh')return route.fulfill({json:{...fixture.login.response,context:{user_id:id(1),roles:['ADMIN'],role_permissions:['platform.admin'],token_version:0}},headers:{'set-cookie':'pbl6_csrf=fixture; Path=/; SameSite=Strict'}});if(p==='/admin/products')return route.fulfill({json:{items:products,total:2,page:1,size:20}});if(p==='/admin/stores'||p==='/admin/users'){reads.push(u);if(failure)return route.fulfill({status:503,json:{code:'IDENTITY_UNAVAILABLE',message:'Chưa đọc được danh tính'}});const ids=(u.searchParams.get('ids')??'').split(',');const all=p.endsWith('stores')?stores:users;const matched=all.filter(x=>ids.includes(x.id));return route.fulfill({json:{items:matched,total:matched.length,page:1,size:100}});}if(p==='/admin/returns')return route.fulfill({json:{items:returns,total:2,page:1,size:20}});if(p.startsWith('/admin/products/')&&r.method()==='POST'){writes.push({path:p,body:r.postDataJSON()});const product=products.find(x=>p.includes(x.id))!;product.moderation_status='HIDDEN';product.version++;return route.fulfill({json:product});}return route.fulfill({status:404,json:{code:'NOT_FOUND',message:'Fixture route'}});});
  await page.setViewportSize({width:1440,height:950});await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('admin@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();return {stores,users,products,returns,reads,writes};
 }
-test('same title and SKU are distinguished by current Store identity before writing the chosen product',async({page})=>{const m=await model(page);await page.goto('/admin?tab=catalog&section=products');const chosen=page.locator('article').filter({hasText:'An Nhiên Huế'});await expect(chosen).toHaveCount(1);await expect(chosen).toContainText('Đã khóa');await expect(chosen.getByRole('link',{name:'An Nhiên Huế',exact:true})).toHaveAttribute('href','/admin?tab=stores&q='+id(11));await chosen.getByText('Ẩn sản phẩm…',{exact:true}).click();await chosen.getByLabel('Lý do kiểm duyệt sản phẩm',{exact:true}).fill('Đối chiếu đúng Store Huế');await chosen.getByRole('button',{name:'Xác nhận ẩn',exact:true}).click();await expect.poll(()=>m.writes.length).toBe(1);expect(m.writes[0]).toEqual({path:'/admin/products/'+id(31)+'/hide',body:{expected_version:3,reason:'Đối chiếu đúng Store Huế'}});expect(m.reads.filter(u=>u.pathname.endsWith('/stores'))).toHaveLength(1);});
-test('equal-amount return requests show distinct Store/customer, original order time, money and a source link',async({page})=>{const m=await model(page);await page.goto('/admin?tab=returns');const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả hệ thống'});await expect(table.getByRole('row')).toHaveCount(3);await expect(table).toContainText('An Nhiên Hà Nội');await expect(table).toContainText('An Nhiên Huế');let card=page.locator('article');await expect(card).toHaveCount(1);await expect(card).toContainText('buyer-one@example.test');await expect(card).toContainText('An Nhiên Hà Nội');await expect(card).toContainText('Đã thu: 120.000');await expect(card.getByRole('link',{name:'Xem đơn nguồn để hỗ trợ',exact:true})).toHaveAttribute('href','/admin?tab=orders&q='+id(60));await expect(card.locator('time[datetime="2026-11-01T03:04:05Z"]')).toBeVisible();await table.getByRole('button',{name:'Xem hồ sơ'}).click();card=page.locator('article');await expect(card).toHaveCount(1);await expect(card).toContainText('buyer-two@example.test');await expect(card).toContainText('An Nhiên Huế');await expect(card).toContainText('Đã khóa');expect(m.reads.filter(u=>u.pathname.endsWith('/stores'))).toHaveLength(1);expect(m.reads.filter(u=>u.pathname.endsWith('/users'))).toHaveLength(1);});
-test('failed identity read cannot present a guessed Store or enable a moderation decision',async({page})=>{const m=await model(page,{failure:true});await page.goto('/admin?tab=catalog&section=products');await expect(page.getByRole('alert')).toContainText('Chưa đọc được danh tính',{timeout:15000});const first=page.locator('article').first();await first.getByText('Ẩn sản phẩm…',{exact:true}).click();await expect(first.getByLabel('Lý do kiểm duyệt sản phẩm',{exact:true})).toBeDisabled();await expect(first.getByRole('button',{name:'Xác nhận ẩn',exact:true})).toBeDisabled();expect(m.writes).toEqual([]);});
-test('missing reconciled payment is unknown, never a fabricated zero or collection',async({page})=>{await model(page,{missingPayment:true});await page.goto('/admin?tab=returns');const context=page.getByRole('region',{name:'Ngữ cảnh đơn nguồn của yêu cầu',exact:true}).first();await expect(context).toContainText('Đã thu: Chưa có dữ liệu đối chiếu');await expect(context).toContainText('Đã hoàn: Chưa có dữ liệu đối chiếu');await expect(context).not.toContainText('Đã thu: 0');});
-test('legacy context absence exposes source links and never enables a blind Admin decision',async({page})=>{const m=await model(page,{legacy:true});await page.goto('/admin?tab=returns');await expect(page.getByRole('region',{name:'Ngữ cảnh đơn nguồn của yêu cầu',exact:true}).first()).toContainText('chưa có đủ ngữ cảnh Store/khách');await expect(page.locator('article').getByRole('link',{name:'Xem đơn nguồn để hỗ trợ',exact:true})).toHaveCount(1);await expect(page.getByRole('button',{name:'Lưu quyết định',exact:true})).toHaveCount(0);expect(m.reads).toEqual([]);});
+test('same title and SKU are distinguished by current Store identity before writing the chosen product',async({page})=>{const m=await model(page);await page.goto('/admin?tab=catalog&section=products');const chosen=page.locator('tbody tr').filter({hasText:'An Nhiên Huế'});await expect(chosen).toHaveCount(1);await expect(chosen).toContainText('Đã khóa');await expect(chosen.getByRole('link',{name:'An Nhiên Huế',exact:true})).toHaveAttribute('href','/admin?tab=stores&q='+id(11));await chosen.getByRole('button',{name:/^Kiểm duyệt/}).click();const dialog=page.getByRole('dialog');await expect(dialog).toContainText('An Nhiên Huế');await dialog.getByLabel('Lý do kiểm duyệt sản phẩm',{exact:true}).fill('Đối chiếu đúng Store Huế');await dialog.getByRole('button',{name:'Ẩn sản phẩm',exact:true}).click();await expect.poll(()=>m.writes.length).toBe(1);expect(m.writes[0]).toEqual({path:'/admin/products/'+id(31)+'/hide',body:{expected_version:3,reason:'Đối chiếu đúng Store Huế'}});expect(m.reads.filter(u=>u.pathname.endsWith('/stores'))).toHaveLength(1);});
+
+test('equal-amount return requests show distinct Store/customer, original order time, money and a source link',async({page})=>{const m=await model(page);await page.goto('/admin?tab=returns');const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả'}),rows=table.locator('tbody');await expect(rows).toHaveCount(2);await expect(rows.first()).toContainText('An Nhiên Hà Nội');await expect(rows.first()).toContainText('buyer-one@example.test');await expect(rows.last()).toContainText('An Nhiên Huế');await expect(rows.last()).toContainText('buyer-two@example.test');expect(m.reads.filter(u=>u.pathname.endsWith('/stores'))).toHaveLength(1);expect(m.reads.filter(u=>u.pathname.endsWith('/users'))).toHaveLength(1);
+ const context=page.getByRole('region',{name:'Đơn hàng của yêu cầu',exact:true});await rows.first().getByRole('link',{name:'Xem chi tiết'}).click();await expect(context).toHaveCount(1);await expect(context).toContainText('buyer-one@example.test');await expect(context).toContainText('An Nhiên Hà Nội');await expect(context.locator('dl>div').filter({hasText:'Đã thu'}).last()).toContainText('120.000');await expect(context.getByRole('link',{name:'Xem đơn hàng',exact:true})).toHaveAttribute('href','/admin?tab=orders&q='+id(60));await expect(context.locator('time[datetime="2026-11-01T03:04:05Z"]')).toBeVisible();
+ await page.goBack();await rows.last().getByRole('link',{name:'Xem chi tiết'}).click();await expect(context).toHaveCount(1);await expect(context).toContainText('buyer-two@example.test');await expect(context).toContainText('An Nhiên Huế');await expect(context).toContainText('Đã khóa');});
+
+test('failed identity read cannot present a guessed Store or enable a moderation decision',async({page})=>{const m=await model(page,{failure:true});await page.goto('/admin?tab=catalog&section=products');await expect(page.getByRole('alert')).toContainText('Chưa đọc được danh tính',{timeout:15000});await page.locator('tbody tr').first().getByRole('button',{name:/^Kiểm duyệt/}).click();const dialog=page.getByRole('dialog');await expect(dialog.getByLabel('Lý do kiểm duyệt sản phẩm',{exact:true})).toBeDisabled();await expect(dialog.getByRole('button',{name:'Ẩn sản phẩm',exact:true})).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Tải lại để xử lý tiếp',exact:true})).toBeVisible();expect(m.writes).toEqual([]);});
+
+test('missing reconciled payment is unknown, never a fabricated zero or collection',async({page})=>{await model(page,{missingPayment:true});await page.goto('/admin?tab=returns&return_id='+id(50));const context=page.getByRole('region',{name:'Đơn hàng của yêu cầu',exact:true});for(const name of ['Đã thu','Đã hoàn'])await expect(context.locator('dl>div').filter({hasText:name}).locator('dd')).toHaveText('Chưa có dữ liệu đối chiếu');});
+
+test('legacy context absence exposes source links and never enables a blind Admin decision',async({page})=>{const m=await model(page,{legacy:true});await page.goto('/admin?tab=returns&return_id='+id(50));const context=page.getByRole('region',{name:'Đơn hàng của yêu cầu',exact:true});await expect(context).toContainText('Chưa đủ thông tin Shop, người mua và tiền');await expect(context.getByRole('link',{name:'Xem đơn hàng',exact:true})).toHaveCount(1);await expect(page.getByRole('button',{name:'Lưu quyết định',exact:true})).toHaveCount(0);expect(m.reads).toEqual([]);});
+
 test('Admin return search matches store name and order hash, clear button resets input and results',async({page})=>{
   await model(page);
   await page.goto('/admin?tab=returns');
-  const searchInput=page.getByPlaceholder('Tìm theo mã yêu cầu, mã đơn hàng, gian hàng...');
-  const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả hệ thống'});
-  await expect(table.getByRole('row')).toHaveCount(3);
+  const searchInput=page.getByRole('searchbox',{name:'Tìm yêu cầu'});
+  const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả'}),rows=table.locator('tbody');
+  await expect(rows).toHaveCount(2);
 
   // Search by store name
   await searchInput.fill('An Nhiên Huế');
   await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
-  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(rows).toHaveCount(1);
   await expect(table).toContainText('An Nhiên Huế');
   await expect(table).not.toContainText('An Nhiên Hà Nội');
 
-  // Clear search button empties search input and restores full table
-  const clearBtn=page.getByRole('button',{name:'Xóa tìm kiếm',exact:true});
+  // Reset button empties search input and restores full table
+  const clearBtn=page.getByRole('button',{name:'Đặt lại',exact:true});
   await expect(clearBtn).toBeVisible();
   await clearBtn.click();
   await expect(searchInput).toHaveValue('');
-  await expect(table.getByRole('row')).toHaveCount(3);
+  await expect(rows).toHaveCount(2);
 
   // Search with '#' prefix on order hash
   const orderCode='#'+id(60).slice(-8).toUpperCase();
   await searchInput.fill(orderCode);
   await page.getByRole('button',{name:'Tìm kiếm',exact:true}).click();
-  await expect(table.getByRole('row')).toHaveCount(2);
+  await expect(rows).toHaveCount(1);
   await expect(table).toContainText('An Nhiên Hà Nội');
 });
-test('Admin changing filter synchronizes table active row and detail card',async({page})=>{
+test('Admin opens each request on its own page and returns to the same filter',async({page})=>{
   await model(page);
   await page.goto('/admin?tab=returns');
-  const table=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả hệ thống'});
-
-  // Initial selection is first row
-  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
-  const card=page.locator('article');
-  await expect(card).toContainText('An Nhiên Hà Nội');
-
-  // Click second row to view profile
-  await table.getByRole('button',{name:'Xem hồ sơ'}).click();
-  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
-  await expect(card).toContainText('An Nhiên Huế');
-
-  // Change status tab to 'Chờ duyệt'
+  const rows=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả'}).locator('tbody');
   await page.getByRole('button',{name:'Chờ duyệt',exact:true}).click();
-  // Form and active row are in sync
-  await expect(table.getByText('Đang xem',{exact:true})).toHaveCount(1);
-  await expect(card).toContainText('An Nhiên Hà Nội');
+  await expect(rows).toHaveCount(2);
+  await rows.last().getByRole('link',{name:'Xem chi tiết'}).click();
+  await expect(page.getByRole('region',{name:'Đơn hàng của yêu cầu',exact:true})).toContainText('An Nhiên Huế');
+  await page.goBack();
+  await expect(page.getByRole('button',{name:'Chờ duyệt',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(rows).toHaveCount(2);
 });

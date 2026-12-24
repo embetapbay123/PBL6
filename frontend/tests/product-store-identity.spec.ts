@@ -23,7 +23,7 @@ test('same-title same-SKU catalog cards identify the Store before the Customer c
 });
 test('detail Store identity loads independently and an unavailable name has an explicit read-only recovery',async({page})=>{
  const f=await model(page,{missing:true});await page.goto('/products/'+id(1));await expect(page.getByRole('heading',{name:'Áo thun cùng tên',exact:true})).toBeVisible();await expect(page.getByText('Chưa đọc được tên gian hàng',{exact:false})).toBeVisible();
- f.recover();await page.getByRole('button',{name:'Đọc lại tên gian hàng',exact:true}).focus();await page.keyboard.press('Enter');const recovered=page.getByRole('link',{name:'Gian hàng: Áo Việt Huế',exact:true});await expect(recovered).toHaveAttribute('href','/stores/'+id(11));await expect(recovered).toBeFocused();
+ f.recover();await page.getByRole('button',{name:'Đọc lại tên gian hàng',exact:true}).focus();await page.keyboard.press('Enter');const recovered=page.getByRole('link',{name:'Áo Việt Huế',exact:true});await expect(recovered).toHaveAttribute('href','/stores/'+id(11));await expect(recovered).toBeFocused();
  expect(f.writes.filter(path=>!path.startsWith('/auth/'))).toEqual([]);
 });
 

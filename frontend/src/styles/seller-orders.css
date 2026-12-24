@@ -482,6 +482,17 @@
   .live-market.workspace-shell.seller-workspace main .after-sale-table :is(thead th, tbody tr:not(.after-sale-head) > td) { padding-left: 12px; }
   .live-market.workspace-shell.seller-workspace:not(.admin-shell) main .after-sale-panel.after-sale-panel > nav.order-status-tabs.order-status-tabs > button { padding: 0 12px; }
 }
+/* Every column fits, so the action column is never off screen. */
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .live-market.workspace-shell.seller-workspace main .after-sale-table table { min-width: 0; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table thead th { width: 11%; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table thead th:first-child { width: 22%; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table thead th:is(:nth-child(2), :nth-child(6), :nth-child(7)) { width: 12%; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table thead th:last-child { width: 11%; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table :is(thead th, tbody tr:not(.after-sale-head) > td) { padding-left: 8px; overflow-wrap: anywhere; }
+  .live-market.workspace-shell.seller-workspace main .after-sale-table tbody td:last-child { padding-right: 8px; }
+  .live-market.seller-workspace main .after-sale-table a.after-sale-open { white-space: normal; }
+}
 @media (max-width: 1023px) {
   .after-sale-search { grid-template-columns: minmax(0, 1fr); }
   .after-sale-table { margin: 0 16px 16px; }

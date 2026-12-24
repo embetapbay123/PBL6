@@ -823,3 +823,8 @@
 
   .storefront-shell .storefront-hero-photo img { height: 100%; min-height: 0; object-fit: cover; }
 }
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  /* The name column is about 110px wide here, so two lines would hide the end of most names. */
+  .live-market.storefront-shell .cart-store-group [role="group"] .cart-product-title { -webkit-line-clamp: 4; }
+}

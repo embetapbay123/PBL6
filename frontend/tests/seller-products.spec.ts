@@ -33,17 +33,17 @@ test('seller can open the management editor for draft and hidden products',async
   await expect(page.locator('tbody > tr:not(.pl-quick):visible')).toHaveCount(3);
 
   const publicRow=page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:'Sản phẩm công khai'});
-  await expect(publicRow.getByRole('link',{name:/^Sửa /})).toHaveCount(1);
+  await expect(publicRow.getByRole('link',{name:/^Cập nhật /})).toHaveCount(1);
 
   for(const title of ['Sản phẩm nháp','Sản phẩm bị ẩn']){
     const row=page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:title});
-    await expect(row.getByRole('link',{name:/^Sửa /})).toHaveCount(1);
+    await expect(row.getByRole('link',{name:/^Cập nhật /})).toHaveCount(1);
   }
 
   // The enabled action really reaches the editor through the real API, so the difference above is
   // about visibility, not about a dead end for every row.
-  await page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:'Sản phẩm nháp'}).getByRole('link',{name:/^Sửa /}).click();
-  await expect(page.getByLabel('Tên sản phẩm')).toHaveValue('Sản phẩm nháp');
+  await page.locator('tbody > tr:not(.pl-quick):visible').filter({hasText:'Sản phẩm nháp'}).getByRole('link',{name:/^Cập nhật /}).click();
+  await expect(page.getByRole('textbox',{name:'Tên sản phẩm',exact:true})).toHaveValue('Sản phẩm nháp');
   expect(errors).toEqual([]);
 });
 

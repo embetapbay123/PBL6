@@ -11,42 +11,40 @@ async function setup(page:Page,{failId}:{failId?:string}={}){
   if(path==='/store/orders'){const status=url.searchParams.get('status');const items=s.orders.filter(o=>!status||o.status===status);return route.fulfill({json:{items,total:items.length,page:1,size:20}});}
   const m=path.match(/^\/store\/orders\/([^/]+)\/status$/);
   if(m&&req.method()==='PATCH'){s.patches.push({id:m[1],to:body.to_status});if(m[1]===failId)return route.fulfill({status:409,json:{code:'VERSION_CONFLICT',message:'Đơn đã thay đổi',details:[]}});const o=s.orders.find(o=>o.id===m[1])!;o.status=body.to_status;o.version++;return route.fulfill({json:o});}
+  if(path.endsWith('/shipping'))return route.fulfill({json:{mode:'SELF',locations:[],items:[]}});
+  if(path==='/store/shipping/shipments')return route.fulfill({json:{items:[],total:0,page:1,size:100}});
   if(path==='/store/returns')return route.fulfill({json:{items:[],total:0,page:1,size:20}});
   return route.fulfill({status:404,json:{code:'NOT_FOUND',message:'Fixture not configured',details:[]}});
  });
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();
  return s;
 }
-test('D-343 Store confirms several new orders at once and sees the work counts',async({page})=>{
+test('D-343 the menu and tabs count new orders and each one is confirmed from its row',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
- const s=await setup(page);await page.goto('/seller/orders');
+ const s=await setup(page);await page.goto('/seller/orders?status=TO_SHIP');
  const menu=page.getByRole('complementary',{name:'Menu Shop'});
- await expect(menu.getByRole('link',{name:/đơn hàng/i})).toContainText('3');
+ await expect(menu.getByRole('link',{name:/3 đơn chưa xử lý/})).toBeVisible();
  await expect(page.getByRole('banner')).toContainText('Cửa hàng Kiểm Thử');
- const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});
- await expect(tabs.getByRole('button',{name:/Chờ xác nhận/})).toContainText('3');
- const table=page.getByRole('region',{name:/Danh sách đơn hàng/});
- await expect(table).toContainText('2 món · 3 sản phẩm');
- await expect(table).toContainText(/Đặt \d+ ngày, chưa giao xong/);
- await table.getByRole('checkbox',{name:'Chọn đơn #'+id(1).slice(-8).toUpperCase()}).check();
- await expect(page.getByRole('button',{name:'Xác nhận 1 đơn',exact:true})).toBeVisible();
- await expect(table.getByRole('button',{name:/^Xác nhận đơn/})).toHaveCount(0);
- await table.getByRole('checkbox',{name:'Chọn đơn #'+id(2).slice(-8).toUpperCase()}).check();
- await page.getByRole('button',{name:'Xác nhận 2 đơn',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Đã xác nhận 2 đơn.'})).toBeVisible();
+ const tab=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'}).getByRole('button',{name:/Chờ lấy hàng/});
+ await expect(tab).toContainText('3');
+ for(const n of [1,2]){
+  const code=id(n).slice(-8).toUpperCase();
+  await page.getByRole('button',{name:'Xác nhận đơn '+code,exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Đã xác nhận đơn '+code})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Xác nhận đơn '+code,exact:true})).toHaveCount(0);
+ }
  expect(s.patches).toEqual([{id:id(1),to:'CONFIRMED'},{id:id(1),to:'PROCESSING'},{id:id(2),to:'CONFIRMED'},{id:id(2),to:'PROCESSING'}]);
- await expect(tabs.getByRole('button',{name:/Chờ xác nhận/})).toContainText('1');
- await expect(page.getByRole('button',{name:'Xác nhận đơn #'+id(3).slice(-8).toUpperCase()})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Xác nhận đơn '+id(3).slice(-8).toUpperCase(),exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
-test('a failed confirmation names the order and leaves the rest confirmed',async({page})=>{
+test('a failed confirmation says why and leaves that order waiting',async({page})=>{
  await page.setViewportSize({width:1024,height:768});
- const s=await setup(page,{failId:id(2)});await page.goto('/seller/orders');
- await page.getByRole('checkbox',{name:'Chọn tất cả đơn chờ xác nhận (3)'}).check();
- await page.getByRole('button',{name:'Xác nhận 3 đơn',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Đã xác nhận 2 đơn.'})).toContainText('Chưa xác nhận được #'+id(2).slice(-8).toUpperCase());
- expect(s.orders.filter(o=>o.status==='PROCESSING').map(o=>o.id)).toEqual([id(1),id(3)]);
- const table=page.getByRole('region',{name:/Danh sách đơn hàng/});
- const action=table.getByRole('button',{name:'Xem chi tiết',exact:true}).first();
- const box=await action.boundingBox();expect(box&&box.x+box.width<=1024).toBe(true);
+ const s=await setup(page,{failId:id(2)});await page.goto('/seller/orders?status=TO_SHIP');
+ const button=page.getByRole('button',{name:'Xác nhận đơn '+id(2).slice(-8).toUpperCase(),exact:true});
+ await button.click();
+ await expect(page.getByRole('alert')).toContainText('Đơn đã thay đổi');
+ await expect(button).toBeEnabled();
+ expect(s.patches).toEqual([{id:id(2),to:'CONFIRMED'}]);
+ expect(s.orders.find(o=>o.id===id(2))!.status).toBe('PENDING');
+ const box=await page.getByRole('button',{name:/^Xem chi tiết đơn/}).first().boundingBox();expect(box&&box.x+box.width<=1024).toBe(true);
 });

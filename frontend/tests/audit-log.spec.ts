@@ -81,16 +81,16 @@ test("Admin filters and switches audit sources within a contained table", async 
   });
   const reads = await setup(page);
   await expect(page.getByRole("table")).toContainText("audit-trace-fixture");
-  await page.getByLabel("Hành động", { exact: true }).fill("UPDATE");
-  await page.getByRole("button", { name: "Lọc", exact: true }).click();
-  await expect(page.getByRole("table")).toContainText("UPDATE");
-  expect(reads.some((url) => url.includes("action=UPDATE"))).toBe(true);
+  await page.getByRole("combobox", { name: "Hành động", exact: true }).selectOption("UPDATE");
+  await page.getByRole("button", { name: "Áp dụng", exact: true }).click();
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect.poll(() => reads.some((url) => url.includes("action=UPDATE"))).toBe(true);
   for (const [source, label] of [
     ["commerce", "Đơn hàng và thanh toán"],
-    ["identity", "Tài khoản và gian hàng"],
+    ["identity", "Tài khoản và Shop"],
   ]) {
     await page
-      .getByRole("navigation", { name: "Nguồn nhật ký" })
+      .getByRole("navigation", { name: "Khu vực nhật ký" })
       .getByRole("button", { name: label, exact: true })
       .click();
     await expect

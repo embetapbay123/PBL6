@@ -19,11 +19,11 @@ async function setup(page:Page,{status='PENDING',conflict=false,missing=false,un
 }
 async function cancelWithReason(page:Page, reason:string) {
   await page.getByRole('button',{name:'Hủy đơn hàng',exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:'Hủy đơn hàng',exact:true});
-  const submit=dialog.getByRole('button',{name:'Xác nhận hủy đơn',exact:true});
+  const dialog=page.getByRole('dialog',{name:'Lý do hủy',exact:true});
+  const submit=dialog.getByRole('button',{name:'Hủy đơn hàng',exact:true});
   await expect(submit).toBeDisabled();
-  await dialog.getByRole('radio',{name:'Khác',exact:true}).check();
-  await dialog.getByLabel('Chi tiết lý do').fill(reason);
+  await dialog.getByRole('radio',{name:'Tôi không tìm thấy lý do hủy phù hợp',exact:true}).check();
+  await dialog.getByLabel('Lý do của bạn').fill(reason);
   await submit.click();
   return dialog;
 }
@@ -41,8 +41,8 @@ test('historical customer detail explains missing address and policy instead of 
 });
 test('customer cancellation shows the saved reason and keeps the refund pending after reload',async({page})=>{
  const t=await setup(page);await page.goto('/customer/orders/'+id);await cancelWithReason(page,'Muốn đặt lại sau');
- const summary=page.getByRole('region',{name:'Chi tiết đóng đơn'});
- await expect(summary).toContainText('Khách hàng đã hủy');await expect(summary).toContainText('Muốn đặt lại sau');
+ const summary=page.getByRole('region',{name:'Thông tin hủy đơn'});
+ await expect(summary).toContainText('Người mua');await expect(summary).toContainText('Muốn đặt lại sau');
  await expect(page.getByText(/Đã yêu cầu hoàn, chưa xác nhận/)).toBeVisible();
  expect(t.writes).toEqual([{expected_version:7,reason:'Muốn đặt lại sau'}]);
  await page.reload();await expect(summary).toContainText('Muốn đặt lại sau');
@@ -51,8 +51,8 @@ test('customer cancellation shows the saved reason and keeps the refund pending 
 test('409 keeps the cancellation reason and requires a reload before another write',async({page})=>{
  const t=await setup(page,{conflict:true});await page.goto('/customer/orders/'+id);
  const dialog=await cancelWithReason(page,'Giữ lại bản nháp');await expect(dialog.getByRole('alert')).toContainText('Order version changed');
- await expect(dialog.getByLabel('Chi tiết lý do')).toHaveValue('Giữ lại bản nháp');
- await expect(dialog.getByRole('button',{name:'Xác nhận hủy đơn'})).toBeDisabled();expect(t.writes).toHaveLength(1);
+ await expect(dialog.getByLabel('Lý do của bạn')).toHaveValue('Giữ lại bản nháp');
+ await expect(dialog.getByRole('button',{name:'Hủy đơn hàng'})).toBeDisabled();expect(t.writes).toHaveLength(1);
 });
 test('missing or foreign Order remains 404 with no fabricated details',async({page})=>{
  await setup(page,{missing:true});await page.goto('/customer/orders/'+id);await expect(page.getByRole('alert')).toContainText('outside ownership');await expect(page.getByText('Actual purchased product',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Hủy đơn',exact:true})).toHaveCount(0);
@@ -67,8 +67,8 @@ test('list failure remains an error rather than an empty successful history',asy
 test('an unknown cancellation result freezes the reason and reads back the committed result without another POST',async({page})=>{
  const t=await setup(page,{lostAck:true});await page.goto('/customer/orders/'+id);
  const dialog=await cancelWithReason(page,'Giữ đúng lý do ban đầu');await expect(dialog.getByRole('alert')).toContainText('Chưa rõ hủy đã ghi hay chưa');
- await expect(dialog.getByLabel('Chi tiết lý do')).toBeDisabled();await dialog.getByRole('button',{name:'Làm mới'}).click();
- await expect(page.getByRole('region',{name:'Chi tiết đóng đơn'})).toContainText('Giữ đúng lý do ban đầu');
+ await expect(dialog.getByLabel('Lý do của bạn')).toBeDisabled();await dialog.getByRole('button',{name:'Làm mới'}).click();
+ await expect(page.getByRole('region',{name:'Thông tin hủy đơn'})).toContainText('Giữ đúng lý do ban đầu');
  await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toHaveCount(0);expect(t.writes).toEqual([{expected_version:7,reason:'Giữ đúng lý do ban đầu'}]);
 });
 
@@ -76,8 +76,8 @@ test('a shop cancellation is visible on the customer detail without opening hist
  await setup(page);
  await page.route('**/api/v1/me/orders/'+id,route=>route.fulfill({json:{...f.getOwnOrder.response,id,status:'CANCELLED',timeline:[{status:'CANCELLED',actor_kind:'STORE',occurred_at:'2026-11-21T01:00:00Z',reason:'Sản phẩm hết hàng'}]}}));
  await page.goto('/customer/orders/'+id);
- const summary=page.getByRole('region',{name:'Chi tiết đóng đơn'});
- await expect(summary).toContainText('Shop đã hủy');await expect(summary).toContainText('Sản phẩm hết hàng');
+ const summary=page.getByRole('region',{name:'Thông tin hủy đơn'});
+ await expect(summary).toContainText('Người bán');await expect(summary).toContainText('Sản phẩm hết hàng');
 });
 test('Customer can reload an order after Store completion',async({page})=>{
  const t=await setup(page,{status:'PENDING'});await page.goto('/customer/orders/'+id);await expect(page.getByRole('button',{name:'Hủy đơn hàng',exact:true})).toBeVisible();t.serverStatus('COMPLETED');await page.reload();await expect(page.locator('.order-detail-topbar').getByText('HOÀN TẤT',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Viết đánh giá',exact:true})).toBeVisible();expect(t.writes).toHaveLength(0);
@@ -88,16 +88,16 @@ test('D-322 cancel requires an explicit click and resets on reopen', async({page
  await page.goto('/customer/orders/'+id)
  const cancel=page.getByRole('button',{name:'Hủy đơn hàng',exact:true}), modal=page.getByRole('dialog')
  await cancel.click()
- const other=modal.getByRole('radio',{name:'Khác',exact:true})
+ const other=modal.getByRole('radio',{name:'Tôi không tìm thấy lý do hủy phù hợp',exact:true})
  await other.check()
- const detail=modal.getByLabel('Chi tiết lý do')
+ const detail=modal.getByLabel('Lý do của bạn')
  await detail.fill('Tôi muốn thay đổi đơn')
  await detail.press('Enter')
  await expect(modal).toBeVisible()
  await page.keyboard.press('Escape')
  await cancel.click()
  await expect(other).not.toBeChecked()
- await expect(modal.getByRole('button',{name:'Xác nhận hủy đơn'})).toBeDisabled()
+ await expect(modal.getByRole('button',{name:'Hủy đơn hàng'})).toBeDisabled()
  await other.check()
  await expect(detail).toHaveValue('')
  expect(writes).toHaveLength(0)
@@ -106,7 +106,8 @@ test('D-198 partial exchange offers replacement only',async({page})=>{
  await setup(page,{status:'COMPLETED'})
  await page.route('**/api/v1/me/returns**',r=>r.fulfill({json:{items:[],total:0,page:1,size:20}}))
  await page.goto('/customer/orders/'+id)
- await page.getByLabel('Loại yêu cầu').selectOption('EXCHANGE')
+ await page.getByRole('button',{name:/^Đã nhận hàng nhưng hàng có vấn đề/}).click()
+ await page.getByLabel('Phương án').selectOption('EXCHANGE')
  await page.getByLabel(/Số lượng đổi/).fill('1')
  await expect(page.getByText(/Shop gửi hàng thay thế/)).toBeVisible()
  await expect(page.getByText(/Trả một phần:/)).toHaveCount(0)
@@ -216,7 +217,7 @@ test('D-335 cannot save the unchanged delivery address and add opens its editor'
  await page.goto('/customer/orders/'+id);
  await page.getByRole('link',{name:'Thêm địa chỉ'}).click();
  await expect(page).toHaveURL(u=>u.searchParams.get('add')==='1'&&u.searchParams.get('returnTo')==='/customer/orders/'+id);
- await expect(page.getByLabel('Tên người nhận',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('Họ và tên',{exact:true})).toBeVisible();
 });
 test('D-223 D-309 D-352 order detail can confirm its own exchange and links to one shipment timeline',async({page})=>{
  const {current}=await setup(page,{status:'COMPLETED'});

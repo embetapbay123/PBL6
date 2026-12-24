@@ -49,7 +49,7 @@ test('catalog error retry preserves the request and recovers through the API on 
 test('Owner edit sample writes through the real API and keeps optimistic version',async({page})=>{
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('owner@pbl6.test');await page.getByLabel('Mật khẩu',{exact:true}).fill(process.env.SEED_PASSWORD!);
  await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();
- await page.getByRole('link',{name:'Kênh người bán',exact:true}).click();await page.getByRole('link',{name:'Tất cả sản phẩm',exact:true}).click();await page.getByRole('link',{name:/^Sửa /}).first().click();
+ await page.getByRole('link',{name:'Kênh người bán',exact:true}).click();await page.getByRole('link',{name:'Tất cả sản phẩm',exact:true}).click();await page.getByRole('link',{name:/^Cập nhật /}).first().click();
  await expect(page.getByRole('heading',{name:'Sửa sản phẩm',exact:true})).toBeVisible();const input=page.getByLabel('Tên sản phẩm');const original=await input.inputValue();
  try{
   await input.fill(original+' · mẫu');await page.getByRole('button',{name:'Lưu thay đổi'}).click();await expect(page.getByText('Đã lưu sản phẩm.',{exact:true})).toBeVisible();
@@ -70,9 +70,9 @@ test('protected sample route requests login without a session',async({page})=>{
 test('pagination changes query and shows the next result page',async({page})=>{
  await page.route('**/api/v1/products?*',async route=>{
   const url=new URL(route.request().url());const second=url.searchParams.get('page')==='2';url.searchParams.set('page','1');const response=await route.fetch({url:url.toString()});const data=await response.json();
-  await route.fulfill({response,json:{...data,items:second?data.items.slice(0,1):data.items,page:second?2:1,total:21}});
+  await route.fulfill({response,json:{...data,items:second?data.items.slice(0,1):data.items,page:second?2:1,total:data.size+1}});
  });
- await page.goto('/');await expect(page.getByRole('button',{name:'Trang trước'})).toBeDisabled();
- await page.getByRole('button',{name:'Trang sau'}).click();await expect(page.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');await expect(page.locator('article')).toHaveCount(1);
- await expect(page.getByRole('button',{name:'Trang sau'})).toBeDisabled();
+ await page.goto('/?all=1');await expect(page.getByRole('button',{name:'Trang trước',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Trang sau',exact:true}).click();await expect(page.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');await expect(page.locator('article')).toHaveCount(1);
+ await expect(page.getByRole('button',{name:'Trang sau',exact:true})).toBeDisabled();
 });

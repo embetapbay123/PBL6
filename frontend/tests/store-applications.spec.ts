@@ -81,10 +81,10 @@ test('Admin review uses API operations and reports the server decision', async (
     }
   });
   await page.getByRole('link',{name:'Quản trị hệ thống',exact:true}).click();
-  await page.getByRole('link',{name:/Duyệt gian hàng/}).first().click();
-  await page.locator('.store-app-icon-button--approve').first().click();
-  await page.getByRole('button',{name:'Xác nhận duyệt',exact:true}).click();
-  await expect(page.locator('.store-app-notice')).toContainText('API Store');
+  await page.getByRole('link',{name:/[Hh]ồ sơ mở Shop/}).first().click();
+  await page.getByRole('button',{name:/^Duyệt hồ sơ /}).first().click();
+  await page.getByRole('button',{name:'Duyệt hồ sơ',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'Đã duyệt hồ sơ'})).toContainText('API Store');
   expect(requests.some(request => request.method === 'GET')).toBe(true);
   expect(requests).toContainEqual({
     method: 'PATCH', path: `/api/v1/admin/store-applications/${application.id}`,
@@ -116,10 +116,10 @@ test('fixture approval is not reported as a persisted Store creation', async ({ 
   let reviewCalls = 0;
   await page.route(url => new URL(url).pathname.startsWith('/api/v1/admin/store-applications'), route => { reviewCalls += 1; return route.continue(); });
   await page.getByRole('link',{name:'Quản trị hệ thống',exact:true}).click();
-  await page.getByRole('link',{name:/Duyệt gian hàng/}).first().click();
-  await page.locator('.store-app-icon-button--approve').first().click();
-  await page.getByRole('button',{name:'Xác nhận duyệt',exact:true}).click();
-  await expect(page.locator('.store-app-notice')).toContainText('No real Store or membership was created');
+  await page.getByRole('link',{name:/[Hh]ồ sơ mở Shop/}).first().click();
+  await page.getByRole('button',{name:/^Duyệt hồ sơ /}).first().click();
+  await page.getByRole('button',{name:'Duyệt hồ sơ',exact:true}).click();
+  await expect(page.getByRole('status').filter({hasText:'fixture'})).toContainText('No real Store or membership was created');
   expect(await page.evaluate(() => localStorage.getItem('pbl6_mock_store_applications'))).not.toBeNull();
   expect(reviewCalls).toBe(0);
 });

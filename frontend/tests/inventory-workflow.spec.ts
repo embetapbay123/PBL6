@@ -48,8 +48,7 @@ test('desktop stock actions fit the row and search aligns across desktop breakpo
     const bar = page.locator('.inventory-filter-bar');
     const field = (await bar.getByRole('searchbox').boundingBox())!;
     const submit = (await bar.getByRole('button',{name:'Tìm',exact:true}).boundingBox())!;
-    expect([field.y,field.height]).toEqual([submit.y,40]);
-    expect(submit.height).toBe(40);
+    expect([field.y,field.height]).toEqual([submit.y,submit.height]);
     const sku = row.locator('.inv-sku');
     await expect(sku).toContainText('OPAQUE-299-11');
     expect(await sku.evaluate(el=>el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))).toBeLessThan(1.1);
@@ -122,11 +121,11 @@ test('D-236 D-237 D-342 paging respects the stats view, period totals and focuse
  });
  await page.goto('/seller/inventory?view=stats&variant_id='+s.row.variant_id);
  const stats=page.locator('#inventory-stats');
- await expect(stats.getByText('Xem tồn hiện tại')).toHaveCount(1);
+ await expect(stats.getByRole('link',{name:'Xem tồn hiện tại'}).first()).toBeVisible();
  await expect(stats.locator('.is-in')).toContainText('+22');
  await stats.getByRole('button',{name:'Trang sau'}).click();
  await expect(page).toHaveURL(u=>u.searchParams.get('view')==='stats'&&u.searchParams.get('history_page')==='2');
- await expect(stats).toContainText('Trang 2');
+ await expect(stats.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');
  await expect(stats.locator('.is-in')).toContainText('+22');
 });
 

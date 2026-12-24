@@ -20,16 +20,17 @@ async function setup(page:Page){
   await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();await page.goto('/admin?tab=catalog');return writes;
 }
 test('Admin edits an attribute chosen from taxonomy and sends its actual version',async({page})=>{
-  const writes=await setup(page);await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);await page.getByLabel('Thuộc tính cần sửa').selectOption(attribute);await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveValue('size');await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveAttribute('readonly','');await page.getByLabel('Tên thuộc tính',{exact:true}).fill('Cỡ áo');await page.getByRole('button',{name:'Lưu thuộc tính',exact:true}).click();
+  const writes=await setup(page);await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Thuộc tính',exact:true}).click();await page.getByRole('combobox',{name:'Loại sản phẩm'}).selectOption(type);await page.getByRole('button',{name:'Chỉnh sửa thuộc tính Kích thước',exact:true}).click();await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveValue('size');await expect(page.getByLabel('Mã thuộc tính',{exact:true})).toHaveAttribute('readonly','');await page.getByLabel('Tên thuộc tính',{exact:true}).fill('Cỡ áo');await page.getByRole('dialog').getByRole('button',{name:'Lưu',exact:true}).click();
   await expect.poll(()=>writes.length).toBe(1);expect(writes[0]).toMatchObject({path:'/admin/attribute-definitions/'+attribute,body:{name:'Cỡ áo',expected_version:7,data_type:'STRING',variant_axis:true,required:true,allowed_values:['S','M']}});await expect(page.getByLabel('Attribute ID sửa')).toHaveCount(0);
 });
 test('Admin moderates a listed review without entering its ID or version',async({page})=>{
-  const writes=await setup(page);await page.getByRole('link',{name:'Kiểm duyệt đánh giá',exact:true}).click();const section=page.getByRole('region',{name:'Kiểm duyệt đánh giá'});await section.getByRole('button',{name:'Ẩn đánh giá',exact:true}).click();
-  await section.getByLabel('Lý do kiểm duyệt').fill('Nội dung cần xác minh');await section.getByRole('button',{name:'Ẩn đánh giá',exact:true}).click();await expect(section.getByRole('button',{name:'Hiện lại đánh giá',exact:true})).toBeVisible();expect(writes).toEqual([{path:'/admin/reviews/'+review+'/hide',body:{expected_version:4,reason:'Nội dung cần xác minh'}}]);await expect(page.getByLabel('Review ID',{exact:true})).toHaveCount(0);
+  const writes=await setup(page);await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Kiểm duyệt đánh giá',exact:true}).click();await page.locator('tbody').getByRole('button',{name:/^Ẩn đánh giá #/}).click();const dialog=page.getByRole('dialog',{name:'Ẩn đánh giá'});
+  await dialog.getByLabel('Lý do kiểm duyệt').fill('Nội dung cần xác minh');await dialog.getByRole('button',{name:'Ẩn đánh giá',exact:true}).click();await expect(page.locator('tbody').getByRole('button',{name:/^Hiện lại đánh giá #/})).toBeVisible();expect(writes).toEqual([{path:'/admin/reviews/'+review+'/hide',body:{expected_version:4,reason:'Nội dung cần xác minh'}}]);await expect(page.getByLabel('Review ID',{exact:true})).toHaveCount(0);
 });
 
 test('restoring a selected hidden Product sends its version and leaves sale status DRAFT',async({page})=>{
-  const writes=await setup(page);await page.getByRole('link',{name:'Kiểm duyệt sản phẩm',exact:true}).click();const section=page.getByRole('region',{name:'Kiểm duyệt sản phẩm'});await expect(section.getByRole('heading',{name:'Áo đang chờ kiểm tra'})).toBeVisible();await section.getByText('Bỏ ẩn sản phẩm…',{exact:true}).click();await section.getByLabel('Lý do kiểm duyệt sản phẩm').fill('Đã xem xét nội dung');await section.getByRole('button',{name:'Xác nhận bỏ ẩn',exact:true}).click();await expect(section.getByText('Ẩn sản phẩm…',{exact:true})).toBeVisible();await expect(section.locator('article')).toContainText('Trạng thái bán: Bản nháp');await expect(section.locator('article')).toContainText('Được hiển thị');expect(writes).toEqual([{path:'/admin/products/'+product+'/restore',body:{expected_version:9,reason:'Đã xem xét nội dung'}}]);await expect(page.getByLabel('Product ID',{exact:true})).toHaveCount(0);
+  const writes=await setup(page);await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Kiểm duyệt sản phẩm',exact:true}).click();const row=page.locator('tbody tr').filter({hasText:'Áo đang chờ kiểm tra'});await expect(row).toContainText('Bị ẩn');await row.getByRole('button',{name:'Kiểm duyệt Áo đang chờ kiểm tra'}).click();
+  const dialog=page.getByRole('dialog',{name:'Kiểm duyệt Áo đang chờ kiểm tra'});await dialog.getByLabel('Lý do kiểm duyệt sản phẩm').fill('Đã xem xét nội dung');await dialog.getByRole('button',{name:'Bỏ ẩn sản phẩm',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(row).toContainText('Bản nháp');await expect(row).toContainText('Được hiển thị');expect(writes).toEqual([{path:'/admin/products/'+product+'/restore',body:{expected_version:9,reason:'Đã xem xét nội dung'}}]);await expect(page.getByLabel('Product ID',{exact:true})).toHaveCount(0);
 });
 
 test('D-246 Enter edits the selected category',async({page})=>{
@@ -42,8 +43,8 @@ test('D-246 Enter edits the selected category',async({page})=>{
    return r.fulfill({json:category})
  })
  await page.reload()
- await page.getByLabel(/Sửa danh mục có sẵn/).selectOption(category.id)
- const input=page.getByLabel('Tên mới')
+ await page.getByRole('button',{name:'Chỉnh sửa danh mục Áo khoác'}).click()
+ const input=page.getByRole('dialog',{name:'Sửa danh mục'}).getByLabel('Tên danh mục')
  await input.fill('Áo mùa đông')
  await input.press('Enter')
  await expect.poll(()=>writes.length).toBe(1)
@@ -60,10 +61,10 @@ test('D-246 Enter updates the selected product type without creating a second ty
    return r.fulfill({json:{id:type,version:1,name:'Áo gió'}})
  })
  await page.reload()
- await page.getByLabel(/Sửa loại có sẵn/).selectOption(type)
- const form=page.locator('form').filter({has:page.getByLabel(/Sửa loại có sẵn/)})
+ await page.getByRole('button',{name:'Chỉnh sửa loại sản phẩm Áo',exact:true}).click()
+ const form=page.getByRole('dialog',{name:'Sửa loại sản phẩm'})
  await form.getByRole('combobox',{name:/Danh mục/}).selectOption(category.id)
- const input=form.getByLabel('Tên mới')
+ const input=form.getByLabel('Tên loại sản phẩm')
  await input.fill('Áo gió')
  await input.press('Enter')
  await expect.poll(()=>writes.length).toBe(1)
@@ -77,15 +78,15 @@ test('D-247 D-248 D-331 last option is submitted and feedback belongs to the sav
   const body=route.request().postDataJSON();writes.push(body);
   return route.fulfill({json:{...body,id:id(99),version:1}});
  });
- await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();
- await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);
- await page.getByRole('button',{name:'Tạo thuộc tính mới'}).click();
+ await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Thuộc tính',exact:true}).click();
+ await page.getByRole('combobox',{name:'Loại sản phẩm'}).selectOption(type);
+ await page.getByRole('button',{name:'Thêm thuộc tính',exact:true}).click();
  const form=page.getByRole('dialog');
  await form.getByLabel('Tên thuộc tính',{exact:true}).fill('Màu áo');
  const code=form.getByLabel('Mã thuộc tính',{exact:true});
  await code.fill('mau-ao');
  await expect(code).toHaveAttribute('aria-invalid','true');
- const submit=form.getByRole('button',{name:'Tạo thuộc tính',exact:true});
+ const submit=form.getByRole('button',{name:'Lưu',exact:true});
  await expect(submit).toBeDisabled();
  await code.fill('mau_ao');
  await form.getByLabel('Thêm giá trị cho phép').fill('Đỏ');
@@ -101,16 +102,22 @@ test('D-188 D-192 D-259 review draft survives a filter and the latest hidden rea
   return r.fulfill({json:{items:[{id:hidden?id(88):review,store_id:fixtures.getProduct.response.store_id,product_id:product,
    product_title:hidden?'Áo khác':'Áo thun',order_item_id:id(6),rating:2,body:'Mẫu giống nhau',version:4,status:hidden?'HIDDEN':'VISIBLE',hidden_reason:hidden?'Bị ẩn do thư rác':undefined}],total:1,page:1,size:20}});
  });
- await page.getByRole('link',{name:'Kiểm duyệt đánh giá',exact:true}).click();
- const section=page.getByRole('region',{name:'Kiểm duyệt đánh giá'});
+ await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Kiểm duyệt đánh giá',exact:true}).click();
+ const section=page.locator('.admin-catalog'),filter=page.getByRole('navigation',{name:'Trạng thái đánh giá'});
  await expect(section).toContainText('Áo thun');
- await section.getByRole('button',{name:'Ẩn đánh giá',exact:true}).click();
- await section.getByLabel('Lý do kiểm duyệt').fill('Bản đang viết');
- await section.locator('select').selectOption('HIDDEN');
+ await section.getByRole('button',{name:/^Ẩn đánh giá #/}).click();
+ const reason=page.getByRole('dialog',{name:'Ẩn đánh giá'}).getByLabel('Lý do kiểm duyệt');
+ await reason.fill('Bản đang viết');
+ // The draft is only dropped after an explicit choice.
+ await page.keyboard.press('Escape');
+ await page.getByRole('dialog',{name:'Bỏ lý do chưa gửi?'}).getByRole('button',{name:'Quay lại',exact:true}).click();
+ await expect(reason).toHaveValue('Bản đang viết');
+ await page.keyboard.press('Escape');
+ await page.getByRole('dialog',{name:'Bỏ lý do chưa gửi?'}).getByRole('button',{name:'Bỏ bản nháp',exact:true}).click();
+ await expect(page.getByRole('dialog')).toHaveCount(0);
+ await filter.getByRole('button',{name:'Đã ẩn',exact:true}).click();
  await expect(section).toContainText('Bị ẩn do thư rác');
  await expect(section).toContainText('Áo khác');
- await section.locator('select').selectOption('VISIBLE');
- await expect(section.getByLabel('Lý do kiểm duyệt')).toHaveValue('Bản đang viết');
 });
 
 test('D-193 D-354 moderation shows each size next to its price, simple products need no expansion',async({page})=>{
@@ -118,21 +125,22 @@ test('D-193 D-354 moderation shows each size next to its price, simple products 
  const variants=['S','M','L','XL'].map((size,i)=>({id:id(30+i),sku:'SKU-'+size,price_vnd:100000+i*1000,status:'ACTIVE',variant_values:{size}}));
  const item={...fixtures.getProduct.response,id:product,title:'Áo đủ cỡ',description:'Mô tả ngắn',attributes:{size:'S'},status:'ACTIVE',moderation_status:'VISIBLE',variants};
  await page.route('**/api/v1/admin/products**',r=>r.fulfill({json:{items:[item,{...item,id:id(99),title:'Áo một cỡ',variants:variants.slice(0,1)}],page:1,total:2,size:20}}));
- await page.getByRole('link',{name:'Kiểm duyệt sản phẩm',exact:true}).click();
- const cards=page.locator('.moderation-card');
- await expect(cards.last().getByText('Mô tả ngắn')).toBeVisible();
- await expect(cards.last().getByText('SKU-S',{exact:true})).toBeVisible();
- await cards.first().getByText(/Phân loại và giá/).click();
- for(const v of variants)await expect(cards.first().locator('li').filter({hasText:v.sku})).toContainText(v.price_vnd.toLocaleString('vi-VN'));
+ await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Kiểm duyệt sản phẩm',exact:true}).click();
+ const open=async(name:string)=>{await page.getByRole('button',{name:'Kiểm duyệt '+name,exact:true}).click();return page.getByRole('dialog',{name:'Kiểm duyệt '+name});};
+ let dialog=await open('Áo một cỡ');
+ await expect(dialog.getByText('Mô tả ngắn')).toBeVisible();
+ await expect(dialog.getByText('SKU-S')).toBeVisible();
+ await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
+ dialog=await open('Áo đủ cỡ');
+ for(const v of variants)await expect(dialog.locator('li').filter({hasText:v.sku})).toContainText(v.price_vnd.toLocaleString('vi-VN'));
 });
 
 test('D-445 Enter on a size edits only the draft',async({page})=>{
   const writes=await setup(page);
-  await page.getByRole('link',{name:'Thuộc tính',exact:true}).click();
-  await page.getByLabel('Loại sản phẩm chứa thuộc tính').selectOption(type);
-  await page.getByLabel('Thuộc tính cần sửa').selectOption(attribute);
+  await page.getByRole('navigation',{name:'Công cụ danh mục'}).getByRole('button',{name:'Thuộc tính',exact:true}).click();
+  await page.getByRole('combobox',{name:'Loại sản phẩm'}).selectOption(type);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
+  await page.getByRole('button',{name:'Chỉnh sửa thuộc tính Kích thước',exact:true}).click();
   const field=page.getByLabel('Thêm giá trị cho phép');
   await field.fill('XXXL');
   await field.press('Enter');

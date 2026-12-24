@@ -21,8 +21,8 @@ async function setup(page:Page){
 }
 test('product status tabs and column sort query the full list; the table scrolls with the page and details are directly accessible',async({page},info)=>{
  const {reads}=await setup(page);await page.goto('/seller/products');const region=page.getByRole('region',{name:'Bảng sản phẩm, cuộn ngang để xem đủ cột'});await expect(region.locator('tbody tr')).toHaveCount(20);expect(await region.evaluate(e=>e.scrollHeight<=e.clientHeight+1)).toBe(true);
- await page.getByRole('button',{name:'Sắp xếp Giá bán tăng dần'}).click();await expect.poll(()=>reads.some(v=>v.includes('sort=PRICE_ASC'))).toBe(true);
- await page.getByRole('navigation',{name:'Lọc nhanh sản phẩm'}).getByRole('button',{name:'Bản nháp'}).click();await expect(region.locator('tbody tr')).toHaveCount(13);await expect(page).toHaveURL(/status=DRAFT/);
+ await page.getByRole('button',{name:'Sắp xếp Giá tăng dần'}).click();await expect.poll(()=>reads.some(v=>v.includes('sort=PRICE_ASC'))).toBe(true);
+ await page.getByRole('navigation',{name:'Lọc nhanh sản phẩm'}).getByRole('button',{name:/^Bản nháp/}).click();await expect(region.locator('tbody tr')).toHaveCount(13);await expect(page).toHaveURL(/status=DRAFT/);
  await region.getByRole('row',{name:/Áo quản lý 01/}).getByRole('button',{expanded:false}).click();await expect(region.getByRole('table',{name:'Phân loại của Áo quản lý 01'}).getByRole('columnheader',{name:'Phân loại'})).toBeVisible();await page.screenshot({path:info.outputPath('product-details.png')});
 });
 test('stock tabs and headers preserve URL state and rows link to actual products',async({page},info)=>{
@@ -32,7 +32,7 @@ test('stock tabs and headers preserve URL state and rows link to actual products
 });
 test('overview offers a row of clickable work counts and collapsed guides',async({page},info)=>{
  await setup(page);await page.goto('/seller');await expect(page.getByText('Số đơn',{exact:true}).locator('..')).toContainText('7');
- const work=page.getByRole('region',{name:'Việc cần làm',exact:true});await expect(work.getByRole('link')).not.toHaveCount(0);await expect(work.getByRole('link').first()).toHaveAttribute('href',/^\/seller\//);await expect(page.locator('.seller-overview-guides details[open]')).toHaveCount(0);await page.screenshot({path:info.outputPath('overview-1440.png')});
+ const work=page.getByRole('region',{name:'Danh sách cần làm',exact:true});await expect(work.getByRole('link')).not.toHaveCount(0);await expect(work.getByRole('link').first()).toHaveAttribute('href',/^\/seller\//);await expect(page.locator('.seller-overview-guides details[open]')).toHaveCount(0);await page.screenshot({path:info.outputPath('overview-1440.png')});
 });
 test('a product row opens its classifications and saves price and stock in one step',async({page})=>{
  const {products}=await setup(page);const patches:any[]=[],adjustments:any[]=[];const first=products[0];

@@ -214,7 +214,7 @@ const kindOf = { returns: "return", cancelled: "cancelled", failed: "failed" } a
 const filterKeys = ["q", "type", "from", "to", "due", "act", "sort"] as const;
 
 /** Where the list was when a row was opened, to return to the same row. */
-let left: { key: string; row: string; y: number } | undefined;
+let left: { key: string; row: string; x: number; y: number } | undefined;
 
 export function AfterSaleList({ group }: { group: AfterSaleGroup }) {
   const access = useStoreAccess(), allowed = access.can("order.store.read_status_cancel");
@@ -317,9 +317,11 @@ export function AfterSaleList({ group }: { group: AfterSaleGroup }) {
   useLayoutEffect(() => {
     if (!ready || left?.key !== location.key) return;
     const saved = left;
-    left = undefined;
     const frame = requestAnimationFrame(() => {
+      left = undefined;
       window.scrollTo({ top: saved.y, behavior: "instant" });
+      // The action column can sit off screen on small screens.
+      document.querySelector(".after-sale-table")?.scrollTo({ left: saved.x, behavior: "instant" });
       (document.getElementById("open-" + saved.row) ?? heading.current)?.focus({ preventScroll: true });
     });
     return () => cancelAnimationFrame(frame);
@@ -460,7 +462,7 @@ export function AfterSaleList({ group }: { group: AfterSaleGroup }) {
                         onClick={(event) => {
                           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                           event.preventDefault();
-                          left = { key: location.key, row: row.key, y: window.scrollY };
+                          left = { key: location.key, row: row.key, x: event.currentTarget.closest(".after-sale-table")?.scrollLeft ?? 0, y: window.scrollY };
                           navigate(row.open.to, { state: { ...row.open.state, ...(row.kind === "return" ? { returnList: { search: location.search, keyboard: event.detail === 0 } } : {}) } });
                         }}
                       >{row.open.label}</Link></td>

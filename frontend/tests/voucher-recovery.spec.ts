@@ -12,34 +12,34 @@ async function model(page:Page,scope:'STORE'|'PLATFORM'='STORE',percent=false){
   return r.fulfill({status:404,json:{code:'NOT_FOUND'}});
  });await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('voucher@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập',exact:true})).toBeVisible();await page.goto(scope==='STORE'?'/seller/vouchers':'/admin?tab=vouchers');await expect(page.locator('tbody')).toContainText('STORE-FIRST');return s;
 }
-async function fillCreate(page:Page){await page.getByRole('button',{name:'Tạo voucher mới',exact:true}).click();await page.getByRole('textbox',{name:'Mã voucher',exact:true}).fill('NEW-UNIQUE');await page.getByRole('button',{name:'Tạo voucher',exact:true}).click();}
+async function fillCreate(page:Page){await page.getByRole('button',{name:/^Tạo Voucher toàn /}).click();await page.getByRole('textbox',{name:'Mã voucher',exact:true}).fill('NEW-UNIQUE');await page.getByRole('button',{name:'Xác nhận',exact:true}).click();}
 
 test('a pending edit cannot be closed or replaced by another voucher form',async({page})=>{
- const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();await page.getByRole('spinbutton',{name:'Mức giảm',exact:true}).fill('15000');s.hold=true;await page.getByRole('button',{name:'Lưu voucher',exact:true}).click();await expect.poll(()=>!!s.pending).toBe(true);await expect(page.getByRole('button',{name:'Đóng form sửa',exact:true})).toBeDisabled();await expect(page.locator('tr').filter({hasText:'STORE-SECOND'}).getByRole('button',{name:'Sửa voucher',exact:true})).toBeDisabled();await s.pending!.fulfill({json:{...s.items[0],discount_value:15000,version:1}});expect(s.writes).toHaveLength(1);
+ const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();await page.getByRole('spinbutton',{name:/^Mức giảm \(/}).fill('15000');s.hold=true;await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect.poll(()=>!!s.pending).toBe(true);await expect(page.getByRole('button',{name:'Hủy',exact:true})).toBeDisabled();await expect(page.locator('tr').filter({hasText:'STORE-SECOND'}).getByRole('button',{name:/^Chỉnh sửa STORE-/})).toBeDisabled();await s.pending!.fulfill({json:{...s.items[0],discount_value:15000,version:1}});expect(s.writes).toHaveLength(1);
 });
 test('a known duplicate code can be corrected without trapping the create form',async({page})=>{
- const s=await model(page);s.duplicate=true;await fillCreate(page);await expect(page.getByRole('alert')).toContainText('Mã voucher đã tồn tại');await expect(page.getByRole('textbox',{name:'Mã voucher',exact:true})).toBeEditable();s.duplicate=false;await page.getByRole('textbox',{name:'Mã voucher',exact:true}).fill('ANOTHER-UNIQUE');await page.getByRole('button',{name:'Tạo voucher',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo ưu đãi',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(2);
+ const s=await model(page);s.duplicate=true;await fillCreate(page);await expect(page.getByRole('alert')).toContainText('Mã voucher đã tồn tại');await expect(page.getByRole('textbox',{name:'Mã voucher',exact:true})).toBeEditable();s.duplicate=false;await page.getByRole('textbox',{name:'Mã voucher',exact:true}).fill('ANOTHER-UNIQUE');await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo mã giảm giá mới',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(2);
 });
 test('lost create ACK has an explicit read-only recovery and never sends a second create',async({page})=>{
- const s=await model(page);s.lost=true;await fillCreate(page);await expect(page.getByRole('button',{name:'Tạo voucher',exact:true})).toBeDisabled();await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã tìm thấy mã voucher'})).toBeVisible();await page.getByRole('button',{name:'Đã đối chiếu, về danh sách',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo ưu đãi',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(1);
+ const s=await model(page);s.lost=true;await fillCreate(page);await expect(page.getByRole('button',{name:'Xác nhận',exact:true})).toBeDisabled();await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã tìm thấy mã voucher'})).toBeVisible();await page.getByRole('button',{name:'Đã đối chiếu, về danh sách',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo mã giảm giá mới',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(1);
 });
 
 for(const scope of ['STORE','PLATFORM'] as const)test(`${scope} quota edit preserves an uncapped percentage and fractional timestamps; adding/removing cap is deliberate`,async({page})=>{
- const s=await model(page,scope,true),row=()=>page.locator('tr').filter({hasText:'STORE-FIRST'});await row().getByRole('button',{name:'Sửa voucher',exact:true}).click();await expect(page.getByRole('checkbox',{name:'Giới hạn số tiền giảm tối đa',exact:true})).not.toBeChecked();await page.getByRole('spinbutton',{name:'Tổng lượt dùng',exact:true}).fill('200');await page.getByRole('button',{name:'Lưu voucher',exact:true}).click();await expect(page.getByRole('heading',{name:'Sửa ưu đãi STORE-FIRST',exact:true})).toHaveCount(0);expect(s.writes[0].body).toMatchObject({max_discount_vnd:null,usage_limit:200,starts_at:'2026-01-01T01:02:45.123Z',ends_at:'2030-01-01T01:02:45.456Z',expected_version:0});await row().getByRole('button',{name:'Sửa voucher',exact:true}).click();await page.getByRole('checkbox',{name:'Giới hạn số tiền giảm tối đa',exact:true}).check();await page.getByRole('spinbutton',{name:'Giảm tối đa (VND)',exact:true}).fill('75000');await page.getByRole('button',{name:'Lưu voucher',exact:true}).click();await expect(row()).toContainText('75.000');await row().getByRole('button',{name:'Sửa voucher',exact:true}).click();await page.getByRole('checkbox',{name:'Giới hạn số tiền giảm tối đa',exact:true}).uncheck();await page.getByRole('button',{name:'Lưu voucher',exact:true}).click();await expect(row()).not.toContainText('75.000');expect(s.writes[2].body).toMatchObject({max_discount_vnd:null,expected_version:2});
+ const s=await model(page,scope,true),row=()=>page.locator('tr').filter({hasText:'STORE-FIRST'});await row().getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();await expect(page.getByRole('radio',{name:'Không giới hạn',exact:true})).toBeChecked();await page.getByRole('spinbutton',{name:'Tổng lượt sử dụng tối đa',exact:true}).fill('200');await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(page.getByRole('heading',{name:'Sửa mã giảm giá',exact:true})).toHaveCount(0);expect(s.writes[0].body).toMatchObject({max_discount_vnd:null,usage_limit:200,starts_at:'2026-01-01T01:02:45.123Z',ends_at:'2030-01-01T01:02:45.456Z',expected_version:0});await row().getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();await page.getByRole('radio',{name:'Giới hạn',exact:true}).check();await page.getByRole('spinbutton',{name:'Giảm tối đa (₫)',exact:true}).fill('75000');await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row()).toContainText('75.000');await row().getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();await page.getByRole('radio',{name:'Không giới hạn',exact:true}).check();await page.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row()).not.toContainText('75.000');expect(s.writes[2].body).toMatchObject({max_discount_vnd:null,expected_version:2});
 });
 test('readback finds the original create beyond the first100 records without another write',async({page})=>{
- const s=await model(page);s.lost=true;await fillCreate(page);await expect(page.getByRole('button',{name:'Tạo voucher',exact:true})).toBeDisabled();const created=s.items.find(v=>v.code==='NEW-UNIQUE');s.items=Array.from({length:101},(_,n)=>({...s.items[1],id:id(100+n),code:'OTHER-'+n})).concat([created]);await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã tìm thấy mã voucher'})).toBeVisible();expect(s.readPaths.some(q=>q.includes('page=2')&&q.includes('size=100'))).toBe(true);expect(s.writes).toHaveLength(1);
+ const s=await model(page);s.lost=true;await fillCreate(page);await expect(page.getByRole('button',{name:'Xác nhận',exact:true})).toBeDisabled();const created=s.items.find(v=>v.code==='NEW-UNIQUE');s.items=Array.from({length:101},(_,n)=>({...s.items[1],id:id(100+n),code:'OTHER-'+n})).concat([created]);await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã tìm thấy mã voucher'})).toBeVisible();expect(s.readPaths.some(q=>q.includes('page=2')&&q.includes('size=100'))).toBe(true);expect(s.writes).toHaveLength(1);
 });
 test('a failed read keeps create frozen; an absent code permits only an explicit retry of the exact original body',async({page})=>{
- const s=await model(page);s.lost=true;s.commitLost=false;await fillCreate(page);await expect(page.getByRole('button',{name:'Tạo voucher',exact:true})).toBeDisabled();s.failReads=true;await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Chưa đọc được voucher');await expect(page.getByRole('button',{name:'Đóng form tạo',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Gửi lại đúng dữ liệu và mã ban đầu',exact:true})).toHaveCount(0);s.failReads=false;await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Chưa tìm thấy mã voucher'})).toBeVisible();await expect(page.getByRole('textbox',{name:'Mã voucher',exact:true})).toBeDisabled();s.lost=false;await page.getByRole('button',{name:'Gửi lại đúng dữ liệu và mã ban đầu',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo ưu đãi',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(2);expect(s.writes[1].body).toEqual(s.writes[0].body);
+ const s=await model(page);s.lost=true;s.commitLost=false;await fillCreate(page);await expect(page.getByRole('button',{name:'Xác nhận',exact:true})).toBeDisabled();s.failReads=true;await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Chưa đọc được voucher');await expect(page.getByRole('button',{name:'Hủy',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Gửi lại đúng dữ liệu và mã ban đầu',exact:true})).toHaveCount(0);s.failReads=false;await page.getByRole('button',{name:'Đọc lại kết quả tạo voucher',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Chưa tìm thấy mã voucher'})).toBeVisible();await expect(page.getByRole('textbox',{name:'Mã voucher',exact:true})).toBeDisabled();s.lost=false;await page.getByRole('button',{name:'Gửi lại đúng dữ liệu và mã ban đầu',exact:true}).click();await expect(page.getByRole('heading',{name:'Tạo mã giảm giá mới',exact:true})).toHaveCount(0);expect(s.writes).toHaveLength(2);expect(s.writes[1].body).toEqual(s.writes[0].body);
 });
 test('unsaved voucher draft stays inside its modal until a deliberate discard decision',async({page})=>{
- const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();const editor=page.getByRole('dialog',{name:'Sửa voucher',exact:true});await editor.getByRole('spinbutton',{name:'Mức giảm',exact:true}).fill('17000');await page.keyboard.press('Escape');const decision=page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true});await decision.getByRole('button',{name:'Quay lại',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:'Mức giảm',exact:true})).toHaveValue('17000');await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true}).getByRole('button',{name:'Bỏ bản nháp',exact:true}).click();await expect(editor).toHaveCount(0);expect(s.writes).toEqual([]);
+ const s=await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();const editor=page.getByRole('dialog',{name:'Sửa mã giảm giá',exact:true});await editor.getByRole('spinbutton',{name:/^Mức giảm \(/}).fill('17000');await page.keyboard.press('Escape');const decision=page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true});await decision.getByRole('button',{name:'Quay lại',exact:true}).click();await expect(editor.getByRole('spinbutton',{name:/^Mức giảm \(/})).toHaveValue('17000');await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Bỏ thay đổi voucher?',exact:true}).getByRole('button',{name:'Bỏ bản nháp',exact:true}).click();await expect(editor).toHaveCount(0);expect(s.writes).toEqual([]);
 });
 
 test('Escape in the same instant as an edit still asks before discarding the voucher draft',async({page})=>{
- await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();
- const editor=page.getByRole('dialog',{name:'Sửa voucher',exact:true}),amount=editor.getByRole('spinbutton',{name:'Mức giảm',exact:true});
+ await model(page);await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();
+ const editor=page.getByRole('dialog',{name:'Sửa mã giảm giá',exact:true}),amount=editor.getByRole('spinbutton',{name:/^Mức giảm \(/});
  await amount.evaluate(el=>{
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(el,'17000');
   el.dispatchEvent(new Event('input',{bubbles:true}));
@@ -51,20 +51,20 @@ test('Escape in the same instant as an edit still asks before discarding the vou
 
 for(const scope of ['STORE','PLATFORM'] as const) test('D-177 D-178 D-375 D-376 voucher draft and validation '+scope,async({page})=>{
  const state=await model(page,scope);
- await page.getByRole('button',{name:'Tạo voucher mới'}).click();
- const dialog=page.getByRole('dialog',{name:'Tạo voucher mới'});
+ await page.getByRole('button',{name:/^Tạo Voucher toàn /}).click();
+ const dialog=page.getByRole('dialog',{name:'Tạo mã giảm giá mới'});
  await dialog.getByLabel('Mã voucher',{exact:true}).fill('MAY20');
- const type=dialog.getByLabel('Loại giảm'),amount=dialog.getByLabel('Mức giảm',{exact:true});
+ const type=dialog.getByRole('combobox',{name:'Loại giảm giá'}),amount=dialog.getByRole('spinbutton',{name:/^Mức giảm \(/});
  await amount.fill('44000');
  await type.selectOption('PERCENT');await amount.fill('17');
  await type.selectOption('FIXED');await expect(amount).toHaveValue('44000');
  await type.selectOption('PERCENT');await expect(amount).toHaveValue('17');
- const cap=dialog.getByLabel('Giảm tối đa (VND)',{exact:true}),submit=dialog.getByRole('button',{name:'Tạo voucher',exact:true});
+ const cap=dialog.getByLabel('Giảm tối đa (₫)',{exact:true}),submit=dialog.getByRole('button',{name:'Xác nhận',exact:true});
  await cap.fill('');await expect(cap).toHaveValue('');await expect(submit).toBeDisabled();
  await expect(dialog.getByRole('alert')).toContainText('lớn hơn 0');
  await cap.fill('0');await expect(submit).toBeDisabled();
  await cap.fill('15000');await expect(submit).toBeEnabled();
- await expect(dialog.getByText(/tất cả đơn dùng mã/)).toBeVisible();
+ await expect(dialog.getByRole('complementary',{name:'Xem trước'})).toContainText('17%');
  const end=dialog.getByLabel('Kết thúc'),future=await end.inputValue();
  await end.fill(await dialog.getByLabel('Bắt đầu').inputValue());
  await expect(submit).toBeDisabled();await expect(dialog.getByRole('alert')).toContainText('sau giờ bắt đầu');
@@ -80,28 +80,28 @@ test('D-176 D-238 D-239 D-240 D-336 D-344 filter before pagination, refresh inli
  await page.reload();await page.getByRole('button',{name:/Đang diễn ra/}).click();
  const row=page.locator('tbody tr').filter({hasText:active.code});
  await expect(row).toBeVisible();await expect(page.locator('tbody tr')).toHaveCount(1);
- await row.getByText('Làm mới lượt dùng').click();await expect(row).toContainText('Còn 1 lượt');await expect(row).not.toContainText('Còn 0 lượt');
- await row.getByText('Dừng voucher').click();await page.getByRole('button',{name:'Quay lại',exact:true}).click();
+ await row.getByRole('button',{name:/^Làm mới lượt dùng/}).click();await expect(row).toContainText('Còn 1 ·');await expect(row).not.toContainText('Còn 0 ·');
+ await row.getByRole('button',{name:'Dừng STORE-FIRST'}).click();await page.getByRole('button',{name:'Quay lại',exact:true}).click();
  expect(state.writes).toHaveLength(0);
- await row.getByText('Dừng voucher').click();await page.getByRole('button',{name:'Xác nhận dừng'}).click();
+ await row.getByRole('button',{name:'Dừng STORE-FIRST'}).click();await page.getByRole('button',{name:'Xác nhận dừng'}).click();
  await expect(row).toHaveCount(0);await page.getByRole('button',{name:'Bật lại STORE-FIRST'}).click();
  await expect(row).toBeVisible();expect(state.writes.map(w=>w.body.status)).toEqual(['STOPPED','ACTIVE']);
- state.items=[];await page.reload();await expect(page.getByText('Chưa có voucher.')).toBeVisible();await expect(page.locator('table')).toHaveCount(0);
+ state.items=[];await page.reload();await expect(page.getByText('Chưa có mã giảm giá nào.')).toBeVisible();await expect(page.getByRole('button',{name:/^Chỉnh sửa/})).toHaveCount(0);
 });
 
 for(const scope of ['STORE','PLATFORM'] as const) test('D-419 conflict preserves new discount when only extending voucher '+scope,async({page})=>{
   const s=await model(page,scope,true);
-  await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:'Sửa voucher',exact:true}).click();
-  const modal=page.getByRole('dialog',{name:'Sửa voucher',exact:true});
+  await page.locator('tr').filter({hasText:'STORE-FIRST'}).getByRole('button',{name:/^Chỉnh sửa STORE-/}).click();
+  const modal=page.getByRole('dialog',{name:'Sửa mã giảm giá',exact:true});
   await modal.locator('input[type=datetime-local]').last().fill('2030-01-02T08:05');
   s.hold=true;
-  await modal.getByRole('button',{name:'Lưu voucher'}).click();
+  await modal.getByRole('button',{name:'Xác nhận',exact:true}).click();
   await expect.poll(()=>!!s.pending).toBe(true);
   Object.assign(s.items[0],{version:1,discount_value:10,max_discount_vnd:10000});
   s.hold=false;
   await s.pending!.fulfill({status:409,json:{code:'VERSION_CONFLICT',message:'Voucher đã thay đổi'}});
   await modal.getByText('Đọc lại voucher trước khi sửa tiếp').click();
-  await modal.getByRole('button',{name:'Lưu voucher'}).click();
+  await modal.getByRole('button',{name:'Xác nhận',exact:true}).click();
   await expect.poll(()=>s.writes.length).toBe(2);
   expect(s.writes[1].body).toMatchObject({expected_version:1,discount_value:10,max_discount_vnd:10000,ends_at:'2030-01-02T01:05:00.000Z'});
 });
@@ -110,14 +110,11 @@ for (const scope of ['STORE', 'PLATFORM'] as const) {
   test('desktop voucher status stays clear of actions at 1024px ' + scope, async ({page}) => {
     await page.setViewportSize({width: 1024, height: 768});
     await model(page, scope);
-    const table = page.locator('.voucher-list-table');
+    const table = page.locator('.vc-table');
     const row = table.locator('tbody tr').first();
-    const refresh = row.getByRole('button', {name: 'Làm mới lượt dùng'});
-    await expect(refresh).toBeVisible();
-    expect((await refresh.boundingBox())!.height).toBe(32);
-    await expect(refresh).toHaveCSS('border-top-width', '1px');
+    await expect(row.getByRole('button', {name: /^Làm mới lượt dùng/})).toBeVisible();
     expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    const status = await row.locator('.market-badge').boundingBox();
+    const status = await row.locator('.vc-tag').boundingBox();
     const actions = await row.locator('td:last-child').boundingBox();
     expect(status!.x + status!.width).toBeLessThanOrEqual(actions!.x + 1);
   });

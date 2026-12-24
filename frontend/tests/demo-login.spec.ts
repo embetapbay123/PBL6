@@ -9,17 +9,17 @@ test('demo selection authenticates once and never sends a password to the browse
   if(path.endsWith('/products'))return route.fulfill({json:{items:[],total:0,page:1,size:20}});
   return route.fulfill({json:{items:[],total:0,page:1,size:20}});
  });
- await page.goto('/login');const section=page.getByRole('region',{name:'Đăng nhập nhanh demo'});
+ await page.goto('/login');const section=page.getByRole('group',{name:'Chọn tài khoản có sẵn'});
  await expect(section.getByRole('button')).toHaveCount(7);
  await section.getByRole('button',{name:'Khách hàng A'}).click();
  await expect(section.getByRole('button',{name:'Khách hàng B'})).toBeDisabled();
- await expect(page.getByRole('status').filter({hasText:'Đang đăng nhập tài khoản demo'})).toBeVisible();
+ await expect(page.getByRole('status').filter({hasText:'Đang đăng nhập'})).toBeVisible();
  expect(commands).toEqual([{account:'customerA'}]);release!();await expect(page).toHaveURL('/');
  expect(commands).toHaveLength(1);
 });
 test('demo login failure leaves the form available and does not claim success',async({page})=>{
  await page.route('**/api/v1/**',route=>route.fulfill({status:404,json:{code:'DEMO_LOGIN_UNAVAILABLE',message:'Tài khoản demo chưa sẵn sàng',details:[]}}));
- await page.goto('/login');await page.getByRole('button',{name:'Quản trị viên Quản trị toàn sàn demo'}).click();
+ await page.goto('/login');await page.getByRole('button',{name:'Quản trị viên Quản trị toàn sàn'}).click();
  await expect(page.getByRole('alert')).toContainText('Tài khoản demo chưa sẵn sàng');
  await expect(page).toHaveURL('/login');await expect(page.getByRole('button',{name:'Khách hàng A'})).toBeEnabled();
 });

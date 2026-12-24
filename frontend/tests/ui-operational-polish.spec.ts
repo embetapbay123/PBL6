@@ -178,7 +178,7 @@ async function model(page: Page, owner = false, numericAxis = false) {
       return route.fulfill({ json: s.member });
     }
     if(path === "/store/orders/"+order.id+"/shipping")
-      return route.fulfill({json:{mode:"PLATFORM",locations:[],items:[{events:[],leg:"OUTBOUND",status:"PICKED_UP",tracking_code:"AWB123456"}]}});
+      return route.fulfill({json:{mode:"PLATFORM",locations:[],items:[{events:[],provider:"PLATFORM",leg:"OUTBOUND",status:"PICKED_UP",tracking_code:"AWB123456"}]}});
     if (path === "/me/orders" || path === "/store/orders")
       return route.fulfill({
         json: { items: [order], page: 1, size: 20, total: 1 },
@@ -336,7 +336,7 @@ test("permission selection is a draft until explicit save and contains only actu
   expect((await row.locator(".seller-status").boundingBox())!.height).toBeLessThanOrEqual(32);
   const buttons = await row.locator(".seller-staff-actions > button").evaluateAll(items =>
     items.map(item => item.getBoundingClientRect()));
-  expect(buttons.map(button => button.height)).toEqual([32, 32]);
+  expect(buttons.map(button => button.height)).toEqual([24, 24]);
   expect(buttons[1].left - buttons[0].right).toBe(8);
   await page.getByRole("button", { name: "Sửa quyền", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Sửa quyền nhân viên" });
@@ -393,13 +393,13 @@ test("packing print uses order snapshots as text and does not collect money or t
   });
   const { s } = await model(page, true);
   await page.goto("/seller/orders");
-  await page.getByRole("button", { name: "Xem chi tiết", exact: true }).click();
+  await page.getByRole("button", { name: /^Xem chi tiết đơn / }).click();
   await page
-    .getByRole("button", { name: "In phiếu gửi hàng (AWB)", exact: true })
+    .getByRole("button", { name: "In phiếu giao", exact: true })
     .click();
-  const slip = page.frameLocator('iframe[title="Phiếu gửi hàng AWB"]');
-  await expect(slip.locator("body")).toContainText("SKU-ĐỎ-M");
-  await expect(slip.locator("body")).toContainText(/Tiền thu người nhận \(COD\).*120\.000/s);
+  const slip = page.frameLocator('iframe[title^="Phiếu gửi hàng AWB"]');
+  await expect(slip.locator("body")).toContainText("Đỏ / M");
+  await expect(slip.locator("body")).toContainText(/Tiền thu người nhận:.*120\.000 VND.*Thu hộ \(COD\)/is);
   await expect(slip.locator("script")).toHaveCount(0);
   await expect(slip.locator("body")).toContainText(
     "<script>unsafe</script>",

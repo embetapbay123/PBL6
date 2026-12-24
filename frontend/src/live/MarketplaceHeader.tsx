@@ -57,6 +57,11 @@ export function MarketplaceHeader({children, crumb, crumbParent}: {children?: Re
     headerRef = useRef<HTMLElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
     composing = useRef(false);
+  // A list page hands over its filters, so going back up lands on the same rows.
+  const returnTo = (location.state as { returnTo?: unknown } | null)?.returnTo;
+  const parentTo = !crumbParent ? ""
+    : typeof returnTo === "string" && returnTo.split("?")[0] === crumbParent.to ? returnTo
+    : crumbParent.to;
   const cache = useQueryClient(),
     canDiscard = useContext(CanDiscardChangesContext),
     leaving = useRef(false);
@@ -229,7 +234,7 @@ export function MarketplaceHeader({children, crumb, crumbParent}: {children?: Re
               {(adminPortal ? crumb === "Tổng quan" : /^\/seller\/?$/.test(location.pathname)) ? <span aria-current="page">Trang chủ</span> : <>
               <Link to={home}>Trang chủ</Link>
               <ChevronRight size={14} aria-hidden="true" />
-              {crumbParent && <><Link to={crumbParent.to}>{crumbParent.label}</Link><ChevronRight size={14} aria-hidden="true" /></>}
+              {crumbParent && <><Link to={parentTo}>{crumbParent.label}</Link><ChevronRight size={14} aria-hidden="true" /></>}
               <span aria-current="page">{crumb}</span></>}
             </nav>
           )}

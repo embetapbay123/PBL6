@@ -117,7 +117,7 @@ async function model(page:Page,scope:'CUSTOMER'|'STORE'|'ADMIN',status='APPROVED
  });
  await page.goto('/login');await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');await page.getByRole('button',{name:'Đăng nhập',exact:true}).click();await expect(page.getByRole('heading',{name:'Đã đăng nhập'})).toBeVisible();await page.goto(scope==='CUSTOMER'?'/customer/returns':scope==='ADMIN'?'/admin?tab=returns':'/seller/returns');
  if(scope==='CUSTOMER')await page.getByRole('link',{name:/Xem chi tiết đơn/}).click();
- if(scope==='STORE')await page.getByRole('link',{name:/Xem chi tiết/}).click();
+ if(scope!=='CUSTOMER')await page.getByRole('link',{name:/^(Xem chi tiết|Phản hồi|Kiểm hàng|Phán quyết)/}).first().click();
  return {row,writes};
 }
 for(const scope of ['CUSTOMER','STORE','ADMIN'] as const)test('paused exchange writer keeps '+scope+' informed without another handoff',async({page})=>{
@@ -220,7 +220,7 @@ test('Customer history keeps the inspection milestone without inventory details'
  await expect(history.getByRole('list',{name:'Kiểm hàng tại bước này',exact:true})).toHaveCount(0);
 });
 test('D-250 D-251 Admin resolves fees explicitly and cannot bypass inventory with a sent status',async({page})=>{
- const {writes}=await model(page,'ADMIN','RECEIVED',{inventory_status:'APPLIED',fault_party:'DISPUTED',fee_payer:undefined,admin_context:{store_id:id(8),customer_user_id:id(9),order_created_at:'2026-10-30T00:00:00Z',order_status:'COMPLETED',payment_status:'SUCCEEDED',collected_vnd:220000,refunded_vnd:0}});await expect(page.getByRole('table').getByText('Store kiểm thử',{exact:true})).toBeVisible();await page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true}).fill('Đã kiểm tra bằng chứng Store gửi sai');await page.getByRole('radio',{name:/Khách đúng.*Shop chịu phí/}).check();await expect(page.getByRole('link',{name:'Xem đơn nguồn để hỗ trợ'})).toHaveAttribute('target','_blank');
+ const {writes}=await model(page,'ADMIN','RECEIVED',{inventory_status:'APPLIED',fault_party:'DISPUTED',fee_payer:undefined,admin_context:{store_id:id(8),customer_user_id:id(9),order_created_at:'2026-10-30T00:00:00Z',order_status:'COMPLETED',payment_status:'SUCCEEDED',collected_vnd:220000,refunded_vnd:0}});await expect(page.locator('main').getByText('Store kiểm thử',{exact:true}).first()).toBeVisible();await page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true}).fill('Đã kiểm tra bằng chứng Store gửi sai');await page.getByRole('radio',{name:/Khách đúng.*Shop chịu phí/}).check();await expect(page.getByRole('link',{name:'Xem đơn hàng',exact:true})).toHaveAttribute('target','_blank');
  await expect(page.getByLabel('Nội dung trao đổi / căn cứ',{exact:true})).toHaveValue('Đã kiểm tra bằng chứng Store gửi sai');
  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Lưu phán quyết',exact:true}).click();await expect(page.getByText(/Đã lưu phán quyết/)).toBeVisible();expect(writes[0].body).toMatchObject({action:'RESOLVE',fault_party:'STORE'});await expect(page.getByRole('button',{name:'Chuẩn bị hàng đổi',exact:true})).toHaveCount(0);
 });
@@ -326,5 +326,6 @@ for(const role of ['ADMIN','STORE'] as const){
 test('D-312 seller can distinguish return requests from all orders',async({page})=>{
  await model(page,'STORE','REQUESTED');
  await page.goto('/seller/returns');
- await expect(page.getByText('Tất cả yêu cầu',{exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Trả hàng/Hoàn tiền/Hủy',exact:true})).toBeVisible();
+ await expect(page.getByRole('navigation',{name:'Trạng thái'}).getByRole('button',{name:'Chờ Shop phản hồi'})).toBeVisible();
 });

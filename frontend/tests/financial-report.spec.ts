@@ -201,7 +201,7 @@ test("D-242 Owner sees event cash separately from zero orders created in period 
       );
       expect(badges.length).toBeGreaterThan(0);
       expect(badges.every(lines => lines === 1)).toBe(true);
-      const bottoms = await page.locator(".seller-financial-report > form :is(input, select, button[type=submit])")
+      const bottoms = await page.locator(".report-toolbar form :is(input, select, button[type=submit])")
         .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().bottom));
       expect(bottoms.length).toBeGreaterThanOrEqual(4);
       expect(Math.max(...bottoms) - Math.min(...bottoms)).toBeLessThanOrEqual(1);
@@ -276,7 +276,7 @@ test("Admin scope and Vietnam half-open range are sent consistently to summary a
   await page.goto("/admin?tab=reports&from=2026-11-01&to=2026-11-02");
   await page
     .getByRole("textbox", {
-      name: "Mã Store (để trống xem toàn sàn)",
+      name: "Mã Shop (để trống xem toàn sàn)",
       exact: true,
     })
     .fill(m.store);
@@ -308,7 +308,7 @@ test("Admin scope and Vietnam half-open range are sent consistently to summary a
   await page.reload();
   await expect(
     page.getByRole("textbox", {
-      name: "Mã Store (để trống xem toàn sàn)",
+      name: "Mã Shop (để trống xem toàn sàn)",
       exact: true,
     }),
   ).toHaveValue(m.store);
@@ -395,14 +395,14 @@ test("Seller and Admin without platform permission cannot read financial reports
 test("the report shows its applied period until the keyboard submits a new one", async ({page}, info) => {
   const m = await model(page);
   await page.goto('/seller/reports?from=2026-11-01&to=2026-11-04');
-  const period = page.locator('.report-current-period');
-  await expect(period).toContainText('Kỳ đang xem: 2026-11-01 đến trước 2026-11-04');
+  const period = page.getByRole('region', {name:'Tổng quan'}).getByRole('status');
+  await expect(period).toContainText(/01\/11\/2026\s*-\s*03\/11\/2026/);
   await expect(page.getByRole('button', {name:'Làm mới', exact:true})).toHaveCount(0);
-  await page.getByLabel('Từ ngày (bao gồm)', {exact:true}).fill('2026-11-02');
-  await expect(period).toContainText('2026-11-01 đến trước 2026-11-04');
+  await page.getByLabel('Từ ngày', {exact:true}).fill('2026-11-02');
+  await expect(period).toContainText(/01\/11\/2026\s*-\s*03\/11\/2026/);
   expect(m.requests.some(r => r.path === '/store/reports' && r.params.from.startsWith('2026-11-02'))).toBe(false);
   await page.getByRole('button', {name:'Xem báo cáo',exact:true}).press('Enter');
-  await expect(period).toContainText('Kỳ đang xem: 2026-11-02 đến trước 2026-11-04');
+  await expect(period).toContainText(/02\/11\/2026\s*-\s*03\/11\/2026/);
   expect(m.requests.some(r => r.path === '/store/reports' && r.params.from === '2026-11-02T00:00:00+07:00')).toBe(true);
   await page.setViewportSize({width:390,height:844});
   await period.scrollIntoViewIfNeeded();
@@ -463,11 +463,11 @@ test("default 30-day window uses Vietnam dates at month and year boundaries rega
       m.gaps.length = 0;
       await p.goto("/seller/reports");
       await expect(
-        p.getByLabel("Từ ngày (bao gồm)", { exact: true }),
+        p.getByLabel("Từ ngày", { exact: true }),
       ).toHaveValue(from);
       await expect(
-        p.getByLabel("Đến trước ngày (không bao gồm)", { exact: true }),
-      ).toHaveValue(to);
+        p.getByLabel("Đến hết ngày", { exact: true }),
+      ).toHaveValue(new Date(Date.parse(to) - 86400000).toISOString().slice(0, 10));
       await expect
         .poll(() =>
           m.requests.some(
@@ -528,7 +528,7 @@ test('D-116 D-184 D-241 D-303 quick dates preserve unapplied report scope and bl
  await expect(page.locator('main')).toContainText('Loại cả đơn nếu đã hoàn một phần');
  await expect(page.locator('.shopee-settlement-card:is(.is-refund,.is-pending,.is-settled)')).toHaveCount(3);
  await expect(page.locator('.shopee-settlement-card:is(.is-refund,.is-pending,.is-settled) .shopee-settlement-badge')).toHaveCount(0);
- const field=page.getByLabel('Mã Store (để trống xem toàn sàn)',{exact:true});
+ const field=page.getByLabel('Mã Shop (để trống xem toàn sàn)',{exact:true});
  await field.fill(m.store);
  const grouping=page.getByRole('combobox',{name:'Nhóm theo'});
  await grouping.selectOption('MONTH');
@@ -548,17 +548,17 @@ test('D-169 D-185 D-350 D-310 D-345 seller overview follows the same week and se
  const columns=await page.locator('.seller-todo-grid').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
  expect([3,6]).toContain(columns);
  await expect(page.getByText('Mở đơn để ghi nhận COD')).toHaveCount(0);
- const link=page.getByRole('link',{name:'Xem báo cáo',exact:true});
+ const link=page.getByRole('link',{name:/^Xem thêm/}).first();
  await expect(link).toBeVisible();
  const url=new URL(await link.getAttribute('href')!,page.url());
  expect(Date.parse(url.searchParams.get('to')!)-Date.parse(url.searchParams.get('from')!)).toBe(7*86400000);
  await link.click();
- await expect(page.locator('.report-current-period')).toContainText(url.searchParams.get('from')!);
+ await expect(page.getByRole('region', {name:'Tổng quan'}).getByRole('status')).toContainText(url.searchParams.get('from')!.split('-').reverse().join('/'));
  await page.setViewportSize({width:390,height:844});
  await page.goto('/seller/settings');
- const all=page.getByRole('button',{name:'Chỉnh sửa gian hàng'});
+ const all=page.getByRole('button',{name:'Chỉnh sửa',exact:true});
  await expect(all).toBeVisible();
- await expect(page.locator('.store-fee')).toContainText('22.000');
+ await expect(page.locator('main')).toContainText('22.000');
  expect((await all.boundingBox())!.y).toBeLessThan((await page.getByRole('button',{name:'Sửa tên gian hàng'}).boundingBox())!.y);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -597,14 +597,14 @@ test("desktop shop header ends at the profile card edge", async ({page}) => {
     id: m.store, name: "Shop kiểm tra", shipping_fee_vnd: 22000, status: "ACTIVE", version: 9,
   }}));
   await page.goto("/seller/settings");
-  const card = page.locator(".store-settings-form");
+  const card = page.getByRole("region", {name: "Thông tin gian hàng hiện tại"});
   await expect(card).toBeVisible();
   for (const [width, height] of [[1024,768],[1280,720],[1440,900]]) {
     await page.setViewportSize({width, height});
-    const action = (await page.locator("main a[href='/seller/storefront']").boundingBox())!;
-    const title = (await page.locator(".seller-page-title").boundingBox())!;
+    const action = (await card.getByRole("button", {name: "Chỉnh sửa", exact: true}).boundingBox())!;
+    const title = (await card.getByRole("heading", {name: "Thông tin cơ bản"}).boundingBox())!;
     expect(Math.abs(title.y + title.height / 2 - action.y - action.height / 2)).toBeLessThanOrEqual(1);
     const panel = (await card.boundingBox())!;
-    expect(Math.abs(action.x + action.width - panel.x - panel.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs((panel.x + panel.width - action.x - action.width) - (title.x - panel.x))).toBeLessThanOrEqual(1);
   }
 });

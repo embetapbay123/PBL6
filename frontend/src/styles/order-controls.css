@@ -581,9 +581,9 @@
   }
   .admin-workspace .order-filter-panel > :is(form, details[open]) { flex-basis: 100%; margin-block: 0; }
   .live-market .order-filter-panel .store-order-extra-filters > summary {
-    min-height: 40px;
+    min-height: 32px;
     line-height: 24px;
-    padding-block: 8px;
+    padding-block: 4px;
     cursor: pointer;
   }
   .admin-workspace .admin-returns-summary-table tbody tr:has([aria-current="true"]) td:last-child {

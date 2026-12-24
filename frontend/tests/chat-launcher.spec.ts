@@ -1,3 +1,4 @@
+import {chatOpener,openChat} from './chat-helpers';
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const f = JSON.parse(
@@ -138,7 +139,7 @@ async function login(page: Page) {
 }
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test("D-174 keeps actions clear and header chat available on all three buyer lists", async ({
+test("D-174 keeps the chat dock available on all three buyer lists", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -146,15 +147,14 @@ test("D-174 keeps actions clear and header chat available on all three buyer lis
   await login(page);
   for (const list of ["orders", "reviews", "notifications"]) {
     await page.goto("/customer/" + list);
-    const opener = page.getByRole("button", { name: "Mở chat", exact: true });
+    const opener = chatOpener(page);
     await expect(opener).toBeEnabled();
     await expect(page).toHaveURL(new RegExp("/customer/" + list + "(?:[?].*)?$"));
-    await expect(page.locator(".shopee-chat-dock")).toHaveCount(0);
     await opener.click();
     await expect(page.getByRole("dialog", { name: "Trung tâm chat" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(opener).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".shopee-chat-dock")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "Trung tâm chat" })).toBeHidden();
+    await expect(opener).toBeFocused();
   }
 });
 
@@ -168,10 +168,7 @@ test("AI waits beyond the ordinary API timeout for a valid model response", asyn
   await page.route("**/api/v1/chat/sessions/*/messages", (route) => {
     waiting = route;
   });
-  await page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first()
-    .click();
+  await openChat(page, "Trợ lý AI");
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("textbox", { name: "Câu hỏi", exact: true })
@@ -208,10 +205,7 @@ test("an unresponsive AI turn remains bounded and keeps the question without aut
   await page.route("**/api/v1/chat/sessions/*/messages", () => {
     sends++;
   });
-  await page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first()
-    .click();
+  await openChat(page, "Trợ lý AI");
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("textbox", { name: "Câu hỏi", exact: true })
@@ -244,9 +238,7 @@ test("chat launcher waits for restore then opens a stable authenticated dialog",
   ]);
   await page.goto("/");
   await expect.poll(() => !!s.restore()).toBe(true);
-  const opener = page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first();
+  const opener = chatOpener(page);
   await expect(opener).toBeDisabled();
   await expect(opener).toHaveAttribute(
     "title",
@@ -260,10 +252,11 @@ test("chat launcher waits for restore then opens a stable authenticated dialog",
     exact: true,
   });
   await expect(dialog).toBeVisible();
+  await dialog.getByRole("tab", { name: "Trợ lý AI", exact: true }).click();
   await expect(
     dialog.getByRole("region", { name: "Lịch sử chat" }),
   ).toContainText("Chưa có phiên chat");
-  await page.getByRole("tab", { name: "Gian hàng", exact: true }).click();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Gian hàng thử nghiệm");
 });
@@ -281,12 +274,10 @@ test("failed restore enables Guest chat and shows the signed-out Store channel",
     status: 401,
     json: { code: "UNAUTHENTICATED", message: "Expired" },
   });
-  const opener = page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first();
+  const opener = chatOpener(page);
   await expect(opener).toBeEnabled();
   await opener.click();
-  await page.getByRole("tab", { name: "Gian hàng", exact: true }).click();
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText(
     "Đăng nhập để hỏi về sản phẩm",
   );
@@ -297,10 +288,7 @@ for (const fallback of [false, true])
   }) => {
     await routes(page, { fallback });
     await login(page);
-    await page
-      .getByRole("button", { name: "Mở chat", exact: true })
-      .first()
-      .click();
+    await openChat(page, "Trợ lý AI");
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Câu hỏi", { exact: true }).fill("Tìm áo cotton");
     await dialog
@@ -314,13 +302,10 @@ for (const fallback of [false, true])
         "Phản hồi của model chưa đạt yêu cầu kiểm chứng",
       );
     await dialog
-      .getByRole("button", { name: "Thu nhỏ chat", exact: true })
+      .getByRole("button", { name: "Đóng chat", exact: true })
       .click();
     await expect(dialog).not.toBeVisible();
-    await page
-      .getByRole("button", { name: "Khôi phục chat", exact: true })
-      .first()
-      .click();
+    await openChat(page);
     await expect(dialog.getByRole("log")).toContainText(
       fallback ? "Gợi ý từ catalog" : "Áo cotton phù hợp",
     );
@@ -330,11 +315,8 @@ test("Store chat keeps drafts through close and retries the same client message 
 }) => {
   const s = await routes(page);
   await login(page);
-  await page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first()
-    .click();
-  await page.getByRole("tab", { name: "Gian hàng", exact: true }).click();
+  await openChat(page);
+  await page.getByRole("tab", { name: "Shop", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("link", { name: "Gian hàng thử nghiệm", exact: false })
@@ -343,10 +325,7 @@ test("Store chat keeps drafts through close and retries the same client message 
     .getByRole("textbox", { name: "Nội dung tin nhắn", exact: true })
     .fill("Tin nhắn kiểm thử");
   await dialog.getByRole("button", { name: "Đóng chat", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first()
-    .click();
+  await openChat(page);
   await expect(
     dialog.getByRole("textbox", { name: "Nội dung tin nhắn", exact: true }),
   ).toHaveValue("Tin nhắn kiểm thử");

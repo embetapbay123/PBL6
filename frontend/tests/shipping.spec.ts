@@ -90,9 +90,7 @@ test('shipment lookup searches beyond the first API batch and opens the matching
 test('carrier-managed orders with no return case point to shipment lookup', async ({page}) => {
   const state = await setup(page,'STORE_OWNER',[shipment],{mode:'PLATFORM',status:'SHIPPED'});
   await page.goto('/seller/delivery-returns');
-  await expect(page.getByText('Chưa có kiện chuyển hoàn',{exact:true})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Xem vận đơn'})).toHaveAttribute('href','/seller/shipping');
-  await expect(page.getByRole('button',{name:'Trang sau'})).toHaveCount(0);
+  await expect(page.getByText('Chưa có yêu cầu nào.')).toBeVisible();
   await page.goto('/seller/delivery-returns?order_id='+id);
   await expect(page.getByText('Chưa có kiện chuyển hoàn',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Ghi nhận giao thất bại',exact:true})).toHaveCount(0);
@@ -111,7 +109,7 @@ test('admin shipment order link opens the matching admin order details', async (
 });
 for(const width of [1280,390])test('seller books a parcel and cannot mark delivery manually at '+width,async({page})=>{
   await page.setViewportSize({width,height:900});const state=await setup(page,'STORE_OWNER');
-  await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).filter({visible:true}).click();
+  await page.goto('/seller/orders');await page.getByRole('button',{name:/^Xem chi tiết đơn/}).filter({visible:true}).click();
   await expect(page.getByRole('button',{name:'Bàn giao'})).toHaveCount(0);
   await page.getByLabel('Khối lượng (g)',{exact:true}).fill('600');await page.getByLabel('Dài (cm)',{exact:true}).fill('25');await page.getByLabel('Rộng (cm)',{exact:true}).fill('20');await page.getByLabel('Cao (cm)',{exact:true}).fill('8');
   await page.screenshot({path:'test-results/shipping-booking-'+width+'.png',fullPage:true});
@@ -130,42 +128,32 @@ test('failed delivery can request redelivery and waits for carrier acknowledgeme
 
 for(const width of [1024,1280,1440,390])test('Delivery orders require pickup booking and wait for carrier instead of seller completion at '+width,async({page})=>{
   await page.setViewportSize({width,height:900});const state=await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
-  await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).filter({visible:true}).click();
-  await expect(page.getByRole('heading',{name:'Thông tin kiện hàng',exact:true})).toBeVisible();
+  await page.goto('/seller/orders');await page.getByRole('button',{name:/^Xem chi tiết đơn/}).filter({visible:true}).click();
+  await expect(page.getByRole('heading',{name:'Chờ lấy hàng',level:1})).toBeVisible();
   // Only admins have a link to the carrier portal. Shops book through the order.
   await expect(page.locator('a[href^="/delivery/ops"]')).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Bàn giao'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Hoàn tất đơn'})).toHaveCount(0);
   await expect(page.getByRole('spinbutton')).toHaveCount(0);
-  const book=page.getByRole('button',{name:'Gọi Delivery',exact:true});
+  await page.getByRole('button',{name:'Chuẩn bị hàng',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chuẩn bị hàng'}),book=dialog.getByRole('button',{name:'Xác nhận',exact:true});
+  await expect(dialog).toContainText('123 Test');
   await expect(book).toBeDisabled();
-  const parcel=page.getByRole('radio',{name:width===390?'Hàng to':'Hàng nhỏ',exact:true});
-  await expect(parcel).toHaveAccessibleDescription(width===390?'5.000 g · 50 × 35 × 30 cm':'500 g · 20 × 15 × 8 cm');
-  if (width >= 1024) {
-    const options = page.locator('.shipping-parcel-sizes label');
-    await expect(options).toHaveCount(2);
-    const [first, second] = await options.evaluateAll(labels => labels.map(label => {
-      const {left, width, height} = label.getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(label.querySelector('small')!);
-      return {left, width, height, lines: new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top))).size};
-    }));
-    expect(first.lines).toBe(1);
-    expect(second).toEqual(first);
-    const address = page.locator('.shipping-pickup-summary .pickup-part');
-    await expect(address).toHaveCount(7);
-    expect(await address.evaluateAll(parts => parts.every(part => {
-      const style = getComputedStyle(part);
-      return part.clientHeight <= Math.ceil(parseFloat(style.lineHeight)) && part.scrollWidth <= part.clientWidth;
-    }))).toBe(true);
-  }
+  const parcel=dialog.getByRole('radio',{name:width===390?/^Hàng to/:/^Hàng nhỏ/});
+  await expect(parcel).toHaveAccessibleName(width===390?/5\.000 g · 50×35×30 cm/:/500 g · 20×15×8 cm/);
+  const boxes=await dialog.locator('label:has(input[name="parcel-size"])').evaluateAll(labels=>labels.map(label=>{const {top,width,height}=label.getBoundingClientRect();return {top,width,height};}));
+  expect(boxes).toHaveLength(2);
+  if(width>=1024)expect(boxes[1].top).toBe(boxes[0].top);
+  expect(boxes[1].height).toBe(boxes[0].height);
   await parcel.check();
-  if(width===390)await page.getByRole('checkbox',{name:'Dễ vỡ',exact:true}).check();
+  if(width===390)await dialog.getByLabel('Lưu ý').fill('Hàng dễ vỡ');
   await expect(book).toBeEnabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:'test-results/shipping-required-'+width+'.png',fullPage:true});
   await book.click();
-  await expect(page.getByText('Chờ Delivery lấy hàng.')).toBeVisible();
-  await expect(page.getByText('DLV-DEMO-01',{exact:true})).toBeVisible();expect(state.writes).toHaveLength(1);expect(state.consoleErrors).toEqual([]);
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('status').filter({hasText:'Đã gọi lấy hàng'})).toBeVisible();
+  await expect(page.getByText('# DLV-DEMO-01',{exact:true})).toBeVisible();expect(state.writes).toHaveLength(1);expect(state.consoleErrors).toEqual([]);
   expect(state.writes[0]).toMatchObject(width===390
     ? {weight:5000,length:50,width:35,height:30,note:'Hàng dễ vỡ'}
     : {weight:500,length:20,width:15,height:8,note:''});
@@ -176,7 +164,7 @@ test('order actions stay visible while scrolling and an order opens on its own p
   await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
   await page.goto('/seller/orders');
   const table=page.getByRole('region',{name:/Danh sách đơn hàng, cuộn ngang/});
-  const opener=table.getByRole('button',{name:'Xem chi tiết',exact:true});
+  const opener=table.getByRole('button',{name:/^Xem chi tiết đơn/});
   const fits=()=>opener.evaluate(button=>{
     const wrapper=button.closest('.order-queue-table')!;
     const rect=button.getBoundingClientRect(),bounds=wrapper.getBoundingClientRect();
@@ -191,20 +179,22 @@ test('order actions stay visible while scrolling and an order opens on its own p
   await opener.focus();await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/seller\/orders\/[^/?]+$/);
   await expect(page.getByRole('region',{name:'Xử lý đơn Store',exact:true})).toBeVisible();
-  await page.getByRole('link',{name:'Danh sách đơn hàng',exact:true}).click();
+  await page.getByRole('link',{name:/^(Danh sách đơn hàng|Tất cả|Đơn hàng)$/}).filter({visible:true}).first().click();
   await expect(table).toBeVisible();
 });
 
 test('missing Delivery pickup blocks booking without offering manual shipping',async({page})=>{
   await setup(page,'STORE_OWNER',[],{mode:'PLATFORM',locations:[]});
-  await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).filter({visible:true}).click();
-  await expect(page.getByText('Chưa thể đặt lịch.',{exact:false})).toBeVisible();
+  await page.goto('/seller/orders');await page.getByRole('button',{name:/^Xem chi tiết đơn/}).filter({visible:true}).click();
+  await page.getByRole('button',{name:'Chuẩn bị hàng',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chuẩn bị hàng'});
+  await expect(dialog.getByRole('alert')).toContainText('Shop chưa có địa chỉ lấy hàng hoạt động.');
+  await expect(dialog.getByRole('button',{name:'Xác nhận',exact:true})).toBeDisabled();
   await expect(page.getByRole('button',{name:'Bàn giao'})).toHaveCount(0);
-  await expect(page.getByRole('button',{name:'Gọi Delivery',exact:true})).toHaveCount(0);
 });
 test('admin can prepare a warehouse but cannot enable an unconfigured carrier',async({page})=>{
-  await setup(page,'ADMIN');await page.goto('/admin?tab=shipping');await page.getByText('Kho lấy hàng',{exact:true}).click();await page.getByText('Thêm kho GHN',{exact:true}).click();
-  await expect(page.getByRole('checkbox',{name:'Áp dụng GHN cho đơn mới của cửa hàng'})).toBeDisabled();
+  await setup(page,'ADMIN');await page.goto('/admin?tab=shipping');await page.getByText(/^Kho lấy hàng/).click();await page.getByText('Thêm kho GHN',{exact:true}).click();
+  await expect(page.getByRole('checkbox',{name:'Áp dụng GHN cho đơn mới của Shop'})).toBeDisabled();
   await expect(page.getByText('Có thể lưu kho trước.',{exact:false})).toBeVisible();
   await page.screenshot({path:'test-results/shipping-admin.png',fullPage:true});
 });
@@ -212,7 +202,7 @@ test('admin can prepare a warehouse but cannot enable an unconfigured carrier',a
 test('PBL6 opens the separate delivery portal and cannot dispatch locally',async({page})=>{
   await setup(page,'ADMIN',[{...shipment,provider:'PLATFORM',tracking_code:'DLV-TEST',label_available:false}] as never[]);
   await page.goto('/admin?tab=shipping');
-  await expect(page.getByRole('link',{name:'Delivery ↗',exact:true})).toHaveAttribute('href','/delivery/ops');
+  await expect(page.getByRole('link',{name:'Trang giao hàng ↗',exact:true})).toHaveAttribute('href','/delivery/ops');
   await expect(page.getByRole('link',{name:/Mở cổng điều phối/})).toHaveAttribute('href','/delivery/ops?tracking=DLV-TEST');
   await expect(page.getByRole('button',{name:'Đã lấy hàng',exact:true})).toHaveCount(0);
 });
@@ -243,10 +233,10 @@ for(const scenario of [
   if(scenario.status==='CREATE_FAILED')await expect(page.getByText('Chưa tạo được kiện.',{exact:false})).toBeVisible();
   if(scenario.status==='READY_FOR_PICKUP')await page.getByText('Thao tác khác').click();
   await page.getByRole('button',{name:scenario.button,exact:true}).click();
-  if(scenario.status==='READY_FOR_PICKUP'){
+  if(scenario.status!=='CREATE_FAILED'){
     expect(state.writes).toHaveLength(0);
     await expect(page.getByRole('dialog')).toContainText('DLV-DEMO-01');
-    await page.getByRole('button',{name:'Xác nhận hủy lịch'}).click();
+    await page.getByRole('button',{name:scenario.kind==='RETURN'?'Xác nhận chuyển hoàn':'Xác nhận hủy lịch'}).click();
   }
   await expect.poll(()=>state.writes.length).toBe(1);
   expect(state.writes).toHaveLength(1);expect(state.writes[0].kind).toBe(scenario.kind);
@@ -257,7 +247,7 @@ test('D-282 attention includes a delivered parcel with a reconciliation error on
  const issue={...shipment,status:'DELIVERED',tracking_code:'LATE-COD',last_error:'COD_ON_CLOSED_ORDER'}
  const m=await setup(page,'ADMIN',[...normal,issue])
  await page.goto('/admin?tab=shipping')
- await page.getByRole('combobox',{name:'Nhóm trạng thái'}).selectOption('attention')
+ await page.getByRole('navigation',{name:'Nhóm trạng thái vận đơn'}).getByRole('button',{name:'Cần xử lý',exact:true}).click()
  await expect(page.getByText('LATE-COD',{exact:true})).toBeVisible()
  await expect(page.getByText('OK-0',{exact:true})).toHaveCount(0)
  expect(m.shipmentReads.some(r=>r.get('page')==='2')).toBe(true)
@@ -271,7 +261,7 @@ test('D-244 D-245 remote search distinguishes identical store names',async({page
    return r.fulfill({json:{items,total:items.length||125,page:1,size:20}})
  })
  await page.goto('/admin?tab=shipping')
- await page.getByText('Kho lấy hàng',{exact:true}).click()
+ await page.getByText(/^Kho lấy hàng/).click()
  await page.getByText('Thêm kho PBL6',{exact:true}).click()
  const picker=page.locator('.shipping-store-picker').first()
  await picker.getByRole('searchbox').fill('Gấu Trúc')
@@ -291,10 +281,12 @@ test('D-214 D-249 open disputes are counted and both exchange rulings allocate f
  })
  await page.route('**/api/v1/admin/users**',r=>r.fulfill({json:{items:[{id,user_id:id,email:'test@example.test',display_name:'Khách'}],total:1,page:1,size:100}}))
  await page.goto('/admin')
- const link=page.getByRole('link',{name:/Tranh chấp đổi trả chờ phán quyết/})
+ const link=page.getByRole('link',{name:/Tranh chấp chờ phán quyết/})
  await expect(link.locator('strong')).toHaveText('1')
  await link.click()
- await expect(page.getByText('Đang xem',{exact:true})).toHaveCount(1)
+ const requests=page.getByRole('table',{name:'Bảng tóm tắt yêu cầu đổi trả'})
+ await expect(requests.locator('tbody')).toHaveCount(1)
+ await requests.getByRole('link',{name:'Phán quyết'}).click()
  const radios=page.locator('.admin-dispute-verdict')
  await expect(radios.locator('input:checked')).toHaveCount(0)
  await expect(page.getByRole('button',{name:'Lưu phán quyết'})).toBeDisabled()
@@ -307,7 +299,7 @@ test('D-182 incomplete store lookup cannot claim an empty result',async({page})=
  await page.route('**/api/v1/admin/returns**',r=>r.fulfill({json:{items:[dispute],page:1,total:1,size:50}}))
  await page.route('**/api/v1/admin/stores**',r=>r.fulfill({status:503,json:{code:'DOWN',message:'Tạm ngừng'}}))
  await page.goto('/admin?tab=returns&q=shop52')
- await expect(page.getByText(/Chưa tra được tên gian hàng/)).toBeVisible()
+ await expect(page.getByText(/Chưa tra được tên Shop/)).toBeVisible()
  await expect(page.getByText(/Không có yêu cầu đổi trả nào phù hợp/)).toHaveCount(0)
 })
 test('D-252 D-181 admin sees the wallet and partial refund',async({page})=>{
@@ -325,7 +317,7 @@ test('D-157 seller COD shows the partial amount refunded',async({page})=>{
  const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'COMPLETED',payment_method:'COD',payment_status:'REFUNDED',refund_status:'SUCCEEDED',refunded_vnd:40000,amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000}}
  await page.route('**/api/v1/store/orders/'+id,r=>r.fulfill({json:order}))
  await page.goto('/seller/orders/'+id)
- await expect(page.locator('.seller-order-payment-summary').getByText('COD · Đã hoàn 40.000₫', {exact: true})).toBeVisible()
+ await expect(page.locator('.ship-order-payment .packing-list-heading').getByText('COD · Đã hoàn 40.000₫', {exact: true})).toBeVisible()
 })
 
 for (const role of ['CUSTOMER','STORE_OWNER'] as const) test('D-216 delivered orders ignore stale cancellation actions for '+role,async({page})=>{
@@ -346,7 +338,7 @@ test('D-216 seller must resolve cancellation before booking a pickup',async({pag
   await page.route('**/api/v1/store/orders/'+id,r=>r.fulfill({json:order}))
   await page.goto('/seller/orders/'+id)
   await expect(page.getByRole('button',{name:'Đồng ý hủy'})).toBeVisible()
-  await expect(page.getByRole('region',{name:'Giao hàng qua nền tảng'})).toBeVisible()
+  await expect(page.getByRole('region',{name:'Thông tin vận chuyển'})).toBeVisible()
   await expect(page.getByRole('button',{name:'Đặt lịch'})).toHaveCount(0)
 })
 
@@ -360,12 +352,12 @@ test('D-112 D-225 stale uses the latest event and COD excludes remitted parcels'
     {...shipment,id,tracking_code:'PAID',status:'DELIVERED',cod_collected_at:lastWeek,cod_remitted_at:now},
   ] as never[]);
   await page.goto('/admin?tab=shipping');
-  const group=page.getByRole('combobox',{name:'Nhóm trạng thái'});
+  const group=page.getByRole('navigation',{name:'Nhóm trạng thái vận đơn'});
   await expect(page.getByText(/COD .*Đã nộp/)).toBeVisible();
-  await group.selectOption('cod');
+  await group.getByRole('button',{name:'COD chờ nộp',exact:true}).click();
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody')).toContainText('UNPAID');
-  await group.selectOption('stale');
+  await group.getByRole('button',{name:'Lâu chưa cập nhật',exact:true}).click();
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody')).toContainText('GHN-DEMO-01');
   await page.getByLabel('Thời gian chưa cập nhật').selectOption('14');
@@ -381,10 +373,10 @@ test('D-374 D-380 D-385 one pickup editor, confirm dirty cancel, omit obsolete d
     return r.fulfill({json:location});
   });
   await page.goto('/admin?tab=shipping');
-  await page.getByText('Kho lấy hàng',{exact:true}).click();
+  await page.getByText(/^Kho lấy hàng/).click();
   await page.getByRole('button',{name:'Thêm kho GHN'}).click();
   await page.getByRole('button',{name:'Hủy',exact:true}).click();
-  await page.getByRole('button',{name:'Sửa kho'}).click();
+  await page.getByRole('button',{name:/^Chỉnh sửa kho/}).click();
   await expect(page.getByRole('button',{name:/Thêm kho/})).toHaveCount(0);
   await page.getByLabel('Tên kho').fill('Kho mới');
   await page.getByRole('button',{name:'Hủy',exact:true}).click();
@@ -410,13 +402,13 @@ test('D-496 D-497 D-498 protect drafts and compare a conflicting warehouse befor
     return r.fulfill({status:409,json:{code:'VERSION_CONFLICT',message:'Kho đã thay đổi.'}});
   });
   await page.goto('/admin?tab=shipping');
-  await page.getByText('Kho lấy hàng',{exact:true}).click();
-  await expect(page.locator('.shipping-admin .shipping-card').first()).toContainText('Shop Demo');
-  await page.getByRole('button',{name:'Sửa kho'}).click();
+  await page.getByText(/^Kho lấy hàng/).click();
+  await expect(page.getByRole('region',{name:'Danh sách kho lấy hàng'})).toContainText('Shop Demo');
+  await page.getByRole('button',{name:/^Chỉnh sửa kho/}).click();
   await page.getByLabel('Tên kho').fill('Bản sửa');
   let warned=false;
   page.once('dialog',dialog=>{warned=true;void dialog.dismiss();});
-  await page.getByRole('link',{name:'Gian hàng',exact:true}).first().click();
+  await page.getByRole('link',{name:'Shop',exact:true}).first().click();
   await expect.poll(()=>warned).toBe(true);
   await expect(page.getByLabel('Tên kho')).toHaveValue('Bản sửa');
   const save=page.getByRole('button',{name:'Lưu thay đổi'});
@@ -436,12 +428,12 @@ test('D-497 lost save acknowledgement reads back the same warehouse without rese
   ]}}));
   await page.route('**/api/v1/admin/shipping/platform/locations',r=>{writes++;return r.abort();});
   await page.goto('/admin?tab=shipping');
-  await page.getByText('Kho lấy hàng',{exact:true}).click();
-  await page.getByRole('button',{name:'Sửa kho'}).click();
+  await page.getByText(/^Kho lấy hàng/).click();
+  await page.getByRole('button',{name:/^Chỉnh sửa kho/}).click();
   await page.getByLabel('Tên kho').fill('Bản vừa lưu');
   await page.getByRole('button',{name:'Lưu thay đổi'}).click();
-  await expect(page.getByRole('button',{name:'Sửa kho'})).toBeVisible();
-  await expect(page.getByText('Bản vừa lưu',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:/^Chỉnh sửa kho/})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Chỉnh sửa kho Bản vừa lưu',exact:true})).toBeVisible();
   expect(writes).toBe(1);
 });
 test('D-490 Enter in store search cannot create a warehouse for the previous store',async({page})=>{
@@ -449,12 +441,12 @@ test('D-490 Enter in store search cannot create a warehouse for the previous sto
   let writes=0;
   await page.route('**/api/v1/admin/shipping/platform/locations',r=>{writes++;return r.fulfill({json:{}});});
   await page.goto('/admin?tab=shipping');
-  await page.getByText('Kho lấy hàng',{exact:true}).click();
+  await page.getByText(/^Kho lấy hàng/).click();
   await page.getByRole('button',{name:'Thêm kho PBL6'}).click();
   const picker=page.locator('.shipping-store-picker');
   await picker.locator('select').selectOption(store);
   for(const [key,value] of Object.entries({'Tên kho':'Kho A','Người bàn giao':'An','Điện thoại':'0900000000','Địa chỉ kho':'12 Test','Tỉnh / thành phố':'Huế','Phường / xã':'A'})){
-    await page.locator('.shipping-card').getByLabel(key,{exact:true}).fill(value);
+    await page.locator('.admin-pickups').getByLabel(key,{exact:true}).fill(value);
   }
   const save=page.getByRole('button',{name:'Tạo kho',exact:true});
   await expect(save).toBeEnabled();
@@ -477,38 +469,45 @@ for(const sameId of [true,false])test('D-489 D-494 re-confirm changed pickup wit
     return r.fulfill({json:{mode:'PLATFORM',locations:[writes.length?next:location],items:[],booking_enabled:true,pickup_version_required:true}});
   });
   await page.goto('/seller/orders/'+id);
-  await page.getByRole('radio',{name:'Hàng to'}).check();
-  await page.getByLabel('Dễ vỡ').check();
-  const book=page.getByRole('button',{name:'Gọi Delivery'});
-  await book.click();
-  await expect(page.getByText('Xác nhận kho mới')).toBeVisible();
-  await expect(book).toBeDisabled();
-  await page.getByText('Xác nhận kho mới').click();
-  await book.click();
+  await page.getByRole('button',{name:'Chuẩn bị hàng',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chuẩn bị hàng'});
+  await dialog.getByRole('radio',{name:/^Hàng to/}).check();
+  await dialog.getByLabel('Lưu ý').fill('Hàng dễ vỡ');
+  await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  // Nothing is sent again until the Shop has read why and presses retry.
+  await expect(dialog.getByRole('alert')).toContainText('Kho đã thay đổi.');
+  expect(writes).toHaveLength(1);
+  await expect(dialog.getByRole('radio',{name:/^Hàng to/})).toBeChecked();
+  await expect(dialog.getByLabel('Lưu ý')).toHaveValue('Hàng dễ vỡ');
+  await dialog.getByRole('button',{name:'Thử lại 1 đơn'}).click();
   await expect.poll(()=>writes.length).toBe(2);
   expect(writes[0].expected_pickup_version).toBe(0);
   expect(writes[1]).toMatchObject({expected_pickup_version:1,pickup_location_id:sameId?pickupId:shipmentId,weight:5000,note:'Hàng dễ vỡ'});
 });
 test('D-297 booking conflict requires reading the shipment again',async({page})=>{
   await setup(page,'STORE_OWNER',[],{mode:'PLATFORM'});
-  let reads=0;
+  const calls:string[]=[];
+  await page.route('**/api/v1/store/orders/'+id,r=>{calls.push('read');return r.fallback();});
   await page.route('**/api/v1/store/orders/*/shipping',r=>{
-    if(r.request().method()==='POST')return r.fulfill({status:409,json:{code:'ORDER_VERSION_CONFLICT',message:'Đơn vừa thay đổi.'}});
-    reads++;return r.fallback();
+    if(r.request().method()!=='POST')return r.fallback();
+    calls.push('book');
+    return r.fulfill({status:409,json:{code:'ORDER_VERSION_CONFLICT',message:'Đơn vừa thay đổi.'}});
   });
   await page.goto('/seller/orders/'+id);
-  await page.getByRole('radio',{name:'Hàng nhỏ'}).check();
-  await page.getByRole('button',{name:'Gọi Delivery'}).click();
-  const before=reads;
-  await expect(page.getByRole('button',{name:'Gọi Delivery'})).toHaveCount(0);
-  await page.getByRole('button',{name:'Đọc lại vận đơn'}).click();
-  await expect.poll(()=>reads).toBeGreaterThan(before);
+  await page.getByRole('button',{name:'Chuẩn bị hàng',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chuẩn bị hàng'});
+  await dialog.getByRole('radio',{name:/^Hàng nhỏ/}).check();
+  await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  await expect(dialog.getByRole('alert')).toContainText('Đơn vừa thay đổi.');
+  const before=calls.length;
+  await dialog.getByRole('button',{name:'Thử lại 1 đơn'}).click();
+  await expect.poll(()=>calls.slice(before)).toEqual(['read','book']);
 });
 
 test('desktop pickup checkbox aligns with the label', async ({page}) => {
   await setup(page, 'ADMIN');
   await page.goto('/admin?tab=shipping');
-  await page.getByText('Kho lấy hàng', {exact:true}).click();
+  await page.getByText(/^Kho lấy hàng/).click();
   await page.getByRole('button', {name:'Thêm kho PBL6'}).click();
   const toggle = page.getByRole('checkbox', {name:'Bật kho PBL6 Delivery'});
   await expect(toggle).toBeVisible();

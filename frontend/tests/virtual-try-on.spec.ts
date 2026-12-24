@@ -219,7 +219,7 @@ test('signing out in another tab clears the personal preview and private quota',
 test('demo mode requires a password for each generation and never stores it', async ({ page }) => {
   const { state } = await model(page, { demo: true }); const dialog = await open(page);
   await photo(page); await dialog.getByRole('checkbox').check();
-  const password = dialog.getByLabel('Mật khẩu demo', { exact: true });
+  const password = dialog.getByLabel('Mật khẩu dùng thử', { exact: true });
   await expect(password).toHaveAttribute('type', 'password');
   const create = dialog.getByRole('button', { name: /Tạo ảnh thử đồ/ });
   await expect(create).toBeDisabled(); expect(state.uploads).toBe(0);
@@ -235,14 +235,14 @@ test('demo mode requires a password for each generation and never stores it', as
   expect(await page.evaluate(value => JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }).includes(value), fixtureDemoPassword)).toBe(false);
   state.jobs[0] = { ...state.jobs[0], status: 'SUCCEEDED', result_url: '/catalog/simple-beige-mens-shirt.webp', expires_at: new Date(Date.now() + 86400000).toISOString() };
   await dialog.getByRole('button', { name: 'Kiểm tra kết quả', exact: true }).click();
-  await expect(dialog.getByLabel('Mật khẩu demo', { exact: true })).toHaveValue('');
+  await expect(dialog.getByLabel('Mật khẩu dùng thử', { exact: true })).toHaveValue('');
   await expect(dialog.getByRole('button', { name: /Tạo ảnh khác/ })).toBeDisabled();
   expect(state.errors).toEqual([]);
 });
 
 for (const [width, height] of [[1366, 768], [390, 844]]) test(`demo password stays usable at ${width}px`, async ({ page }, info) => {
   await page.setViewportSize({ width, height }); await model(page, { demo: true }); const dialog = await open(page);
-  const password = dialog.getByLabel('Mật khẩu demo', { exact: true }); await expect(password).toBeVisible();
+  const password = dialog.getByLabel('Mật khẩu dùng thử', { exact: true }); await expect(password).toBeVisible();
   await password.focus(); await expect(password).toBeFocused();
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   expect(await password.evaluate(el => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);

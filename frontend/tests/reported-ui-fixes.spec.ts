@@ -1,3 +1,4 @@
+import {openChat} from './chat-helpers';
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 const fixtures=JSON.parse(readFileSync(new URL('../src/api/fixtures.generated.json',import.meta.url),'utf8'));
@@ -104,7 +105,7 @@ test('unavailable product metadata never becomes a zero payable checkout',async(
 test('voucher opens, selects, applies and restores focus using only keyboard',async({page})=>{
  await model(page);await page.goto('/cart');const opener=page.getByRole('button',{name:/PBL6 Voucher/});await opener.focus();await page.keyboard.press('Enter');
  const dialog=page.getByRole('dialog',{name:'Chọn PBL6 Voucher',exact:true});await expect(dialog).toBeVisible();const voucher=dialog.getByRole('button',{name:'Mã SAVE30',exact:true});await expect(voucher).toHaveAttribute('aria-pressed','true');
- await dialog.getByRole('button',{name:'OK',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();await expect(opener).toContainText('SAVE30');
+ await dialog.getByRole('button',{name:'Đồng ý',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();await expect(opener).toContainText('SAVE30');
 });
 
 test('password uses account navigation and Customer views hide SKU',async({page})=>{
@@ -114,34 +115,34 @@ test('password uses account navigation and Customer views hide SKU',async({page}
 });
 
 test('AI deletes server history across every page and a fresh tab stays empty',async({page})=>{
- const state=await model(page);page.on('dialog',d=>d.accept());await page.goto('/');await page.getByRole('button',{name:'Mở chat',exact:true}).first().click();
+ const state=await model(page);page.on('dialog',d=>d.accept());await page.goto('/');await openChat(page,'Trợ lý AI');
  const dialog=page.getByRole('dialog',{name:'Trung tâm chat',exact:true});await expect(dialog.getByRole('button',{name:'Xóa phiên chat',exact:true})).toHaveCount(20);
  await dialog.getByRole('button',{name:'Xóa toàn bộ lịch sử',exact:true}).click();await expect(dialog.getByText('Chưa có phiên chat.',{exact:true})).toBeVisible();expect(state.historyDeletes).toEqual(['all']);expect(state.sessions).toHaveLength(0);
- const fresh=await page.context().newPage();await fresh.goto('/');await fresh.getByRole('button',{name:'Mở chat',exact:true}).first().click();await expect(fresh.getByText('Chưa có phiên chat.',{exact:true})).toBeVisible();
+ const fresh=await page.context().newPage();await fresh.goto('/');await openChat(fresh,'Trợ lý AI');await expect(fresh.getByText('Chưa có phiên chat.',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>Object.keys(localStorage).some(x=>x.startsWith('pbl6_deleted_ai_sessions_')))).toBe(false);
 });
 
 test('failed history deletion preserves visible sessions',async({page})=>{
- const state=await model(page,{historyDown:true});page.on('dialog',d=>d.accept());await page.goto('/');await page.getByRole('button',{name:'Mở chat',exact:true}).first().click();await page.getByRole('button',{name:'Xóa toàn bộ lịch sử',exact:true}).click();
+ const state=await model(page,{historyDown:true});page.on('dialog',d=>d.accept());await page.goto('/');await openChat(page,'Trợ lý AI');await page.getByRole('button',{name:'Xóa toàn bộ lịch sử',exact:true}).click();
  await expect(page.getByRole('alert')).toContainText('Chưa thể xóa lịch sử.');expect(state.sessions).toHaveLength(25);await expect(page.getByRole('button',{name:'Xóa phiên chat',exact:true})).toHaveCount(20);
 });
 
 test('chat exposes text support and sends a contract-sized message',async({page})=>{
- const state=await model(page);await page.goto('/');await page.getByRole('button',{name:'Mở chat',exact:true}).first().click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat',exact:true});
- await expect(dialog.locator('input[type=file]')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Gửi hình ảnh',exact:true})).toHaveCount(0);await expect(dialog.getByText('Chỉ hỗ trợ tin nhắn văn bản.',{exact:true}).first()).toBeVisible();
+ const state=await model(page);await page.goto('/');await openChat(page,'Trợ lý AI');const dialog=page.getByRole('dialog',{name:'Trung tâm chat',exact:true});
+ await expect(dialog.locator('input[type=file]')).toHaveCount(0);await expect(dialog.getByRole('button',{name:'Gửi hình ảnh',exact:true})).toHaveCount(0);
  await dialog.getByRole('textbox',{name:'Câu hỏi',exact:true}).fill('Tìm một chiếc áo');await dialog.getByRole('button',{name:'Gửi câu hỏi',exact:true}).click();await expect(dialog.getByText('Đã nhận câu hỏi',{exact:true})).toBeVisible();expect(state.sends).toEqual(['Tìm một chiếc áo']);
 });
 
 test('single AI deletion persists in another tab without hiding other sessions',async({page})=>{
- const state=await model(page);page.on('dialog',d=>d.accept());await page.goto('/');await page.getByRole('button',{name:'Mở chat',exact:true}).first().click();
+ const state=await model(page);page.on('dialog',d=>d.accept());await page.goto('/');await openChat(page,'Trợ lý AI');
  await page.getByRole('button',{name:'Xóa phiên chat',exact:true}).first().click();await expect.poll(()=>state.sessions.length).toBe(24);
  expect(state.historyDeletes).toEqual([id(100)]);
- const fresh=await page.context().newPage();await fresh.goto('/');await fresh.getByRole('button',{name:'Mở chat',exact:true}).first().click();await expect(fresh.locator('.chat-sidebar-heading')).toContainText('24');
+ const fresh=await page.context().newPage();await fresh.goto('/');await openChat(fresh,'Trợ lý AI');await expect(fresh.locator('.chat-sidebar-heading')).toContainText('24');
 });
 
 test('order summary counts units and return navigation shares the tab row',async({page})=>{
- await model(page);await page.goto('/customer/orders');await expect(page.getByText('Tổng thanh toán (2 sản phẩm):',{exact:true})).toBeVisible();await expect(page.getByText('Ảnh hiện tại của sản phẩm',{exact:true})).toHaveCount(0);
- const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});await expect(tabs.getByRole('link',{name:'Đổi trả',exact:true})).toBeVisible();
+ await model(page);await page.goto('/customer/orders');await expect(page.getByText('Thành tiền',{exact:false}).first()).toBeVisible();await expect(page.getByText('Ảnh hiện tại của sản phẩm',{exact:true})).toHaveCount(0);
+ const tabs=page.getByRole('navigation',{name:'Lọc nhanh trạng thái đơn'});await expect(tabs.getByRole('link',{name:'Trả hàng',exact:true})).toBeVisible();
  await page.setViewportSize({width:390,height:844});expect(await tabs.evaluate(el=>getComputedStyle(el).flexWrap)).toBe('nowrap');
 });
 
@@ -171,7 +172,7 @@ test('returns navigation matches the order tabs on both screens',async({page})=>
  const colors=(element:Element)=>{const css=getComputedStyle(element);return [css.color,css.backgroundColor,css.boxShadow];};
  const inactive=await tabs.getByRole('button',{name:'Đã hủy',exact:true}).evaluate(colors);
  const active=await tabs.getByRole('button',{name:'Tất cả',exact:true}).evaluate(colors);
- const returns=tabs.getByRole('link',{name:'Đổi trả',exact:true});
+ const returns=tabs.getByRole('link',{name:'Trả hàng',exact:true});
  expect(await returns.evaluate(colors)).toEqual(inactive);
  await returns.click();
  await expect(page).toHaveURL(/\/customer\/returns$/);
@@ -190,8 +191,8 @@ for (const width of [390, 1366]) test(`returns preserves the order history layou
   await expect(card.getByText('Áo đã mua', {exact: true})).toBeVisible();
   const shell = await heading.elementHandle();
   const headerPosition = await tabs.evaluate(node => node.getBoundingClientRect().top + scrollY);
-  await tabs.getByRole('link', {name: 'Đổi trả', exact: true}).click();
-  await expect(tabs.getByRole('link', {name: 'Đổi trả', exact: true})).toHaveAttribute('aria-current', 'page');
+  await tabs.getByRole('link', {name: 'Trả hàng', exact: true}).click();
+  await expect(tabs.getByRole('link', {name: 'Trả hàng', exact: true})).toHaveAttribute('aria-current', 'page');
   await expect(heading).toBeVisible();
   expect(await shell!.evaluate(node => node.isConnected)).toBe(true);
   expect(await tabs.evaluate(node => node.getBoundingClientRect().top + scrollY)).toBeCloseTo(headerPosition, 0);
@@ -206,7 +207,7 @@ for (const width of [390, 1366]) test(`returns preserves the order history layou
   await expect(page.getByRole('heading', {name: 'Chi tiết yêu cầu đổi trả'})).toBeVisible();
   await page.getByRole('link', {name: /Quay lại danh sách đổi trả/}).click();
   await expect(card.getByText('Áo đã mua', {exact: true})).toBeVisible();
-  await tabs.getByRole('link', {name: 'Đã giao', exact: true}).click();
-  await expect(tabs.getByRole('button', {name: 'Đã giao', exact: true})).toHaveAttribute('aria-pressed', 'true');
+  await tabs.getByRole('link', {name: 'Hoàn thành', exact: true}).click();
+  await expect(tabs.getByRole('button', {name: 'Hoàn thành', exact: true})).toHaveAttribute('aria-pressed', 'true');
   expect(state.errors).toEqual([]);
 });

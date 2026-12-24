@@ -230,7 +230,7 @@ test('create sends the chosen options as variants and writes the stock typed for
   await sales.getByLabel('Giá cho tất cả phân loại',{exact:true}).fill('150000');
   await sales.getByLabel('Kho cho tất cả phân loại',{exact:true}).fill('3');
   await sales.getByRole('button',{name:'Áp dụng cho 2 phân loại',exact:true}).click();
-  await page.getByRole('button',{name:'Lưu và đăng bán',exact:true}).click();
+  await page.getByRole('button',{name:'Lưu & Hiển thị',exact:true}).click();
   await expect.poll(()=>adjustments.length).toBe(2);
   expect(created[0]).toMatchObject({product_type_id:typeId,title:'Ấm đun',status:'ACTIVE'});
   expect(created[0].variants.map((v:any)=>[v.variant_values.color,v.price_vnd,v.is_default])).toEqual([['red',150000,true],['blue',150000,false]]);

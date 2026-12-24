@@ -19,7 +19,7 @@ test('notifications use real event states, mark read through the API and link to
   await expect(page.getByRole('heading',{name:'Đang vận chuyển',exact:true})).toBeVisible();
   await expect(page.getByText('Đơn #'+order.slice(-8).toUpperCase(),{exact:true}).first()).toBeVisible();
   await expect(page.getByText('Đã thanh toán thành công',{exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
+  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đánh dấu Đã đọc tất cả',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
   await expect(page.getByRole('link',{name:'Xem đơn'}).first()).toHaveAttribute('href','/customer/orders/'+order);
 });
 test('notification failures remain errors and do not become an empty successful feed',async({page})=>{
@@ -33,7 +33,7 @@ test('the bell and the old settings URL both lead directly to the empty notifica
   await expect(page).toHaveURL(/\/customer\/notifications$/);
   await expect(page.getByText('Chưa có thông báo.',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Đánh dấu Đã đọc tất cả',exact:true})).toHaveCount(0);
   await expect(page.getByText(/0 thông báo chưa đọc/)).toHaveCount(0);
   await page.goto('/customer/settings?section=notifications');
   await expect(page).toHaveURL(/\/customer\/notifications$/);
@@ -108,7 +108,7 @@ test('grouped notifications expand history and mark group read bounded by up_to'
   await expect(page.getByRole('heading', {name: 'Đã đăng nhập'})).toBeVisible();
 
   await page.getByRole('banner').getByRole('link', {name: /^Thông báo/}).click();
-  await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Đánh dấu Đã đọc tất cả',exact:true})).toBeVisible();
 
   const summary = page.locator('summary', { hasText: 'Xem 2 cập nhật trước của đơn' });
   await expect(summary).toBeVisible();

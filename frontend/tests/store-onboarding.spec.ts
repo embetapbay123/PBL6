@@ -69,7 +69,7 @@ test('Owner edits the Store name independently without overwriting shipping or r
  await page.getByRole('button',{name:'Lưu thông tin',exact:true}).click();
  await expect.poll(()=>s.posts.length).toBe(1);
  expect(s.posts[0]).toEqual({name:'Tên Store mới',expected_version:0});
- await expect(page.locator('.seller-store-identity').getByText('Tên Store mới',{exact:true})).toBeVisible();
+ await expect(page.locator('main').getByText('Tên Store mới',{exact:true}).first()).toBeVisible();
 });
 test('Store settings uses the existing Store logo when available',async({page})=>{
  const s=await model(page,'OWNER');s.store.logo_url='https://example.test/store-logo.png';
@@ -154,7 +154,7 @@ test('application form and long rejection history remain operable at supported w
 
 
 async function addressForm(page:Page){
- await page.getByRole('button',{name:'Chỉnh sửa gian hàng',exact:true}).click();
+ await page.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
  for(const [label,value] of Object.entries({'Người nhận':'Kho nhận trả','Điện thoại':'0901234567','Địa chỉ':'123 Đường A','Tỉnh/thành phố':'Huế','Phường/xã':'Thuận Hóa'}))
    await page.getByLabel(label,{exact:true}).fill(value);
 }
@@ -164,5 +164,5 @@ test('a slow Store settings command freezes all fields and blocks another submit
 });
 
 test('uncertain Store save and failed GET only permit read recovery, then synchronize the overview',async({page})=>{
- const s=await model(page,'OWNER');await page.goto('/seller');await page.getByRole('link',{name:'Hoàn thiện địa chỉ nhận trả',exact:true}).click();await addressForm(page);s.lost=true;await page.getByRole('button',{name:'Lưu thông tin',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Chưa rõ kết quả');await expect(page.getByRole('button',{name:'Lưu thông tin',exact:true})).toBeDisabled();await expect(page.getByLabel('Tên gian hàng',{exact:true})).toBeDisabled();s.failStoreReads=true;await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Không đọc được Store');expect(s.posts).toHaveLength(1);s.failStoreReads=false;await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã đọc lại thông tin gian hàng'})).toBeVisible();await expect(page.getByRole('button',{name:'Chỉnh sửa gian hàng',exact:true})).toBeEnabled();await page.getByRole('complementary',{name:'Menu Shop'}).getByRole('link',{name:'Tổng quan',exact:true}).click();await expect(page.getByRole('region',{name:'Chuẩn bị nhận đơn mới'})).toContainText('Đã có địa chỉ nhận trả');expect(s.posts).toHaveLength(1);
+ const s=await model(page,'OWNER');await page.goto('/seller');await page.getByRole('link',{name:'Hoàn thiện địa chỉ nhận trả',exact:true}).click();await addressForm(page);s.lost=true;await page.getByRole('button',{name:'Lưu thông tin',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Chưa rõ kết quả');await expect(page.getByRole('button',{name:'Lưu thông tin',exact:true})).toBeDisabled();await expect(page.getByLabel('Tên gian hàng',{exact:true})).toBeDisabled();s.failStoreReads=true;await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Không đọc được Store');expect(s.posts).toHaveLength(1);s.failStoreReads=false;await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Đã đọc lại thông tin gian hàng'})).toBeVisible();await expect(page.getByRole('button',{name:'Chỉnh sửa',exact:true})).toBeEnabled();await page.getByRole('complementary',{name:'Menu Shop'}).getByRole('link',{name:'Tổng quan',exact:true}).click();await expect(page.getByRole('region',{name:'Chuẩn bị nhận đơn mới'})).toContainText('Đã có địa chỉ nhận trả');expect(s.posts).toHaveLength(1);
 });

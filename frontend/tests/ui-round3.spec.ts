@@ -296,7 +296,7 @@ test("Store view requires explicit edit and cancel does not patch", async ({
     0,
   );
   await page
-    .getByRole("button", { name: "Chỉnh sửa gian hàng", exact: true })
+    .getByRole("button", { name: "Chỉnh sửa", exact: true })
     .click();
   await page.getByLabel("Tên gian hàng", { exact: true }).fill("Không lưu");
   await page.getByRole("button", { name: "Hủy", exact: true }).click();
@@ -308,23 +308,24 @@ test("address form only opens on Add or Edit, with explicit cancel", async ({
 }) => {
   const s = await model(page);
   await page.goto("/customer/addresses");
-  await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveCount(
+  await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Thêm mới", exact: true }).click();
-  await page.getByLabel("Tên người nhận", { exact: true }).fill("Chưa lưu");
+  await page.getByRole("button", { name: "Thêm địa chỉ", exact: true }).click();
+  await page.getByLabel("Họ và tên", { exact: true }).fill("Chưa lưu");
   await page
-    .getByRole("button", { name: "Hủy", exact: true })
+    .getByRole("button", { name: "Trở lại", exact: true })
     .click();
-  await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveCount(
+  await page.getByRole("dialog", { name: "Bỏ thay đổi địa chỉ?" }).getByRole("button", { name: /^Bỏ/ }).click();
+  await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveCount(
     0,
   );
   await page.getByRole("button", { name: "Cập nhật", exact: true }).click();
-  await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveValue(
+  await expect(page.getByLabel("Họ và tên", { exact: true })).toHaveValue(
     "Lan",
   );
   await page
-    .getByRole("button", { name: "Hủy", exact: true })
+    .getByRole("button", { name: "Trở lại", exact: true })
     .click();
   expect(s.writes).toEqual([]);
 });
@@ -336,13 +337,13 @@ test("product moderation opens a deliberate decision and cancelling sends no com
   await expect(
     page.getByLabel("Lý do kiểm duyệt sản phẩm", { exact: true }),
   ).toHaveCount(0);
-  const decision=page.getByText('Ẩn sản phẩm…',{exact:true});
+  const decision=page.getByRole('button',{name:'Kiểm duyệt Áo cotton',exact:true});
   await decision.click();
-  const dialog=page.locator('form.moderation-decision-form');
+  const dialog=page.getByRole('dialog',{name:'Kiểm duyệt Áo cotton'});
   await dialog
     .getByLabel("Lý do kiểm duyệt sản phẩm", { exact: true })
     .fill("Lý do đang nhập");
-  await page.getByText('Ẩn sản phẩm…',{exact:true}).click();
+  await dialog.getByRole('button',{name:'Đóng',exact:true}).last().click();
   await page
     .getByRole("dialog", { name: "Bỏ lý do chưa gửi?", exact: true })
     .getByRole("button", { name: "Bỏ bản nháp", exact: true })
@@ -361,8 +362,8 @@ test("review moderation displays stars and submits its exact version inline", as
   await expect(
     page.getByRole("link", { name: /Xem sản phẩm/ }),
   ).toHaveAttribute("target", "_blank");
-  await page.getByRole("button", { name: "Ẩn đánh giá", exact: true }).click();
-  const dialog=page.locator('form.review-moderation-form');
+  await page.getByRole("button", { name: /^Ẩn đánh giá #/ }).click();
+  const dialog=page.getByRole('dialog',{name:'Ẩn đánh giá'});
   await dialog
     .getByLabel("Lý do kiểm duyệt", { exact: true })
     .fill("Nội dung không phù hợp");
@@ -380,8 +381,8 @@ test("review conflict freezes the original decision until readback", async ({
 }) => {
   const s = await model(page, "ADMIN", true);
   await page.goto("/admin?tab=catalog&section=reviews");
-  await page.getByRole("button", { name: "Ẩn đánh giá", exact: true }).click();
-  const dialog=page.locator('form.review-moderation-form');
+  await page.getByRole("button", { name: /^Ẩn đánh giá #/ }).click();
+  const dialog=page.getByRole('dialog',{name:'Ẩn đánh giá'});
   await dialog
     .getByLabel("Lý do kiểm duyệt", { exact: true })
     .fill("Giữ lý do");
@@ -390,11 +391,11 @@ test("review conflict freezes the original decision until readback", async ({
     .click();
   await expect(page.getByRole("alert")).toContainText("Đánh giá đã thay đổi");
   await expect(
-    dialog.getByLabel("Lý do kiểm duyệt", { exact: true }),
+    dialog.getByRole("textbox"),
   ).toBeDisabled();
-  await dialog.getByRole('button',{name:'Đọc lại phiên bản mới nhất'}).click();
-  await expect(dialog.getByLabel('Lý do kiểm duyệt')).toBeEnabled();
-  await expect(dialog.getByRole('button',{name:'Đọc lại phiên bản mới nhất'})).toHaveCount(0);
+  await dialog.getByRole('button',{name:'Làm mới'}).click();
+  await expect(dialog.getByRole('textbox')).toBeEnabled();
+  await expect(dialog.getByRole('button',{name:'Làm mới'})).toHaveCount(0);
   expect(s.writes).toHaveLength(1);
 });
 test("attribute selection is view-only until Create/Edit; choices can be added and removed without saving", async ({
@@ -403,15 +404,12 @@ test("attribute selection is view-only until Create/Edit; choices can be added a
   const s = await model(page, "ADMIN");
   await page.goto("/admin?tab=catalog&section=attributes");
   await page
-    .getByLabel("Loại sản phẩm chứa thuộc tính", { exact: true })
+    .getByRole("combobox", { name: "Loại sản phẩm" })
     .selectOption(id(6));
   await expect(page.getByLabel("Tên thuộc tính", { exact: true })).toHaveCount(
     0,
   );
-  await page
-    .getByLabel("Thuộc tính cần sửa", { exact: true })
-    .selectOption(id(7));
-  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
+  await page.getByRole("button", { name: "Chỉnh sửa thuộc tính Màu sắc", exact: true }).click();
   await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const dialog = page.getByRole("dialog", {
     name: "Sửa thuộc tính",
@@ -453,26 +451,27 @@ test("Admin audit has sources, identity lookup and reset; Store audit renders on
     page.getByLabel("Mã người thực hiện", { exact: true }),
   ).toHaveValue(id(1));
   await page
-    .getByRole("button", { name: "Lọc", exact: true })
+    .getByRole("button", { name: "Áp dụng", exact: true })
     .click();
   await expect(page).toHaveURL(/actor_user_id=/);
   await page
     .getByRole("button", { name: "Đơn hàng và thanh toán", exact: true })
     .click();
   await expect(page).not.toHaveURL(/actor_user_id=/);
-  await expect(page.getByLabel("Hành động", { exact: true })).toHaveValue("");
-  await page.getByLabel("Hành động", { exact: true }).fill("NEW");
+  const action = page.getByRole("combobox", { name: "Hành động" });
+  await expect(action).toHaveValue("");
+  await action.selectOption({ index: 1 });
   await page
-    .getByRole("button", { name: "Xóa tất cả bộ lọc", exact: true })
+    .getByRole("button", { name: "Đặt lại", exact: true })
     .click();
-  await expect(page.getByLabel("Hành động", { exact: true })).toHaveValue("");
+  await expect(action).toHaveValue("");
   expect(s.audit.length).toBeGreaterThan(0);
 });
 test("returns list is collapsed and inspection shows running totals with progress", async ({
   page,
 }) => {
   await model(page, "STORE_OWNER");
-  await page.goto("/seller/delivery-returns");
+  await page.goto("/seller/delivery-returns?order_id=" + id(1));
   const entry = page.locator(".delivery-case-accordion");
   await expect(entry).toHaveCount(1);
   await expect(
@@ -581,14 +580,14 @@ test("Store save sends the loaded version and read mode reflects the updated val
   const s = await model(page, "STORE_OWNER");
   await page.goto("/seller/settings");
   await page
-    .getByRole("button", { name: "Chỉnh sửa gian hàng", exact: true })
+    .getByRole("button", { name: "Chỉnh sửa", exact: true })
     .click();
   await page.getByLabel("Tên gian hàng", { exact: true }).fill("Studio đã sửa");
   await page
     .getByRole("button", { name: "Lưu thông tin", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Chỉnh sửa gian hàng", exact: true }),
+    page.getByRole("button", { name: "Chỉnh sửa", exact: true }),
   ).toBeVisible();
   expect(s.writes[0]).toMatchObject({
     path: "/store",
@@ -606,12 +605,9 @@ test("attribute edit preserves identity/version and submits the actual list of c
   const s = await model(page, "ADMIN");
   await page.goto("/admin?tab=catalog&section=attributes");
   await page
-    .getByLabel("Loại sản phẩm chứa thuộc tính", { exact: true })
+    .getByRole("combobox", { name: "Loại sản phẩm" })
     .selectOption(id(6));
-  await page
-    .getByLabel("Thuộc tính cần sửa", { exact: true })
-    .selectOption(id(7));
-  await page.getByRole('button',{name:'Sửa thuộc tính',exact:true}).click();
+  await page.getByRole("button", { name: "Chỉnh sửa thuộc tính Màu sắc", exact: true }).click();
   await expect(page.getByRole('dialog',{name:'Sửa thuộc tính'})).toBeVisible();
   const modal = page.getByRole("dialog", {
     name: "Sửa thuộc tính",
@@ -622,7 +618,7 @@ test("attribute edit preserves identity/version and submits the actual list of c
     .getByRole("button", { name: "Thêm giá trị", exact: true })
     .click();
   await modal
-    .getByRole("button", { name: "Lưu thuộc tính", exact: true })
+    .getByRole("button", { name: "Lưu", exact: true })
     .click();
   await expect(modal).toHaveCount(0);
   expect(s.writes[0]).toMatchObject({

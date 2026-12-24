@@ -38,7 +38,7 @@ for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps
   m.state.count++;
   await page.getByRole('banner').getByRole('link',{name:'Trang chủ PBL6',exact:true}).click();await expect(page.getByRole('heading',{name:'Khám phá sản phẩm',exact:true})).toBeVisible();await page.goBack();
 
-  await expect(region.locator('.boot-pagination')).toContainText('Trang 1 · '+m.state.count+' kết quả');
+  await expect(region.getByRole('button',{name:'Trang 1',exact:true})).toHaveAttribute('aria-current','page');
   if(surface==='money'){
    await expect(region.getByRole('link',{name:/Đối chiếu đơn/})).toHaveCount(m.size);
    await expect(page.locator('.shopee-settlement-card').filter({hasText:'Đã xác nhận thu'})).toContainText('231.000');
@@ -47,7 +47,7 @@ for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps
   m.state.hold=true;await region.getByRole('button',{name:'Trang sau',exact:true}).click();await expect.poll(()=>m.pending.length).toBe(1);
   await expect(page).toHaveURL(new RegExp(key+'=2'));await expect(region.getByRole('status').filter({hasText:'Đang tải…'})).toBeVisible();await expect(region.getByText(surface==='money'?'Không có sự kiện tiền đã xác nhận trong khoảng này.':surface==='gaps'?'Không có khoản lịch sử thiếu mốc tiền trong phạm vi này.':surface==='audit'?'Không có nhật ký phù hợp trong phạm vi này.':'Không có hàng chưa bàn giao hoặc lệnh kho cần đối soát trong bộ lọc.',{exact:true})).toHaveCount(0);await m.reject();
   await expect(region.getByRole('alert')).toContainText('Không đọc được trang đối chiếu');await expect(page).toHaveURL(new RegExp(key+'=2'));
-  await region.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(region.locator('.boot-pagination')).toContainText('Trang 2 · '+m.state.count+' kết quả');
+  await region.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(region.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');
   if(surface==='commitments'){await expect(region).toContainText('OPAQUE-10');await expect(region).toContainText('Đen / XL');}
   else if(surface==='audit')await expect(region).toContainText('Áo kiểm nhật ký 20');
   else await expect(region.getByRole('link',{name:'Đối chiếu đơn '+(surface==='money'?'#00000220':id(220)),exact:true})).toBeVisible();

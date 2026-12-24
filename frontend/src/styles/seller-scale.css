@@ -133,7 +133,7 @@
   .live-market.seller-workspace main .pf-card > .pf-link { margin: 16px 0 0 152px; }
   .live-market.seller-workspace main .pf-card .pf-attributes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 32px; margin: 0; padding: 0; border: 0; }
   .live-market.seller-workspace main .pf-card .pf-attributes > label { display: grid; grid-template-columns: 136px minmax(0, 1fr); gap: 16px; align-items: center; color: var(--seller-t1); font-size: 14px; }
-  .live-market.seller-workspace main .pf-card .pf-attributes textarea.pf-attribute-text { min-height: 32px; height: 32px; padding: 5px 12px; line-height: 20px; }
+  .live-market.seller-workspace main .pf-card .pf-attributes textarea.pf-attribute-text { min-height: 32px; height: auto; field-sizing: content; padding: 5px 12px; line-height: 20px; }
   .live-market.seller-workspace main .pf-card .pf-options.pf-options.pf-options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
   .live-market.seller-workspace main .pf-card .pf-options .pf-options-name { width: 136px; margin-right: 8px; text-align: right; }
   .live-market.seller-workspace main .pf-card .pf-options-name { font-size: 14px; }

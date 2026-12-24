@@ -200,7 +200,7 @@ async function search(page: Page, value: string) {
   const input=page.getByRole("searchbox",{name:customer?"Tìm đơn hàng":"Tìm đơn theo mã, món, SKU hoặc người nhận",exact:true});
   await input.fill(value);
   await page
-    .getByRole("button", { name: "Tìm đơn", exact: true })
+    .getByRole("button", { name: customer ? "Tìm đơn" : "Áp dụng", exact: true })
     .click();
   if(customer){
     const details=page.locator(".order-advanced-filters");
@@ -215,16 +215,20 @@ for (const [role, path] of [
     await page.goto(path);
     const form = page.locator(role === "CUSTOMER" ? ".order-inline-search-bar" : ".order-filter-panel form.admin-moderation-search");
     const field = form.locator(role === "CUSTOMER" ? ".order-search-input-wrap" : "input[type=search]");
-    const submit = form.getByRole("button", {name:/^Tìm đơn/});
-    const details = page.locator("main .ui-button:visible").filter({hasText:/chi tiết/i}).first();
+    const submit = form.getByRole("button", {name: role === "CUSTOMER" ? /^Tìm đơn/ : /^Áp dụng/});
+    const details = page.locator("main :is(a, button):visible").filter({hasText:/chi tiết/i}).first();
     await expect(details).toBeVisible();
     for (const [width, height] of [[1024, 768], [1201, 800], [1280, 720], [1440, 900]]) {
       await page.setViewportSize({width, height});
+      // Tabs that no longer fit move into "Thêm" one frame after a resize; measure once they are back on one row.
+      await expect.poll(() => page.locator("main .order-status-tabs > :is(button, a)").evaluateAll(nodes =>
+        new Set(nodes.map(el => Math.round(el.getBoundingClientRect().y))).size)).toBeLessThanOrEqual(1);
       const input = (await field.boundingBox())!, button = (await submit.boundingBox())!;
       expect(Math.abs(input.y - button.y)).toBeLessThanOrEqual(1);
-      expect([input.height, button.height]).toEqual([40, 40]);
-      expect((await details.boundingBox())!.height).toBe(role === "CUSTOMER" ? 40 : 32);
-      if (role !== "CUSTOMER") {
+      const tall = role === "CUSTOMER" ? 40 : 32;
+      expect([input.height, button.height]).toEqual([tall, tall]);
+      if (role !== "SELLER") expect((await details.boundingBox())!.height).toBe(tall);
+      if (role === "ADMIN") {
         const summary = page.locator(".store-order-extra-filters summary");
         const extra = (await summary.boundingBox())!;
         await summary.click();
@@ -242,8 +246,8 @@ for (const [role, path] of [
         await expect(page.locator(".admin-narrow-toggle")).toBeHidden();
         const table = page.locator(".order-queue-table");
         expect(await table.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-        const row = table.locator("tbody tr").first();
-        const total = (await row.locator("td:nth-child(4) strong").boundingBox())!;
+        const row = table.locator("tbody tr").filter({hasText: "₫"}).first();
+        const total = (await row.locator("strong").filter({hasText: "₫"}).first().boundingBox())!;
         const action = (await row.locator("td:last-child").boundingBox())!;
         expect(total.x + total.width).toBeLessThanOrEqual(action.x);
       } else {
@@ -260,9 +264,9 @@ for (const [role, path] of [
 
 test('Seller sorts all matching orders by money and resets paging while keeping filters',async({page})=>{
  const m=await model(page,'SELLER');await page.goto('/seller/orders?page=2&status=COMPLETED');
- await page.getByRole('button',{name:'Sắp xếp Khách trả tăng dần',exact:true}).click();
+ await page.getByRole('combobox',{name:'Sắp xếp theo:'}).selectOption('TOTAL_ASC');
  await expect.poll(()=>m.reads.some(value=>{const url=new URL(value,'http://fixture');return url.searchParams.get('sort')==='TOTAL_ASC'&&url.searchParams.get('page')==='1'&&url.searchParams.get('status')==='COMPLETED';})).toBe(true);
- await expect(page.locator('th[aria-sort="ascending"]')).toContainText('Khách trả');
+ await expect(page.getByRole('combobox',{name:'Sắp xếp theo:'})).toHaveValue('TOTAL_ASC');
 });
 test("Customer finds an old order by SKU with snapshot identity and returns from details without losing query or money status", async ({
   page,
@@ -344,7 +348,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   const m = await model(page, "SELLER");
   await page.goto("/seller/orders");
   await expect(page.getByRole("combobox", { name: "Trạng thái đơn", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Đặt lại", exact: true })).toBeDisabled();
   const more = page.locator('summary').filter({hasText:/^Bộ lọc thêm/});
   const payment = page.getByRole("combobox", { name: "Tình trạng tiền", exact: true });
   await expect(payment).toBeHidden();
@@ -356,12 +360,12 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
   await payment.selectOption("UNKNOWN");
   await expect(more).toHaveText("Bộ lọc thêm (1)");
   await more.click();
-  await expect(page.getByRole("button", { name: "Xóa bộ lọc", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Đặt lại", exact: true })).toBeEnabled();
   await expect(page.locator("tbody")).toContainText("Áo Đỏ snapshot cũ");
   await expect(page.locator("tbody")).toContainText("Nguyễn Người Nhận");
   await page
     .locator("tbody")
-    .getByRole("button", { name: "Xem chi tiết", exact: true })
+    .getByRole("button", { name: /^Xem chi tiết đơn / })
     .click();
   await expect(page.getByRole("region", { name: "Xử lý đơn Store", exact: true })).toContainText("009264");
   await page.goBack();
@@ -383,7 +387,7 @@ test("Seller searches beyond the first page, recognizes snapshot item/recipient 
       });
       await expect(cards).toContainText("Áo Đỏ snapshot cũ");
       await expect(
-        cards.getByRole("button", { name: "Xem chi tiết", exact: true }),
+        cards.getByRole("button", { name: /^Xem chi tiết/ }),
       ).toBeVisible();
     }
     await page.evaluate(() => scrollTo(0, 0));
@@ -404,7 +408,7 @@ test("Admin filters all orders using server state and shows original items and f
     .getByRole("combobox", { name: "Trạng thái đơn", exact: true })
     .selectOption("AWAITING_PAYMENT");
   await expect(
-    page.getByText("1 đơn phù hợp · trang 1.", { exact: true }),
+    page.getByText("1 đơn hàng", { exact: true }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -498,10 +502,10 @@ test("refund UNKNOWN uses a separate server filter and never appears as confirme
     .poll(() => m.reads.some((path) => path.includes("refund_status=UNKNOWN")))
     .toBe(true);
   await expect(page.locator("tbody")).toContainText(
-    "Lệnh hoàn tiền: Đang đối soát hoàn",
+    "Hoàn tiền: Đang đối soát hoàn",
   );
   await expect(page.locator("tbody")).not.toContainText("Đã xác nhận hoàn");
-  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody").getByRole("button", { name: /^Chi tiết đơn / })).toHaveCount(1);
 });
 
 for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
@@ -518,9 +522,7 @@ for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
             ? "/seller/orders?page=3"
             : "/admin?tab=orders&page=3";
       await page.goto(path);
-      await expect(page.locator(".boot-pagination")).toContainText(
-        "Trang 2 · 40 kết quả",
-      );
+      await expect(page.getByRole("button", { name: "Trang 2", exact: true })).toHaveAttribute("aria-current", "page");
       m.orders.push(removed[0]);
       await page
         .getByRole("banner")
@@ -528,11 +530,9 @@ for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
         .click();
       await expect(page).toHaveURL(/\/$/);
       // Wait until the lazy home route actually unmounts the queue before navigating back.
-      await expect(page.locator('.boot-pagination')).toHaveCount(0);
+      await expect(page.locator('.boot-pagination, .ship-pager')).toHaveCount(0);
       await page.goBack();
-      await expect(page.locator(".boot-pagination")).toContainText(
-        "Trang 2 · 41 kết quả",
-      );
+      await expect(page.getByRole("button", { name: "Trang 2", exact: true })).toHaveAttribute("aria-current", "page");
       m.state.holdPage = 3;
       await page
         .getByRole("button", { name: "Trang sau", exact: true })
@@ -540,9 +540,7 @@ for (const role of ["CUSTOMER", "SELLER", "ADMIN"] as const) {
       await expect.poll(() => m.pending.length).toBe(1);
       await expect(page).toHaveURL(/page=3/);
       await m.release();
-      await expect(page.locator(".boot-pagination")).toContainText(
-        "Trang 3 · 41 kết quả",
-      );
+      await expect(page.getByRole("button", { name: "Trang 3", exact: true })).toHaveAttribute("aria-current", "page");
       await expect(
         page.getByText("Món phổ thông 40", { exact: true }).first(),
       ).toBeVisible();

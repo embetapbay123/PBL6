@@ -174,7 +174,7 @@
 :is(.chat-ui, #_) .chat-send { display: grid; place-items: center; width: 32px; height: 32px; color: var(--ui-accent); }
 :is(.chat-ui, #_) .chat-send:disabled { color: #b0b0b0; opacity: 1; }
 :is(.chat-ui, #_) .chat-composer > [role="alert"] { color: #d0011b; font-size: 12px; }
-:is(.chat-ui, #_) .chat-composer-media { display: grid; gap: 8px; max-height: 190px; overflow-y: auto; }
+:is(.chat-ui, #_) .chat-composer-media { display: grid; grid-auto-rows: max-content; gap: 8px; max-height: 190px; overflow-y: auto; }
 :is(.chat-ui, #_) .chat-composer-media:not(:empty) { margin-bottom: 8px; }
 :is(.chat-ui, #_) .chat-attached { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 10px; border-radius: 4px; background: #f8f8f8; color: #666; font-size: 12px; }
 :is(.chat-ui, #_) .chat-attached > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -364,8 +364,9 @@
   :is(.chat-ui, #_).conversation-workspace:not(.conversation-compact) .chat-shell { grid-template-columns: 224px minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
-  .live-market .chat-center { right: 16px; }
-  .live-market .chat-center > .shopee-chat-dock { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); width: 88px; height: 40px; min-height: 40px; border-radius: 20px; font-size: 16px; }
+  /* The box itself sits above the bottom bar; otherwise it swallows taps meant for the bar. */
+  .live-market .chat-center { right: 16px; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .live-market .chat-center > .shopee-chat-dock { width: 88px; height: 40px; min-height: 40px; border-radius: 20px; font-size: 16px; }
   .live-market .chat-center > .shopee-chat-dock.is-desktop-only { display: none; }
   :is(.chat-ui, #_).chat-dialog { inset: var(--chat-viewport-top, 0) 0 auto; width: 100vw; max-width: 100vw; height: var(--chat-viewport-height, 100dvh); border: 0; border-radius: 0; }
   :is(.chat-ui, #_) .chat-header { gap: 16px; }

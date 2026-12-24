@@ -1,3 +1,4 @@
+import {openChat} from './chat-helpers';
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const fixtures = JSON.parse(
@@ -154,10 +155,7 @@ async function setup(page: Page, {emptyStore = false} = {}) {
   await expect(
     page.getByRole("heading", { name: "Đã đăng nhập", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Mở chat", exact: true })
-    .first()
-    .click();
+  await openChat(page);
   return sends;
 }
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -165,7 +163,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 test('empty Store chat presents one action in the inbox and chat dialog', async ({page}, info) => {
   await setup(page, {emptyStore:true});
   const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});
-  await dialog.getByRole('tab',{name:'Gian hàng',exact:true}).click();
+  await dialog.getByRole('tab',{name:'Shop',exact:true}).click();
   await expect(dialog.getByRole('heading',{name:'Chưa có hội thoại',exact:true})).toBeVisible();
   await expect(dialog.getByRole('complementary',{name:'Danh sách hội thoại'})).toHaveCount(0);
   await expect(dialog.getByRole('link',{name:'Khám phá sản phẩm',exact:true})).toHaveCount(1);
@@ -189,6 +187,7 @@ test("long AI history opens at the latest page and new answers stay visible afte
 }) => {
   await setup(page);
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Trợ lý AI", exact: true }).click();
   const messages = Array.from({ length: 44 }, (_, i) => ({
     id: "long-" + i,
     role: i % 2 ? "ASSISTANT" : "USER",
@@ -263,6 +262,7 @@ test("AI history selection sends to the chosen session and a new session clears 
   const sends = await setup(page),
     dialog = page.getByRole("dialog", { name: "Trung tâm chat" }),
     history = dialog.getByRole("region", { name: "Lịch sử chat" });
+  await dialog.getByRole("tab", { name: "Trợ lý AI", exact: true }).click();
   await expect(
     history.getByRole("button", { name: /Tư vấn mua sắm/ }),
   ).toHaveCount(2);
@@ -315,7 +315,7 @@ test("Store chat keeps both panes visible and the composer reachable on desktop"
 }, info) => {
   await setup(page);
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("tab", { name: "Gian hàng", exact: true }).click();
+  await dialog.getByRole("tab", { name: "Shop", exact: true }).click();
   await dialog.getByRole("link", { name: /An Nhiên Studio/ }).click();
   await expect(
     dialog.getByRole("complementary", { name: "Danh sách hội thoại" }),
@@ -332,9 +332,9 @@ test("Store chat keeps both panes visible and the composer reachable on desktop"
   await expect(dialog).toHaveClass(/chat-dialog-expanded/);
   await expect(page).not.toHaveURL(/customer\/messages/);
   await dialog.getByRole("button", { name: "Thu gọn kích thước", exact: true }).click();
-  await dialog.getByRole("button", { name: "Thu nhỏ chat", exact: true }).click();
+  await dialog.getByRole("button", { name: "Đóng chat", exact: true }).click();
   await expect(dialog).not.toBeVisible();
-  await page.getByRole("button", { name: "Khôi phục chat", exact: true }).click();
+  await openChat(page);
   await expect(dialog).toBeVisible();
   expect(
     await composer.evaluate((el) => el.getBoundingClientRect().height),

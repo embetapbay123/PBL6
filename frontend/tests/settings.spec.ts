@@ -55,7 +55,7 @@ test('active sessions offer password changes in security and logout only in the 
 });
 test('invitation accepts via API and refreshes the authenticated context on Store entry',async({page})=>{
  const t=await setup(page);await page.goto('/customer/settings');
- await page.getByRole('link',{name:'Lời mời Store',exact:true}).click();
+ await page.getByRole('link',{name:/^Lời mời Store/}).first().click();
  await expect(page.getByRole('article')).toContainText('Inviting store');
  await page.getByRole('button',{name:'Chấp nhận'}).click();
  await expect(page.getByRole('article')).toContainText('Đã chấp nhận');
