@@ -504,9 +504,20 @@ class BootstrapApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PBL6 Customer Mobile',
+      title: 'PBL6 Market',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
+      // Android 15+ draws the app behind the navigation bar; keep every page and
+      // bottom sheet above it.
+      builder: (context, child) => ColoredBox(
+        color: Colors.white,
+        child: SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: child!,
+        ),
+      ),
       initialRoute: '/',
       onGenerateRoute: (settings) {
         final uri = Uri.tryParse(settings.name ?? '');

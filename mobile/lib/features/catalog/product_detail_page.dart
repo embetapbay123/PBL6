@@ -960,6 +960,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     const SizedBox(height: 10),
 
                     // AI Virtual Try-On Action Button (Matching Web format: icon shirt, "Thử với ảnh của bạn", "Xem cách phối trước khi chọn mua", arrow)
+                    if (tryOnEnabled) ...[
                     InkWell(
                       onTap: () {
                         Map<String, dynamic>? currentVariant;
@@ -1015,6 +1016,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     ),
 
                     const SizedBox(height: 14),
+                    ],
 
                     // Trust Badges
                     _buildTrustBadgesCard(),

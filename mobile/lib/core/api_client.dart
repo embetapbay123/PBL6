@@ -16,6 +16,9 @@ const quickLoginEnabled = bool.fromEnvironment(
   defaultValue: !bool.hasEnvironment('API_BASE_URL'),
 );
 
+/// Virtual try-on has not passed acceptance yet, so it stays hidden like on the web.
+const tryOnEnabled = bool.fromEnvironment('TRY_ON_ENABLED');
+
 class ApiClient {
   ApiClient({String? baseUrl, FlutterSecureStorage? storage, Dio? customDio})
     : _storage = storage ?? const FlutterSecureStorage(),
