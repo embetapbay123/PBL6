@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/app_theme.dart';
 import '../../main.dart';
 
 class AddressListPage extends ConsumerWidget {
@@ -11,18 +12,16 @@ class AddressListPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sổ địa chỉ nhận hàng'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => ref.invalidate(addressListProvider),
-          ),
-        ],
+        title: const Text('Địa chỉ nhận hàng'),
       ),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         onPressed: () async {
           final created = await Navigator.pushNamed(context, '/address-form');
-          if (created == true) {
+          if (created == true && context.mounted) {
             ref.invalidate(addressListProvider);
           }
         },
@@ -87,7 +86,7 @@ class AddressListPage extends ConsumerWidget {
                           context,
                           '/address-form',
                         );
-                        if (created == true) {
+                        if (created == true && context.mounted) {
                           ref.invalidate(addressListProvider);
                         }
                       },
@@ -100,8 +99,11 @@ class AddressListPage extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(16.0),
+          return RefreshIndicator(
+            color: AppColors.primary,
+            onRefresh: () async => ref.invalidate(addressListProvider),
+            child: ListView.separated(
+              padding: const EdgeInsets.all(16.0),
             itemCount: addresses.length,
             separatorBuilder: (context, index) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
@@ -127,11 +129,11 @@ class AddressListPage extends ConsumerWidget {
                 shape: RoundedRectangleBorder(
                   side: BorderSide(
                     color: isDefault
-                        ? const Color(0xff1648a8)
+                        ? AppColors.primary
                         : Colors.grey.shade200,
                     width: isDefault ? 1.5 : 1.0,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -147,14 +149,16 @@ class AddressListPage extends ConsumerWidget {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '($phone)',
-                            style: TextStyle(
-                              color: Colors.grey.shade700,
-                              fontSize: 14,
+                          if (phone.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              phone,
+                              style: TextStyle(
+                                color: Colors.grey.shade700,
+                                fontSize: 14,
+                              ),
                             ),
-                          ),
+                          ],
                           const Spacer(),
                           if (isDefault)
                             Container(
@@ -163,8 +167,8 @@ class AddressListPage extends ConsumerWidget {
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xff1648a8),
-                                borderRadius: BorderRadius.circular(6),
+                                color: AppColors.primary,
+                                borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
                                 'Mặc định',
@@ -193,22 +197,21 @@ class AddressListPage extends ConsumerWidget {
                                   await ref
                                       .read(apiProvider)
                                       .setDefaultAddress(id);
+                                  if (!context.mounted) return;
                                   ref.invalidate(addressListProvider);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Đã thiết lập địa chỉ mặc định.',
-                                        ),
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Đã thiết lập địa chỉ mặc định.',
                                       ),
-                                    );
-                                  }
+                                    ),
+                                  );
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(errorMessage(e)),
-                                        backgroundColor: Colors.red,
+                                        backgroundColor: const Color(0xFF4B5563),
                                       ),
                                     );
                                   }
@@ -228,7 +231,7 @@ class AddressListPage extends ConsumerWidget {
                                 '/address-form',
                                 arguments: addr,
                               );
-                              if (updated == true) {
+                              if (updated == true && context.mounted) {
                                 ref.invalidate(addressListProvider);
                               }
                             },
@@ -264,25 +267,24 @@ class AddressListPage extends ConsumerWidget {
                                 ),
                               );
 
-                              if (confirmed == true) {
+                              if (confirmed == true && context.mounted) {
                                 try {
                                   await ref.read(apiProvider).deleteAddress(id);
+                                  if (!context.mounted) return;
                                   ref.invalidate(addressListProvider);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Đã xóa địa chỉ thành công.',
-                                        ),
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Đã xóa địa chỉ thành công.',
                                       ),
-                                    );
-                                  }
+                                    ),
+                                  );
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(errorMessage(e)),
-                                        backgroundColor: Colors.red,
+                                        backgroundColor: const Color(0xFF4B5563),
                                       ),
                                     );
                                   }
@@ -297,6 +299,7 @@ class AddressListPage extends ConsumerWidget {
                 ),
               );
             },
+            ),
           );
         },
       ),

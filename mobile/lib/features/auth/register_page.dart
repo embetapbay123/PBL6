@@ -55,15 +55,15 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             actions: [
               TextButton(
                 onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.pushReplacementNamed(context, '/verify-email');
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) Navigator.pushReplacementNamed(context, '/verify-email');
                 },
                 child: const Text('Xác minh ngay'),
               ),
               FilledButton(
                 onPressed: () {
-                  Navigator.pop(ctx);
-                  Navigator.pushReplacementNamed(context, '/login');
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) Navigator.pushReplacementNamed(context, '/login');
                 },
                 child: const Text('Đăng nhập'),
               ),
@@ -193,7 +193,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: Colors.red.shade200),
                   ),
                   child: Text(
@@ -225,8 +225,13 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 children: [
                   const Text('Đã có tài khoản?'),
                   TextButton(
-                    onPressed: () =>
-                        Navigator.pushReplacementNamed(context, '/login'),
+                    onPressed: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      } else {
+                        Navigator.pushReplacementNamed(context, '/login');
+                      }
+                    },
                     child: const Text('Đăng nhập'),
                   ),
                 ],

@@ -66,3 +66,5 @@ docs/kiem-thu/minh-chung/
 scripts/run-remote-cmd.ps1
 scripts/sql.ps1
 scripts/server-logs.ps1
+.agents/
+skills-lock.json

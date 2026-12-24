@@ -48,7 +48,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
             content: Text(
               res['message']?.toString() ?? 'Đổi mật khẩu thành công!',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
         Navigator.pop(context);
@@ -160,7 +160,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: Colors.red.shade200),
                   ),
                   child: Text(

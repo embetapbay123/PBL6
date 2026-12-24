@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/app_theme.dart';
 import '../../main.dart';
 
 class VerifyEmailPage extends ConsumerStatefulWidget {
@@ -37,10 +38,14 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
             content: Text(
               res['message']?.toString() ?? 'Xác minh email thành công!',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/login');
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else {
+          Navigator.pushReplacementNamed(context, '/login');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -71,7 +76,7 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
               const Icon(
                 Icons.mark_email_read_outlined,
                 size: 72,
-                color: Color(0xff1648a8),
+                color: AppColors.primary,
               ),
               const SizedBox(height: 16),
               const Text(
@@ -107,7 +112,7 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: Colors.red.shade200),
                   ),
                   child: Text(
@@ -135,8 +140,13 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
               ),
               const SizedBox(height: 16),
               TextButton(
-                onPressed: () =>
-                    Navigator.pushReplacementNamed(context, '/login'),
+                onPressed: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    Navigator.pushReplacementNamed(context, '/login');
+                  }
+                },
                 child: const Text('Quay lại đăng nhập'),
               ),
             ],

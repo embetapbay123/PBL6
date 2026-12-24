@@ -15,7 +15,9 @@ class ControlledCheckout extends MockApiClient {
 
   @override
   Future<Map<String, dynamic>> confirmCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     required Map<String, String> paymentMethods,
     Map<String, String>? storeVouchers,
@@ -33,7 +35,7 @@ class ControlledCheckout extends MockApiClient {
         requestOptions: request,
         statusCode: priceChanged ? 409 : 501,
         data: {
-          'code': priceChanged ? 'PRICE_CHANGED' : 'NOT_IMPLEMENTED',
+          'code': priceChanged ? 'QUOTE_CHANGED' : 'NOT_IMPLEMENTED',
           'message': 'Checkout chưa hoàn thiện.',
         },
       ),
@@ -56,7 +58,9 @@ class ControlledCheckout extends MockApiClient {
 
   @override
   Future<Map<String, dynamic>> quoteCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     Map<String, String>? paymentMethods,
     Map<String, String>? storeVouchers,
@@ -136,7 +140,7 @@ void main() {
       client.requests.last.complete(quote(150000));
       await tester.pump();
       await tester.pump();
-      expect(find.text('150000 ₫'), findsWidgets);
+      expect(find.text('150.000 đ'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -161,33 +165,27 @@ void main() {
     },
   );
   testWidgets(
-    'unfinished online payment is disabled and quote amounts use the API structure',
+    'late old quote cannot replace the quote for the new payment selection',
     (tester) async {
       final client = ControlledCheckout();
       await open(tester, client);
+      expect(client.requests.length, 1);
       await tester.scrollUntilVisible(
-        find.text('Online'),
+        find.byKey(const Key('payment_SANDBOX')),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.text('Online'));
+      await tester.tap(find.byKey(const Key('payment_SANDBOX')));
       await tester.pump();
-      expect(client.requests.length, 1);
-      final result = quote(105000);
-      result['stores'][0]['amounts'] = {
-        'goods_vnd': 100000,
-        'shipping_vnd': 20000,
-        'store_discount_vnd': 10000,
-        'platform_discount_vnd': 5000,
-        'payable_vnd': 105000,
-      };
-      client.requests.single.complete(result);
+      expect(client.requests.length, 2);
+      client.requests[1].complete(quote(150000));
       await tester.pump();
       await tester.pump();
-      expect(find.text('100000 ₫'), findsWidgets);
-      expect(find.text('+20000 ₫'), findsOneWidget);
-      expect(find.text('-10000 ₫'), findsOneWidget);
-      expect(find.text('-5000 ₫'), findsOneWidget);
+      client.requests[0].complete(quote(100000));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('150.000 đ'), findsWidgets);
+      expect(find.text('100.000 đ'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

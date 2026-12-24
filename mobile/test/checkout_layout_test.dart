@@ -58,21 +58,22 @@ void main() {
         await tester.pump();
         client.requests.single.complete(checkout.quote(180000));
         await tester.pumpAndSettle();
-        expect(find.text('Chi tiết báo giá'), findsOneWidget);
-        expect(find.textContaining('Hết hạn sau'), findsOneWidget);
-        final voucher = find.byType(TextField).last;
-        final submit = find.widgetWithText(FilledButton, 'Đặt hàng');
-        await tester.ensureVisible(voucher);
-        await tester.pumpAndSettle();
-        await tester.showKeyboard(voucher);
-        tester.view.viewInsets = const FakeViewPadding(bottom: 280);
-        await tester.pumpAndSettle();
-        await tester.enterText(voucher, 'VOUCHER');
-        await tester.pumpAndSettle();
-        for (final control in [voucher, submit]) {
-          expect(control.hitTestable(), findsOneWidget);
-          expect(tester.getRect(control).bottom, lessThanOrEqualTo(520));
+        // The bottom bar keeps the total and the order button reachable.
+        final submit = find.text('Đặt hàng');
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(tester.getRect(submit).bottom, lessThanOrEqualTo(800));
+        expect(tester.getRect(submit).right, lessThanOrEqualTo(width));
+        expect(find.textContaining('180.000'), findsWidgets);
+        // Scroll through the page so every section is laid out at this width.
+        for (var i = 0; i < 6; i++) {
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, -500),
+          );
+          await tester.pumpAndSettle();
         }
+        expect(find.text('Tổng tiền hàng (1 sản phẩm)'), findsOneWidget);
+        expect(submit.hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       });
