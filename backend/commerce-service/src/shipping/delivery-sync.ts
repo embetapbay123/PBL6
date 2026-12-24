@@ -122,10 +122,14 @@ export class DeliverySync {
     }
   }
   async tick(){
-    const events=await this.source.query('SELECT * FROM delivery_callback_receipt WHERE processed_at IS NULL AND next_attempt_at<=now() ORDER BY received_at LIMIT 20');
-    for(const event of events){
-      try{if(!await this.apply(event.snapshot_json))throw new Error('UNMAPPED');await this.source.query('UPDATE delivery_callback_receipt SET processed_at=now(),last_error=NULL WHERE event_id=$1',[event.event_id]);}
-      catch{await this.source.query("UPDATE delivery_callback_receipt SET last_error='DELIVERY_RECONCILIATION_REQUIRED',next_attempt_at=now()+interval '30 seconds' WHERE event_id=$1",[event.event_id]);}
+    // Xử lý hết hàng chờ, tối đa 10 lô mỗi lượt để không giữ các việc khác quá lâu.
+    for(let batch=0;batch<10;batch++){
+      const events=await this.source.query('SELECT * FROM delivery_callback_receipt WHERE processed_at IS NULL AND next_attempt_at<=now() ORDER BY received_at LIMIT 20');
+      for(const event of events){
+        try{if(!await this.apply(event.snapshot_json))throw new Error('UNMAPPED');await this.source.query('UPDATE delivery_callback_receipt SET processed_at=now(),last_error=NULL WHERE event_id=$1',[event.event_id]);}
+        catch{await this.source.query("UPDATE delivery_callback_receipt SET last_error='DELIVERY_RECONCILIATION_REQUIRED',next_attempt_at=now()+interval '30 seconds' WHERE event_id=$1",[event.event_id]);}
+      }
+      if(events.length<20)break;
     }
     if(!deliveryApiConfigured())return;
     const commands=await this.source.query("SELECT c.id FROM shipping_command c JOIN shipping_shipment s ON s.id=c.shipment_id WHERE s.provider='PLATFORM' AND c.status IN ('PENDING','UNKNOWN') AND c.next_attempt_at<=now() AND (c.lease_until IS NULL OR c.lease_until<now()) ORDER BY c.created_at LIMIT 3");

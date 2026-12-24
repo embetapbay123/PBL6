@@ -2874,7 +2874,7 @@ export interface paths {
         put?: never;
         /**
          * Đăng nhập nhanh tài khoản tổng hợp trên môi trường demo
-         * @description Explicit demo opt-in only; seven fixed synthetic accounts, normal live session/permission checks, WEB cookies and origin validation. Disabled in production.
+         * @description Explicit demo opt-in only; seven fixed synthetic accounts, normal live session/permission checks. WEB (default) uses cookies and origin validation; MOBILE returns the refresh token in the body like /auth/login. Disabled in production.
          */
         post: operations["demoLogin"];
         delete?: never;
@@ -4190,6 +4190,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/store/orders/{id}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Đọc ghi chú riêng của Shop cho đơn */
+        get: operations["getStoreOrderNote"];
+        /** Lưu ghi chú riêng của Shop cho đơn; khách không thấy */
+        put: operations["saveStoreOrderNote"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/shipping/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Xem giờ lấy hàng, địa chỉ lấy hàng và chế độ tạm nghỉ của Shop */
+        get: operations["getStoreShippingSetting"];
+        /** Chủ Shop lưu giờ lấy hàng và chế độ tạm nghỉ */
+        put: operations["saveStoreShippingSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stores/{id}/opening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shop có đang tạm nghỉ hay không */
+        get: operations["getStoreOpening"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/conversations/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ghim hoặc tắt thông báo hội thoại của Shop
+         * @description Ghim hoặc tắt thông báo một hội thoại trong hộp thư chung của Store hiện hành.
+         */
+        post: operations["updateStoreConversationPreferences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/conversations/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ghim hoặc tắt thông báo hội thoại của mình
+         * @description Ghim hoặc tắt thông báo một hội thoại của khách hàng đang đăng nhập.
+         */
+        post: operations["updateOwnConversationPreferences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/conversations/quick-replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Xem tin nhắn mẫu của Shop
+         * @description Tin nhắn mẫu dùng chung cho nhân viên có quyền trả lời khách của Store hiện hành.
+         */
+        get: operations["getStoreQuickReplies"];
+        /**
+         * Lưu tin nhắn mẫu của Shop
+         * @description Thay toàn bộ danh sách, giữ đúng thứ tự gửi lên. Phiên bản cũ trả 409 để không ghi đè nhân viên khác.
+         */
+        put: operations["replaceStoreQuickReplies"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4707,10 +4824,8 @@ export interface components {
             display_name?: string;
         };
         RegistrationResult: {
-            /** Format: uuid */
-            user_id: string;
             email_verified: boolean;
-            message?: string;
+            message: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -5350,6 +5465,10 @@ export interface components {
             last_order_id?: string;
             /** @description Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực. */
             last_product_mention?: string;
+            /** @description Pinned to the top of this side's list. Store staff share one inbox. */
+            pinned?: boolean;
+            /** @description Muted by this side: unread messages stay on the row but are left out of unread_total. */
+            muted?: boolean;
         };
         StoreMessage: {
             /** Format: uuid */
@@ -5370,7 +5489,7 @@ export interface components {
             total: number;
             page: number;
             size: number;
-            /** @description Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer). */
+            /** @description Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer), without muted conversations. */
             unread_total?: number;
         };
         PageStoreMessages: {
@@ -5530,6 +5649,11 @@ export interface components {
                 /** Format: date-time */
                 created_at: string;
             };
+            /** @enum {string} */
+            disputed_by?: "CUSTOMER" | "STORE";
+            recipient_name?: string;
+            /** Format: date-time */
+            delivered_at?: string;
         };
         PageOrderReturnRequests: {
             items: components["schemas"]["OrderReturnRequest"][];
@@ -5809,6 +5933,7 @@ export interface components {
             expected_version: number;
         };
         DeliveryReturnCase: {
+            recipient_name?: string;
             carrier_returned?: boolean;
             tracking_code?: string;
             pending_refund_vnd?: number;
@@ -6179,6 +6304,11 @@ export interface components {
         DemoLoginRequest: {
             /** @enum {string} */
             account: "customerA" | "customerB" | "ownerA" | "ownerB" | "staffA" | "staffB" | "admin";
+            /**
+             * @default WEB
+             * @enum {string}
+             */
+            client_type: "WEB" | "MOBILE";
         };
         StoreConversationReadInput: {
             /** Format: uuid */
@@ -6633,6 +6763,24 @@ export interface components {
             /** @enum {string} */
             content_type: "image/jpeg" | "image/png" | "image/webp";
             data_base64: string;
+        };
+        ConversationPreferenceInput: {
+            pinned?: boolean;
+            muted?: boolean;
+        };
+        ConversationPreference: {
+            /** Format: uuid */
+            id: string;
+            pinned: boolean;
+            muted: boolean;
+        };
+        StoreQuickReplies: {
+            items: string[];
+            version: number;
+        };
+        ReplaceStoreQuickReplies: {
+            items: string[];
+            expected_version: number;
         };
     };
     responses: never;
@@ -17263,6 +17411,8 @@ export interface operations {
                 size?: number;
                 /** @description Search Store name or stored message content, within owned conversations, before pagination. Vietnamese accents are folded; LIKE metacharacters are literal. */
                 q?: string;
+                /** @description Only conversations with unread messages from the other side. */
+                unread?: boolean;
             };
             header?: never;
             path?: never;
@@ -17458,6 +17608,8 @@ export interface operations {
                 q?: string;
                 /** @description Show archived Store conversations instead of active conversations. */
                 archived?: boolean;
+                /** @description Only conversations with unread messages from the other side. */
+                unread?: boolean;
             };
             header?: {
                 /** @description Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics. */
@@ -23147,6 +23299,11 @@ export interface operations {
                             delivery_note?: string;
                             pickup_label?: string;
                             destination_label?: string;
+                            /**
+                             * Format: date
+                             * @example 2026-10-02
+                             */
+                            pickup_date?: string;
                         }[];
                         page: number;
                         size: number;
@@ -23241,6 +23398,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -23350,6 +23512,11 @@ export interface operations {
                             delivery_note?: string;
                             pickup_label?: string;
                             destination_label?: string;
+                            /**
+                             * Format: date
+                             * @example 2026-10-02
+                             */
+                            pickup_date?: string;
                         }[];
                         page: number;
                         size: number;
@@ -23444,6 +23611,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -23552,6 +23724,11 @@ export interface operations {
                             delivery_note?: string;
                             pickup_label?: string;
                             destination_label?: string;
+                            /**
+                             * Format: date
+                             * @example 2026-10-02
+                             */
+                            pickup_date?: string;
                         }[];
                         locations: {
                             /** Format: uuid */
@@ -23578,6 +23755,7 @@ export interface operations {
                         }[];
                         pickup_version_required?: boolean;
                         booking_enabled: boolean;
+                        pickup_dates?: string[];
                     };
                 };
             };
@@ -23608,6 +23786,11 @@ export interface operations {
                     width: number;
                     height: number;
                     note?: string;
+                    /**
+                     * Format: date
+                     * @example 2026-10-02
+                     */
+                    pickup_date?: string;
                 };
             };
         };
@@ -23676,6 +23859,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -23823,6 +24011,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -24018,6 +24211,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -24114,6 +24312,11 @@ export interface operations {
                         delivery_note?: string;
                         pickup_label?: string;
                         destination_label?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        pickup_date?: string;
                     };
                 };
             };
@@ -28984,6 +29187,619 @@ export interface operations {
             };
             /** @description Not found or outside scope */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStoreOrderNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        note: string;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string;
+                    };
+                };
+            };
+        };
+    };
+    saveStoreOrderNote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        note: string;
+                        version: number;
+                        /** Format: date-time */
+                        updated_at?: string;
+                    };
+                };
+            };
+        };
+    };
+    getStoreShippingSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        paused: boolean;
+                        pause_note?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        resume_on?: string;
+                        /** @example 08:00 */
+                        pickup_from: string;
+                        /** @example 18:00 */
+                        pickup_to: string;
+                        version: number;
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            store_id: string;
+                            name: string;
+                            shop_id?: number;
+                            /** @enum {string} */
+                            environment: "staging" | "production";
+                            address: {
+                                recipient_name: string;
+                                phone: string;
+                                line1: string;
+                                ward: string;
+                                district?: string;
+                                city: string;
+                                new_address?: boolean;
+                            };
+                            enabled: boolean;
+                            version: number;
+                            /** @enum {string} */
+                            provider?: "GHN" | "PLATFORM";
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    saveStoreShippingSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    paused: boolean;
+                    pause_note?: string;
+                    /**
+                     * Format: date
+                     * @example 2026-10-02
+                     */
+                    resume_on?: string;
+                    /** @example 08:00 */
+                    pickup_from: string;
+                    /** @example 18:00 */
+                    pickup_to: string;
+                    expected_version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        paused: boolean;
+                        pause_note?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        resume_on?: string;
+                        /** @example 08:00 */
+                        pickup_from: string;
+                        /** @example 18:00 */
+                        pickup_to: string;
+                        version: number;
+                        locations: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            store_id: string;
+                            name: string;
+                            shop_id?: number;
+                            /** @enum {string} */
+                            environment: "staging" | "production";
+                            address: {
+                                recipient_name: string;
+                                phone: string;
+                                line1: string;
+                                ward: string;
+                                district?: string;
+                                city: string;
+                                new_address?: boolean;
+                            };
+                            enabled: boolean;
+                            version: number;
+                            /** @enum {string} */
+                            provider?: "GHN" | "PLATFORM";
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    getStoreOpening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        paused: boolean;
+                        pause_note?: string;
+                        /**
+                         * Format: date
+                         * @example 2026-10-02
+                         */
+                        resume_on?: string;
+                    };
+                };
+            };
+        };
+    };
+    updateStoreConversationPreferences: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics. */
+                "X-Store-Context"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationPreferenceInput"];
+            };
+        };
+        responses: {
+            /** @description Ghim hoặc tắt thông báo hội thoại của Shop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationPreference"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateOwnConversationPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversationPreferenceInput"];
+            };
+        };
+        responses: {
+            /** @description Ghim hoặc tắt thông báo hội thoại của mình */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationPreference"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getStoreQuickReplies: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics. */
+                "X-Store-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Xem tin nhắn mẫu của Shop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreQuickReplies"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation failure */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FEATURE_NOT_IMPLEMENTED: skeleton only */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    replaceStoreQuickReplies: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics. */
+                "X-Store-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceStoreQuickReplies"];
+            };
+        };
+        responses: {
+            /** @description Lưu tin nhắn mẫu của Shop */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreQuickReplies"];
+                };
+            };
+            /** @description Malformed request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthenticated */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found or outside scope */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description State/version/idempotency conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

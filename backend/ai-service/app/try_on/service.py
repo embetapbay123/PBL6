@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import httpx
 from starlette.concurrency import run_in_threadpool
 
+from ..network import client_scope
 from .config import TryOnError, UPLOAD_LIMIT, now
 from .storage import normalize_image
 
@@ -55,7 +56,7 @@ class TryOnService:
             address = ipaddress.ip_address(supplied)
         except ValueError:
             raise TryOnError(503, 'CLIENT_ADDRESS_UNAVAILABLE', 'Chưa xác minh được kết nối. Vui lòng thử lại sau.')
-        return hmac.new(self.settings.signing_key.encode(), ('ip:' + address.compressed).encode(), hashlib.sha256).hexdigest()
+        return hmac.new(self.settings.signing_key.encode(), ('ip:' + client_scope(address.compressed)).encode(), hashlib.sha256).hexdigest()
 
     async def selection(self, product_id, variant_id, correlation):
         product = await self.catalog.product(product_id, correlation)

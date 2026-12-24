@@ -178,7 +178,7 @@
         "x-service-owner": "M3",
         "x-module": "auth",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/auth/verify-email": {
@@ -301,7 +301,7 @@
         "x-service-owner": "M3",
         "x-module": "auth",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/auth/login": {
@@ -802,7 +802,7 @@
         "x-service-owner": "M3",
         "x-module": "auth",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/auth/reset-password/confirm": {
@@ -925,7 +925,7 @@
         "x-service-owner": "M3",
         "x-module": "auth",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/auth/change-password": {
@@ -2911,7 +2911,7 @@
         "x-service-owner": "M3",
         "x-module": "staff",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/store/staff/invitations": {
@@ -6513,7 +6513,7 @@
         "x-service-owner": "M2",
         "x-module": "order",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/orders/batches": {
@@ -7348,7 +7348,7 @@
         "x-service-owner": "M2",
         "x-module": "payment",
         "x-member-owner": "Công",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/orders/{id}/refund": {
@@ -8766,7 +8766,7 @@
         "x-service-owner": "M2",
         "x-module": "order",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/vouchers/validate": {
@@ -10925,7 +10925,7 @@
         "x-service-owner": "M3",
         "x-module": "administration",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/stores": {
@@ -11235,7 +11235,7 @@
         "x-service-owner": "M3",
         "x-module": "administration",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/orders": {
@@ -11561,7 +11561,7 @@
         "x-service-owner": "M2",
         "x-module": "report",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/roles": {
@@ -11752,7 +11752,7 @@
         "x-service-owner": "M3",
         "x-module": "administration",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/chat/sessions": {
@@ -12738,7 +12738,7 @@
         "x-service-owner": "M3",
         "x-module": "staff",
         "x-member-owner": "Trí",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/store/reports": {
@@ -12898,7 +12898,7 @@
         "x-service-owner": "M2",
         "x-module": "report",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/store/vouchers/{id}/usage": {
@@ -13286,7 +13286,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/categories/{id}": {
@@ -13422,7 +13422,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/product-types": {
@@ -13548,7 +13548,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/product-types/{id}": {
@@ -13684,7 +13684,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/attribute-definitions": {
@@ -13810,7 +13810,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/attribute-definitions/{id}": {
@@ -13946,7 +13946,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/products/{id}/hide": {
@@ -14082,7 +14082,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/admin/products/{id}/restore": {
@@ -14218,7 +14218,7 @@
         "x-service-owner": "M1",
         "x-module": "moderation",
         "x-member-owner": "Thịnh",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/ai/metrics": {
@@ -14582,7 +14582,7 @@
         "x-service-owner": "M2",
         "x-module": "payment",
         "x-member-owner": "Công",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/me/favorites": {
@@ -15306,6 +15306,16 @@
               "maxLength": 200
             },
             "description": "Search Store name or stored message content, within owned conversations, before pagination. Vietnamese accents are folded; LIKE metacharacters are literal."
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Only conversations with unread messages from the other side."
           }
         ],
         "responses": {
@@ -15599,6 +15609,16 @@
               "default": false
             },
             "description": "Show archived Store conversations instead of active conversations."
+          },
+          {
+            "name": "unread",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            },
+            "description": "Only conversations with unread messages from the other side."
           }
         ],
         "responses": {
@@ -18837,7 +18857,7 @@
         "x-service-owner": "M2",
         "x-module": "order",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED",
+        "x-implementation-status": "IMPLEMENTED",
         "x-roles": [
           "STORE_OWNER"
         ]
@@ -19009,7 +19029,7 @@
         "x-service-owner": "M2",
         "x-module": "report",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED",
+        "x-implementation-status": "IMPLEMENTED",
         "x-roles": [
           "STORE_OWNER"
         ]
@@ -19180,7 +19200,7 @@
         "x-service-owner": "M2",
         "x-module": "report",
         "x-member-owner": "Hoa",
-        "x-implementation-status": "NOT_IMPLEMENTED",
+        "x-implementation-status": "IMPLEMENTED",
         "x-roles": [
           "ADMIN"
         ]
@@ -20238,7 +20258,7 @@
         "x-service-owner": "M2",
         "x-module": "payment",
         "x-member-owner": "Công",
-        "x-implementation-status": "NOT_IMPLEMENTED"
+        "x-implementation-status": "IMPLEMENTED"
       }
     },
     "/store/returns/{id}/resolution": {
@@ -23316,7 +23336,7 @@
           "CUSTOMER"
         ],
         "x-data-scope": "PUBLIC",
-        "description": "Explicit demo opt-in only; seven fixed synthetic accounts, normal live session/permission checks, WEB cookies and origin validation. Disabled in production.",
+        "description": "Explicit demo opt-in only; seven fixed synthetic accounts, normal live session/permission checks. WEB (default) uses cookies and origin validation; MOBILE returns the refresh token in the body like /auth/login. Disabled in production.",
         "x-session-transport": "WEB cookie / MOBILE body; client_type on login",
         "x-service-owner": "M3",
         "x-module": "auth",
@@ -24842,6 +24862,12 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000
+                          },
+                          "pickup_date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-10-02"
                           }
                         },
                         "required": [
@@ -25122,6 +25148,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -25493,6 +25525,12 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000
+                          },
+                          "pickup_date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-10-02"
                           }
                         },
                         "required": [
@@ -25772,6 +25810,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -26119,6 +26163,12 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 1000
+                          },
+                          "pickup_date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                            "example": "2026-10-02"
                           }
                         },
                         "required": [
@@ -26246,6 +26296,16 @@
                     },
                     "booking_enabled": {
                       "type": "boolean"
+                    },
+                    "pickup_dates": {
+                      "type": "array",
+                      "maxItems": 10,
+                      "items": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                        "example": "2026-10-02"
+                      }
                     }
                   },
                   "required": [
@@ -26491,6 +26551,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -26565,6 +26631,12 @@
                   "note": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "pickup_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-10-02"
                   }
                 },
                 "required": [
@@ -26977,6 +27049,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -27529,6 +27607,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -27851,6 +27935,12 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 1000
+                    },
+                    "pickup_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
                     }
                   },
                   "required": [
@@ -35058,6 +35148,1120 @@
         "x-implementation-status": "IMPLEMENTED",
         "x-supported-sample-fields": []
       }
+    },
+    "/store/orders/{id}/note": {
+      "get": {
+        "operationId": "getStoreOrderNote",
+        "summary": "Đọc ghi chú riêng của Shop cho đơn",
+        "x-service-owner": "M2",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 50000000
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "note",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
+      },
+      "put": {
+        "operationId": "saveStoreOrderNote",
+        "summary": "Lưu ghi chú riêng của Shop cho đơn; khách không thấy",
+        "x-service-owner": "M2",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "note": {
+                      "type": "string",
+                      "maxLength": 500
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 50000000
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "note",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000000
+                  }
+                },
+                "required": [
+                  "note",
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
+      }
+    },
+    "/store/shipping/settings": {
+      "get": {
+        "operationId": "getStoreShippingSetting",
+        "summary": "Xem giờ lấy hàng, địa chỉ lấy hàng và chế độ tạm nghỉ của Shop",
+        "x-service-owner": "M2",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "pause_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "resume_on": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
+                    },
+                    "pickup_from": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "example": "08:00"
+                    },
+                    "pickup_to": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "example": "18:00"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 50000000
+                    },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "store_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "shop_id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "environment": {
+                            "type": "string",
+                            "enum": [
+                              "staging",
+                              "production"
+                            ]
+                          },
+                          "address": {
+                            "type": "object",
+                            "properties": {
+                              "recipient_name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "phone": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 20
+                              },
+                              "line1": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "ward": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "district": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "new_address": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "recipient_name",
+                              "phone",
+                              "line1",
+                              "ward",
+                              "city"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 50000000
+                          },
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "GHN",
+                              "PLATFORM"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "store_id",
+                          "name",
+                          "environment",
+                          "address",
+                          "enabled",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "paused",
+                    "pickup_from",
+                    "pickup_to",
+                    "version",
+                    "locations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "SELLER",
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
+      },
+      "put": {
+        "operationId": "saveStoreShippingSetting",
+        "summary": "Chủ Shop lưu giờ lấy hàng và chế độ tạm nghỉ",
+        "x-service-owner": "M2",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "pause_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "resume_on": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
+                    },
+                    "pickup_from": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "example": "08:00"
+                    },
+                    "pickup_to": {
+                      "type": "string",
+                      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                      "example": "18:00"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 50000000
+                    },
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "store_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "shop_id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "environment": {
+                            "type": "string",
+                            "enum": [
+                              "staging",
+                              "production"
+                            ]
+                          },
+                          "address": {
+                            "type": "object",
+                            "properties": {
+                              "recipient_name": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "phone": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 20
+                              },
+                              "line1": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 500
+                              },
+                              "ward": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "district": {
+                                "type": "string",
+                                "maxLength": 200
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              "new_address": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "recipient_name",
+                              "phone",
+                              "line1",
+                              "ward",
+                              "city"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "version": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 50000000
+                          },
+                          "provider": {
+                            "type": "string",
+                            "enum": [
+                              "GHN",
+                              "PLATFORM"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "store_id",
+                          "name",
+                          "environment",
+                          "address",
+                          "enabled",
+                          "version"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "paused",
+                    "pickup_from",
+                    "pickup_to",
+                    "version",
+                    "locations"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "paused": {
+                    "type": "boolean"
+                  },
+                  "pause_note": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "resume_on": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-10-02"
+                  },
+                  "pickup_from": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "example": "08:00"
+                  },
+                  "pickup_to": {
+                    "type": "string",
+                    "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+                    "example": "18:00"
+                  },
+                  "expected_version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000000
+                  }
+                },
+                "required": [
+                  "paused",
+                  "pickup_from",
+                  "pickup_to",
+                  "expected_version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "x-required-roles": [
+          "STORE_OWNER"
+        ],
+        "x-data-scope": "STORE"
+      }
+    },
+    "/stores/{id}/opening": {
+      "get": {
+        "operationId": "getStoreOpening",
+        "summary": "Shop có đang tạm nghỉ hay không",
+        "x-service-owner": "M2",
+        "x-implementation-status": "IMPLEMENTED",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "paused": {
+                      "type": "boolean"
+                    },
+                    "pause_note": {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    "resume_on": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                      "example": "2026-10-02"
+                    }
+                  },
+                  "required": [
+                    "paused"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-required-roles": [],
+        "x-data-scope": "PUBLIC"
+      }
+    },
+    "/store/conversations/{id}/preferences": {
+      "post": {
+        "tags": [
+          "Messaging"
+        ],
+        "operationId": "updateStoreConversationPreferences",
+        "summary": "Ghim hoặc tắt thông báo hội thoại của Shop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Store-Context",
+            "in": "header",
+            "required": false,
+            "description": "Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ghim hoặc tắt thông báo hội thoại của Shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPreference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPreferenceInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "STORE_OWNER",
+          "SELLER"
+        ],
+        "x-data-scope": "ACTIVE_STORE_MEMBERSHIP",
+        "description": "Ghim hoặc tắt thông báo một hội thoại trong hộp thư chung của Store hiện hành.",
+        "x-service-owner": "M3",
+        "x-module": "messaging",
+        "x-member-owner": "Trí",
+        "x-implementation-status": "IMPLEMENTED"
+      }
+    },
+    "/me/conversations/{id}/preferences": {
+      "post": {
+        "tags": [
+          "Messaging"
+        ],
+        "operationId": "updateOwnConversationPreferences",
+        "summary": "Ghim hoặc tắt thông báo hội thoại của mình",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ghim hoặc tắt thông báo hội thoại của mình",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPreference"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "CUSTOMER"
+        ],
+        "x-data-scope": "OWN_USER",
+        "description": "Ghim hoặc tắt thông báo một hội thoại của khách hàng đang đăng nhập.",
+        "x-service-owner": "M3",
+        "x-module": "messaging",
+        "x-member-owner": "Trí",
+        "x-implementation-status": "IMPLEMENTED",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPreferenceInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/store/conversations/quick-replies": {
+      "get": {
+        "tags": [
+          "Messaging"
+        ],
+        "operationId": "getStoreQuickReplies",
+        "summary": "Xem tin nhắn mẫu của Shop",
+        "parameters": [
+          {
+            "name": "X-Store-Context",
+            "in": "header",
+            "required": false,
+            "description": "Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Xem tin nhắn mẫu của Shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreQuickReplies"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "STORE_OWNER",
+          "SELLER"
+        ],
+        "x-data-scope": "ACTIVE_STORE_MEMBERSHIP",
+        "description": "Tin nhắn mẫu dùng chung cho nhân viên có quyền trả lời khách của Store hiện hành.",
+        "x-service-owner": "M3",
+        "x-module": "messaging",
+        "x-member-owner": "Trí",
+        "x-implementation-status": "IMPLEMENTED"
+      },
+      "put": {
+        "tags": [
+          "Messaging"
+        ],
+        "operationId": "replaceStoreQuickReplies",
+        "summary": "Lưu tin nhắn mẫu của Shop",
+        "parameters": [
+          {
+            "name": "X-Store-Context",
+            "in": "header",
+            "required": false,
+            "description": "Expected active Store of the caller, an assertion only, never a Store selector or permission grant. Web sends its current Store on own-Store requests. A mismatch returns409 STORE_CONTEXT_CHANGED before the handler; read current context and reopen work, never automatically replay a mutation. Legacy clients omitting it retain current-active-Store semantics.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lưu tin nhắn mẫu của Shop",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreQuickReplies"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or outside scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State/version/idempotency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "FEATURE_NOT_IMPLEMENTED: skeleton only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplaceStoreQuickReplies"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-roles": [
+          "STORE_OWNER",
+          "SELLER"
+        ],
+        "x-data-scope": "ACTIVE_STORE_MEMBERSHIP",
+        "description": "Thay toàn bộ danh sách, giữ đúng thứ tự gửi lên. Phiên bản cũ trả 409 để không ghi đè nhân viên khác.",
+        "x-service-owner": "M3",
+        "x-module": "messaging",
+        "x-member-owner": "Trí",
+        "x-implementation-status": "IMPLEMENTED"
+      }
     }
   },
   "components": {
@@ -36873,10 +38077,6 @@
       "RegistrationResult": {
         "type": "object",
         "properties": {
-          "user_id": {
-            "type": "string",
-            "format": "uuid"
-          },
           "email_verified": {
             "type": "boolean"
           },
@@ -36886,8 +38086,8 @@
           }
         },
         "required": [
-          "user_id",
-          "email_verified"
+          "email_verified",
+          "message"
         ],
         "additionalProperties": false
       },
@@ -39291,6 +40491,14 @@
             "type": "string",
             "maxLength": 200,
             "description": "Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực."
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Pinned to the top of this side's list. Store staff share one inbox."
+          },
+          "muted": {
+            "type": "boolean",
+            "description": "Muted by this side: unread messages stay on the row but are left out of unread_total."
           }
         },
         "required": [
@@ -39374,7 +40582,7 @@
           "unread_total": {
             "type": "integer",
             "minimum": 0,
-            "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer)."
+            "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer), without muted conversations."
           }
         },
         "required": [
@@ -39934,6 +41142,20 @@
               "amount_vnd",
               "created_at"
             ]
+          },
+          "disputed_by": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "STORE"
+            ]
+          },
+          "recipient_name": {
+            "type": "string"
+          },
+          "delivered_at": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "required": [
@@ -40990,6 +42212,9 @@
       "DeliveryReturnCase": {
         "type": "object",
         "properties": {
+          "recipient_name": {
+            "type": "string"
+          },
           "carrier_returned": {
             "type": "boolean"
           },
@@ -42411,6 +43636,14 @@
               "staffB",
               "admin"
             ]
+          },
+          "client_type": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "MOBILE"
+            ],
+            "default": "WEB"
           }
         }
       },
@@ -44113,6 +45346,86 @@
             "type": "string"
           }
         }
+      },
+      "ConversationPreferenceInput": {
+        "type": "object",
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "ConversationPreference": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "pinned",
+          "muted"
+        ],
+        "additionalProperties": false
+      },
+      "StoreQuickReplies": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "ReplaceStoreQuickReplies": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "expected_version"
+        ],
+        "additionalProperties": false
       }
     }
   }

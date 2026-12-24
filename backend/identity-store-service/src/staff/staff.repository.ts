@@ -77,7 +77,7 @@ export class StaffRepository {
       return await this.source.transaction(async manager => {
         await this.assertOwner(manager, userId, storeId);
         const [member] = await manager.query(
-          `SELECT m.*,u.email,u.status AS user_status FROM store_membership m JOIN "user" u ON u.id=m.user_id
+          `SELECT m.*,u.email FROM store_membership m JOIN "user" u ON u.id=m.user_id
            WHERE m.id=$1 AND m.store_id=$2 AND m.role='SELLER' FOR UPDATE OF m`, [membershipId, storeId]);
         if (!member) throw new ApiError(404, 'NOT_FOUND', 'Nhân viên không tồn tại trong Store.');
         if (member.version !== input.expected_version) throw new ApiError(409, 'VERSION_CONFLICT', 'Phiên bản không khớp.');
@@ -85,10 +85,11 @@ export class StaffRepository {
 
         const status = input.status ?? member.status;
         if (status === 'ACTIVE' && member.status !== 'ACTIVE') {
-          if (member.user_status && member.user_status !== 'ACTIVE') {
+          // Read the account state under its lock, so an Admin locking it at the same moment is not missed.
+          const [account] = await manager.query('SELECT status FROM "user" WHERE id=$1 FOR UPDATE', [member.user_id]);
+          if (account?.status !== 'ACTIVE') {
             throw new ApiError(409, 'USER_INACTIVE', 'Tài khoản người dùng hiện không hoạt động nên không thể kích hoạt lại.');
           }
-          await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [member.user_id]);
           const [otherActive] = await manager.query(
             `SELECT id FROM store_membership WHERE user_id=$1 AND status='ACTIVE' AND id<>$2 LIMIT 1 FOR UPDATE`,
             [member.user_id, membershipId],

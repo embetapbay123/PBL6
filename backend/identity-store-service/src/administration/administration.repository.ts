@@ -67,9 +67,11 @@ export class AdministrationRepository {
         }
       }
       const newVersion = user.version + 1;
+      // An account locked before it verified its email goes back to waiting for verification: ACTIVE always means verified.
+      const nextStatus = status === 'ACTIVE' && !user.email_verified_at ? 'PENDING' : status;
       const updated = returnedRow<any>(await manager.query(
         'UPDATE "user" SET status=$1, version=$2 WHERE id=$3 RETURNING id, email, status, version',
-        [status, newVersion, id]
+        [nextStatus, newVersion, id]
       ));
       if (!updated) throw new Error('User state update returned no row');
 
@@ -92,7 +94,7 @@ export class AdministrationRepository {
         { status: updated.status, version: updated.version, reason }
       );
 
-      if (updated.status !== 'ACTIVE') await emitEvent(
+      if (updated.status === 'LOCKED') await emitEvent(
         manager,
         'UserLocked',
         {

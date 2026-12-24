@@ -217,12 +217,19 @@ class AiChatMedia:
                     # A receipt is replayed locally; no provider request is repeated.
                     log.warning('CHAT_MEDIA_SETTLEMENT_PENDING')
 
+    def read_receipt(self, key):
+        with self.files.open(key) as stream:
+            return stream.read(65537)
+
+    def migrated(self):
+        with self.repo.engine.connect() as db:
+            return db.execute(text("SELECT to_regclass('ai_chat_attachment') IS NOT NULL")).scalar_one()
+
     async def recover(self):
         for turn in await run_in_threadpool(self.repo.stale_turns):
             key = turn['id'].hex + '.receipt.json'
             try:
-                with self.files.open(key) as stream:
-                    data = stream.read(65537)
+                data = await run_in_threadpool(self.read_receipt, key)
                 if len(data) > 65536:
                     raise ValueError('Receipt exceeds bound')
                 receipt = json.loads(data)
@@ -261,9 +268,7 @@ class AiChatMedia:
     async def tick(self):
         self.ticks += 1
         if self.ticks % 60 == 0:
-            with self.repo.engine.connect() as db:
-                exists = db.execute(text("SELECT to_regclass('ai_chat_attachment') IS NOT NULL")).scalar_one()
-            if exists:
+            if await run_in_threadpool(self.migrated):
                 await run_in_threadpool(self.cleanup)
         if not self.enabled or not self.native_ready:
             return

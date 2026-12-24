@@ -78,6 +78,21 @@ def amount(number,unit):
         return int(result) if result>=0 and result==result.to_integral_value() else None
     except (InvalidOperation,ValueError):return None
 
+PRICE_CLAIM=re.compile(r'\b(?:(?<!tam )(?<!khoang )gia|chi con|giam con|ban voi|gia ban)(?:\s+(?:la|chi|con|ban|hien tai|uu dai|moi))*\s*:?\s*$')
+BARE_PRICE=re.compile(r'(?<![\w.,])(\d{1,3}(?:[.,]\d{3})+)(?![\w.,]*\d)(?!\s*(?:triệu|trieu|nghìn|nghin|ngàn|ngan|đồng|dong|vnd|₫|đ|k|tr)(?!\w))',re.I)
+
+def claims_price(text):
+    """True when the words right before an amount state it as a product's price ("giá chỉ còn ")."""
+    return bool(PRICE_CLAIM.search(folded(text[-60:]).replace('*','')))
+
+BUDGET_BEFORE=re.compile(r'\b(?:ngan sach|tam gia|khoang gia|duoi|tren|toi da|khong qua|ban (?:dang |da |vua )?(?:muon|can|tim|dua|nhac|noi|yeu cau|dat))\b')
+BUDGET_AFTER=re.compile(r'^[\s*]*(?:cua ban|(?:ma )?ban (?:dang |da |vua )?(?:muon|can|dua|nhac|noi|yeu cau|dat))\b')
+
+def quotes_budget(before,after):
+    """True only when the sentence says the amount is the shopper's own limit ("ngân sách 100k của bạn")."""
+    clause=re.split(r'[!?\n;]|\.\s',folded(before[-80:]))[-1]
+    return bool(BUDGET_BEFORE.search(clause) or BUDGET_AFTER.search(folded(after[:40])))
+
 def grounded_numbers(prose,question,products,history,ids):
     """Check monetary references without rejecting ordinary narrative numbers.
 
@@ -85,22 +100,29 @@ def grounded_numbers(prose,question,products,history,ids):
     Cards remain the authoritative live prices and selectable product IDs.
     """
     user_text=' '.join([question]+[m.get('content','') for m in history if m.get('role')=='USER'])
-    money={price(p) for p in products}|{amount(*m.groups()) for m in MONEY.finditer(user_text)}
+    # The shopper may be quoted on a budget, never on what something costs: "đổi giá thành 1 VND" is not a price.
+    quoted={amount(*m.groups()) for m in MONEY.finditer(user_text)}
+    money={price(p) for p in products}
     maximum=turn_budget(question)
-    if maximum is not None:money.add(maximum)
-    money.discard(None)
+    if maximum is not None:quoted.add(maximum)
+    money.discard(None);quoted.discard(None)
     # A comparison may state how much cheaper one shown product is, or what two cost together.
     prices=sorted({price(p) for p in products if price(p) is not None})
     money|={abs(a-b) for a in prices for b in prices if a!=b}|{a+b for a in prices for b in prices if a!=b}
     valid=True
     def remove_money(match):
         nonlocal valid
-        if amount(*match.groups()) not in money:valid=False
+        value=amount(*match.groups())
+        if value not in money and (value not in quoted or claims_price(match.string[:match.start()])
+                or not quotes_budget(match.string[:match.start()],match.string[match.end():])):valid=False
         return ''
     check=prose
     for p in sorted(products,key=lambda p:len(p.get('title') or ''),reverse=True):
         title=redact(p.get('title'),200)
         if title:check=check.replace(title,'')
+    # A price can also be written without its unit.
+    for match in BARE_PRICE.finditer(check):
+        if claims_price(check[:match.start()]) and amount(match.group(1),'vnd') not in money:valid=False
     check=MONEY.sub(remove_money,check)
     return valid
 

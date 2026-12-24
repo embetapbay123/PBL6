@@ -6,7 +6,7 @@
     "service": "M3",
     "module": "auth",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "GUEST",
       "CUSTOMER"
@@ -19,7 +19,7 @@
     "service": "M3",
     "module": "auth",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "GUEST",
       "CUSTOMER"
@@ -69,7 +69,7 @@
     "service": "M3",
     "module": "auth",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "GUEST",
       "CUSTOMER"
@@ -82,7 +82,7 @@
     "service": "M3",
     "module": "auth",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "GUEST",
       "CUSTOMER"
@@ -264,7 +264,7 @@
     "service": "M3",
     "module": "staff",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "STORE_OWNER"
     ]
@@ -566,7 +566,7 @@
     "service": "M2",
     "module": "order",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
     ]
@@ -638,7 +638,7 @@
     "service": "M2",
     "module": "payment",
     "owner": "Công",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "SANDBOX_PROVIDER"
     ]
@@ -750,7 +750,7 @@
     "service": "M2",
     "module": "order",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "SELLER",
       "STORE_OWNER"
@@ -932,7 +932,7 @@
     "service": "M3",
     "module": "administration",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -956,7 +956,7 @@
     "service": "M3",
     "module": "administration",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -980,7 +980,7 @@
     "service": "M2",
     "module": "report",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1004,7 +1004,7 @@
     "service": "M3",
     "module": "administration",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1048,6 +1048,18 @@
     ]
   },
   {
+    "method": "DELETE",
+    "path": "/me/chat/sessions",
+    "operation_id": "deleteOwnChatHistory",
+    "service": "M4",
+    "module": "chat",
+    "owner": "Công",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/recommendations/for-you",
     "operation_id": "getForYou",
@@ -1079,7 +1091,7 @@
     "service": "M3",
     "module": "staff",
     "owner": "Trí",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "STORE_OWNER"
     ]
@@ -1091,7 +1103,7 @@
     "service": "M2",
     "module": "report",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "STORE_OWNER"
     ]
@@ -1127,7 +1139,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1139,7 +1151,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1151,7 +1163,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1163,7 +1175,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1175,7 +1187,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1187,7 +1199,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1199,7 +1211,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1211,7 +1223,7 @@
     "service": "M1",
     "module": "moderation",
     "owner": "Thịnh",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
     ]
@@ -1260,7 +1272,7 @@
     "service": "M2",
     "module": "payment",
     "owner": "Công",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "SEPAY_TEST"
     ]
@@ -1604,7 +1616,7 @@
     "service": "M2",
     "module": "order",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "SELLER",
       "STORE_OWNER"
@@ -1617,7 +1629,7 @@
     "service": "M2",
     "module": "report",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "STORE_OWNER"
     ]
@@ -1629,7 +1641,7 @@
     "service": "M2",
     "module": "report",
     "owner": "Hoa",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "STORE_OWNER"
     ]
@@ -1719,7 +1731,7 @@
     "service": "M2",
     "module": "payment",
     "owner": "Công",
-    "status": "NOT_IMPLEMENTED",
+    "status": "IMPLEMENTED",
     "roles": [
       "SANDBOX_PROVIDER"
     ]
@@ -2006,6 +2018,315 @@
     ]
   },
   {
+    "method": "POST",
+    "path": "/store/conversations/{id}/read",
+    "operation_id": "markStoreConversationRead",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/conversations/{id}/archive",
+    "operation_id": "archiveStoreConversation",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/me/notifications/group",
+    "operation_id": "listNotificationGroupHistory",
+    "service": "M2",
+    "module": "notification",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/me/notifications/read-group",
+    "operation_id": "markNotificationGroupRead",
+    "service": "M2",
+    "module": "notification",
+    "owner": "Hoa",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/connection",
+    "operation_id": "getShippingConnection",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/locations",
+    "operation_id": "listShippingLocations",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/locations",
+    "operation_id": "saveShippingLocation",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/shipping/shipments",
+    "operation_id": "storeShippingShipments",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/commands",
+    "operation_id": "storeShippingCommand",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/label",
+    "operation_id": "storeShippingLabel",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/admin/shipping/shipments",
+    "operation_id": "adminShippingShipments",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/commands",
+    "operation_id": "adminShippingCommand",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/label",
+    "operation_id": "adminShippingLabel",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/orders/{id}/shipping",
+    "operation_id": "getStoreShipping",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/orders/{id}/shipping",
+    "operation_id": "bookStoreShipment",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/me/orders/{id}/shipping",
+    "operation_id": "getOwnShipping",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/cod",
+    "operation_id": "confirmShippingCod",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/me/return-requests/{id}/shipping",
+    "operation_id": "registerReturnShipping",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/shipping/webhooks/ghn",
+    "operation_id": "ghnCallback",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "GUEST"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/shipping/shipments/{id}/exchange-receipt",
+    "operation_id": "storeInspectExchangeReturn",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/shipments/{id}/exchange-receipt",
+    "operation_id": "adminInspectExchangeReturn",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/admin/shipping/platform/locations",
+    "operation_id": "savePlatformPickup",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "ADMIN"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/me/returns/{id}/pickup",
+    "operation_id": "requestPlatformReturnPickup",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/shipping/webhooks/delivery",
+    "operation_id": "deliveryCallback",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "GUEST"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/shipping/pickup-status",
+    "operation_id": "getStorePickupStatus",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
     "method": "GET",
     "path": "/ai/try-on/capabilities",
     "operation_id": "getTryOnCapabilities",
@@ -2106,18 +2427,6 @@
     "method": "DELETE",
     "path": "/me/chat/sessions/{id}",
     "operation_id": "deleteOwnChatSession",
-    "service": "M4",
-    "module": "chat",
-    "owner": "Công",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ]
-  },
-  {
-    "method": "DELETE",
-    "path": "/me/chat/sessions",
-    "operation_id": "deleteOwnChatHistory",
     "service": "M4",
     "module": "chat",
     "owner": "Công",
@@ -2280,8 +2589,8 @@
   },
   {
     "method": "GET",
-    "path": "/me/conversations/{id}/attachments/{attachment_id}",
-    "operation_id": "getOwnConversationAttachment",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}/content",
+    "operation_id": "readOwnConversationAttachment",
     "service": "M3",
     "module": "messaging",
     "owner": "Trí",
@@ -2292,8 +2601,8 @@
   },
   {
     "method": "GET",
-    "path": "/me/conversations/{id}/attachments/{attachment_id}/content",
-    "operation_id": "readOwnConversationAttachment",
+    "path": "/me/conversations/{id}/attachments/{attachment_id}",
+    "operation_id": "getOwnConversationAttachment",
     "service": "M3",
     "module": "messaging",
     "owner": "Trí",
@@ -2355,8 +2664,8 @@
   },
   {
     "method": "GET",
-    "path": "/store/conversations/{id}/attachments/{attachment_id}",
-    "operation_id": "getStoreConversationAttachment",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}/content",
+    "operation_id": "readStoreConversationAttachment",
     "service": "M3",
     "module": "messaging",
     "owner": "Trí",
@@ -2368,8 +2677,8 @@
   },
   {
     "method": "GET",
-    "path": "/store/conversations/{id}/attachments/{attachment_id}/content",
-    "operation_id": "readStoreConversationAttachment",
+    "path": "/store/conversations/{id}/attachments/{attachment_id}",
+    "operation_id": "getStoreConversationAttachment",
     "service": "M3",
     "module": "messaging",
     "owner": "Trí",
@@ -2430,8 +2739,8 @@
   },
   {
     "method": "GET",
-    "path": "/chat/sessions/{id}/attachments/{attachment_id}",
-    "operation_id": "getAiChatAttachment",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}/content",
+    "operation_id": "readAiChatAttachment",
     "service": "M4",
     "module": "chat_media",
     "owner": "Công",
@@ -2442,8 +2751,8 @@
   },
   {
     "method": "GET",
-    "path": "/chat/sessions/{id}/attachments/{attachment_id}/content",
-    "operation_id": "readAiChatAttachment",
+    "path": "/chat/sessions/{id}/attachments/{attachment_id}",
+    "operation_id": "getAiChatAttachment",
     "service": "M4",
     "module": "chat_media",
     "owner": "Công",
@@ -2501,385 +2810,76 @@
     ]
   },
   {
-    "method": "POST",
-    "path": "/store/conversations/{id}/read",
-    "operation_id": "markStoreConversationRead",
-    "service": "M3",
-    "owner": "Trí",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "STORE_OWNER",
-      "SELLER"
-    ],
-    "module": "Messaging"
-  },
-  {
-    "method": "POST",
-    "path": "/store/conversations/{id}/archive",
-    "operation_id": "archiveStoreConversation",
-    "service": "M3",
-    "owner": "Trí",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "STORE_OWNER",
-      "SELLER"
-    ],
-    "module": "Messaging"
-  },
-  {
-    "method": "GET",
-    "path": "/me/notifications/group",
-    "operation_id": "listNotificationGroupHistory",
-    "service": "M2",
-    "owner": "Hoa",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ],
-    "module": "Notifications"
-  },
-  {
-    "method": "POST",
-    "path": "/me/notifications/read-group",
-    "operation_id": "markNotificationGroupRead",
-    "service": "M2",
-    "owner": "Hoa",
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ],
-    "module": "Notifications"
-  },
-  {
-    "method": "GET",
-    "path": "/admin/shipping/connection",
-    "operation_id": "getShippingConnection",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/admin/shipping/locations",
-    "operation_id": "listShippingLocations",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/locations",
-    "operation_id": "saveShippingLocation",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/store/shipping/shipments",
-    "operation_id": "storeShippingShipments",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/store/shipping/shipments/{id}/commands",
-    "operation_id": "storeShippingCommand",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/store/shipping/shipments/{id}/label",
-    "operation_id": "storeShippingLabel",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/admin/shipping/shipments",
-    "operation_id": "adminShippingShipments",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/shipments/{id}/commands",
-    "operation_id": "adminShippingCommand",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/shipments/{id}/label",
-    "operation_id": "adminShippingLabel",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/store/orders/{id}/shipping",
-    "operation_id": "getStoreShipping",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/store/orders/{id}/shipping",
-    "operation_id": "bookStoreShipment",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/me/orders/{id}/shipping",
-    "operation_id": "getOwnShipping",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/shipments/{id}/cod",
-    "operation_id": "confirmShippingCod",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/me/return-requests/{id}/shipping",
-    "operation_id": "registerReturnShipping",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/shipping/webhooks/ghn",
-    "operation_id": "ghnCallback",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "GUEST"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/store/shipping/shipments/{id}/exchange-receipt",
-    "operation_id": "storeInspectExchangeReturn",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/shipments/{id}/exchange-receipt",
-    "operation_id": "adminInspectExchangeReturn",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/admin/shipping/platform/locations",
-    "operation_id": "savePlatformPickup",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "ADMIN"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/me/returns/{id}/pickup",
-    "operation_id": "requestPlatformReturnPickup",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "CUSTOMER"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "POST",
-    "path": "/shipping/webhooks/delivery",
-    "operation_id": "deliveryCallback",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "GUEST"
-    ],
-    "module": "wallet"
-  },
-  {
-    "method": "GET",
-    "path": "/store/shipping/pickup-status",
-    "operation_id": "getStorePickupStatus",
-    "service": "M2",
-    "owner": null,
-    "status": "IMPLEMENTED",
-    "roles": [
-      "SELLER",
-      "STORE_OWNER"
-    ],
-    "module": "wallet"
-  },
-  {
     "method": "GET",
     "path": "/me/wallet",
     "operation_id": "getWallet",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "POST",
     "path": "/me/wallet/topup-qr",
     "operation_id": "createWalletTopupQr",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "POST",
     "path": "/me/wallet/bank-links",
     "operation_id": "addWalletBankLink",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "DELETE",
     "path": "/me/wallet/bank-links/{id}",
     "operation_id": "deleteWalletBankLink",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "POST",
     "path": "/me/wallet/withdraw",
     "operation_id": "withdrawWallet",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "POST",
     "path": "/me/wallet/pay-order",
     "operation_id": "payOrderWithWallet",
     "service": "M2",
+    "module": "-",
     "owner": "Công",
     "status": "IMPLEMENTED",
     "roles": [
       "CUSTOMER"
-    ],
-    "module": "wallet"
+    ]
   },
   {
     "method": "POST",
@@ -2953,6 +2953,118 @@
     "status": "IMPLEMENTED",
     "roles": [
       "ADMIN"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/orders/{id}/note",
+    "operation_id": "getStoreOrderNote",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/store/orders/{id}/note",
+    "operation_id": "saveStoreOrderNote",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/shipping/settings",
+    "operation_id": "getStoreShippingSetting",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "SELLER",
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/store/shipping/settings",
+    "operation_id": "saveStoreShippingSetting",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/stores/{id}/opening",
+    "operation_id": "getStoreOpening",
+    "service": "M2",
+    "module": "-",
+    "owner": null,
+    "status": "IMPLEMENTED",
+    "roles": []
+  },
+  {
+    "method": "POST",
+    "path": "/me/conversations/{id}/preferences",
+    "operation_id": "updateOwnConversationPreferences",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "CUSTOMER"
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/store/conversations/{id}/preferences",
+    "operation_id": "updateStoreConversationPreferences",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ]
+  },
+  {
+    "method": "GET",
+    "path": "/store/conversations/quick-replies",
+    "operation_id": "getStoreQuickReplies",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
+    ]
+  },
+  {
+    "method": "PUT",
+    "path": "/store/conversations/quick-replies",
+    "operation_id": "replaceStoreQuickReplies",
+    "service": "M3",
+    "module": "messaging",
+    "owner": "Trí",
+    "status": "IMPLEMENTED",
+    "roles": [
+      "STORE_OWNER",
+      "SELLER"
     ]
   }
 ]

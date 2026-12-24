@@ -21,20 +21,39 @@ class ChatRuntime:
         import os
         self.request_limit=int(os.getenv('CHAT_DAILY_REQUEST_LIMIT','100'))
         self.token_limit=int(os.getenv('CHAT_DAILY_TOKEN_LIMIT','100000'))
+        # Guests can open many sessions, so a per-session allowance alone does not bound one address.
+        # A shared address (campus Wi-Fi) still needs room for several people.
+        self.guest_ip_limit=int(os.getenv('CHAT_GUEST_IP_DAILY_REQUEST_LIMIT','300'))
+        # Ceiling on what the whole site can spend on the text model in a day.
+        self.site_request_limit=int(os.getenv('CHAT_SITE_DAILY_REQUEST_LIMIT','3000'))
+        self.site_token_limit=int(os.getenv('CHAT_SITE_DAILY_TOKEN_LIMIT','5000000'))
         if not 1<=self.request_limit<=10000 or not 1<=self.token_limit<=10000000:raise ValueError('Invalid daily chat allowance')
+        if not 1<=self.guest_ip_limit<=100000 or not 1<=self.site_request_limit<=1000000 or not 1<=self.site_token_limit<=1000000000:raise ValueError('Invalid shared chat allowance')
 
-    def budget(self,scope,estimated=0,request=True):
+    def limits(self,scope):
+        if scope=='site':return self.site_request_limit,self.site_token_limit
+        if scope.startswith('guest-ip:'):return self.guest_ip_limit,self.token_limit*max(1,self.guest_ip_limit//self.request_limit)
+        return self.request_limit,self.token_limit
+
+    def budget(self,scopes,estimated=0,request=True):
+        """Charge every scope or none: a refused shared limit must not use up the personal one."""
         with self.engine.begin() as db:
-            row=db.execute(text('INSERT INTO ai_usage_budget(scope_hash,day,requests,tokens) VALUES(:s,current_date,:n,:t) ON CONFLICT(scope_hash,day) DO UPDATE SET requests=ai_usage_budget.requests+:n,tokens=ai_usage_budget.tokens+EXCLUDED.tokens WHERE ai_usage_budget.requests+:n<=:request_limit AND ai_usage_budget.tokens+:t<=:token_limit RETURNING requests,day'),{'s':digest(scope),'t':estimated,'n':int(request),'request_limit':self.request_limit,'token_limit':self.token_limit}).first()
-            if not row:raise InternalError(429,'CHAT_BUDGET_EXCEEDED','Đã hết ngân sách chat trong ngày.')
-            return row[1]
+            for scope in (scopes,) if isinstance(scopes,str) else scopes:day=self.charge(db,scope,estimated,request)
+            return day
 
-    def settle_budget(self,scope,reserved,actual,day):
+    def charge(self,db,scope,estimated,request):
+        request_limit,token_limit=self.limits(scope)
+        row=db.execute(text('INSERT INTO ai_usage_budget(scope_hash,day,requests,tokens) VALUES(:s,current_date,:n,:t) ON CONFLICT(scope_hash,day) DO UPDATE SET requests=ai_usage_budget.requests+:n,tokens=ai_usage_budget.tokens+EXCLUDED.tokens WHERE ai_usage_budget.requests+:n<=:request_limit AND ai_usage_budget.tokens+:t<=:token_limit RETURNING requests,day'),{'s':digest(scope),'t':estimated,'n':int(request),'request_limit':request_limit,'token_limit':token_limit}).first()
+        if not row:raise InternalError(429,'CHAT_BUDGET_EXCEEDED','Đã hết ngân sách chat trong ngày.')
+        return row[1]
+
+    def settle_budget(self,scopes,reserved,actual,day):
         # A known provider usage replaces its conservative reservation exactly once.
         # Unknown outcomes retain the reservation; never auto-repeat the paid request.
         if not reserved or type(actual) is not int or not 0<=actual<=100000:return
         with self.engine.begin() as db:
-            db.execute(text('UPDATE ai_usage_budget SET tokens=GREATEST(0,tokens+:delta) WHERE scope_hash=:s AND day=:day'),{'s':digest(scope),'day':day,'delta':actual-reserved})
+            for scope in (scopes,) if isinstance(scopes,str) else scopes:
+                db.execute(text('UPDATE ai_usage_budget SET tokens=GREATEST(0,tokens+:delta) WHERE scope_hash=:s AND day=:day'),{'s':digest(scope),'day':day,'delta':actual-reserved})
 
     def create(self,user,ip,first=None):
         self.budget('create:'+ip)
@@ -111,10 +130,13 @@ class ChatRuntime:
             db.execute(text("INSERT INTO chat_message(id,session_id,role,content,product_refs,response_meta) VALUES(:id,:s,'ASSISTANT',:c,CAST(:refs AS jsonb),CAST(:meta AS jsonb))"),{'id':response['id'],'s':id,'c':response['content'],'refs':json.dumps(response['product_cards']),'meta':json.dumps({'fallback':selection.fallback,'reason':selection.reason})})
             db.execute(text("INSERT INTO ai_request_trace(operation,store_ids,latency_ms,fallback,provider,prompt_version,index_version,estimated_tokens,actual_tokens,model_name,fallback_reason,thinking_mode) VALUES('chat',CAST(:stores AS jsonb),:ms,:fallback,:provider,:prompt,'live-lexical-v1',:estimate,:actual,:model,:reason,:thinking)"),{'stores':json.dumps(stores),'ms':elapsed,'fallback':selection.fallback,'provider':selection.provider,'prompt':PROMPT_VERSION,'estimate':estimated,'actual':selection.actual_tokens,'model':getattr(selection,'model',None),'reason':selection.reason,'thinking':getattr(selection,'thinking_mode',None)})
 
-    async def answer(self,id,user,key,question,correlation):
+    async def answer(self,id,user,key,question,correlation,ip=None):
         started=time.monotonic()
         version,history=await run_in_threadpool(self.load,id,user,key)
-        scope='turn:'+str(user or digest(key))
+        scope=['turn:'+str(user or digest(key))]
+        if not user and ip:scope.append('guest-ip:'+ip)
+        # Last, so the shared row is locked for the shortest time and always in the same order.
+        if getattr(self.selector,'provider','none')!='none':scope.append('site')
         await run_in_threadpool(self.budget,scope)
         try:
             async with asyncio.timeout(max(4,getattr(self.selector,'timeout',2)+2)):

@@ -30,3 +30,11 @@ def test_model_uses_own_timeout_and_stream_does_not_close_shared_pool(monkeypatc
             selection=await selector.select('camera',[{'id':'p','title':'Camera','variants':[{'status':'ACTIVE','price_vnd':100}]}],correlation='chat-flow')
             assert not selection.fallback and not pool.is_closed
     asyncio.run(run())
+
+
+def test_client_scope_groups_one_ipv6_customer_and_unwraps_mapped_ipv4():
+    from app.network import client_scope
+    assert client_scope('2001:db8:1:2::1')==client_scope('2001:db8:1:2:ffff::9')=='2001:db8:1:2::/64'
+    assert client_scope('2001:db8:1:3::1')!=client_scope('2001:db8:1:2::1')
+    assert client_scope('::ffff:192.0.2.7')==client_scope('192.0.2.7')=='192.0.2.7'
+    assert client_scope('unknown')=='unknown'

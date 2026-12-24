@@ -1,7 +1,14 @@
 """Reuse the lifespan-owned bounded client; CLI/tests may supply their own transport."""
 from contextlib import asynccontextmanager
-import asyncio,logging
+import asyncio,ipaddress,logging
 import httpx
+
+def client_scope(value):
+    """Quota identity of one client: a single customer owns a whole IPv6 /64, so count it as one address."""
+    try:address=ipaddress.ip_address(value)
+    except ValueError:return value
+    if address.version==6 and address.ipv4_mapped:address=address.ipv4_mapped
+    return str(ipaddress.ip_network(f'{address}/64',strict=False)) if address.version==6 else str(address)
 
 class CatalogAdmission:
     """Bound fan-out before HTTP pool acquisition; no caching or retries."""

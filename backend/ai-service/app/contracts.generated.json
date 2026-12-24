@@ -6,7 +6,7 @@
       "route": "/auth/register",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -55,10 +55,6 @@
         "201": {
           "type": "object",
           "properties": {
-            "user_id": {
-              "type": "string",
-              "format": "uuid"
-            },
             "email_verified": {
               "type": "boolean"
             },
@@ -68,8 +64,8 @@
             }
           },
           "required": [
-            "user_id",
-            "email_verified"
+            "email_verified",
+            "message"
           ],
           "additionalProperties": false
         }
@@ -80,7 +76,7 @@
       "route": "/auth/verify-email",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -504,7 +500,7 @@
       "route": "/auth/reset-password",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -568,7 +564,7 @@
       "route": "/auth/reset-password/confirm",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -2240,7 +2236,7 @@
       "route": "/store/staff",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": false,
       "body": null,
       "callers": [],
@@ -6461,7 +6457,7 @@
       "route": "/checkout/quotes",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "oneOf": [
@@ -8492,7 +8488,7 @@
       "route": "/payment-callbacks/sandbox",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -11614,7 +11610,7 @@
       "route": "/store/orders/{id}/cod-collection",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -14570,7 +14566,7 @@
       "route": "/admin/users/{id}",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -14842,7 +14838,7 @@
       "route": "/admin/stores/{id}",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -15460,7 +15456,7 @@
       "route": "/admin/dashboard",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": false,
       "body": null,
       "callers": [],
@@ -15637,7 +15633,7 @@
       "route": "/admin/roles/{id}",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -16969,7 +16965,7 @@
       "route": "/store/staff/{id}",
       "internal": false,
       "service": "M3",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -17105,7 +17101,7 @@
       "route": "/store/reports",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": false,
       "body": null,
       "callers": [],
@@ -17438,7 +17434,7 @@
       "route": "/admin/categories",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -17544,7 +17540,7 @@
       "route": "/admin/categories/{id}",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -17664,7 +17660,7 @@
       "route": "/admin/product-types",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -17831,7 +17827,7 @@
       "route": "/admin/product-types/{id}",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -18012,7 +18008,7 @@
       "route": "/admin/attribute-definitions",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -18150,7 +18146,7 @@
       "route": "/admin/attribute-definitions/{id}",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -18295,7 +18291,7 @@
       "route": "/admin/products/{id}/hide",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -18564,7 +18560,7 @@
       "route": "/admin/products/{id}/restore",
       "internal": false,
       "service": "M1",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -19041,7 +19037,7 @@
       "route": "/payment-callbacks/sepay",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -19524,6 +19520,10 @@
           "q": {
             "type": "string",
             "maxLength": 200
+          },
+          "unread": {
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [],
@@ -19585,6 +19585,14 @@
                     "type": "string",
                     "maxLength": 200,
                     "description": "Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực."
+                  },
+                  "pinned": {
+                    "type": "boolean",
+                    "description": "Pinned to the top of this side's list. Store staff share one inbox."
+                  },
+                  "muted": {
+                    "type": "boolean",
+                    "description": "Muted by this side: unread messages stay on the row but are left out of unread_total."
                   }
                 },
                 "required": [
@@ -19613,7 +19621,7 @@
             "unread_total": {
               "type": "integer",
               "minimum": 0,
-              "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer)."
+              "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer), without muted conversations."
             }
           },
           "required": [
@@ -19787,6 +19795,10 @@
           "archived": {
             "type": "boolean",
             "default": false
+          },
+          "unread": {
+            "type": "boolean",
+            "default": false
           }
         },
         "required": [],
@@ -19853,6 +19865,14 @@
                     "type": "string",
                     "maxLength": 200,
                     "description": "Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực."
+                  },
+                  "pinned": {
+                    "type": "boolean",
+                    "description": "Pinned to the top of this side's list. Store staff share one inbox."
+                  },
+                  "muted": {
+                    "type": "boolean",
+                    "description": "Muted by this side: unread messages stay on the row but are left out of unread_total."
                   }
                 },
                 "required": [
@@ -19881,7 +19901,7 @@
             "unread_total": {
               "type": "integer",
               "minimum": 0,
-              "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer)."
+              "description": "Unread messages from the other side across the listed inbox (non-archived for a Store, visible for a customer), without muted conversations."
             }
           },
           "required": [
@@ -20131,6 +20151,14 @@
                   "type": "string",
                   "maxLength": 200,
                   "description": "Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực."
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "description": "Pinned to the top of this side's list. Store staff share one inbox."
+                },
+                "muted": {
+                  "type": "boolean",
+                  "description": "Muted by this side: unread messages stay on the row but are left out of unread_total."
                 }
               },
               "required": [
@@ -20587,6 +20615,14 @@
                   "type": "string",
                   "maxLength": 200,
                   "description": "Tên sản phẩm do khách tự gửi gần nhất, không phải dữ liệu catalog xác thực."
+                },
+                "pinned": {
+                  "type": "boolean",
+                  "description": "Pinned to the top of this side's list. Store staff share one inbox."
+                },
+                "muted": {
+                  "type": "boolean",
+                  "description": "Muted by this side: unread messages stay on the row but are left out of unread_total."
                 }
               },
               "required": [
@@ -21687,6 +21723,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -22323,6 +22373,20 @@
                       "amount_vnd",
                       "created_at"
                     ]
+                  },
+                  "disputed_by": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE"
+                    ]
+                  },
+                  "recipient_name": {
+                    "type": "string"
+                  },
+                  "delivered_at": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
@@ -22998,6 +23062,20 @@
                       "amount_vnd",
                       "created_at"
                     ]
+                  },
+                  "disputed_by": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE"
+                    ]
+                  },
+                  "recipient_name": {
+                    "type": "string"
+                  },
+                  "delivered_at": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
@@ -23766,6 +23844,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -24402,6 +24494,20 @@
                       "amount_vnd",
                       "created_at"
                     ]
+                  },
+                  "disputed_by": {
+                    "type": "string",
+                    "enum": [
+                      "CUSTOMER",
+                      "STORE"
+                    ]
+                  },
+                  "recipient_name": {
+                    "type": "string"
+                  },
+                  "delivered_at": {
+                    "type": "string",
+                    "format": "date-time"
                   }
                 },
                 "required": [
@@ -25165,6 +25271,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -25799,6 +25919,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -26887,7 +27021,7 @@
       "route": "/store/orders/{id}/cod-refund",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -27021,7 +27155,7 @@
       "route": "/store/reports/money",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": false,
       "body": null,
       "callers": [],
@@ -27181,7 +27315,7 @@
       "route": "/admin/reports/money",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": false,
       "body": null,
       "callers": [],
@@ -27402,6 +27536,9 @@
         "201": {
           "type": "object",
           "properties": {
+            "recipient_name": {
+              "type": "string"
+            },
             "carrier_returned": {
               "type": "boolean"
             },
@@ -27650,6 +27787,9 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "recipient_name": {
+                    "type": "string"
+                  },
                   "carrier_returned": {
                     "type": "boolean"
                   },
@@ -27936,6 +28076,9 @@
               "items": {
                 "type": "object",
                 "properties": {
+                  "recipient_name": {
+                    "type": "string"
+                  },
                   "carrier_returned": {
                     "type": "boolean"
                   },
@@ -28207,6 +28350,9 @@
         "200": {
           "type": "object",
           "properties": {
+            "recipient_name": {
+              "type": "string"
+            },
             "carrier_returned": {
               "type": "boolean"
             },
@@ -28507,6 +28653,9 @@
         "201": {
           "type": "object",
           "properties": {
+            "recipient_name": {
+              "type": "string"
+            },
             "carrier_returned": {
               "type": "boolean"
             },
@@ -28758,6 +28907,9 @@
         "201": {
           "type": "object",
           "properties": {
+            "recipient_name": {
+              "type": "string"
+            },
             "carrier_returned": {
               "type": "boolean"
             },
@@ -28953,7 +29105,7 @@
       "route": "/payment-callbacks/integration",
       "internal": false,
       "service": "M2",
-      "status": "NOT_IMPLEMENTED",
+      "status": "IMPLEMENTED",
       "body_required": true,
       "body": {
         "type": "object",
@@ -29691,6 +29843,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -30355,6 +30521,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -31019,6 +31199,20 @@
                 "amount_vnd",
                 "created_at"
               ]
+            },
+            "disputed_by": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "STORE"
+              ]
+            },
+            "recipient_name": {
+              "type": "string"
+            },
+            "delivered_at": {
+              "type": "string",
+              "format": "date-time"
             }
           },
           "required": [
@@ -33870,6 +34064,14 @@
               "staffB",
               "admin"
             ]
+          },
+          "client_type": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "MOBILE"
+            ],
+            "default": "WEB"
           }
         }
       },
@@ -35281,6 +35483,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "pickup_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-10-02"
                   }
                 },
                 "required": [
@@ -35592,6 +35800,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -35919,6 +36133,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "pickup_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-10-02"
                   }
                 },
                 "required": [
@@ -36230,6 +36450,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -36552,6 +36778,12 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 1000
+                  },
+                  "pickup_date": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                    "example": "2026-10-02"
                   }
                 },
                 "required": [
@@ -36679,6 +36911,16 @@
             },
             "booking_enabled": {
               "type": "boolean"
+            },
+            "pickup_dates": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "format": "date",
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+                "example": "2026-10-02"
+              }
             }
           },
           "required": [
@@ -36746,6 +36988,12 @@
           "note": {
             "type": "string",
             "maxLength": 500
+          },
+          "pickup_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "example": "2026-10-02"
           }
         },
         "required": [
@@ -36990,6 +37238,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -37447,6 +37701,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -38022,6 +38282,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -38340,6 +38606,12 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "pickup_date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
             }
           },
           "required": [
@@ -47478,6 +47750,873 @@
               "type": "string"
             }
           }
+        }
+      }
+    },
+    "getStoreOrderNote": {
+      "method": "GET",
+      "route": "/store/orders/{id}/note",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000000
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "note",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "saveStoreOrderNote": {
+      "method": "PUT",
+      "route": "/store/orders/{id}/note",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000000
+          }
+        },
+        "required": [
+          "note",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "note": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000000
+            },
+            "updated_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "note",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "getStoreShippingSetting": {
+      "method": "GET",
+      "route": "/store/shipping/settings",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "pause_note": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "resume_on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
+            },
+            "pickup_from": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "08:00"
+            },
+            "pickup_to": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "18:00"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000000
+            },
+            "locations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "shop_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "staging",
+                      "production"
+                    ]
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "recipient_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "phone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "line1": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "ward": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "district": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "new_address": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "recipient_name",
+                      "phone",
+                      "line1",
+                      "ward",
+                      "city"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000000
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "GHN",
+                      "PLATFORM"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "store_id",
+                  "name",
+                  "environment",
+                  "address",
+                  "enabled",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "paused",
+            "pickup_from",
+            "pickup_to",
+            "version",
+            "locations"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "saveStoreShippingSetting": {
+      "method": "PUT",
+      "route": "/store/shipping/settings",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          },
+          "pause_note": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "resume_on": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            "example": "2026-10-02"
+          },
+          "pickup_from": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "example": "08:00"
+          },
+          "pickup_to": {
+            "type": "string",
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "example": "18:00"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 50000000
+          }
+        },
+        "required": [
+          "paused",
+          "pickup_from",
+          "pickup_to",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "pause_note": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "resume_on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
+            },
+            "pickup_from": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "08:00"
+            },
+            "pickup_to": {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+              "example": "18:00"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50000000
+            },
+            "locations": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "store_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "shop_id": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "staging",
+                      "production"
+                    ]
+                  },
+                  "address": {
+                    "type": "object",
+                    "properties": {
+                      "recipient_name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "phone": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 20
+                      },
+                      "line1": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "ward": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "district": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "city": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "new_address": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "recipient_name",
+                      "phone",
+                      "line1",
+                      "ward",
+                      "city"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 50000000
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "GHN",
+                      "PLATFORM"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "store_id",
+                  "name",
+                  "environment",
+                  "address",
+                  "enabled",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "paused",
+            "pickup_from",
+            "pickup_to",
+            "version",
+            "locations"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "getStoreOpening": {
+      "method": "GET",
+      "route": "/stores/{id}/opening",
+      "internal": false,
+      "service": "M2",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "pause_note": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "resume_on": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "example": "2026-10-02"
+            }
+          },
+          "required": [
+            "paused"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "updateStoreConversationPreferences": {
+      "method": "POST",
+      "route": "/store/conversations/{id}/preferences",
+      "internal": false,
+      "service": "M3",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "x-store-context": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "muted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "pinned",
+            "muted"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "updateOwnConversationPreferences": {
+      "method": "POST",
+      "route": "/me/conversations/{id}/preferences",
+      "internal": false,
+      "service": "M3",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "pinned": {
+            "type": "boolean"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "pinned": {
+              "type": "boolean"
+            },
+            "muted": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "pinned",
+            "muted"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "getStoreQuickReplies": {
+      "method": "GET",
+      "route": "/store/conversations/quick-replies",
+      "internal": false,
+      "service": "M3",
+      "status": "IMPLEMENTED",
+      "body_required": false,
+      "body": null,
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "x-store-context": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "items",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "replaceStoreQuickReplies": {
+      "method": "PUT",
+      "route": "/store/conversations/quick-replies",
+      "internal": false,
+      "service": "M3",
+      "status": "IMPLEMENTED",
+      "body_required": true,
+      "body": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "items",
+          "expected_version"
+        ],
+        "additionalProperties": false
+      },
+      "callers": [],
+      "path": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "query": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "headers": {
+        "type": "object",
+        "properties": {
+          "x-store-context": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "responses": {
+        "200": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "maxItems": 20,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "items",
+            "version"
+          ],
+          "additionalProperties": false
         }
       }
     },

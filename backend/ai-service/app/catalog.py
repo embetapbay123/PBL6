@@ -33,13 +33,17 @@ class LiveCatalog:
             raise InternalError(503,'DEPENDENCY_UNAVAILABLE','Catalog không phản hồi.')
         except ValueError:raise InternalError(503,'DEPENDENCY_CONTRACT_INVALID','Catalog không phản hồi đúng contract.')
     @admitted
-    async def snapshot(self,correlation,*,pages=1):
+    async def snapshot(self,correlation,*,pages=5):
         if not 1<=pages<=50:raise ValueError('Catalog page budget')
         active,first=await asyncio.gather(self.internal.call('ActiveStores',None,correlation),self._get('/products','listProducts',correlation,{'page':1,'size':100}))
         products=list(first['items'])
-        # Requests use one bounded pool. Offline indexing may explicitly fetch more pages.
-        for page in range(2,min(pages,(first['total']+99)//100)+1):
-            products.extend((await self._get('/products','listProducts',correlation,{'page':page,'size':100}))['items'])
+        # Chat and recommendations read up to 500 products; offline indexing may explicitly fetch more pages.
+        # Four at a time, so one snapshot cannot take the whole bounded pool.
+        rest=range(2,min(pages,(first['total']+99)//100)+1)
+        for start in range(0,len(rest),4):
+            for result in await asyncio.gather(*(self._get('/products','listProducts',correlation,{'page':page,'size':100}) for page in rest[start:start+4])):
+                products.extend(result['items'])
+        products=list({p['id']:p for p in products if p.get('id')}.values()) # A page can shift between reads.
         ids=set(active['ids'])
         return [p for p in products if p.get('id') and p.get('store_id') in ids and p.get('status')=='ACTIVE' and p.get('moderation_status')=='VISIBLE' and price(p) is not None]
     @admitted

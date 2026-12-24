@@ -1,4 +1,4 @@
-import json, os, time, uuid, logging, asyncio
+import json, os, time, traceback, uuid, logging, asyncio
 from pathlib import Path
 from contextlib import asynccontextmanager
 import httpx
@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from .chat.runtime import ChatRuntime
 from .catalog import LiveCatalog
 from .chat.provider import CatalogSelector
-from .network import CatalogAdmission
+from .network import CatalogAdmission,client_scope
 
 log = logging.getLogger('pbl6.ai')
 logging.basicConfig(level=logging.INFO, format='%(message)s')
@@ -74,8 +74,8 @@ app=FastAPI(title='PBL6 M4 skeleton',lifespan=lifespan)
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get('x-pbl6-client-ip', '').split(',')[0].strip()
     if forwarded:
-        return forwarded
-    return request.client.host if request.client else 'unknown'
+        return client_scope(forwarded)
+    return client_scope(request.client.host) if request.client else 'unknown'
 
 @app.middleware('http')
 async def correlation(request: Request, call_next):
@@ -109,7 +109,9 @@ async def http_error(request,error):
 
 @app.exception_handler(Exception)
 async def unexpected_error(request,error):
-    log.error(json.dumps({'service':'M4','code':'INTERNAL_ERROR','correlation_id':request.state.correlation_id}))
+    # The message can quote user input or SQL parameters; the type and frames are enough to locate it.
+    frames=[f'{f.filename}:{f.lineno} {f.name}' for f in traceback.extract_tb(error.__traceback__)[-12:]]
+    log.error(json.dumps({'service':'M4','code':'INTERNAL_ERROR','correlation_id':request.state.correlation_id,'error':type(error).__name__,'stack':frames}))
     return await api_error(request,ApiError(500,'INTERNAL_ERROR','Có lỗi hệ thống.'))
 
 async def context(request: Request, roles: list[str]):
@@ -171,7 +173,7 @@ def register(record):
                     result=await run_in_threadpool(service.create,user,_client_ip(request),request.state.contract['body'].get('first_message'))
                     return JSONResponse(status_code=201,content=result)
                 if op=='listOwnChatSessions':return await run_in_threadpool(service.list,user,request.state.contract['query'])
-                return await service.answer(request.path_params['id'],user,request.headers.get('x-chat-key'),request.state.contract['body']['content'],request.state.correlation_id)
+                return await service.answer(request.path_params['id'],user,request.headers.get('x-chat-key'),request.state.contract['body']['content'],request.state.correlation_id,_client_ip(request))
             except InternalError as error:raise ApiError(error.status,error.code,error.message)
         if op in ['getPersonalizationConsent','updatePersonalizationConsent']:
             if engine is None: raise ApiError(503,'DEPENDENCY_UNAVAILABLE','Database chưa sẵn sàng.')

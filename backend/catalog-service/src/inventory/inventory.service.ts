@@ -431,8 +431,11 @@ export class InventoryService {
       const consumed=reservation?(await repository.reservationItems([reservation.id])).filter(row=>row.status==='CONSUMED'):[];
       if(!consumed.length||input.items.length!==consumed.length||new Set(input.items.map(row=>row.original_variant_id)).size!==consumed.length)throw new ApiError(409,'EXCHANGE_ITEMS_MISMATCH','Chỉ đổi đủ các dòng của đơn, không đổi một phần.');
       const ids=[...new Set([...consumed.map(row=>row.variant_id),...input.items.map(row=>row.variant_id)])].sort();
-      const variants=await manager.query(`SELECT v.id,v.product_id,v.store_id,v.price_vnd,v.status,v.sku,v.variant_values_json,p.title,p.status AS product_status,p.moderation_status FROM product_variant v JOIN product p ON p.id=v.product_id WHERE v.id=ANY($1::uuid[]) ORDER BY v.id FOR SHARE OF v,p`,[ids]);
-      const balances=await manager.query('SELECT * FROM inventory WHERE variant_id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',[ids]);
+      // Same order as consume/restock (product, then stock by variant_id). sold_count is updated below,
+      // so take the product lock at full strength now: upgrading a shared lock can deadlock.
+      await manager.query('SELECT p.id FROM product p JOIN product_variant v ON v.product_id=p.id WHERE v.id=ANY($1::uuid[]) ORDER BY p.id FOR UPDATE OF p',[ids]);
+      const variants=await manager.query(`SELECT v.id,v.product_id,v.store_id,v.price_vnd,v.status,v.sku,v.variant_values_json,p.title,p.status AS product_status,p.moderation_status FROM product_variant v JOIN product p ON p.id=v.product_id WHERE v.id=ANY($1::uuid[]) ORDER BY v.id FOR SHARE OF v`,[ids]);
+      const balances=await manager.query('SELECT * FROM inventory WHERE variant_id=ANY($1::uuid[]) ORDER BY variant_id FOR UPDATE',[ids]);
       const totals=new Map<string,number>();
       for(const item of input.items){
         const original=consumed.find(row=>row.variant_id===item.original_variant_id&&row.store_id===item.store_id);

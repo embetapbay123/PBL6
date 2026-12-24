@@ -227,7 +227,7 @@ describePostgres('Authentication PostgreSQL and HTTP regressions', () => {
     const [created] = await source.query('SELECT id FROM "user" WHERE email=$1', [newEmail]);
     const pending = await source.query(`SELECT token_hash,consumed_at FROM one_time_token WHERE user_id=$1 AND purpose='EMAIL_VERIFICATION'`, [created.id]);
     expect(pending).toHaveLength(2);
-    expect(pending.filter((row: any) => row.consumed_at === null)).toHaveLength(1);
+    expect(pending.filter((row: any) => row.consumed_at === null)).toHaveLength(2);
     const latest = delivered.filter(item => item.kind === 'verify' && item.email === newEmail).at(-1)!;
     expect((await request(app.getHttpServer()).post('/api/v1/auth/verify-email').send({ token: latest.token })).status).toBe(200);
     await source.query('DELETE FROM one_time_token WHERE user_id=$1', [created.id]);

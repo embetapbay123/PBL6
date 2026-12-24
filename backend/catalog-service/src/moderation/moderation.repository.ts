@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { database } from '../../../shared/src/database';
 import type { EntityManager } from 'typeorm';
 import { ApiError } from '../../../shared/src/errors';
+import { emitEvent } from '../../../shared/src/events';
 import { returnedRow } from '../../../shared/src/postgres-returning';
 import { CatalogRepository } from '../catalog/catalog.repository';
 
@@ -94,6 +95,7 @@ export class ModerationRepository {
       if (old.version !== body.expected_version) throw new ApiError(409,'VERSION_CONFLICT','Product version changed.');
       const row = returnedRow<any>(await manager.query('UPDATE product SET moderation_status=$1,version=version+1 WHERE id=$2 RETURNING id,store_id,product_type_id,title,description,attributes_json AS attributes,status,moderation_status,version', [visible ? 'VISIBLE' : 'HIDDEN', id])); if (!row) throw new Error("Taxonomy update returned no row");
       await manager.query(`INSERT INTO m1_audit(actor_user_id,target_type,target_id,action,reason,request_id,before_json,after_json,store_id) VALUES($1,'Product',$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8)`, [actor,id,visible?'PRODUCT_RESTORED':'PRODUCT_HIDDEN',body.reason,requestId,JSON.stringify(old),JSON.stringify(row),row.store_id]);
+      await emitEvent(manager,'ProductChanged',{product_id:id,store_id:row.store_id,version:row.version,sale_status:row.status,moderation_status:row.moderation_status},requestId || randomUUID());
       const repository=new CatalogRepository(manager);
       return (await repository.withRelations(await repository.withModerationDecisions([row])))[0];
     });

@@ -27,7 +27,9 @@
   # END PBL6 EDGE GUARD
 
   handle_path /delivery/* {
-    reverse_proxy delivery:3110
+    reverse_proxy delivery:3110 {
+      header_up X-PBL6-Client-IP {client_ip}
+    }
   }
   @private path /internal/* /health/* /metrics
   handle @private {

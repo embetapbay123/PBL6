@@ -66,7 +66,7 @@ async def require_demo_password(request, settings, user, limiter, ip_hash):
             raise TryOnError(429, 'DEMO_PASSWORD_RATE_LIMITED', 'Nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau 10 phút.')
         if not await run_in_threadpool(password_matches, supplied, settings.demo_password_hash):
             raise TryOnError(403, 'DEMO_PASSWORD_REQUIRED' if not supplied else 'DEMO_PASSWORD_INVALID',
-                             'Nhập mật khẩu demo để tạo ảnh.' if not supplied else 'Mật khẩu demo chưa đúng.')
+                             'Nhập mật khẩu dùng thử để tạo ảnh.' if not supplied else 'Mật khẩu dùng thử chưa đúng.')
         await limiter.eval(RELEASE, 2, *keys)
     except (RedisError, AttributeError):
-        raise TryOnError(503, 'DEMO_GUARD_UNAVAILABLE', 'Chưa kiểm tra được mật khẩu demo. Vui lòng thử lại sau.')
+        raise TryOnError(503, 'DEMO_GUARD_UNAVAILABLE', 'Chưa kiểm tra được mật khẩu dùng thử. Vui lòng thử lại sau.')

@@ -28,7 +28,7 @@ class RecommendationRuntime:
     async def recommend(self,user,correlation):
         candidates=await self.catalog.snapshot(correlation)
         ids,recent,version=await run_in_threadpool(self.personal,user,candidates)
-        result={'source':'MODEL' if version else 'BASELINE' if ids else 'FALLBACK','product_ids':ids[:20] if ids else [p['id'] for p in sorted(candidates,key=lambda p:p['id'])[:20]],'recently_viewed_product_ids':recent,'mode':'real','evaluation_status':'COMPLETED' if version else 'NOT_RUN'}
+        result={'source':'MODEL' if version else 'BASELINE' if ids else 'FALLBACK','product_ids':ids[:20] if ids else [p['id'] for p in sorted(candidates,key=lambda p:(-(p.get('sold_count') or 0),p['id']))[:20]],'recently_viewed_product_ids':recent,'mode':'real','evaluation_status':'COMPLETED' if version else 'NOT_RUN'}
         if version:result['model_version']=version
         return result
 

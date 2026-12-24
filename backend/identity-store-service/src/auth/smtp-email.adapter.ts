@@ -73,7 +73,8 @@ export class SmtpEmailAdapter implements IEmailAdapter {
   constructor(private readonly settings: SmtpSettings, private readonly connect: (options: ConnectionOptions) => TLSSocket = connectTls) {}
 
   sendVerificationEmail(email: string, token: string) {
-    return this.send(email, 'Verify your PBL6 email', 'verify-email', token, 'Verify email');
+    return this.send(email, 'Verify your PBL6 email', 'verify-email', token, 'Verify email',
+      'This link expires in 15 minutes. Only open it if you signed up just now; it activates the password entered in that sign-up.');
   }
 
   sendPasswordResetEmail(email: string, token: string) {
@@ -85,9 +86,9 @@ export class SmtpEmailAdapter implements IEmailAdapter {
       'View your Store invitation', 'Sign in to PBL6 with the invited email address to review and accept the invitation.');
   }
 
-  private async send(to: string, subject: string, path: 'verify-email' | 'reset-password', token: string, action: string): Promise<void> {
+  private async send(to: string, subject: string, path: 'verify-email' | 'reset-password', token: string, action: string, details = 'This link expires in 15 minutes.'): Promise<void> {
     const link = emailActionLink(this.settings, path, token);
-    return this.sendMessage(to, subject, link, action, 'This link expires in 15 minutes.');
+    return this.sendMessage(to, subject, link, action, details);
   }
 
   private async sendMessage(to: string, subject: string, link: string, action: string, details: string): Promise<void> {

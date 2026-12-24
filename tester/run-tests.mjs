@@ -408,7 +408,7 @@ async function runLoad(config, args) {
       make(
         'LOAD-07',
         'k6 hoàn tất không vượt ngưỡng (exit code)',
-        run.code === 0 || (failedRate === 0 && checksRate > thresholds.checksRate),
+        run.code === 0,
         `exit ${run.code}`,
         'exit 0',
       ),
@@ -507,6 +507,9 @@ async function main() {
   console.log(`  Tổng thời gian: ${formatDuration(Date.now() - started)}`);
   console.log(`  Báo cáo: ${index?.file || config.reportsDir}`);
   console.log(paint('cyan', '='.repeat(78)));
+
+  // Scripts and CI read the exit code; a red report must not look like success.
+  if (summaries.some((item) => item.error || item.summary.failed > 0)) process.exitCode = 1;
 
   if (args.open && config.reports.openAfterRun && index?.file && process.platform === 'win32') {
     spawn('cmd', ['/c', 'start', '', index.file], { detached: true, stdio: 'ignore' }).unref();

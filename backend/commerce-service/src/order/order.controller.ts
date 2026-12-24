@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Body, Param, Headers, Req, UseGuards, HttpCode } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Put, Body, Param, Headers, Req, UseGuards, HttpCode } from '@nestjs/common';
 import { AuthGuard, Roles } from '../../../shared/src/auth';
 import {
   TransitionStoreOrderBodyDto,
@@ -8,6 +8,7 @@ import {
 } from '../../../shared/src/dtos.generated';
 import { OrderService } from './order.service';
 import {StockCommitmentsService} from './stock-commitments.service';
+import { StoreOrderNoteService } from './store-order-note.service';
 import type {OperationInputs} from '../../../shared/src/operations.generated';
 
 @Controller()
@@ -15,6 +16,7 @@ import type {OperationInputs} from '../../../shared/src/operations.generated';
 export class OrderController {
   private readonly service = new OrderService();
   private readonly commitments=new StockCommitmentsService();
+  private readonly notes = new StoreOrderNoteService();
 
   @Post('checkout/voucher-suggestions')
   @HttpCode(200)
@@ -107,6 +109,18 @@ export class OrderController {
   @Roles('SELLER', 'STORE_OWNER')
   getStoreOrder(@Param('id') id: string, @Req() req: any) {
     return this.service.getStoreOrder(id, req.auth, req.correlationId);
+  }
+
+  @Get('store/orders/:id/note')
+  @Roles('SELLER', 'STORE_OWNER')
+  getStoreOrderNote(@Param('id') id: string, @Req() req: any) {
+    return this.notes.get(id, req.auth);
+  }
+
+  @Put('store/orders/:id/note')
+  @Roles('SELLER', 'STORE_OWNER')
+  saveStoreOrderNote(@Param('id') id: string, @Body() dto: OperationInputs['saveStoreOrderNote']['body'], @Req() req: any) {
+    return this.notes.save(id, dto, req.auth, req.correlationId);
   }
 
   @Patch('store/orders/:id/status')

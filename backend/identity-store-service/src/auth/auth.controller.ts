@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Post, HttpCode, Req, Res, Query, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
-import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { AuthGuard, Public, ServiceGuard, ServiceCallers, verifyService } from '../../../shared/src/auth';
+import { randomBytes } from 'node:crypto';
+import { AuthGuard, Public, ServiceGuard, ServiceCallers, equalSecret, verifyService } from '../../../shared/src/auth';
 import { config } from '../../../shared/src/config';
 import { StoreService } from '../store/store.service';
 import { ActiveStoresQueryDto, DemoLoginBodyDto } from '../../../shared/src/dtos.generated';
@@ -28,7 +28,7 @@ export class AuthController {
     if (cookie) {
       const origin = req.headers.origin;
       const header = req.headers['x-csrf-token']; const csrf = req.cookies?.pbl6_csrf;
-      if (origin !== config('M3').origin || typeof header !== 'string' || typeof csrf !== 'string' || header.length !== csrf.length || !timingSafeEqual(Buffer.from(header),Buffer.from(csrf))) throw new ApiError(403,'CSRF_REJECTED','Không xác minh được yêu cầu phiên.');
+      if (origin !== config('M3').origin || typeof header !== 'string' || typeof csrf !== 'string' || !equalSecret(header, csrf)) throw new ApiError(403,'CSRF_REJECTED','Không xác minh được yêu cầu phiên.');
       return {token:cookie,web:true};
     }
     if (!dto.refresh_token) throw new ApiError(401,'UNAUTHENTICATED','Thiếu refresh token.');
@@ -64,9 +64,11 @@ export class AuthController {
   }
   @Post('auth/demo-login') @HttpCode(200) @Public()
   async demoLogin(@Body() dto: DemoLoginBodyDto,@Req() req: Request,@Res({passthrough:true}) res: Response) {
-    if (req.headers.origin !== config('M3').origin) throw new ApiError(403,'CSRF_REJECTED','Origin không hợp lệ.');
+    // Mặc định là web như trước; app gửi MOBILE và nhận refresh token trong nội dung, giống auth/login.
+    const web = dto.client_type !== 'MOBILE';
+    if (web && req.headers.origin !== config('M3').origin) throw new ApiError(403,'CSRF_REJECTED','Origin không hợp lệ.');
     res.setHeader('Cache-Control', 'no-store');
-    return this.deliver(await this.service.demoLogin(dto.account),res,true);
+    return this.deliver(await this.service.demoLogin(dto.account),res,web);
   }
   @Post('auth/refresh') @HttpCode(200) @Public()
   async refresh(@Body() dto: RefreshDto,@Req() req: Request,@Res({passthrough:true}) res: Response) {

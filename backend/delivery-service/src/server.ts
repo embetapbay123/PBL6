@@ -108,7 +108,9 @@ export async function startDeliveryServer() {
       }
       if (url.pathname === '/ops/api/login' && req.method === 'POST') {
         sameSite(req);
-        const ip = req.socket.remoteAddress ?? 'unknown',
+        // Behind the gateway every socket is Caddy's; it sets this header itself, replacing any client value.
+        const forwarded = req.headers['x-pbl6-client-ip'];
+        const ip = (typeof forwarded === 'string' && forwarded) || req.socket.remoteAddress || 'unknown',
           now = Date.now();
         for (const [key, value] of loginAttempts) if (value.expires < now) loginAttempts.delete(key);
         const limit = loginAttempts.get(ip) ?? { count: 0, expires: now + 60000 };
@@ -174,34 +176,41 @@ export async function startDeliveryServer() {
     if (running) return;
     running = true;
     try {
-      const { rows } = await pool.query(`UPDATE delivery_event SET lease_until=now()+interval '30 seconds' WHERE id IN (
-        SELECT id FROM delivery_event WHERE delivered_at IS NULL AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 5) RETURNING *`);
-      for (const event of rows) {
-        try {
-          const body = JSON.stringify({ event_id: event.id, parcel: event.snapshot_json }),
-            timestamp = String(Math.floor(Date.now() / 1000));
-          const response = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Delivery-Timestamp': timestamp,
-              'X-Delivery-Signature': deliverySignature(webhookSecret, timestamp, body),
-            },
-            body,
-            signal: AbortSignal.timeout(5000),
-            redirect: 'error',
-          });
-          if (!response.ok) throw new Error('callback');
-          await pool.query(
-            'UPDATE delivery_event SET delivered_at=now(),lease_until=NULL,last_error=NULL WHERE id=$1',
-            [event.id],
-          );
-        } catch {
-          await pool.query(
-            "UPDATE delivery_event SET attempts=attempts+1,next_attempt_at=now()+interval '30 seconds',lease_until=NULL,last_error='CALLBACK_RETRY' WHERE id=$1",
-            [event.id],
-          );
+      // Gửi hết hàng chờ trong một lượt; dừng khi bên nhận lỗi, chờ lượt sau.
+      for (let failed = false, more = true; more && !failed; ) {
+        const { rows } = await pool.query(`UPDATE delivery_event SET lease_until=now()+interval '30 seconds' WHERE id IN (
+          SELECT id FROM delivery_event WHERE delivered_at IS NULL AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 5) RETURNING *`);
+        // UPDATE … RETURNING không giữ thứ tự, mà PBL6 bỏ qua mốc cũ hơn mốc đã nhận.
+        rows.sort((a, b) => a.created_at - b.created_at);
+        for (const event of rows) {
+          try {
+            const body = JSON.stringify({ event_id: event.id, parcel: event.snapshot_json }),
+              timestamp = String(Math.floor(Date.now() / 1000));
+            const response = await fetch(webhookUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Delivery-Timestamp': timestamp,
+                'X-Delivery-Signature': deliverySignature(webhookSecret, timestamp, body),
+              },
+              body,
+              signal: AbortSignal.timeout(5000),
+              redirect: 'error',
+            });
+            if (!response.ok) throw new Error('callback');
+            await pool.query(
+              'UPDATE delivery_event SET delivered_at=now(),lease_until=NULL,last_error=NULL WHERE id=$1',
+              [event.id],
+            );
+          } catch {
+            failed = true;
+            await pool.query(
+              "UPDATE delivery_event SET attempts=attempts+1,next_attempt_at=now()+interval '30 seconds',lease_until=NULL,last_error='CALLBACK_RETRY' WHERE id=$1",
+              [event.id],
+            );
+          }
         }
+        more = rows.length === 5;
       }
     } catch {
       console.error('DELIVERY_OUTBOX_RETRY');

@@ -17,12 +17,26 @@ export function verifyToken(token: string, publicKey: string) {
     return claims;
   } catch { throw new ApiError(401, 'UNAUTHENTICATED', 'Phiên đăng nhập không hợp lệ.'); }
 }
+/** Compares bytes, not characters: `timingSafeEqual` throws when the byte lengths differ. */
+export function equalSecret(left: string, right: string) {
+  const a = Buffer.from(left); const b = Buffer.from(right);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 export function verifyService(headers: Record<string, any>, keys: Record<string, string>, allowed: string[]) {
   const id = headers['x-service-id']; const value = headers['x-service-key'];
   if (typeof id !== 'string' || !allowed.includes(id) || typeof value !== 'string' || !keys[id]) throw new ApiError(401, 'INVALID_SERVICE_IDENTITY', 'Không xác thực được service.');
-  const a = Buffer.from(value); const b = Buffer.from(keys[id]);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) throw new ApiError(401, 'INVALID_SERVICE_IDENTITY', 'Không xác thực được service.');
+  if (!equalSecret(value, keys[id])) throw new ApiError(401, 'INVALID_SERVICE_IDENTITY', 'Không xác thực được service.');
   return id;
+}
+let localContext: ((token: string) => Promise<any>) | undefined;
+/** M3 owns the auth context: it resolves in process instead of calling its own HTTP endpoint. */
+export function useLocalContext(resolve: (token: string) => Promise<any>) { localContext = resolve; }
+async function resolveLocally(resolve: (token: string) => Promise<any>, token: string) {
+  try { return await resolve(token); }
+  catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(503, 'DEPENDENCY_UNAVAILABLE', 'Dịch vụ liên quan không phản hồi.');
+  }
 }
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -42,7 +56,8 @@ export class AuthGuard implements CanActivate {
     const cached = cache ? await cache.read(claims.sub as string, claims.sid as string) : {};
     let context = cached.context;
     if (!context) {
-      context = await internalRequest<any>(`${c.identityUrl}/internal/context`, c.id, c.internalKeys[c.id], request.correlationId, { token });
+      context = c.id === 'M3' && localContext ? await resolveLocally(localContext, token)
+        : await internalRequest<any>(`${c.identityUrl}/internal/context`, c.id, c.internalKeys[c.id], request.correlationId, { token });
       await cache?.write(claims.sub as string, claims.sid as string, cached.epochs, context);
     }
     const path=request.path??request.url?.split('?')[0]??'';

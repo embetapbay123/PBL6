@@ -1,9 +1,10 @@
-import {Body,Controller,Get,Headers,HttpCode,Param,Post,Req,UseGuards} from '@nestjs/common';
+import {Body,Controller,Get,Headers,HttpCode,Param,Post,Put,Req,UseGuards} from '@nestjs/common';
 import {AuthGuard,Public,Roles} from '../../../shared/src/auth';
 import type {OperationInputs} from '../../../shared/src/operations.generated';
 import {ShippingService} from './shipping.service';
 import {getStorePickupStatus} from './store-pickup-status';
 import {DeliverySync} from './delivery-sync';
+import {StoreShippingSettingService} from './store-shipping-setting';
 import {PlatformDeliveryService} from './platform-delivery.service';
 
 @Controller()
@@ -12,6 +13,13 @@ export class ShippingController {
   private readonly service=new ShippingService();
   private readonly platform=new PlatformDeliveryService();
   private readonly delivery=new DeliverySync();
+  private readonly settings=new StoreShippingSettingService();
+  @Get('store/shipping/settings') @Roles('SELLER','STORE_OWNER')
+  shippingSetting(@Req() req:any){return this.settings.read(req.auth);}
+  @Put('store/shipping/settings') @Roles('STORE_OWNER')
+  saveShippingSetting(@Body() body:OperationInputs['saveStoreShippingSetting']['body'],@Req() req:any){return this.settings.save(body,req.auth,req.correlationId);}
+  @Get('stores/:id/opening') @Public()
+  storeOpening(@Param('id') id:string){return this.settings.opening(id);}
   @Post('shipping/webhooks/delivery') @HttpCode(200) @Public()
   deliveryCallback(@Req() req:any){return this.delivery.receive(req.rawBody,req.headers['x-delivery-timestamp'],req.headers['x-delivery-signature']);}
   @Post('admin/shipping/platform/locations') @HttpCode(200) @Roles('ADMIN')

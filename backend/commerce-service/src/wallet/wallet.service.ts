@@ -131,7 +131,8 @@ export class WalletService {
 
     try {
       return await this.source.transaction(async (manager) => {
-        // Check existing
+        // Serialize links of one customer: the table has no unique key on the account itself.
+        await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', ['wallet-bank-link:' + userId]);
         const [existing] = await manager.query(
           'SELECT id FROM wallet_bank_link WHERE user_id = $1 AND bank_code = $2 AND account_number = $3',
           [userId, bankCode, accountNumber]

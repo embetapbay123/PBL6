@@ -13,6 +13,7 @@ import {applyCodEvidence,completeDeliveredOrder} from './shipping.transitions';
 import {commandId} from '../order/checkout.runner';
 import {deliveryApiConfigured} from './delivery-api';
 import {checkPickupDeactivation,COD_LIMIT_VND} from './booking-policy';
+import {handoverDeadline,pickupDates,readShippingSetting,showDay} from './store-shipping-setting';
 
 type Scope='STORE'|'CUSTOMER'|'ADMIN';
 const fail=(code:string,message:string,status=409):never=>{throw new ApiError(status,code,message);};
@@ -41,6 +42,8 @@ export async function shipmentView(manager:EntityManager,row:any,staff=false):Pr
     const destinationLabel=parcel.to?addressLabel(parcel.to):[parcel.to_name,parcel.to_phone,parcel.to_address,parcel.to_ward_name,parcel.to_district_name,parcel.to_province_name].filter(Boolean).join(', ').slice(0,1000);
     if(pickupLabel)result.pickup_label=pickupLabel;
     if(destinationLabel)result.destination_label=destinationLabel;
+    // The driver reads a plain date column as local midnight.
+    if(row.pickup_date)result.pickup_date=typeof row.pickup_date==='string'?row.pickup_date:new Date(row.pickup_date.getTime()-row.pickup_date.getTimezoneOffset()*60000).toISOString().slice(0,10);
     if(row.courier_name)result.courier_name=row.courier_name;
     if(row.delivery_note)result.delivery_note=row.delivery_note;
     if(row.leg==='EXCHANGE_OUTBOUND'){
@@ -91,6 +94,7 @@ export class ShippingService {
     const result:any={mode:order.shipping_mode,items:await Promise.all(rows.map((r:any)=>shipmentView(this.source.manager,r,scope==='STORE')))};
     if(scope==='STORE'){
       result.pickup_version_required=true;
+      if(order.shipping_mode==='PLATFORM')result.pickup_dates=pickupDates(await readShippingSetting(this.source.manager,order.store_id),Date.now(),await handoverDeadline(this.source.manager,orderId));
       result.locations=(await this.source.query('SELECT * FROM shipping_pickup_location WHERE store_id=$1 AND enabled AND (provider=\'PLATFORM\' AND $4=\'PLATFORM\' OR provider=\'GHN\' AND $4=\'GHN\' AND environment=$2 AND account_key=$3)',[order.store_id,this.cfg.environment,this.cfg.accountKey,order.shipping_mode])).map(locationView);
       result.booking_enabled=order.shipping_mode==='PLATFORM'?deliveryApiConfigured():this.cfg.enabled&&!!this.cfg.token&&this.cfg.webhookSecret.length>=24;
     }
@@ -117,6 +121,8 @@ export class ShippingService {
         if(!pickup)fail('PICKUP_NOT_AVAILABLE','Không tìm thấy kho giao hàng đang hoạt động.',422);
         // Older clients can only book a location that has never been edited.
         if(pickup.version!==(input.expected_pickup_version??0))fail('PICKUP_CHANGED','Kho lấy hàng đã thay đổi. Kiểm tra lại địa chỉ trước khi đặt lịch.');
+        if(input.pickup_date&&(!internal||!pickupDates(await readShippingSetting(m,order.store_id),Date.now(),input.return_request_id?undefined:await handoverDeadline(m,orderId)).includes(input.pickup_date)))fail('PICKUP_DATE_NOT_AVAILABLE','Không lấy hàng được vào ngày đã chọn. Hãy chọn ngày khác.',422);
+        const handling=[input.pickup_date?'Lấy hàng ngày '+showDay(input.pickup_date):'',input.note?.trim()??''].filter(Boolean).join('. ').slice(0,500);
         let items:any[],leg='OUTBOUND';
         if(input.return_request_id){
           const [request]=await m.query('SELECT * FROM order_return_request WHERE id=$1 AND order_id=$2 FOR UPDATE',[input.return_request_id,orderId]);
@@ -141,9 +147,9 @@ export class ShippingService {
           to_name:address.recipient_name,to_phone:address.phone,to_address:address.line1,to_ward_name:address.ward,to_district_name:address.district??'',to_province_name:address.city,is_new_to_address:address.new_address===true,
           cod_amount:cod,cod_failed_amount:0,insurance_value:Math.min(Number(order.goods_vnd),5000000),weight:input.weight,length:input.length,width:input.width,height:input.height,note:input.note??'',items,
           ...(internal&&leg==='EXCHANGE_OUTBOUND'?{purpose:'Giao hàng thay thế #'+input.return_request_id!.slice(-8).toUpperCase()}:{}),
-          ...(internal&&input.note?.trim()?{handling_note:input.note.trim()}:{})};
-        const [row]=await m.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,pickup_location_id,environment,account_key,shop_id,client_order_code,request_json,cod_vnd)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,[id,orderId,order.store_id,input.return_request_id??null,leg,pickup.id,this.cfg.environment,this.cfg.accountKey,pickup.shop_id,clientCode,body,cod]);
+          ...(internal&&handling?{handling_note:handling}:{})};
+        const [row]=await m.query(`INSERT INTO shipping_shipment(id,order_id,store_id,return_request_id,leg,pickup_location_id,environment,account_key,shop_id,client_order_code,request_json,cod_vnd,pickup_date)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,[id,orderId,order.store_id,input.return_request_id??null,leg,pickup.id,this.cfg.environment,this.cfg.accountKey,pickup.shop_id,clientCode,body,cod,input.pickup_date??null]);
         if(internal)await m.query("UPDATE shipping_shipment SET provider='PLATFORM',environment='production',account_key='platform-internal' WHERE id=$1",[id]);
         await m.query("INSERT INTO shipping_command(id,shipment_id,kind) VALUES($1,$2,'CREATE')",[input.operation_id,id]);
         await m.query('UPDATE "order" SET version=version+1 WHERE id=$1',[orderId]);

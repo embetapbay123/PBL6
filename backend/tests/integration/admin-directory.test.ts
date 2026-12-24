@@ -16,7 +16,7 @@ suite('Admin directories and state decisions in an isolated M3 schema',()=>{
   await db.query(`INSERT INTO "user"(id,email,password_hash,status) VALUES($1,'directory-admin@example.test','fixture-only','ACTIVE')`,[admin]);
   for(let i=0;i<31;i++){
    const name=i===30?'Điện Đỏ %_':i===29?'Nguyễn Ánh Đỏ'.normalize('NFD'):'Nguyễn Ánh Đỏ',app=randomUUID();
-   await db.query(`INSERT INTO "user"(id,email,password_hash,status,created_at) VALUES($1,$2,'fixture-only',$3,now()-$4*interval '1 minute')`,[users[i],'directory-'+i+'@example.test',i===30?'LOCKED':'ACTIVE',i]);await db.query('INSERT INTO customer_profile(user_id,display_name,updated_at) VALUES($1,$2,now())',[users[i],name]);
+   await db.query(`INSERT INTO "user"(id,email,password_hash,status,created_at,email_verified_at) VALUES($1,$2,'fixture-only',$3,now()-$4*interval '1 minute',now())`,[users[i],'directory-'+i+'@example.test',i===30?'LOCKED':'ACTIVE',i]);await db.query('INSERT INTO customer_profile(user_id,display_name,updated_at) VALUES($1,$2,now())',[users[i],name]);
    await db.query("INSERT INTO store_application(id,applicant_user_id,proposed_name,contact,status) VALUES($1,$2,$3,'fixture contact','APPROVED')",[app,users[i],'Store '+i]);await db.query("INSERT INTO store(id,application_id,name,slug,contact,shipping_fee_vnd,status) VALUES($1,$2,$3,$4,'fixture contact',20000,$5)",[stores[i],app,'Điện Đỏ '+i,'directory-'+i,i===30?'LOCKED':'ACTIVE']);
    if(i<30)await db.query("INSERT INTO store_membership(store_id,user_id,role,status,joined_at) VALUES($1,$2,'OWNER','ACTIVE',now())",[stores[i],users[i]]);
   }
@@ -39,6 +39,13 @@ suite('Admin directories and state decisions in an isolated M3 schema',()=>{
   const result=results.find(r=>r.status==='fulfilled') as PromiseFulfilledResult<any>;expect(result.value).toMatchObject({id:user,version:1,status:'LOCKED'});expect((await db.query('SELECT revoked_at FROM refresh_session WHERE id=$1',[session]))[0].revoked_at).not.toBeNull();
   await repo.updateUserState(user,'ACTIVE','Đã giải quyết',1,admin,'unlock');expect((await db.query('SELECT revoked_at FROM refresh_session WHERE id=$1',[session]))[0].revoked_at).not.toBeNull();expect((await db.query('SELECT status FROM store WHERE id=$1',[stores[0]]))[0].status).toBe('ACTIVE');
   expect(await db.query("SELECT action FROM m3_audit WHERE target_id=$1 ORDER BY created_at,id",[user])).toHaveLength(2);
+ });
+ test('unlocking an account that never verified its email returns it to PENDING, never ACTIVE',async()=>{
+  const user=randomUUID();await db.query(`INSERT INTO "user"(id,email,password_hash,status) VALUES($1,$2,'fixture-only','PENDING')`,[user,user+'@example.test']);
+  await repo.updateUserState(user,'LOCKED','Nghi ngờ lạm dụng',0,admin,'pending-lock');
+  const unlocked=await repo.updateUserState(user,'ACTIVE','Đã xác minh',1,admin,'pending-unlock');expect(unlocked).toMatchObject({status:'PENDING',version:2});
+  expect(await db.query("SELECT id FROM outbox WHERE event_type='UserLocked' AND payload->>'user_id'=$1",[user])).toHaveLength(1);
+  await db.query('DELETE FROM "user" WHERE id=$1',[user]);
  });
  test('Store decisions retain version/Owner and leave the Owner account active; stale changes cannot overwrite',async()=>{
   const result=await repo.updateStoreState(stores[1],'LOCKED','Xác minh nội dung Store',0,admin,'store-lock');expect(result).toMatchObject({id:stores[1],owner_user_id:users[1],status:'LOCKED',version:1});expect(schemaErrors(result,contracts.operations.updateStoreState.responses['200'])).toEqual([]);

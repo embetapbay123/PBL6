@@ -197,6 +197,13 @@ suite('wallet money, payment, stock and refund reconciliation',()=>{
     expect(await m2.query('SELECT event_id,user_id,amount_vnd FROM wallet_topup_receipt WHERE intent_id=(SELECT id FROM wallet_topup_intent WHERE reference_code=$1) ORDER BY event_id',[qr.reference_code])).toEqual([{event_id:'42001',user_id:f.user,amount_vnd:'10000'},{event_id:'42002',user_id:f.user,amount_vnd:'10000'}]);
     expect(await m2.query("SELECT id FROM wallet_transaction WHERE user_id=$1 AND type='TOPUP'",[f.user])).toHaveLength(2);
   });
+  test('a top-up transfer with another amount credits nothing but keeps its receipt',async()=>{
+    const f=await fixture(),qr=await wallet.createTopupQr(f.user,10000),before=await balance(f.user),callbacks=new PaymentCallbackService(m2);
+    const body={id:42050,accountNumber:'123456789',content:qr.reference_code,transferAmount:9000,transferType:'in'} as any;
+    await expect(callbacks.sepay(body,'short')).rejects.toMatchObject({status:422});expect(await balance(f.user)).toBe(before);
+    expect(await m2.query("SELECT disposition,amount_vnd FROM payment_callback_receipt WHERE provider='SEPAY_TEST' AND event_id='42050'")).toEqual([{disposition:'AMOUNT_MISMATCH_RECONCILE_REQUIRED',amount_vnd:'9000'}]);
+    expect(await callbacks.sepay(body,'retry')).toEqual({disposition:'AMOUNT_MISMATCH_RECONCILE_REQUIRED',duplicate:true});expect(await balance(f.user)).toBe(before);
+  });
   test('an old missed transfer requires its exact recorded payload and credits once across operator and webhook retries',async()=>{
     const f=await fixture(), other=await fixture(), callbacks=new PaymentCallbackService(m2);
     const qr=await wallet.createTopupQr(f.user,10000), otherQr=await wallet.createTopupQr(other.user,10000);

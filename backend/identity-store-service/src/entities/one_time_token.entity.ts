@@ -14,6 +14,10 @@ export class OneTimeToken {
   expires_at!: Date;
   @Column({"type": "timestamptz", "nullable": true})
   consumed_at!: Date | null;
+  @Column({"type": "varchar", "nullable": true})
+  pending_password_hash!: string | null;
+  @Column({"type": "varchar", "nullable": true})
+  pending_display_name!: string | null;
   @Column({"type": "timestamptz", "nullable": false})
   created_at!: Date;
 }

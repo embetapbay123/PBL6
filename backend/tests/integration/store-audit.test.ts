@@ -64,6 +64,11 @@ for(const [source,folder] of services){
    const repo=new StaffRepository(db),changed=await repo.updateStaff(actor,store,membership,{expected_version:0,permissions:[]},'staff-result');expect(changed).toMatchObject({id:membership,user_id:employee,version:1,status:'ACTIVE',permissions:[]});expect(schemaErrors(changed,contracts.operations.updateStaff.responses['200'])).toEqual([]);
    const locked=await repo.updateStaff(actor,store,membership,{expected_version:changed.version,status:'LOCKED'},'staff-lock');expect(locked).toMatchObject({id:membership,user_id:employee,version:2,status:'LOCKED'});
    await expect(repo.updateStaff(actor,store,membership,{expected_version:0,status:'ACTIVE'},'staff-stale')).rejects.toMatchObject({status:409});
+   // An Admin locks the account while the Owner reactivates it: the Owner's request must see the lock.
+   const admin=db.createQueryRunner();await admin.connect();await admin.startTransaction();await admin.query(`UPDATE "user" SET status='LOCKED' WHERE id=$1`,[employee]);
+   const racing=expect(repo.updateStaff(actor,store,membership,{expected_version:locked.version,status:'ACTIVE'},'staff-race')).rejects.toMatchObject({status:409,response:{code:'USER_INACTIVE'}});
+   await new Promise(done=>setTimeout(done,300));await admin.commitTransaction();await admin.release();await racing;
+   await db.query(`UPDATE "user" SET status='ACTIVE' WHERE id=$1`,[employee]);
    const [row]=await db.query("SELECT before_json,after_json FROM m3_audit WHERE target_id=$1 AND request_id='staff-result'",[membership]);expect(row.before_json.permissions).toEqual(['inventory.store.read_adjust']);expect(row.after_json.permissions).toEqual([]);
    const events=await db.query("SELECT payload FROM outbox WHERE event_type='MembershipChanged' AND payload->>'user_id'=$1",[employee]);expect(events).toHaveLength(2);
   });

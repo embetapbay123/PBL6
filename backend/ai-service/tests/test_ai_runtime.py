@@ -121,6 +121,29 @@ def test_chat_daily_budget_fails_closed(engine):
     with pytest.raises(InternalError) as caught:s.budget('scope')
     assert caught.value.status==429
 
+def test_new_guest_sessions_share_one_address_allowance_and_members_keep_their_own(engine,monkeypatch):
+    monkeypatch.setenv('CHAT_GUEST_IP_DAILY_REQUEST_LIMIT','2')
+    s=service(engine);ip='203.0.113.9'
+    def ask(owner=None,address=ip):
+        session=s.create(owner,address)
+        return asyncio.run(s.answer(session['id'],owner,session.get('anonymous_key'),'tìm máy ảnh','guest-ip',address))
+    ask();ask()
+    refused=s.create(None,ip);key=refused['anonymous_key']
+    with pytest.raises(InternalError) as caught:asyncio.run(s.answer(refused['id'],None,key,'tìm máy ảnh','guest-ip',ip))
+    assert caught.value.status==429
+    with engine.connect() as db: # The refused turn must not have used the session's own allowance.
+        assert db.execute(text('SELECT count(*) FROM ai_usage_budget WHERE scope_hash=:s'),{'s':digest('turn:'+digest(key))}).scalar_one()==0
+    ask(address='203.0.113.10');ask(owner=str(uuid.uuid4()))
+
+def test_site_ceiling_bounds_every_scope_and_settles_with_them(engine,monkeypatch):
+    monkeypatch.setenv('CHAT_SITE_DAILY_TOKEN_LIMIT','1000')
+    s=service(engine);day=s.budget(['turn:a','site'],900)
+    with pytest.raises(InternalError):s.budget(['turn:b','site'],200)
+    s.settle_budget(['turn:a','site'],900,100,day)
+    s.budget(['turn:b','site'],200)
+    with engine.connect() as db:
+        assert db.execute(text('SELECT tokens FROM ai_usage_budget WHERE scope_hash=:s'),{'s':digest('site')}).scalar_one()==300
+
 def test_generation_budget_reserves_context_once_and_refuses_excess(engine):
     s=service(engine);scope='context'
     s.budget(scope);s.budget(scope,99999,False)

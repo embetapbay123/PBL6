@@ -69,3 +69,17 @@ def test_related_context_fails_closed_when_m1_excludes_a_locked_store(monkeypatc
     with pytest.raises(InternalError) as caught:
         asyncio.run(catalog.related_context(str(uuid.uuid4()),'locked-store'))
     assert caught.value.status==404
+
+
+def test_snapshot_reads_products_after_the_first_hundred_without_duplicates(monkeypatch):
+    monkeypatch.setenv('CATALOG_URL','http://catalog')
+    store=str(uuid.uuid4());pages=[]
+    items=[{'id':str(uuid.uuid4()),'store_id':store,'product_type_id':str(uuid.uuid4()),'title':'Camera','attributes':{},'status':'ACTIVE','moderation_status':'VISIBLE','variants':[{'sku':'test','variant_values':{},'price_vnd':100,'status':'ACTIVE'}],'version':1} for _ in range(230)]
+    class Identity:
+        async def call(self,*args):return {'ids':[store]}
+    def handler(request):
+        page=int(request.url.params['page']);pages.append(page)
+        start=(page-1)*100-(1 if page==2 else 0) # One product shifted onto page 2 while reading.
+        return httpx.Response(200,json={'items':items[start:page*100][:100],'total':230,'page':page,'size':100})
+    result=asyncio.run(LiveCatalog(transport=httpx.MockTransport(handler),internal=Identity()).snapshot('pages'))
+    assert sorted(pages)==[1,2,3] and len({p['id'] for p in result})==len(result)==229

@@ -87,7 +87,7 @@ describe('AdministrationRepository event contracts', () => {
 
   test('activating a User does not emit a lock that withdraws fresh personalization consent', async () => {
     const manager = { query: jest.fn()
-      .mockResolvedValueOnce([{ id: 'user-1', version: 2, status: 'LOCKED' }])
+      .mockResolvedValueOnce([{ id: 'user-1', version: 2, status: 'LOCKED', email_verified_at: new Date() }])
       .mockResolvedValueOnce([{ id: 'user-1', version: 3, status: 'ACTIVE' }])
       .mockResolvedValue([]) };
     transaction.mockImplementation(async (callback: any) => callback(manager));

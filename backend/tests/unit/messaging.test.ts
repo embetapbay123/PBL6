@@ -72,3 +72,35 @@ test('blank content fails before opening a transaction or reading data',async()=
   await expect(new MessagingService().send('thread',{content:'  ',client_message_id:'key'},customer,'CUSTOMER')).rejects.toMatchObject({status:422});
   expect(mockQuery).not.toHaveBeenCalled();
 });
+test('unread filter keeps pinned threads first and leaves muted threads out of the total',async()=>{
+  mockQuery.mockResolvedValueOnce([{total:1}]).mockResolvedValueOnce([{id:'thread',store_id:'store',store_name:'Shop',customer_name:'An',updated_at:new Date('2026-10-28T00:00:00Z'),last_message:null,last_order_id:null,unread_count:2,pinned:true,muted:true}]).mockResolvedValueOnce([{total:0}]);
+  const result=await new MessagingService().list(owner,'STORE',1,20,undefined,false,true);
+  expect(result).toMatchObject({unread_total:0,items:[{pinned:true,muted:true,unread_count:2}]});
+  expect(mockQuery.mock.calls[0][0]).toContain('m.store_sequence>c.store_read_sequence)>0');
+  expect(mockQuery.mock.calls[1][0]).toContain('ORDER BY c.store_pinned DESC,c.updated_at DESC');
+  expect(mockQuery.mock.calls[2][0]).toContain('NOT c.store_muted');
+});
+test('pin and mute change only the caller side and only a thread they own',async()=>{
+  mockQuery.mockResolvedValueOnce([[{id:'thread',pinned:true,muted:false}],1]).mockResolvedValueOnce([[],0]);
+  await expect(new MessagingService().setPreferences('thread',{pinned:true},customer,'CUSTOMER')).resolves.toEqual({id:'thread',pinned:true,muted:false});
+  expect(mockQuery.mock.calls[0][0]).toContain('customer_user_id=$2 AND NOT customer_hidden');
+  expect(mockQuery.mock.calls[0][0]).not.toContain('store_pinned');
+  expect(mockQuery.mock.calls[0][1]).toEqual(['thread','buyer',true,null]);
+  await expect(new MessagingService().setPreferences('thread',{muted:true},owner,'STORE')).rejects.toMatchObject({status:404});
+  expect(mockQuery.mock.calls[1][0]).toContain('store_id=$2');
+  expect(mockQuery.mock.calls[1][1]).toEqual(['thread','store',null,true]);
+});
+test('quick replies start empty, are trimmed on save and refuse a stale version',async()=>{
+  mockQuery.mockResolvedValueOnce([]).mockResolvedValueOnce([{items:['Chào bạn'],version:1}]).mockResolvedValueOnce([[],0]);
+  const service=new MessagingService();
+  await expect(service.quickReplies(owner)).resolves.toEqual({items:[],version:0});
+  await expect(service.replaceQuickReplies({items:[' Chào bạn '],expected_version:0},owner)).resolves.toEqual({items:['Chào bạn'],version:1});
+  expect(mockQuery.mock.calls[1][0]).toContain('ON CONFLICT (store_id) DO NOTHING');
+  expect(mockQuery.mock.calls[1][1]).toEqual(['store',['Chào bạn'],'owner']);
+  await expect(service.replaceQuickReplies({items:['Khác'],expected_version:1},owner)).rejects.toMatchObject({status:409,response:{code:'VERSION_CONFLICT'}});
+  expect(mockQuery.mock.calls[2][1]).toEqual(['store',['Khác'],'owner',1]);
+});
+test('blank or repeated quick replies fail before writing',async()=>{
+  for(const items of [['  '],['Chào','Chào ']])await expect(new MessagingService().replaceQuickReplies({items,expected_version:0},owner)).rejects.toMatchObject({status:422});
+  expect(mockQuery).not.toHaveBeenCalled();
+});

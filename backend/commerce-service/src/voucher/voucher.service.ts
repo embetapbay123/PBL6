@@ -32,7 +32,11 @@ export function voucherResponse(row: VoucherRow): OperationOutputs['createStoreV
 }
 
 export class VoucherService {
-  constructor(private readonly source:DataSource=database){}
+  // One instance per service: it owns a Redis connection, so building it per request would leak one each time.
+  private readonly orders: OrderService;
+  constructor(private readonly source:DataSource=database){
+    this.orders = new OrderService(undefined,{source});
+  }
   private async write<T>(work:(manager:EntityManager)=>Promise<T>):Promise<T> {
     try {return await this.source.transaction(work);}
     catch(error:any) {
@@ -407,8 +411,7 @@ export class VoucherService {
     auth: any,
     correlation: string
   ): Promise<OperationOutputs['validateVouchers']> {
-    const orderService = new OrderService(undefined,{source:this.source});
-    return orderService.quoteCheckout(input, auth, correlation);
+    return this.orders.quoteCheckout(input, auth, correlation);
   }
 
   async getStoreVoucherUsage(

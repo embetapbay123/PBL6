@@ -14,9 +14,9 @@ import { audit } from '../../../shared/src/audit';
 import { moneyNumber } from '../../../shared/src/money';
 type Scope='CUSTOMER'|'STORE'|'ADMIN';
 const WITHDRAWN_NOTE='Khách đã rút yêu cầu.';
-const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,o.goods_vnd,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',coalesce((SELECT (l->>'quantity')::int FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id LIMIT 1),i.quantity),'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id AND (r.requested_lines IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id))) AS items,
+const projection=`SELECT r.*,o.shipping_mode,o.return_policy_snapshot,o.customer_user_id,o.store_id,o.created_at AS order_created_at,o.status AS order_status,o.payment_method,o.payable_vnd,o.shipping_vnd,o.address_snapshot->>'recipient_name' AS recipient_name,o.shipping_delivered_at,p.status AS payment_status,p.payable_vnd AS payment_payable_vnd,p.collected_vnd,p.refunded_vnd,f.status AS refund_status,o.goods_vnd,(SELECT coalesce(jsonb_agg(jsonb_build_object('order_item_id',i.id,'product_id',i.product_id,'variant_id',i.variant_id,'product_snapshot',i.product_snapshot,'sku_snapshot',i.sku_snapshot,'quantity',coalesce((SELECT (l->>'quantity')::int FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id LIMIT 1),i.quantity),'unit_price_vnd',i.unit_price_vnd) ORDER BY i.id),'[]'::jsonb) FROM order_item i WHERE i.order_id=o.id AND (r.requested_lines IS NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(r.requested_lines) l WHERE (l->>'order_item_id')::uuid=i.id))) AS items,
   (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e.id,'content_type',e.content_type,'created_at',e.created_at) ORDER BY e.created_at,e.id),'[]'::jsonb) FROM order_return_evidence e WHERE e.request_id=r.id) AS evidence,
-  (SELECT jsonb_build_object('at',h.created_at,'note',h.detail_json->>'note') FROM return_operation_history h WHERE h.request_id=r.id AND h.action='DISPUTE' ORDER BY h.created_at DESC,h.id DESC LIMIT 1) AS dispute,
+  (SELECT jsonb_build_object('at',h.created_at,'note',h.detail_json->>'note','by',CASE WHEN h.actor_user_id=o.customer_user_id THEN 'CUSTOMER' ELSE 'STORE' END) FROM return_operation_history h WHERE h.request_id=r.id AND h.action='DISPUTE' ORDER BY h.created_at DESC,h.id DESC LIMIT 1) AS dispute,
   (SELECT jsonb_build_object('status',x.status,'picked_up_at',x.picked_up_at) FROM shipping_shipment x WHERE x.return_request_id=r.id AND x.leg='EXCHANGE_OUTBOUND' ORDER BY x.created_at DESC,x.id DESC LIMIT 1) AS replacement,
   EXISTS(SELECT 1 FROM return_operation_history h WHERE h.request_id=r.id AND h.action='RESOLVE') AS admin_ruled,
   EXISTS(SELECT 1 FROM shipping_shipment x WHERE x.return_request_id=r.id AND x.leg='EXCHANGE_OUTBOUND' AND x.status='RETURNED') AS exchange_returned,
@@ -29,7 +29,8 @@ const map=(row:any):OperationOutputs['createReturnRequest']=>({shipping_mode:row
   ...(!walletRefundsEnabled()&&row.type==='REFUND'&&row.status==='RECEIVED'&&row.payment_method==='COD'&&row.payment_status==='SUCCEEDED'&&!row.refund_status&&returnSettlementReady(row)&&BigInt(row.payable_vnd)>0n&&BigInt(row.payable_vnd)===expectedReturnRefund(row)?{manual_cod_refund:true}:{}),
   ...(row.replacement?{exchange_shipment_status:row.replacement.status}:{}),
   ...(row.replacement?.picked_up_at?{exchange_picked_up_at:new Date(row.replacement.picked_up_at).toISOString()}:{}),
-  ...(row.fault_party==='DISPUTED'&&row.dispute?{disputed_at:new Date(row.dispute.at).toISOString(),dispute_note:row.dispute.note}:{}),
+  ...(row.fault_party==='DISPUTED'&&row.dispute?{disputed_at:new Date(row.dispute.at).toISOString(),dispute_note:row.dispute.note,...(row.dispute.by?{disputed_by:row.dispute.by}:{})}:{}),
+  ...(row.recipient_name?{recipient_name:row.recipient_name}:{}),...(row.shipping_delivered_at?{delivered_at:new Date(row.shipping_delivered_at).toISOString()}:{}),
   ...(row.admin_ruled?{admin_ruled:true}:{}),...(row.exchange_returned?{exchange_returned:true}:{}),...(row.return_shipment_status?{return_shipment_status:row.return_shipment_status}:{}),...(row.wallet_refund?{wallet_refund:{reference_code:String(row.wallet_refund.reference_code),amount_vnd:moneyNumber(row.wallet_refund.amount_vnd),created_at:new Date(row.wallet_refund.created_at).toISOString()}}:{})});
 export class ReturnsService {
   constructor(private readonly source?:DataSource) {}
@@ -214,7 +215,11 @@ export class ReturnsService {
           if(input.action==='DECLINE_REFUND'&&before.exchange_returned)throw new ApiError(409,'EXCHANGE_ALREADY_RETURNED','Kiện đổi đã hoàn về nên không gửi đổi lần hai. Hãy đồng ý hoàn tiền hoặc nhờ Admin xem xét.');
           await manager.query("UPDATE order_return_request SET conversion_status=$2::varchar,type=CASE WHEN $2::varchar='ACCEPTED' THEN 'REFUND' ELSE type END WHERE id=$1",[id,input.action==='ACCEPT_REFUND'?'ACCEPTED':'DECLINED']);
         }else if(input.action==='DISPUTE'){
-          if(scope!=='CUSTOMER'||!(['APPROVED','RECEIVED'].includes(before.status)||reopening))throw new ApiError(409,'RETURN_DISPUTE_NOT_ALLOWED','Khách có thể yêu cầu Admin xem xét khi Shop từ chối hoặc trước khi xử lý xong.');
+          if(scope==='STORE'){
+            // The Shop can only contest a parcel it has in hand, within 48 hours of getting it.
+            const [arrived]=await manager.query("SELECT id FROM shipping_shipment WHERE return_request_id=$1 AND leg='CUSTOMER_RETURN' AND status IN ('DELIVERED','MANUAL_RECEIVED') AND delivered_at>now()-interval '48 hours'",[id]);
+            if(!['APPROVED','RECEIVED'].includes(before.status)||!arrived)throw new ApiError(409,'RETURN_DISPUTE_NOT_ALLOWED','Shop khiếu nại được trong 48 giờ sau khi kiện trả về tới kho.');
+          }else if(scope!=='CUSTOMER'||!(['APPROVED','RECEIVED'].includes(before.status)||reopening))throw new ApiError(409,'RETURN_DISPUTE_NOT_ALLOWED','Khách có thể yêu cầu Admin xem xét khi Shop từ chối hoặc trước khi xử lý xong.');
           // D-212: the Admin ruling is final; a new dispute cannot erase the fee payer it settled.
           if(before.admin_ruled)throw new ApiError(409,'RETURN_RULING_FINAL','Admin đã ra phán quyết cuối cùng cho yêu cầu này.');
           if(reopening){resolvedStatus='REQUESTED';await manager.query("UPDATE order_return_request SET status='REQUESTED' WHERE id=$1",[id]);}

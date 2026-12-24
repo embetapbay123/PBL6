@@ -29,7 +29,15 @@ export class PaymentCallbackService {
     const {account}=sepayConfiguration();
     if(input.accountNumber!==account)
       throw new ApiError(422,'CALLBACK_ACCOUNT_MISMATCH','Tài khoản nhận không khớp.');
-    return this.apply(this.sepayEvent(input),correlation);
+    const event=this.sepayEvent(input);
+    try{return await this.apply(event,correlation);}
+    catch(error){
+      // The bank already holds this money. Keep its receipt for reconciliation, credit nothing, still answer 422.
+      if(error instanceof ApiError && (error.getResponse() as {code?:string}).code==='CALLBACK_AMOUNT_MISMATCH')
+        await this.source.query(`INSERT INTO payment_callback_receipt(provider,event_id,payload_hash,disposition,attempt_id,amount_vnd)
+          VALUES($1,$2,$3,'AMOUNT_MISMATCH_RECONCILE_REQUIRED',NULL,$4) ON CONFLICT DO NOTHING`,[event.provider,event.eventId,event.payloadHash,event.amount]);
+      throw error;
+    }
   }
   reconcileRecordedTopup(input:OperationInputs['sepayCallback']['body']) {
     return this.apply(this.sepayEvent(input),'wallet-topup-reconciliation',true);

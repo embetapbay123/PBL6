@@ -29,7 +29,23 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
   if (required('SERVICE_ID') !== id) throw new Error('SERVICE_ID does not match the worker');
   await initializeDatabase(options.entities);
   const connection = await amqp.connect(required('RABBITMQ_URL'));
+  // amqplib does not reconnect. Exit so the container restart policy brings back a worker with a live
+  // channel; unpublished outbox rows stay in the database and are sent then.
+  let closing = false;
+  connection.on('error', () => log('error', id, 'BROKER_CONNECTION_ERROR'));
+  connection.on('close', () => {
+    if (closing) return;
+    log('error', id, 'BROKER_CONNECTION_CLOSED');
+    process.exit(1);
+  });
   const channel = await connection.createConfirmChannel();
+  // The broker can close a channel while the connection stays up; the worker could then publish nothing.
+  channel.on('error', () => log('error', id, 'BROKER_CHANNEL_ERROR'));
+  channel.on('close', () => {
+    if (closing) return;
+    log('error', id, 'BROKER_CHANNEL_CLOSED');
+    process.exit(1);
+  });
   await channel.assertExchange('pbl6.events', 'topic', { durable: true });
   const queue = `pbl6.${id.toLowerCase()}.bootstrap.v1`;
   await channel.assertExchange('pbl6.dead', 'direct', { durable: true });
@@ -154,6 +170,7 @@ export async function startOutboxRelay(options: OutboxRelayOptions) {
   });
 
   const close = async () => {
+    closing = true;
     clearInterval(timer);
     timers.forEach(clearInterval);
     while (running || busy.size) await new Promise(r => setTimeout(r, 20));

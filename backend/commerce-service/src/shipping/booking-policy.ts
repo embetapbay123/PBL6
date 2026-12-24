@@ -1,10 +1,11 @@
 import type { EntityManager } from 'typeorm';
 import { ApiError } from '../../../shared/src/errors';
 import { shippingConfig } from './ghn.adapter';
+import { requireOpenStores } from './store-shipping-setting';
 
 export const COD_LIMIT_VND = 50_000_000;
 
-/** Match the pickup scope used for booking. Admin changes share the commit locks. */
+/** Every Shop must be open and have a pickup location that booking accepts. Changes to either share the commit locks. */
 export async function requirePickupLocations(
   manager: EntityManager,
   stores: { id: string; name?: string }[],
@@ -16,6 +17,7 @@ export async function requirePickupLocations(
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['shipping-location:' + id]);
     }
   }
+  await requireOpenStores(manager, stores);
   const cfg = shippingConfig();
   const [missing] = await manager.query(
     `SELECT id FROM unnest($1::uuid[]) AS stores(id)

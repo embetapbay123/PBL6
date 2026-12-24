@@ -6,6 +6,7 @@ import { database } from '../../../shared/src/database';
 import { config, required } from '../../../shared/src/config';
 import { ApiError } from '../../../shared/src/errors';
 import { verifyToken } from '../../../shared/src/auth';
+import { returnedRow } from '../../../shared/src/postgres-returning';
 import { demoAccounts } from './demo-accounts';
 export const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 export interface IEmailAdapter {
@@ -77,13 +78,11 @@ export class AuthService {
         const issued = await database.transaction(async manager => {
           const [current] = await manager.query('SELECT status FROM "user" WHERE id=$1 FOR UPDATE', [existing.id]);
           if (current?.status !== 'PENDING') return false;
-          await manager.query('UPDATE "user" SET password_hash=$1,version=version+1 WHERE id=$2', [hash, existing.id]);
-          await manager.query('UPDATE customer_profile SET display_name=$1,updated_at=now() WHERE user_id=$2', [displayName || email.split('@')[0], existing.id]);
-          await manager.query(`UPDATE one_time_token SET consumed_at=now() WHERE user_id=$1 AND purpose='EMAIL_VERIFICATION' AND consumed_at IS NULL`, [existing.id]);
+          // Keep this registration on its own link: whoever asked for it is not known to own the mailbox yet.
           await manager.query(
-            `INSERT INTO one_time_token(id, user_id, purpose, token_hash, expires_at, created_at)
-             VALUES($1, $2, 'EMAIL_VERIFICATION', $3, now() + interval '15 minutes', now())`,
-            [randomUUID(), existing.id, digest(rawToken)]
+            `INSERT INTO one_time_token(id, user_id, purpose, token_hash, expires_at, created_at, pending_password_hash, pending_display_name)
+             VALUES($1, $2, 'EMAIL_VERIFICATION', $3, now() + interval '15 minutes', now(), $4, $5)`,
+            [randomUUID(), existing.id, digest(rawToken), hash, displayName || email.split('@')[0]]
           );
           return true;
         });
@@ -139,10 +138,10 @@ export class AuthService {
       await database.query(`UPDATE one_time_token SET consumed_at=now() WHERE token_hash=$1 AND purpose='EMAIL_VERIFICATION' AND consumed_at IS NULL`, [digest(rawToken)]);
       throw error instanceof ApiError ? error : new ApiError(503, 'EMAIL_DELIVERY_UNAVAILABLE', 'Email delivery is temporarily unavailable.');
     }
+    // Same body as for an existing email, so the response does not say which emails have accounts.
     return {
-      user_id: userId,
       email_verified: false,
-      message: 'Đăng ký thành công. Vui lòng kiểm tra email để xác thực.'
+      message: 'Nếu email chưa được đăng ký, một liên kết xác thực đã được gửi.'
     };
   }
 
@@ -154,7 +153,7 @@ export class AuthService {
       if (!target) throw new ApiError(400, 'INVALID_OR_CONSUMED_TOKEN', 'Mã xác thực không hợp lệ hoặc đã được sử dụng.');
       await manager.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [target.user_id]);
       const [tokenRow] = await manager.query(
-        `SELECT id, user_id, expires_at, consumed_at FROM one_time_token
+        `SELECT id, user_id, expires_at, consumed_at, pending_password_hash, pending_display_name FROM one_time_token
          WHERE token_hash=$1 AND purpose='EMAIL_VERIFICATION' FOR UPDATE`,
         [tokenHash]
       );
@@ -164,32 +163,36 @@ export class AuthService {
       if (new Date(tokenRow.expires_at).getTime() <= Date.now()) {
         throw new ApiError(400, 'TOKEN_EXPIRED', 'Mã xác thực đã hết hạn.');
       }
+      // One link wins; the other registrations for this email end here, together with their credentials.
       await manager.query(
-        'UPDATE one_time_token SET consumed_at=now() WHERE id=$1',
-        [tokenRow.id]
+        `UPDATE one_time_token SET consumed_at=COALESCE(consumed_at,now()),pending_password_hash=NULL,pending_display_name=NULL
+         WHERE user_id=$1 AND purpose='EMAIL_VERIFICATION'`,
+        [tokenRow.user_id]
       );
       const result = await manager.query(
         `UPDATE "user"
-         SET status = 'ACTIVE', email_verified_at = now(), version = version + 1
+         SET status = 'ACTIVE', email_verified_at = now(), version = version + 1, password_hash = COALESCE($2, password_hash)
          WHERE id = $1 AND status = 'PENDING'
          RETURNING id`,
-        [tokenRow.user_id]
+        [tokenRow.user_id, tokenRow.pending_password_hash ?? null]
       );
-      if (result.length === 0) {
+      if (!returnedRow(result)) {
         throw new ApiError(400, 'VERIFICATION_FAILED', 'Tài khoản không tồn tại hoặc đã kích hoạt.');
       }
+      if (tokenRow.pending_display_name)
+        await manager.query('UPDATE customer_profile SET display_name=$1,updated_at=now() WHERE user_id=$2', [tokenRow.pending_display_name, tokenRow.user_id]);
     });
     return { status: 'OK', message: 'Xác thực email thành công.' };
   }
 
   async demoLogin(account: string) {
     if (process.env.DEMO_LOGIN_ENABLED !== '1' || process.env.NODE_ENV === 'production')
-      throw new ApiError(404, 'DEMO_LOGIN_UNAVAILABLE', 'Đăng nhập demo chưa được bật.');
+      throw new ApiError(404, 'DEMO_LOGIN_UNAVAILABLE', 'Đăng nhập nhanh chưa được bật.');
     const email = Object.hasOwn(demoAccounts, account) ? demoAccounts[account] : undefined;
-    if (!email) throw new ApiError(422, 'VALIDATION_FAILED', 'Tài khoản demo không hợp lệ.');
+    if (!email) throw new ApiError(422, 'VALIDATION_FAILED', 'Tài khoản đăng nhập nhanh không hợp lệ.');
     const [user] = await database.query(`SELECT u.id FROM "user" u JOIN customer_profile p ON p.user_id=u.id
-      WHERE u.email=$1 AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL AND p.display_name LIKE '[DEMO] %'`, [email]);
-    if (!user) throw new ApiError(404, 'DEMO_LOGIN_UNAVAILABLE', 'Tài khoản demo chưa sẵn sàng hoặc đã bị khóa.');
+      WHERE u.email=$1 AND u.status='ACTIVE' AND u.email_verified_at IS NOT NULL`, [email]);
+    if (!user) throw new ApiError(404, 'DEMO_LOGIN_UNAVAILABLE', 'Tài khoản này chưa sẵn sàng hoặc đã bị khóa.');
     return this.login(email, required('SEED_PASSWORD'));
   }
   async login(email: string,password: string) {

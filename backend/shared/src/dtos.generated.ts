@@ -1822,6 +1822,9 @@ export class ListOwnConversationsQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "maxLength": 200}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
   "q"?: string;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "unread": boolean = false;
 }
 export class ListOwnConversationsHeadersDto {
 }
@@ -1852,6 +1855,9 @@ export class ListStoreConversationsQueryDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
   "archived": boolean = false;
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "boolean", "default": false}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean", "default": false},false),defaultMessage:()=> 'Invalid contract field'}})
+  "unread": boolean = false;
 }
 export class ListStoreConversationsHeadersDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -2843,6 +2849,8 @@ export class RequestAdminRefundRecoveryHeadersDto {
 export class DemoLoginBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["customerA", "customerB", "ownerA", "ownerB", "staffA", "staffB", "admin"]},true),defaultMessage:()=> 'Invalid contract field'}})
   "account"!: "customerA" | "customerB" | "ownerA" | "ownerB" | "staffA" | "staffB" | "admin";
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "enum": ["WEB", "MOBILE"], "default": "WEB"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "client_type"?: "WEB" | "MOBILE";
 }
 export class DemoLoginPathDto {
 }
@@ -3095,6 +3103,8 @@ export class BookStoreShipmentBodyDto {
   "height"!: number;
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 500},false),defaultMessage:()=> 'Invalid contract field'}})
   "note"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "example": "2026-10-02"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "pickup_date"?: string;
 }
 export class BookStoreShipmentPathDto {
   @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
@@ -3950,6 +3960,122 @@ export class GetAdminReturnEvidenceQueryDto {
 }
 export class GetAdminReturnEvidenceHeadersDto {
 }
+export class GetStoreOrderNotePathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class GetStoreOrderNoteQueryDto {
+}
+export class GetStoreOrderNoteHeadersDto {
+}
+export class SaveStoreOrderNoteBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 500},true),defaultMessage:()=> 'Invalid contract field'}})
+  "note"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 50000000},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+}
+export class SaveStoreOrderNotePathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class SaveStoreOrderNoteQueryDto {
+}
+export class SaveStoreOrderNoteHeadersDto {
+}
+export class GetStoreShippingSettingPathDto {
+}
+export class GetStoreShippingSettingQueryDto {
+}
+export class GetStoreShippingSettingHeadersDto {
+}
+export class SaveStoreShippingSettingBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "paused"!: boolean;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "maxLength": 200},false),defaultMessage:()=> 'Invalid contract field'}})
+  "pause_note"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "date", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "example": "2026-10-02"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "resume_on"?: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "example": "08:00"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "pickup_from"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "example": "18:00"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "pickup_to"!: string;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0, "maximum": 50000000},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+}
+export class SaveStoreShippingSettingPathDto {
+}
+export class SaveStoreShippingSettingQueryDto {
+}
+export class SaveStoreShippingSettingHeadersDto {
+}
+export class GetStoreOpeningPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class GetStoreOpeningQueryDto {
+}
+export class GetStoreOpeningHeadersDto {
+}
+export class UpdateStoreConversationPreferencesBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "pinned"?: boolean;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "muted"?: boolean;
+}
+export class UpdateStoreConversationPreferencesPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class UpdateStoreConversationPreferencesQueryDto {
+}
+export class UpdateStoreConversationPreferencesHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class UpdateOwnConversationPreferencesBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "pinned"?: boolean;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "boolean"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "muted"?: boolean;
+}
+export class UpdateOwnConversationPreferencesPathDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},true),defaultMessage:()=> 'Invalid contract field'}})
+  "id"!: string;
+}
+export class UpdateOwnConversationPreferencesQueryDto {
+}
+export class UpdateOwnConversationPreferencesHeadersDto {
+}
+export class GetStoreQuickRepliesPathDto {
+}
+export class GetStoreQuickRepliesQueryDto {
+}
+export class GetStoreQuickRepliesHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
+export class ReplaceStoreQuickRepliesBodyDto {
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "array", "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 500}},true),defaultMessage:()=> 'Invalid contract field'}})
+  "items"!: Array<string>;
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "integer", "minimum": 0},true),defaultMessage:()=> 'Invalid contract field'}})
+  "expected_version"!: number;
+}
+export class ReplaceStoreQuickRepliesPathDto {
+}
+export class ReplaceStoreQuickRepliesQueryDto {
+}
+export class ReplaceStoreQuickRepliesHeadersDto {
+  @Transform(({value})=>normalizeParameters({value},{properties:{value:{"type": "string", "format": "uuid"}}}).value)
+  @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "format": "uuid"},false),defaultMessage:()=> 'Invalid contract field'}})
+  "x-store-context"?: string;
+}
 export class ResolveContextBodyDto {
   @ValidateBy({name:'contract', validator:{validate:v=>valueMatches(v,{"type": "string", "minLength": 1, "maxLength": 4096},true),defaultMessage:()=> 'Invalid contract field'}})
   "token"!: string;
@@ -4507,6 +4633,15 @@ export const runtimeDtos = {
   getOwnReturnEvidence: {body: undefined, path: GetOwnReturnEvidencePathDto, query: GetOwnReturnEvidenceQueryDto, headers: GetOwnReturnEvidenceHeadersDto},
   getStoreReturnEvidence: {body: undefined, path: GetStoreReturnEvidencePathDto, query: GetStoreReturnEvidenceQueryDto, headers: GetStoreReturnEvidenceHeadersDto},
   getAdminReturnEvidence: {body: undefined, path: GetAdminReturnEvidencePathDto, query: GetAdminReturnEvidenceQueryDto, headers: GetAdminReturnEvidenceHeadersDto},
+  getStoreOrderNote: {body: undefined, path: GetStoreOrderNotePathDto, query: GetStoreOrderNoteQueryDto, headers: GetStoreOrderNoteHeadersDto},
+  saveStoreOrderNote: {body: SaveStoreOrderNoteBodyDto, path: SaveStoreOrderNotePathDto, query: SaveStoreOrderNoteQueryDto, headers: SaveStoreOrderNoteHeadersDto},
+  getStoreShippingSetting: {body: undefined, path: GetStoreShippingSettingPathDto, query: GetStoreShippingSettingQueryDto, headers: GetStoreShippingSettingHeadersDto},
+  saveStoreShippingSetting: {body: SaveStoreShippingSettingBodyDto, path: SaveStoreShippingSettingPathDto, query: SaveStoreShippingSettingQueryDto, headers: SaveStoreShippingSettingHeadersDto},
+  getStoreOpening: {body: undefined, path: GetStoreOpeningPathDto, query: GetStoreOpeningQueryDto, headers: GetStoreOpeningHeadersDto},
+  updateStoreConversationPreferences: {body: UpdateStoreConversationPreferencesBodyDto, path: UpdateStoreConversationPreferencesPathDto, query: UpdateStoreConversationPreferencesQueryDto, headers: UpdateStoreConversationPreferencesHeadersDto},
+  updateOwnConversationPreferences: {body: UpdateOwnConversationPreferencesBodyDto, path: UpdateOwnConversationPreferencesPathDto, query: UpdateOwnConversationPreferencesQueryDto, headers: UpdateOwnConversationPreferencesHeadersDto},
+  getStoreQuickReplies: {body: undefined, path: GetStoreQuickRepliesPathDto, query: GetStoreQuickRepliesQueryDto, headers: GetStoreQuickRepliesHeadersDto},
+  replaceStoreQuickReplies: {body: ReplaceStoreQuickRepliesBodyDto, path: ReplaceStoreQuickRepliesPathDto, query: ReplaceStoreQuickRepliesQueryDto, headers: ReplaceStoreQuickRepliesHeadersDto},
   ResolveContext: {body: ResolveContextBodyDto, path: ResolveContextPathDto, query: ResolveContextQueryDto, headers: ResolveContextHeadersDto},
   ActiveStores: {body: undefined, path: ActiveStoresPathDto, query: ActiveStoresQueryDto, headers: ActiveStoresHeadersDto},
   QuoteVariants: {body: QuoteVariantsBodyDto, path: QuoteVariantsPathDto, query: QuoteVariantsQueryDto, headers: QuoteVariantsHeadersDto},
