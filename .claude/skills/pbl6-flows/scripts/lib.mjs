@@ -70,7 +70,7 @@ export async function shop(ownerName, buyerName) {
   const order = (id) => call('/store/orders/' + id, own);
 
   async function quote(index, method = 'COD') {
-    const { product_id, variant_id } = products[index];
+    const { product_id, variant_id } = products[index % products.length];
     const input = { source: 'BUY_NOW', buy_now: { product_id, variant_id, quantity: 1 }, address_id: address.id, payment_methods: { [store.id]: method } };
     return { input, result: await call('/checkout/quotes', buyer, 'POST', input) };
   }
