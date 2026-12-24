@@ -3,7 +3,7 @@ import httpx
 from .internal_client import InternalClient, InternalError
 from .runtime_contracts import OPERATIONS, schema_errors
 from .safety import price
-from .network import session
+from .network import session,CatalogReads
 from functools import wraps
 log=logging.getLogger('pbl6.catalog')
 
@@ -15,7 +15,8 @@ def admitted(fn):
     return call
 
 class LiveCatalog:
-    def __init__(self,transport=None,internal=None,http_client=None,admission=None):
+    def __init__(self,transport=None,internal=None,http_client=None,admission=None,reads=None):
+        self.reads=reads or CatalogReads()
         self.transport,self.http_client=transport,http_client
         self.admission=admission
         self.internal=internal or InternalClient('M4',os.environ['M4_INTERNAL_KEY'],{'M3':os.environ['IDENTITY_URL']},http_client=http_client)
@@ -54,13 +55,15 @@ class LiveCatalog:
         return product
 
     @admitted
+    async def _read(self,*args):return await self._get(*args)
     async def related_context(self,id,correlation):
         # M1's public list/detail already resolve live M3 ActiveStores and exclude locked
         # Stores. Use that authoritative read rather than duplicating the same M3 lookup.
-        # This is request-local data, never a cached visibility/price decision.
-        first=await self._get('/products','listProducts',correlation,{'page':1,'size':100})
+        # Concurrent requests share a read that starts after they arrive, never a cached
+        # visibility/price decision. The shared read carries the first caller's correlation ID.
+        first=await self.reads.read('/products',lambda:self._read('/products','listProducts',correlation,{'page':1,'size':100}))
         product=next((p for p in first['items'] if p['id']==id),None)
-        if product is None:product=await self._get('/products/'+id,'getProduct',correlation)
+        if product is None:product=await self.reads.read('/products/'+id,lambda:self._read('/products/'+id,'getProduct',correlation))
         def eligible(p):return p.get('status')=='ACTIVE' and p.get('moderation_status')=='VISIBLE' and price(p) is not None
         if not eligible(product):raise InternalError(404,'NOT_FOUND','Product không còn công khai.')
         return product,[p for p in first['items'] if eligible(p)]

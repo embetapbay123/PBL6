@@ -1,8 +1,12 @@
+from functools import lru_cache
 from sqlalchemy import text
 from starlette.concurrency import run_in_threadpool
 from ..consent.domain import lock_user, current
 from ..safety import tokens, public_text, price
 from .als import rank
+
+@lru_cache(maxsize=1024)
+def text_terms(value):return frozenset(tokens(value)) # Keyed by the text itself, so an edited product is read again.
 
 class RecommendationRuntime:
     def __init__(self,engine,catalog):self.engine,self.catalog=engine,catalog
@@ -38,8 +42,8 @@ class RecommendationRuntime:
         else:
             reference=await self.catalog.product(id,correlation)
             candidates=await self.catalog.snapshot(correlation)
-        terms=set(tokens(public_text(reference)));refprice=price(reference)
-        score=lambda p:(-(10*(p.get('product_type_id')==reference.get('product_type_id'))+len(terms.intersection(tokens(public_text(p))))),abs(price(p)-refprice),p['id'])
+        terms=text_terms(public_text(reference));refprice=price(reference)
+        score=lambda p:(-(10*(p.get('product_type_id')==reference.get('product_type_id'))+len(terms & text_terms(public_text(p)))),abs(price(p)-refprice),p['id'])
         ordered=sorted([p for p in candidates if p['id']!=id],key=score)
         page,size=query.get('page',1),query.get('size',20)
         return {'items':ordered[(page-1)*size:page*size],'total':len(ordered),'page':page,'size':size}

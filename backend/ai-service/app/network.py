@@ -25,6 +25,23 @@ class CatalogAdmission:
         try:yield
         finally:self.slots.release()
 
+class CatalogReads:
+    """Share one Catalog read between requests that arrived before it started; keep nothing afterwards."""
+    def __init__(self):self.waiting,self.running={},{}
+    async def read(self,key,fetch):
+        # A running read may predate a price or visibility change this caller must see, so join the next one.
+        task=self.waiting.get(key)
+        if task is None:
+            task=self.waiting[key]=asyncio.create_task(self._run(key,fetch))
+            task.add_done_callback(lambda done:done.cancelled() or done.exception()) # Every caller may have left.
+        return await asyncio.shield(task)
+    async def _run(self,key,fetch):
+        if key in self.running:await asyncio.wait({self.running[key]})
+        task=self.running[key]=self.waiting.pop(key)
+        try:return await fetch()
+        finally:
+            if self.running.get(key) is task:del self.running[key]
+
 @asynccontextmanager
 async def session(client=None,transport=None):
     if client is not None:

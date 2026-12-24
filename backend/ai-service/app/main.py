@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 from .chat.runtime import ChatRuntime
 from .catalog import LiveCatalog
 from .chat.provider import CatalogSelector
-from .network import CatalogAdmission,client_scope
+from .network import CatalogAdmission,CatalogReads,client_scope
 
 log = logging.getLogger('pbl6.ai')
 logging.basicConfig(level=logging.INFO, format='%(message)s')
@@ -29,16 +29,17 @@ engine = None
 limiter = None
 http_client = None
 catalog_admission = None
+catalog_reads = None
 chat_media = None
 
-def live_catalog():return LiveCatalog(http_client=http_client,admission=catalog_admission) if http_client else LiveCatalog()
+def live_catalog():return LiveCatalog(http_client=http_client,admission=catalog_admission,reads=catalog_reads) if http_client else LiveCatalog()
 
 class ApiError(Exception):
     def __init__(self, status, code, message): self.status,self.code,self.message=status,code,message
 
 @asynccontextmanager
 async def lifespan(app):
-    global engine, limiter,http_client,catalog_admission,chat_media
+    global engine, limiter,http_client,catalog_admission,catalog_reads,chat_media
     required=['M4_DATABASE_URL','IDENTITY_URL','CATALOG_URL','M4_INTERNAL_KEY','AI_MODE','REDIS_URL']
     if any(not os.getenv(key) for key in required): raise RuntimeError('Missing AI configuration')
     if os.environ['AI_MODE'] not in ('mock','real'): raise RuntimeError('Unsupported AI_MODE')
@@ -52,6 +53,7 @@ async def lifespan(app):
     limiter=Redis.from_url(os.environ['REDIS_URL'],socket_timeout=1,socket_connect_timeout=1)
     http_client=httpx.AsyncClient(timeout=1,follow_redirects=False,limits=httpx.Limits(max_connections=50,max_keepalive_connections=20))
     catalog_admission=CatalogAdmission()
+    catalog_reads=CatalogReads()
     from .chat.media_service import AiChatMedia
     if os.getenv('AI_CHAT_MEDIA_ENABLED','0') not in ('0','1') or os.getenv('AI_CHAT_MEDIA_ENABLED','0')=='1' and os.environ['AI_MODE']!='real':raise RuntimeError('Invalid AI chat media mode')
     chat_media=AiChatMedia(engine,live_catalog())
@@ -66,6 +68,7 @@ async def lifespan(app):
         await http_client.aclose()
         http_client=None
         catalog_admission=None
+        catalog_reads=None
         await limiter.aclose()
         engine.dispose()
 

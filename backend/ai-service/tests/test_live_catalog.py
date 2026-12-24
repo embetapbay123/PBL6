@@ -83,3 +83,43 @@ def test_snapshot_reads_products_after_the_first_hundred_without_duplicates(monk
         return httpx.Response(200,json={'items':items[start:page*100][:100],'total':230,'page':page,'size':100})
     result=asyncio.run(LiveCatalog(transport=httpx.MockTransport(handler),internal=Identity()).snapshot('pages'))
     assert sorted(pages)==[1,2,3] and len({p['id'] for p in result})==len(result)==229
+
+
+def test_related_requests_share_only_reads_started_after_they_arrive(monkeypatch):
+    monkeypatch.setenv('CATALOG_URL','http://catalog')
+    base={'id':str(uuid.uuid4()),'store_id':str(uuid.uuid4()),'product_type_id':str(uuid.uuid4()),'title':'Camera','attributes':{},'status':'ACTIVE','moderation_status':'VISIBLE','variants':[{'sku':'camera','variant_values':{},'price_vnd':100,'status':'ACTIVE'}],'version':1}
+    async def run():
+        started,release,seen=asyncio.Event(),asyncio.Event(),[]
+        price=[100000]
+        async def handler(request):
+            body={'items':[{**base,'variants':[{**base['variants'][0],'price_vnd':price[0]}]}],'total':1,'page':1,'size':100}
+            seen.append(request.url.path);started.set()
+            await release.wait()
+            return httpx.Response(200,json=body)
+        catalog=LiveCatalog(transport=httpx.MockTransport(handler),internal=object())
+        call=lambda:asyncio.create_task(catalog.related_context(base['id'],'burst'))
+        early=[call() for _ in range(40)]
+        await started.wait()
+        price[0]=90000 # Changed while the first read is under way.
+        late=[call() for _ in range(40)]
+        late[0].cancel()
+        await asyncio.sleep(0);release.set()
+        first=await asyncio.gather(*early);second=await asyncio.gather(*late[1:])
+        assert {p['variants'][0]['price_vnd'] for p,_ in first}=={100000}
+        assert {p['variants'][0]['price_vnd'] for p,_ in second}=={90000}
+        assert len(seen)==2 and not catalog.reads.waiting and not catalog.reads.running
+    asyncio.run(run())
+
+
+def test_failed_shared_read_reaches_every_caller_and_is_not_kept(monkeypatch):
+    monkeypatch.setenv('CATALOG_URL','http://catalog')
+    async def run():
+        calls=[]
+        def handler(request):
+            calls.append(request.url.path);return httpx.Response(500,json={})
+        catalog=LiveCatalog(transport=httpx.MockTransport(handler),internal=object())
+        results=await asyncio.gather(*(catalog.related_context(str(uuid.uuid4()),'down') for _ in range(5)),return_exceptions=True)
+        assert [r.status for r in results]==[503]*5 and len(calls)==1
+        with pytest.raises(InternalError):await catalog.related_context(str(uuid.uuid4()),'down')
+        assert len(calls)==2
+    asyncio.run(run())
