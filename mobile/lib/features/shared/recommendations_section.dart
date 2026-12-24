@@ -279,6 +279,15 @@ class _RecommendationsSectionState
     WidgetRef ref,
     Map<String, dynamic> product,
   ) async {
+    final client = ref.read(apiProvider);
+    final profileAsync = ref.read(profileProvider);
+    final isExplicitlyUnauth = profileAsync.hasError &&
+        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+    if (!client.isAuthenticated || isExplicitlyUnauth) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final variants = (product['variants'] as List?) ?? [];
     final productId = product['id']?.toString() ?? '';
 
@@ -311,14 +320,13 @@ class _RecommendationsSectionState
               productId: productId,
               quantity: quantity,
             );
+            if (!context.mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (context.mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (context.mounted) {
               AppNoticeDialog.show(
@@ -356,14 +364,13 @@ class _RecommendationsSectionState
         productId: productId,
         quantity: 1,
       );
+      if (!context.mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (context.mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (context.mounted) {
         AppNoticeDialog.show(
@@ -504,6 +511,14 @@ class _RecommendationsSectionState
                       return GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () {
+                          final client = ref.read(apiProvider);
+                          final profileAsync = ref.read(profileProvider);
+                          final isExplicitlyUnauth = profileAsync.hasError &&
+                              errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                          if (!client.isAuthenticated || isExplicitlyUnauth) {
+                            Navigator.pushNamed(context, '/login');
+                            return;
+                          }
                           ref
                               .read(favoritesProvider.notifier)
                               .toggleFavorite(product);

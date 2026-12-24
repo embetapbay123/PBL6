@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_theme.dart';
 import '../../chat/chat_ai_modal.dart';
 import '../store_model.dart';
 
-class StoreHeaderView extends StatelessWidget {
+class StoreHeaderView extends ConsumerWidget {
   final StoreProfile profile;
   final bool isFollowing;
   final VoidCallback? onToggleFollow;
@@ -16,7 +17,7 @@ class StoreHeaderView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -119,7 +120,10 @@ class StoreHeaderView extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: () => ChatAiModal.show(
                 context,
-                initialPrompt: 'Tư vấn các sản phẩm của ${profile.name}',
+                initialTab: 1,
+                initialStoreId: profile.id,
+                initialStoreName: profile.name,
+                ref: ref,
               ),
               icon: const Icon(
                 Icons.chat_bubble_outline,

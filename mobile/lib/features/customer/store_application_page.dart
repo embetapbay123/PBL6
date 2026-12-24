@@ -48,23 +48,22 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
         proposedName: name,
         contact: contact,
       );
+      if (!mounted) return;
       _nameController.clear();
       _contactController.clear();
       ref.invalidate(storeApplicationsProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã gửi hồ sơ đăng ký mở cửa hàng thành công!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã gửi hồ sơ đăng ký mở cửa hàng thành công!'),
+          backgroundColor: Color(0xFF4B5563),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(errorMessage(e)),
-            backgroundColor: Colors.red,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
       }

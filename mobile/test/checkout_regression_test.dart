@@ -15,7 +15,9 @@ class ControlledCheckout extends MockApiClient {
 
   @override
   Future<Map<String, dynamic>> confirmCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     required Map<String, String> paymentMethods,
     Map<String, String>? storeVouchers,
@@ -56,7 +58,9 @@ class ControlledCheckout extends MockApiClient {
 
   @override
   Future<Map<String, dynamic>> quoteCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     Map<String, String>? paymentMethods,
     Map<String, String>? storeVouchers,

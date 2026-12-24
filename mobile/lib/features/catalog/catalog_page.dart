@@ -1,5 +1,6 @@
 import 'search_history_provider.dart';
 import 'recently_viewed_provider.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,11 +35,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   final List<String> _searchHistory = [];
   final List<String> _recentlyInteractedProductIds = [];
   String _searchQuery = '';
+  String _liveSearchQuery = '';
+  Timer? _liveSearchTimer;
   String? _selectedCategory;
   String _sort = 'best_selling';
   int _page = 1;
   bool _forceSearchMode = false;
   bool _isListView = false;
+  int _forYouPage = 1;
+  static const int _forYouPageSize = 4;
   int? _minPrice;
   int? _maxPrice;
 
@@ -46,6 +51,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   void initState() {
     super.initState();
     _searchQuery = widget.initialSearch ?? '';
+    _liveSearchQuery = _searchQuery;
     _searchController = TextEditingController(text: _searchQuery);
     _scrollController = ScrollController();
     _searchFocusNode.addListener(() {
@@ -66,6 +72,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       );
     }
     setState(() {
+      _liveSearchQuery = _searchController.text.trim();
       _isSearchSuggesting = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -76,6 +83,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }
 
   void _closeSearchSuggestions() {
+    _liveSearchTimer?.cancel();
     _suggestionFocusNode.unfocus();
     _searchFocusNode.unfocus();
     setState(() {
@@ -86,12 +94,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   String get _catalogKey => jsonEncode({
         'q': _searchQuery,
         'category_id': _selectedCategory,
+        'min_price_vnd': _minPrice,
+        'max_price_vnd': _maxPrice,
         'sort': _sort,
         'page': _page,
       });
 
   @override
   void dispose() {
+    _liveSearchTimer?.cancel();
     _searchFocusNode.dispose();
     _suggestionFocusNode.dispose();
     _searchController.dispose();
@@ -101,7 +112,26 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     super.dispose();
   }
 
+  void _onLiveSearchInputChanged(String val) {
+    _liveSearchTimer?.cancel();
+    final trimmed = val.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _liveSearchQuery = '';
+      });
+      return;
+    }
+    _liveSearchTimer = Timer(const Duration(milliseconds: 280), () {
+      if (mounted && _isSearchSuggesting) {
+        setState(() {
+          _liveSearchQuery = trimmed;
+        });
+      }
+    });
+  }
+
   void _onSearch(String val) {
+    _liveSearchTimer?.cancel();
     final trimmed = val.trim();
     if (trimmed.isNotEmpty) {
       ref.read(searchHistoryProvider.notifier).addSearch(trimmed);
@@ -112,6 +142,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     _searchFocusNode.unfocus();
     setState(() {
       _searchQuery = trimmed;
+      _liveSearchQuery = trimmed;
       _forceSearchMode = _searchQuery.isNotEmpty;
       _isSearchSuggesting = false;
       _sort = 'best_selling';
@@ -128,10 +159,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
 
   String _getSortLabel(String sort) {
     switch (sort) {
+      case 'title':
+        return _searchQuery.isNotEmpty ? 'Liên quan nhất' : 'Mặc định';
       case 'best_selling':
         return 'Bán chạy';
       case 'newest':
         return 'Mới nhất';
+      case 'rating':
+        return 'Đánh giá cao';
       case 'price_asc':
         return 'Giá tăng dần';
       case 'price_desc':
@@ -186,9 +221,10 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }
 
   DateTime _getProductCreatedAt(Map<String, dynamic> product) {
-    final v = product['created_at'] ??
-        product['publish_date'] ??
+    final v = product['first_published_at'] ??
         product['published_at'] ??
+        product['created_at'] ??
+        product['publish_date'] ??
         product['posted_at'] ??
         product['date'];
     if (v is DateTime) return v;
@@ -200,6 +236,22 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     final key = product['id']?.toString() ?? product['title']?.toString() ?? '';
     final daysAgo = key.hashCode.abs() % 90;
     return DateTime.now().subtract(Duration(days: daysAgo));
+  }
+
+  double _getProductRating(Map<String, dynamic> product) {
+    final rs = product['review_summary'];
+    final raw = (rs is Map ? rs['average'] : null) ??
+        product['rating'] ??
+        product['rating_average'] ??
+        product['avg_rating'];
+    if (raw is num) return raw.toDouble();
+    if (raw is String) return double.tryParse(raw) ?? 0.0;
+    return 0.0;
+  }
+
+  String _formatProductRating(Map<String, dynamic> product) {
+    final val = _getProductRating(product);
+    return val > 0 ? val.toStringAsFixed(1) : '0';
   }
 
   int _getProductMinPrice(Map<String, dynamic> product) {
@@ -225,43 +277,55 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }
 
   List<Map<String, dynamic>> _applySort(List<Map<String, dynamic>> items) {
+    // For 'title' (server search relevance / default), preserve server order directly.
+    if (_sort == 'title') {
+      return List<Map<String, dynamic>>.from(items);
+    }
+
     final list = List<Map<String, dynamic>>.from(items);
     switch (_sort) {
       case 'best_selling':
         list.sort((a, b) {
           final aSales = _getProductMonthlySales(a);
           final bSales = _getProductMonthlySales(b);
-          final cmp = bSales.compareTo(aSales); // highest monthly sales first
+          final cmp = bSales.compareTo(aSales);
           if (cmp != 0) return cmp;
           return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
         });
         break;
-      case 'newest':
+      case 'rating':
         list.sort((a, b) {
-          final aDate = _getProductCreatedAt(a);
-          final bDate = _getProductCreatedAt(b);
-          final cmp = bDate.compareTo(aDate); // latest created_at first
+          final cmp = _getProductRating(b).compareTo(_getProductRating(a));
           if (cmp != 0) return cmp;
-          return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
-        });
-        break;
-      case 'title':
-        list.sort((a, b) {
-          return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
+          return _getProductMonthlySales(b).compareTo(_getProductMonthlySales(a));
         });
         break;
       case 'price_asc':
-        list.sort((a, b) {
-          final aPrice = _getProductMinPrice(a);
-          final bPrice = _getProductMinPrice(b);
-          return aPrice.compareTo(bPrice);
-        });
+        list.sort((a, b) => _getProductMinPrice(a).compareTo(_getProductMinPrice(b)));
         break;
       case 'price_desc':
+        list.sort((a, b) => _getProductMinPrice(b).compareTo(_getProductMinPrice(a)));
+        break;
+      case 'newest':
+        final viewedList = ref.watch(recentlyViewedProvider);
+        final viewedIds = viewedList.map((e) => e.id).toSet();
         list.sort((a, b) {
-          final aPrice = _getProductMinPrice(a);
-          final bPrice = _getProductMinPrice(b);
-          return bPrice.compareTo(aPrice);
+          final aId = a['id']?.toString() ?? '';
+          final bId = b['id']?.toString() ?? '';
+          final aViewed = viewedIds.contains(aId);
+          final bViewed = viewedIds.contains(bId);
+
+          // 1. Chưa xem lên trước đã xem
+          if (aViewed != bViewed) {
+            return aViewed ? 1 : -1;
+          }
+
+          // 2. Sản phẩm mới nhất lên trước
+          final aDate = _getProductCreatedAt(a);
+          final bDate = _getProductCreatedAt(b);
+          final cmp = bDate.compareTo(aDate);
+          if (cmp != 0) return cmp;
+          return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
         });
         break;
     }
@@ -339,7 +403,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               Navigator.pushNamed(context, '/cart');
               break;
             case 2:
-              ChatAiModal.show(context);
+              ChatAiModal.show(context, ref: ref);
               break;
             case 3:
               Navigator.pushNamed(context, '/profile');
@@ -350,6 +414,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       body: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
+          ref.invalidate(filteredCatalogPoolProvider);
           ref.invalidate(catalogProductsProvider);
           ref.invalidate(categoriesProvider);
           ref.invalidate(recommendationProvider);
@@ -370,6 +435,11 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
 
                   // Dedicated Products Sliver (Grid 2-column or List view matching Web Screenshot)
                   _buildDedicatedProductsSliver(productsAsync, categoriesAsync),
+
+                  // Pagination Component matching web
+                  SliverToBoxAdapter(
+                    child: _buildPagination(productsAsync),
+                  ),
 
                   const SliverToBoxAdapter(
                     child: SizedBox(height: 32),
@@ -456,18 +526,19 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 ),
               ),
 
-            // Section "Sản phẩm dành cho bạn" Header
+            // Section "Khám phá sản phẩm" Header (Khớp với web)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 22, 16, 10),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 10),
                 child: Row(
                   children: [
                     const Text(
-                      'Sản phẩm dành cho bạn',
+                      'Khám phá sản phẩm',
                       style: TextStyle(
-                        fontSize: 17,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
+                        color: Color(0xFF1F2937),
+                        letterSpacing: -0.5,
                       ),
                     ),
                     const Spacer(),
@@ -484,7 +555,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               ),
             ),
 
-            // Sort Filter Chips (Bán chạy, Mới nhất, Giá tăng dần, Giá giảm dần - No Icons, No Tên sản phẩm)
+            // Sort Filter Chips (Bán chạy, Mới nhất, Giá tăng dần, Giá giảm dần - No Icons, No Tên sản phẩm) + Nút "..."
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -515,6 +586,66 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         selected: _sort == 'price_desc',
                         onTap: () => _onSortChanged('price_desc'),
                       ),
+                      const SizedBox(width: 8),
+                      // Button "..." mở trang riêng hiển thị Danh mục và Khoảng giá
+                      InkWell(
+                        onTap: () async {
+                          final res = await Navigator.push<Map<String, dynamic>>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => CatalogFilterPage(
+                                initialCategoryId: _selectedCategory,
+                                initialMinPrice: _minPrice,
+                                initialMaxPrice: _maxPrice,
+                                categories: categoriesAsync.asData?.value ?? [],
+                              ),
+                            ),
+                          );
+                          if (!mounted) return;
+                          if (res != null) {
+                            setState(() {
+                              _selectedCategory = res['category_id'] as String?;
+                              _minPrice = res['min_price'] as int?;
+                              _maxPrice = res['max_price'] as int?;
+                              if (_minPrice != null) {
+                                _minPriceController.text = '${_minPrice!}';
+                              } else {
+                                _minPriceController.clear();
+                              }
+                              if (_maxPrice != null) {
+                                _maxPriceController.text = '${_maxPrice!}';
+                              } else {
+                                _maxPriceController.clear();
+                              }
+                              _forceSearchMode = true;
+                              _page = 1;
+                            });
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: (_selectedCategory != null || _minPrice != null || _maxPrice != null)
+                                ? AppColors.primary.withAlpha(20)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: (_selectedCategory != null || _minPrice != null || _maxPrice != null)
+                                  ? AppColors.primary
+                                  : Colors.grey.shade300,
+                              width: (_selectedCategory != null || _minPrice != null || _maxPrice != null) ? 1.2 : 0.8,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.more_horiz_rounded,
+                            size: 16,
+                            color: (_selectedCategory != null || _minPrice != null || _maxPrice != null)
+                                ? AppColors.primary
+                                : const Color(0xFF4B5563),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -527,10 +658,24 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               sliver: _buildProductsSliver(productsAsync),
             ),
 
-            // Section "Đã xem gần đây" (Image 1)
+            // Pagination Component matching web
+            SliverToBoxAdapter(
+              child: _buildPagination(productsAsync),
+            ),
+
+            // Section "Dành cho bạn" (Web CustomerRecommendations.tsx - Hiển thị dưới phần phân trang của danh sách Khám phá sản phẩm)
+            if (_selectedCategory == null && _searchQuery.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+                  child: _buildForYouSection(),
+                ),
+              ),
+
+            // Section "Đã xem gần đây" (Web gM / boot-card)
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 22, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
                 child: _buildRecentlyViewedSection(productsAsync),
               ),
             ),
@@ -540,19 +685,176 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     );
   }
 
-  String _getBestSellingProductName(AsyncValue<Map<String, dynamic>> productsAsync) {
-    final allProducts = <Map<String, dynamic>>[];
-    final pData = productsAsync.value;
-    if (pData != null && pData['items'] is List) {
-      for (final item in (pData['items'] as List)) {
-        if (item is Map<String, dynamic> && !isProductOutOfStock(item)) {
-          allProducts.add(item);
-        }
+  Widget _buildPagination(AsyncValue<Map<String, dynamic>> productsAsync) {
+    final data = productsAsync.valueOrNull;
+    if (data == null) return const SizedBox.shrink();
+
+    final total = (data['total'] as int?) ?? 0;
+    final size = (data['size'] as int?) ?? 20;
+    final totalPages = (total / size).ceil();
+    if (totalPages <= 1) return const SizedBox.shrink();
+
+    final currentPage = _page.clamp(1, totalPages);
+
+    // Xây dựng danh sách trang giống logic web:
+    // Nếu totalPages <= 7: [1, 2, 3, 4, 5, 6, 7]
+    // Ngược lại nếu currentPage <= 4: [1, 2, 3, 4, "...", totalPages]
+    // Ngược lại nếu currentPage >= totalPages - 3: [1, "...", totalPages-3, totalPages-2, totalPages-1, totalPages]
+    // Ngược lại: [1, "...", currentPage-1, currentPage, currentPage+1, "...", totalPages]
+    final pages = <dynamic>[];
+    if (totalPages <= 7) {
+      for (int i = 1; i <= totalPages; i++) {
+        pages.add(i);
+      }
+    } else {
+      if (currentPage <= 4) {
+        pages.addAll([1, 2, 3, 4, '...', totalPages]);
+      } else if (currentPage >= totalPages - 3) {
+        pages.addAll([
+          1,
+          '...',
+          totalPages - 3,
+          totalPages - 2,
+          totalPages - 1,
+          totalPages,
+        ]);
+      } else {
+        pages.addAll([
+          1,
+          '...',
+          currentPage - 1,
+          currentPage,
+          currentPage + 1,
+          '...',
+          totalPages,
+        ]);
       }
     }
-    if (allProducts.isEmpty) {
-      final fallback = buildFallbackProducts()['items'] as List;
-      for (final item in fallback) {
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
+      child: Center(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Nút < (Trang trước)
+              _buildPaginationButton(
+                child: const Text('<', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                isActive: false,
+                isDisabled: currentPage <= 1,
+                onTap: currentPage > 1 ? () => _goToPage(currentPage - 1) : null,
+              ),
+              const SizedBox(width: 8),
+
+              // Các nút số trang
+              for (final p in pages) ...[
+                if (p == '...')
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('…', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 16)),
+                  )
+                else
+                  _buildPaginationButton(
+                    child: Text(
+                      '$p',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: p == currentPage ? FontWeight.w700 : FontWeight.w600,
+                        color: p == currentPage ? Colors.white : const Color(0xFF334155),
+                      ),
+                    ),
+                    isActive: p == currentPage,
+                    isDisabled: false,
+                    onTap: p != currentPage ? () => _goToPage(p as int) : null,
+                  ),
+                const SizedBox(width: 8),
+              ],
+
+              // Nút > (Trang sau)
+              _buildPaginationButton(
+                child: const Text('>', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                isActive: false,
+                isDisabled: currentPage >= totalPages,
+                onTap: currentPage < totalPages ? () => _goToPage(currentPage + 1) : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationButton({
+    required Widget child,
+    required bool isActive,
+    required bool isDisabled,
+    VoidCallback? onTap,
+  }) {
+    return InkWell(
+      onTap: isDisabled ? null : onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isActive
+              ? AppColors.primary
+              : (isDisabled ? const Color(0xFFF8FAFC) : Colors.white),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isActive
+                ? AppColors.primary
+                : (isDisabled ? const Color(0xFFE2E8F0) : const Color(0xFFCBD5E1)),
+            width: 1,
+          ),
+          boxShadow: (!isDisabled && !isActive)
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(8),
+                    blurRadius: 2,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Opacity(
+          opacity: isDisabled ? 0.4 : 1.0,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  void _goToPage(int page) {
+    setState(() {
+      _page = page;
+    });
+    final inSearchMode = _searchQuery.isNotEmpty ||
+        _selectedCategory != null ||
+        _forceSearchMode ||
+        _minPrice != null ||
+        _maxPrice != null;
+    // Cuộn nhẹ lên đầu danh sách sản phẩm
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          inSearchMode ? 0 : 650,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  String _getBestSellingProductName(AsyncValue<Map<String, dynamic>> productsAsync) {
+    final allProducts = <Map<String, dynamic>>[];
+    final pData = productsAsync.valueOrNull;
+    if (pData != null && pData['items'] is List) {
+      for (final item in (pData['items'] as List)) {
         if (item is Map<String, dynamic> && !isProductOutOfStock(item)) {
           allProducts.add(item);
         }
@@ -608,9 +910,10 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   const SizedBox(width: 8),
                   InkWell(
                     onTap: () {
-                      AppNoticeDialog.show(
+                      final isAuth = ref.read(apiProvider).isAuthenticated;
+                      Navigator.pushNamed(
                         context,
-                        message: 'Chương trình Bán hàng cùng PBL6 đang mở đăng ký!',
+                        isAuth ? '/store-applications' : '/login',
                       );
                     },
                     child: const Text(
@@ -878,7 +1181,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     AsyncValue<Map<String, dynamic>> cartAsync,
   ) {
     final allProducts = <Map<String, dynamic>>[];
-    final pData = productsAsync.value;
+    final pData = productsAsync.valueOrNull;
     if (pData != null && pData['items'] is List) {
       for (final item in (pData['items'] as List)) {
         if (item is Map<String, dynamic> && !isProductOutOfStock(item)) {
@@ -886,16 +1189,8 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         }
       }
     }
-    if (allProducts.isEmpty) {
-      final fallback = buildFallbackProducts()['items'] as List;
-      for (final item in fallback) {
-        if (item is Map<String, dynamic> && !isProductOutOfStock(item)) {
-          allProducts.add(item);
-        }
-      }
-    }
 
-    final cartItems = (cartAsync.value?['items'] as List?) ?? [];
+    final cartItems = (cartAsync.valueOrNull?['items'] as List?) ?? [];
     final searchHistory = ref.watch(searchHistoryProvider);
     final effectiveHistory = searchHistory.isNotEmpty ? searchHistory : _searchHistory;
     final suggestedProducts = _getSuggestedProducts(allProducts, cartItems, effectiveHistory);
@@ -945,11 +1240,27 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Center(
-                                child: Icon(
-                                  Icons.camera_alt_outlined,
-                                  size: 20,
-                                  color: Color(0xFF888888),
+                              Tooltip(
+                                message: 'Tìm kiếm bằng hình ảnh',
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () {
+                                    ChatAiModal.show(
+                                      context,
+                                      initialTab: 0,
+                                      ref: ref,
+                                    );
+                                  },
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 4),
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.camera_alt_outlined,
+                                        size: 20,
+                                        color: Color(0xFF888888),
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -960,7 +1271,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                     controller: _searchController,
                                     autofocus: true,
                                     textInputAction: TextInputAction.search,
-                                  onChanged: (_) => setState(() {}),
+                                  onChanged: _onLiveSearchInputChanged,
                                   onSubmitted: (val) {
                                     final trimmed = val.trim();
                                     if (trimmed.isEmpty && searchHint != 'Bạn đang tìm sản phẩm gì?') {
@@ -997,8 +1308,11 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                   padding: EdgeInsets.zero,
                                   constraints: const BoxConstraints(),
                                   onPressed: () {
+                                    _liveSearchTimer?.cancel();
                                     _searchController.clear();
-                                    setState(() {});
+                                    setState(() {
+                                      _liveSearchQuery = '';
+                                    });
                                   },
                                 ),
                               ),
@@ -1058,11 +1372,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 ),
               ),
 
-              // Search History / Tags + Gợi ý tìm kiếm + Grid of products
+              // Search History / Tags + Live Server Results + Gợi ý tìm kiếm + Grid of products
               Expanded(
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   children: [
+                    if (_liveSearchQuery.isNotEmpty) ...[
+                      _buildLiveSearchResultsSection(context),
+                      const SizedBox(height: 16),
+                    ],
                     _buildSearchTagsSection(allProducts, effectiveHistory),
                     const SizedBox(height: 12),
                     const Text(
@@ -1083,6 +1401,171 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLiveSearchResultsSection(BuildContext context) {
+    final liveKey = jsonEncode({
+      'q': _liveSearchQuery,
+      'sort': 'title',
+      'page': 1,
+      'size': 8,
+    });
+    final liveAsync = ref.watch(catalogProductsProvider(liveKey));
+
+    return liveAsync.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 16),
+        child: Center(
+          child: SizedBox(
+            width: 22,
+            height: 22,
+            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+          ),
+        ),
+      ),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (data) {
+        final raw = (data['items'] as List?) ?? [];
+        final items = raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .where((p) => !isProductOutOfStock(p))
+            .take(6)
+            .toList();
+        final total = (data['total'] as int?) ?? items.length;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Kết quả cho "$_liveSearchQuery" ($total)',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F2937),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _onSearch(_searchController.text),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text(
+                    'Xem tất cả',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Không tìm thấy sản phẩm phù hợp từ server.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF6B7280)),
+                ),
+              )
+            else
+              ...items.map((product) {
+                final id = product['id']?.toString() ?? '';
+                final title = product['title']?.toString() ?? 'Sản phẩm';
+                final price = _getProductMinPrice(product);
+                final images = product['images'] as List?;
+                final imageUrl = (images != null && images.isNotEmpty)
+                    ? (images[0] is Map ? images[0]['image_url']?.toString() : images[0]?.toString())
+                    : (product['image_url']?.toString() ?? product['thumbnail']?.toString());
+
+                return InkWell(
+                  onTap: () {
+                    if (id.isNotEmpty) {
+                      _recentlyInteractedProductIds.remove(id);
+                      _recentlyInteractedProductIds.insert(0, id);
+                    }
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ProductDetailPage(
+                          productId: id,
+                          initialProduct: product,
+                        ),
+                      ),
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            width: 40,
+                            height: 40,
+                            color: const Color(0xFFF3F4F6),
+                            child: (imageUrl != null && imageUrl.isNotEmpty)
+                                ? Image.network(
+                                    imageUrl,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => const Icon(
+                                      Icons.shopping_bag_outlined,
+                                      size: 18,
+                                      color: Color(0xFF9CA3AF),
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.shopping_bag_outlined,
+                                    size: 18,
+                                    color: Color(0xFF9CA3AF),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF1F2937),
+                                ),
+                              ),
+                              if (price > 0)
+                                Text(
+                                  _formatPrice(price),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.north_west_rounded, size: 15, color: Color(0xFF9CA3AF)),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+          ],
+        );
+      },
     );
   }
 
@@ -1411,14 +1894,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
 
   String _getCategoryImage(String name) {
     final lower = name.toLowerCase();
+    if (lower.contains('thời trang')) return 'https://demo.congnguyen.me/catalog/rack-of-blank-tshirts.webp';
+    if (lower.contains('túi') || lower.contains('phụ kiện')) return 'https://demo.congnguyen.me/catalog/black-fashion-backpack.webp';
+    if (lower.contains('nhà cửa') || lower.contains('đời sống')) return 'https://demo.congnguyen.me/catalog/plants-and-table-decorations.webp';
+    if (lower.contains('làm việc') || lower.contains('bàn')) return 'https://demo.congnguyen.me/catalog/a-minimal-yet-cosy-workspace.webp';
+    if (lower.contains('chăm sóc') || lower.contains('cá nhân')) return 'https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp';
     if (lower.contains('thoại') || lower.contains('phone')) return 'https://images.unsplash.com/photo-1511707171634-5f897ff02560?w=400&q=80';
     if (lower.contains('tai nghe') || lower.contains('âm thanh')) return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80';
     if (lower.contains('đồng hồ') || lower.contains('trang sức')) return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80';
     if (lower.contains('sách') || lower.contains('văn phòng')) return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80';
-    if (lower.contains('làm việc') || lower.contains('bàn')) return 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=400&q=80';
-    if (lower.contains('nhà cửa') || lower.contains('đời sống')) return 'https://images.unsplash.com/photo-1484101403633-562f891dc89a?w=400&q=80';
-    if (lower.contains('thời trang') || lower.contains('quần') || lower.contains('áo')) return 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=400&q=80';
-    if (lower.contains('túi') || lower.contains('phụ kiện')) return 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=400&q=80';
     if (lower.contains('bếp') || lower.contains('gia dụng')) return 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80';
     return 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=400&q=80';
   }
@@ -1437,90 +1921,192 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     return Icons.category_rounded;
   }
 
+  /// Section "Dành cho bạn" (Giao diện và phân trang 1 2 3 4 giống phần Khám phá sản phẩm)
+  Widget _buildForYouSection() {
+    final forYouAsync = ref.watch(forYouProductsProvider);
+
+    return forYouAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (e, st) => const SizedBox.shrink(),
+      data: (items) {
+        if (items.isEmpty) return const SizedBox.shrink();
+
+        final total = items.length;
+        final totalPages = (total / _forYouPageSize).ceil();
+        final currentPage = _forYouPage.clamp(1, totalPages > 0 ? totalPages : 1);
+
+        final startIndex = (currentPage - 1) * _forYouPageSize;
+        final endIndex = (startIndex + _forYouPageSize).clamp(0, total);
+        final displayItems = items.sublist(startIndex, endIndex);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Dành cho bạn',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF1F2937),
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: displayItems.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.58,
+              ),
+              itemBuilder: (context, index) {
+                return _buildProductCard(context, displayItems[index]);
+              },
+            ),
+            if (totalPages > 1)
+              _buildForYouPagination(totalPages, currentPage),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildForYouPagination(int totalPages, int currentPage) {
+    final pages = <dynamic>[];
+    if (totalPages <= 7) {
+      for (int i = 1; i <= totalPages; i++) {
+        pages.add(i);
+      }
+    } else {
+      if (currentPage <= 4) {
+        pages.addAll([1, 2, 3, 4, '...', totalPages]);
+      } else if (currentPage >= totalPages - 3) {
+        pages.addAll([
+          1,
+          '...',
+          totalPages - 3,
+          totalPages - 2,
+          totalPages - 1,
+          totalPages,
+        ]);
+      } else {
+        pages.addAll([
+          1,
+          '...',
+          currentPage - 1,
+          currentPage,
+          currentPage + 1,
+          '...',
+          totalPages,
+        ]);
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 8),
+      child: Center(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Nút < (Trang trước)
+              _buildPaginationButton(
+                child: const Text('<', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                isActive: false,
+                isDisabled: currentPage <= 1,
+                onTap: currentPage > 1 ? () => setState(() => _forYouPage = currentPage - 1) : null,
+              ),
+              const SizedBox(width: 8),
+
+              // Các nút số trang
+              for (final p in pages) ...[
+                if (p == '...')
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('…', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 16)),
+                  )
+                else
+                  _buildPaginationButton(
+                    child: Text(
+                      '$p',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: p == currentPage ? FontWeight.w700 : FontWeight.w600,
+                        color: p == currentPage ? Colors.white : const Color(0xFF334155),
+                      ),
+                    ),
+                    isActive: p == currentPage,
+                    isDisabled: false,
+                    onTap: p != currentPage ? () => setState(() => _forYouPage = p as int) : null,
+                  ),
+                const SizedBox(width: 8),
+              ],
+
+              // Nút > (Trang sau)
+              _buildPaginationButton(
+                child: const Text('>', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+                isActive: false,
+                isDisabled: currentPage >= totalPages,
+                onTap: currentPage < totalPages ? () => setState(() => _forYouPage = currentPage + 1) : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// "Bạn đang tìm gì?" Section matching Web Screenshot (Visual category cards scrollable horizontally in 2 rows)
   Widget _buildWhatAreYouLookingFor(AsyncValue<List<Map<String, dynamic>>> categoriesAsync) {
-    final defaultVisualCategories = <Map<String, dynamic>>[
-      {
-        'id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-        'title': 'Góc làm việc',
-        'image': 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=400&q=80',
-        'icon': Icons.computer_rounded,
-      },
-      {
-        'id': '33e0b2c4-c52c-4839-9796-41d6214e3bcd',
-        'title': 'Nhà cửa & đời sống',
-        'image': 'https://images.unsplash.com/photo-1484101403633-562f891dc89a?w=400&q=80',
-        'icon': Icons.chair_outlined,
-      },
-      {
-        'id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-        'title': 'Thời trang',
-        'image': 'https://images.unsplash.com/photo-1445205170230-053b83016050?w=400&q=80',
-        'icon': Icons.checkroom_rounded,
-      },
-      {
-        'id': 'ddba6c89-1cf9-4733-9fb9-034c222846c9',
-        'title': 'Túi & phụ kiện',
-        'image': 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=400&q=80',
-        'icon': Icons.shopping_bag_outlined,
-      },
-      {
-        'id': 'cat-books',
-        'title': 'Sách & Văn phòng phẩm',
-        'image': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80',
-        'icon': Icons.menu_book_rounded,
-      },
-      {
-        'id': 'cat-tech',
-        'title': 'Điện tử & Thiết bị số',
-        'image': 'https://images.unsplash.com/photo-1511707171634-5f897ff02560?w=400&q=80',
-        'icon': Icons.phone_iphone_rounded,
-      },
-      {
-        'id': 'cat-audio',
-        'title': 'Âm thanh & Tai nghe',
-        'image': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80',
-        'icon': Icons.headphones_rounded,
-      },
-      {
-        'id': 'cat-watches',
-        'title': 'Đồng hồ & Trang sức',
-        'image': 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80',
-        'icon': Icons.watch_rounded,
-      },
-      {
-        'id': 'cat-kitchen',
-        'title': 'Đồ gia dụng & Bếp',
-        'image': 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80',
-        'icon': Icons.kitchen_rounded,
-      },
-      {
-        'id': 'cat-beauty',
-        'title': 'Làm đẹp & Sức khỏe',
-        'image': 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?w=400&q=80',
-        'icon': Icons.spa_rounded,
-      },
-    ];
-
     final serverCategories = categoriesAsync.asData?.value ?? [];
-    final categories = List<Map<String, dynamic>>.from(defaultVisualCategories);
-    for (final sCat in serverCategories) {
-      final name = sCat['name']?.toString() ?? '';
-      final id = sCat['id']?.toString() ?? '';
-      if (name.isEmpty) continue;
-      final matchIdx = categories.indexWhere((c) =>
-          c['title'].toString().toLowerCase() == name.toLowerCase() ||
-          c['id'] == id);
-      if (matchIdx != -1) {
-        categories[matchIdx]['id'] = id;
-      } else {
-        categories.add({
+
+    final List<Map<String, dynamic>> categories;
+    if (serverCategories.isNotEmpty) {
+      categories = serverCategories.map((sCat) {
+        final name = sCat['name']?.toString() ?? '';
+        final id = sCat['id']?.toString() ?? '';
+        return {
           'id': id,
           'title': name,
           'image': _getCategoryImage(name),
           'icon': _getCategoryIcon(name),
-        });
-      }
+        };
+      }).where((c) => (c['title'] as String).isNotEmpty).toList();
+    } else {
+      // Fallback categories chỉ khi server chưa load xong hoặc rỗng
+      categories = [
+        {
+          'id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
+          'title': 'Góc làm việc',
+          'image': 'https://demo.congnguyen.me/catalog/a-minimal-yet-cosy-workspace.webp',
+          'icon': Icons.computer_rounded,
+        },
+        {
+          'id': '33e0b2c4-c52c-4839-9796-41d6214e3bcd',
+          'title': 'Nhà cửa & đời sống',
+          'image': 'https://demo.congnguyen.me/catalog/plants-and-table-decorations.webp',
+          'icon': Icons.chair_outlined,
+        },
+        {
+          'id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
+          'title': 'Thời trang',
+          'image': 'https://demo.congnguyen.me/catalog/rack-of-blank-tshirts.webp',
+          'icon': Icons.checkroom_rounded,
+        },
+        {
+          'id': 'ddba6c89-1cf9-4733-9fb9-034c222846c9',
+          'title': 'Túi & phụ kiện',
+          'image': 'https://demo.congnguyen.me/catalog/black-fashion-backpack.webp',
+          'icon': Icons.shopping_bag_outlined,
+        },
+      ];
     }
 
     final row0 = <Map<String, dynamic>>[];
@@ -1802,7 +2388,10 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
-                  onPressed: () => ref.invalidate(catalogProductsProvider),
+                  onPressed: () {
+                    ref.invalidate(filteredCatalogPoolProvider);
+                    ref.invalidate(catalogProductsProvider);
+                  },
                   child: const Text('Thử lại'),
                 ),
               ],
@@ -1925,12 +2514,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         ? (images[0] is Map ? images[0]['image_url']?.toString() : images[0]?.toString())
         : (product['image_url']?.toString() ?? product['thumbnail']?.toString());
 
-    final ratingNum = product['rating'] ?? product['rating_average'] ?? product['avg_rating'];
-    final ratingStr = (ratingNum is num)
-        ? (ratingNum > 0 ? ratingNum.toStringAsFixed(1) : '0')
-        : (ratingNum is String && double.tryParse(ratingNum) != null
-            ? (double.parse(ratingNum) > 0 ? double.parse(ratingNum).toStringAsFixed(1) : '0')
-            : '0');
+    final ratingStr = _formatProductRating(product);
 
     return GestureDetector(
       onTap: () {
@@ -2007,6 +2591,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
+                            final client = ref.read(apiProvider);
+                            final profileAsync = ref.read(profileProvider);
+                            final isExplicitlyUnauth = profileAsync.hasError &&
+                                errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                            if (!client.isAuthenticated || isExplicitlyUnauth) {
+                              Navigator.pushNamed(context, '/login');
+                              return;
+                            }
                             ref.read(favoritesProvider.notifier).toggleFavorite(product);
                             AppNoticeDialog.show(
                               context,
@@ -2163,10 +2755,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                       ),
-                      onPressed: () => _quickAddToCart(product),
-                      child: const Text(
-                        'Thêm vào giỏ',
-                        style: TextStyle(
+                      onPressed: isProductOutOfStock(product)
+                          ? null
+                          : () => _quickAddToCart(product),
+                      child: Text(
+                        isProductOutOfStock(product) ? 'Hết hàng' : 'Thêm vào giỏ',
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2332,6 +2926,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
+                            final client = ref.read(apiProvider);
+                            final profileAsync = ref.read(profileProvider);
+                            final isExplicitlyUnauth = profileAsync.hasError &&
+                                errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                            if (!client.isAuthenticated || isExplicitlyUnauth) {
+                              Navigator.pushNamed(context, '/login');
+                              return;
+                            }
                             ref.read(favoritesProvider.notifier).toggleFavorite(rawProduct);
                             AppNoticeDialog.show(
                               context,
@@ -2478,10 +3080,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           return const BorderSide(color: Color(0xFFD1D5DB));
                         }),
                       ),
-                      onPressed: () => _quickAddToCart(rawProduct),
-                      child: const Text(
-                        'Thêm vào giỏ',
-                        style: TextStyle(
+                      onPressed: isProductOutOfStock(rawProduct)
+                          ? null
+                          : () => _quickAddToCart(rawProduct),
+                      child: Text(
+                        isProductOutOfStock(rawProduct) ? 'Hết hàng' : 'Thêm vào giỏ',
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -2536,6 +3140,22 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }
 
   Future<void> _quickAddToCart(Map<String, dynamic> product) async {
+    if (isProductOutOfStock(product)) {
+      AppNoticeDialog.show(
+        context,
+        message: 'Sản phẩm hiện đã hết hàng.',
+      );
+      return;
+    }
+    final client = ref.read(apiProvider);
+    final profileAsync = ref.read(profileProvider);
+    final isExplicitlyUnauth = profileAsync.hasError &&
+        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+    if (!client.isAuthenticated || isExplicitlyUnauth) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final variants = (product['variants'] as List?) ?? [];
     final productId = product['id']?.toString() ?? '';
 
@@ -2559,25 +3179,31 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
           final selVariantId = selectedVariant['id']?.toString() ?? '';
           if (selVariantId.isEmpty) return;
           try {
-            final client = ref.read(apiProvider);
             await client.addToCart(
               variantId: selVariantId,
               productId: productId,
               quantity: quantity,
             );
+            if (!mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${product['title']}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${product['title']}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (mounted) {
+              final errText = errorMessage(e);
+              if (errText.toLowerCase().contains('đăng nhập') ||
+                  e is StateError ||
+                  errText.toLowerCase().contains('hết hạn') ||
+                  errText.toLowerCase().contains('không hợp lệ')) {
+                Navigator.pushNamed(context, '/login');
+                return;
+              }
               AppNoticeDialog.show(
                 context,
-                message: errorMessage(e),
+                message: errText,
               );
             }
           }
@@ -2601,21 +3227,27 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     }
 
     try {
-      final client = ref.read(apiProvider);
       await client.addToCart(variantId: variantId, productId: productId, quantity: 1);
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${product['title']}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${product['title']}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (mounted) {
+        final errText = errorMessage(e);
+        if (errText.toLowerCase().contains('đăng nhập') ||
+            e is StateError ||
+            errText.toLowerCase().contains('hết hạn') ||
+            errText.toLowerCase().contains('không hợp lệ')) {
+          Navigator.pushNamed(context, '/login');
+          return;
+        }
         AppNoticeDialog.show(
           context,
-          message: errorMessage(e),
+          message: errText,
         );
       }
     }
@@ -2627,23 +3259,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     AsyncValue<Map<String, dynamic>> productsAsync,
     AsyncValue<List<Map<String, dynamic>>> categoriesAsync,
   ) {
-    final rawItems = productsAsync.asData?.value['items'] as List?;
-    final items = (rawItems ?? []).where((p) {
-      if (_minPrice == null && _maxPrice == null) return true;
-      final variants = (p['variants'] as List?) ?? [];
-      int pPrice = 0;
-      if (variants.isNotEmpty) {
-        final v = variants.first as Map;
-        final pv = v['price_vnd'];
-        if (pv is num) pPrice = pv.toInt();
-        if (pv is String) pPrice = int.tryParse(pv) ?? 0;
-      }
-      if (_minPrice != null && pPrice < _minPrice!) return false;
-      if (_maxPrice != null && pPrice > _maxPrice!) return false;
-      return true;
-    }).toList();
-
-    final totalCount = items.length;
+    final data = productsAsync.asData?.value;
+    final rawItems = (data?['items'] as List?) ?? [];
+    final totalCount = (data?['total'] as int?) ?? rawItems.length;
     final currentTitle = _selectedCategory != null
         ? _getCategoryName(_selectedCategory, categoriesAsync)
         : (_searchQuery.isNotEmpty ? _searchQuery : 'Tất cả sản phẩm');
@@ -2791,8 +3409,13 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     _onSortChanged(val);
                   },
                   itemBuilder: (context) => [
+                    _buildSortMenuItem(
+                      'title',
+                      _searchQuery.isNotEmpty ? 'Liên quan nhất' : 'Mặc định',
+                    ),
                     _buildSortMenuItem('best_selling', 'Bán chạy'),
                     _buildSortMenuItem('newest', 'Mới nhất'),
+                    _buildSortMenuItem('rating', 'Đánh giá cao'),
                     _buildSortMenuItem('price_asc', 'Giá tăng dần'),
                     _buildSortMenuItem('price_desc', 'Giá giảm dần'),
                   ],
@@ -2885,22 +3508,8 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       data: (data) {
         final rawItems = (data['items'] as List?) ?? [];
         final filteredItems = rawItems
+            .where((e) => e is Map && !isProductOutOfStock(e))
             .map((e) => Map<String, dynamic>.from(e as Map))
-            .where((p) {
-              if (isProductOutOfStock(p)) return false;
-              if (_minPrice == null && _maxPrice == null) return true;
-              final variants = (p['variants'] as List?) ?? [];
-              int pPrice = 0;
-              if (variants.isNotEmpty) {
-                final v = variants.first as Map;
-                final pv = v['price_vnd'];
-                if (pv is num) pPrice = pv.toInt();
-                if (pv is String) pPrice = int.tryParse(pv) ?? 0;
-              }
-              if (_minPrice != null && pPrice < _minPrice!) return false;
-              if (_maxPrice != null && pPrice > _maxPrice!) return false;
-              return true;
-            })
             .toList();
         final items = _applySort(filteredItems);
 
@@ -2987,12 +3596,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         ? (images[0] is Map ? images[0]['image_url']?.toString() : images[0]?.toString())
         : (product['image_url']?.toString() ?? product['thumbnail']?.toString());
 
-    final ratingNum = product['rating'] ?? product['rating_average'] ?? product['avg_rating'];
-    final ratingStr = (ratingNum is num)
-        ? (ratingNum > 0 ? ratingNum.toStringAsFixed(1) : '0')
-        : (ratingNum is String && double.tryParse(ratingNum) != null
-            ? (double.parse(ratingNum) > 0 ? double.parse(ratingNum).toStringAsFixed(1) : '0')
-            : '0');
+    final ratingStr = _formatProductRating(product);
     final salesCount = _getProductMonthlySales(product);
 
     return GestureDetector(
@@ -3050,6 +3654,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
+                            final client = ref.read(apiProvider);
+                            final profileAsync = ref.read(profileProvider);
+                            final isExplicitlyUnauth = profileAsync.hasError &&
+                                errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                            if (!client.isAuthenticated || isExplicitlyUnauth) {
+                              Navigator.pushNamed(context, '/login');
+                              return;
+                            }
                             ref.read(favoritesProvider.notifier).toggleFavorite(product);
                             AppNoticeDialog.show(
                               context,
@@ -3179,10 +3791,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
                       ),
-                      onPressed: () => _quickAddToCart(product),
-                      child: const Text(
-                        'Thêm vào giỏ',
-                        style: TextStyle(
+                      onPressed: isProductOutOfStock(product)
+                          ? null
+                          : () => _quickAddToCart(product),
+                      child: Text(
+                        isProductOutOfStock(product) ? 'Hết hàng' : 'Thêm vào giỏ',
+                        style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -3238,12 +3852,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         ? (images[0] is Map ? images[0]['image_url']?.toString() : images[0]?.toString())
         : (product['image_url']?.toString() ?? product['thumbnail']?.toString());
 
-    final ratingNum = product['rating'] ?? product['rating_average'] ?? product['avg_rating'];
-    final ratingStr = (ratingNum is num)
-        ? (ratingNum > 0 ? ratingNum.toStringAsFixed(1) : '0')
-        : (ratingNum is String && double.tryParse(ratingNum) != null
-            ? (double.parse(ratingNum) > 0 ? double.parse(ratingNum).toStringAsFixed(1) : '0')
-            : '0');
+    final ratingStr = _formatProductRating(product);
     final salesCount = _getProductMonthlySales(product);
 
     return Container(
@@ -3292,6 +3901,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                             return GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: () {
+                                final client = ref.read(apiProvider);
+                                final profileAsync = ref.read(profileProvider);
+                                final isExplicitlyUnauth = profileAsync.hasError &&
+                                    errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                                if (!client.isAuthenticated || isExplicitlyUnauth) {
+                                  Navigator.pushNamed(context, '/login');
+                                  return;
+                                }
                                 ref.read(favoritesProvider.notifier).toggleFavorite(product);
                                 AppNoticeDialog.show(
                                   context,
@@ -3412,10 +4029,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                               RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                             ),
                           ),
-                          onPressed: () => _quickAddToCart(product),
-                          child: const Text(
-                            'Thêm vào giỏ',
-                            style: TextStyle(
+                          onPressed: isProductOutOfStock(product)
+                              ? null
+                              : () => _quickAddToCart(product),
+                          child: Text(
+                            isProductOutOfStock(product) ? 'Hết hàng' : 'Thêm vào giỏ',
+                            style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
@@ -3721,13 +4340,19 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                 elevation: 0,
                               ),
                               onPressed: () {
+                                final normalized = normalizeCatalogPriceRange(
+                                  minCtrl.text,
+                                  maxCtrl.text,
+                                );
                                 Navigator.pop(ctx);
                                 setState(() {
                                   _selectedCategory = tempCategory;
-                                  _minPrice = int.tryParse(minCtrl.text.trim());
-                                  _maxPrice = int.tryParse(maxCtrl.text.trim());
-                                  _minPriceController.text = minCtrl.text.trim();
-                                  _maxPriceController.text = maxCtrl.text.trim();
+                                  _minPrice = normalized.minPrice;
+                                  _maxPrice = normalized.maxPrice;
+                                  _minPriceController.text =
+                                      _minPrice != null ? '$_minPrice' : '';
+                                  _maxPriceController.text =
+                                      _maxPrice != null ? '$_maxPrice' : '';
                                   _forceSearchMode = true;
                                   _page = 1;
                                 });
@@ -3803,4 +4428,330 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     );
   }
 
+}
+
+/// Trang riêng hiển thị Bộ lọc (Danh mục & Khoảng giá) tương tự như trên web
+({int? minPrice, int? maxPrice}) normalizeCatalogPriceRange(
+  String minRaw,
+  String maxRaw,
+) {
+  var minVal = int.tryParse(minRaw.trim());
+  var maxVal = int.tryParse(maxRaw.trim());
+  if (minVal != null && minVal < 0) minVal = 0;
+  if (maxVal != null && maxVal < 0) maxVal = 0;
+  if (minVal != null && maxVal != null && minVal > maxVal) {
+    final swapped = minVal;
+    minVal = maxVal;
+    maxVal = swapped;
+  }
+  return (minPrice: minVal, maxPrice: maxVal);
+}
+
+class CatalogFilterPage extends StatefulWidget {
+  const CatalogFilterPage({
+    super.key,
+    required this.initialCategoryId,
+    required this.initialMinPrice,
+    required this.initialMaxPrice,
+    required this.categories,
+  });
+
+  final String? initialCategoryId;
+  final int? initialMinPrice;
+  final int? initialMaxPrice;
+  final List<Map<String, dynamic>> categories;
+
+  @override
+  State<CatalogFilterPage> createState() => _CatalogFilterPageState();
+}
+
+class _CatalogFilterPageState extends State<CatalogFilterPage> {
+  late String? _selectedCategory;
+  late final TextEditingController _minPriceController;
+  late final TextEditingController _maxPriceController;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = widget.initialCategoryId;
+    _minPriceController = TextEditingController(
+      text: widget.initialMinPrice != null ? '${widget.initialMinPrice}' : '',
+    );
+    _maxPriceController = TextEditingController(
+      text: widget.initialMaxPrice != null ? '${widget.initialMaxPrice}' : '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _minPriceController.dispose();
+    _maxPriceController.dispose();
+    super.dispose();
+  }
+
+  void _applyFilter() {
+    final normalized = normalizeCatalogPriceRange(
+      _minPriceController.text,
+      _maxPriceController.text,
+    );
+    Navigator.pop(context, {
+      'category_id': _selectedCategory,
+      'min_price': normalized.minPrice,
+      'max_price': normalized.maxPrice,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF9FAFB),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: Color(0xFF1F2937)),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Bộ lọc tìm kiếm',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF1F2937),
+          ),
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(color: const Color(0xFFE5E7EB), height: 1),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Danh mục Title
+              const Text(
+                'Danh mục',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1F2937),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Tất cả sản phẩm option
+              _buildCategoryItem(
+                label: 'Tất cả sản phẩm',
+                isSelected: _selectedCategory == null,
+                onTap: () {
+                  setState(() {
+                    _selectedCategory = null;
+                  });
+                },
+              ),
+
+              // Category options list
+              ...widget.categories.map((c) {
+                final cId = c['id']?.toString();
+                final cName = c['name']?.toString() ?? 'Danh mục';
+                final isSel = _selectedCategory == cId;
+                return _buildCategoryItem(
+                  label: cName,
+                  isSelected: isSel,
+                  onTap: () {
+                    setState(() {
+                      _selectedCategory = cId;
+                    });
+                  },
+                );
+              }),
+
+              const SizedBox(height: 16),
+              const Divider(height: 1, color: Color(0xFFF3F4F6)),
+              const SizedBox(height: 20),
+
+              // Khoảng giá Title with '₫'
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: const [
+                  Text(
+                    'Khoảng giá',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF1F2937),
+                    ),
+                  ),
+                  Text(
+                    '₫',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Giá từ / Giá đến inputs
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Giá từ',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: 42,
+                          child: TextField(
+                            controller: _minPriceController,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+                            decoration: InputDecoration(
+                              hintText: '0',
+                              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              filled: true,
+                              fillColor: Colors.white,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Giá đến',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: 42,
+                          child: TextField(
+                            controller: _maxPriceController,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
+                            decoration: InputDecoration(
+                              hintText: 'Max',
+                              hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                              filled: true,
+                              fillColor: Colors.white,
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 20),
+
+              // Nút Áp dụng (viền cam chữ cam / background nhạt hoặc cam trắng)
+              SizedBox(
+                width: double.infinity,
+                height: 42,
+                child: OutlinedButton(
+                  onPressed: _applyFilter,
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: AppColors.primary, width: 1.2),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    backgroundColor: Colors.white,
+                  ),
+                  child: const Text(
+                    'Áp dụng',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryItem({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFFFBF2ED) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? AppColors.primary : const Color(0xFF4B5563),
+          ),
+        ),
+      ),
+    );
+  }
 }

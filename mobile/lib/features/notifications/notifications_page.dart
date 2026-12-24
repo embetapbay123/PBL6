@@ -6,7 +6,22 @@ import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../orders/order_detail_page.dart';
 import '../orders/order_list_page.dart';
+import '../orders/returns_page.dart';
 import '../shared/chat_badge_button.dart';
+
+/// Server-backed `/me/notifications` provider aligned with Web `NotificationsPage.tsx`.
+/// Falls back cleanly to `{items: [], unread: 0, total: 0}` if unauthenticated or unmocked.
+final serverNotificationsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
+  final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) {
+    return {'items': <dynamic>[], 'unread': 0, 'total': 0};
+  }
+  try {
+    return await client.listNotifications(page: 1, size: 50);
+  } catch (_) {
+    return {'items': <dynamic>[], 'unread': 0, 'total': 0};
+  }
+});
 
 class NotificationItem {
   final String id;
@@ -60,13 +75,14 @@ class NotificationReadState {
 
 class NotificationStateNotifier extends StateNotifier<NotificationReadState> {
   final FlutterSecureStorage _storage;
+  final Set<int> _clearedCategories = {};
 
   NotificationStateNotifier([FlutterSecureStorage? storage])
       : _storage = storage ?? const FlutterSecureStorage(),
         super(const NotificationReadState(
           readOrderIds: {},
           readNotificationIds: {},
-          categoryBadges: {0: 2, 1: 1, 2: 0, 3: 1},
+          categoryBadges: {0: 0, 1: 0, 2: 0, 3: 0},
         )) {
     _loadFromStorage();
   }
@@ -76,20 +92,35 @@ class NotificationStateNotifier extends StateNotifier<NotificationReadState> {
       final orderIdsStr = await _storage.read(key: 'notif_read_order_ids');
       final notifIdsStr = await _storage.read(key: 'notif_read_notif_ids');
       final badgesStr = await _storage.read(key: 'notif_category_badges');
+      if (!mounted) return;
 
-      Set<String> orderIds = state.readOrderIds;
-      Set<String> notifIds = state.readNotificationIds;
-      Map<int, int> badges = Map<int, int>.from(state.categoryBadges);
+      final orderIds = Set<String>.from(state.readOrderIds);
+      final notifIds = Set<String>.from(state.readNotificationIds);
+      final badges = Map<int, int>.from(state.categoryBadges);
 
       if (orderIdsStr != null && orderIdsStr.isNotEmpty) {
-        orderIds = (jsonDecode(orderIdsStr) as List).map((e) => e.toString()).toSet();
+        final decoded = jsonDecode(orderIdsStr);
+        if (decoded is List) {
+          orderIds.addAll(decoded.map((e) => e.toString()));
+        }
       }
       if (notifIdsStr != null && notifIdsStr.isNotEmpty) {
-        notifIds = (jsonDecode(notifIdsStr) as List).map((e) => e.toString()).toSet();
+        final decoded = jsonDecode(notifIdsStr);
+        if (decoded is List) {
+          notifIds.addAll(decoded.map((e) => e.toString()));
+        }
       }
       if (badgesStr != null && badgesStr.isNotEmpty) {
-        final decoded = jsonDecode(badgesStr) as Map;
-        badges = decoded.map((k, v) => MapEntry(int.parse(k.toString()), int.parse(v.toString())));
+        final decoded = jsonDecode(badgesStr);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            final idx = int.tryParse(k.toString());
+            final count = int.tryParse(v.toString());
+            if (idx != null && count != null && !_clearedCategories.contains(idx)) {
+              badges[idx] = count;
+            }
+          });
+        }
       }
 
       state = NotificationReadState(
@@ -121,42 +152,35 @@ class NotificationStateNotifier extends StateNotifier<NotificationReadState> {
   void markNotificationAsRead(String id, String categoryKey) {
     if (id.isEmpty || state.readNotificationIds.contains(id)) return;
     final newNotifIds = Set<String>.from(state.readNotificationIds)..add(id);
-    final newBadges = Map<int, int>.from(state.categoryBadges);
-
-    if (categoryKey == 'promotions' && (newBadges[1] ?? 0) > 0) {
-      newBadges[1] = (newBadges[1]! - 1);
-    } else if (categoryKey == 'updates' && (newBadges[3] ?? 0) > 0) {
-      newBadges[3] = (newBadges[3]! - 1);
-    }
-    newBadges[0] = ((newBadges[1] ?? 0) + (newBadges[3] ?? 0)).clamp(0, 99);
-
-    state = state.copyWith(
-      readNotificationIds: () => newNotifIds,
-      categoryBadges: () => newBadges,
-    );
+    state = state.copyWith(readNotificationIds: () => newNotifIds);
     _saveToStorage();
   }
 
   void markCategoryRead(int categoryIndex) {
+    _clearedCategories.add(categoryIndex);
     if ((state.categoryBadges[categoryIndex] ?? 0) == 0) return;
     final newBadges = Map<int, int>.from(state.categoryBadges);
     newBadges[categoryIndex] = 0;
-    if (categoryIndex == 1 || categoryIndex == 3) {
-      newBadges[0] = ((newBadges[1] ?? 0) + (newBadges[3] ?? 0)).clamp(0, 99);
-    }
     state = state.copyWith(categoryBadges: () => newBadges);
     _saveToStorage();
   }
 
-  void markAllAsRead(List<dynamic> orders, Set<String> initialUnreadNotificationIds) {
+  void markAllAsRead(List<dynamic> orders) {
+    _clearedCategories.addAll(const [0, 1, 2, 3]);
     final newOrderIds = Set<String>.from(state.readOrderIds);
+    final newNotifIds = Set<String>.from(state.readNotificationIds);
+
     for (final o in orders) {
       if (o is Map) {
         final id = o['id']?.toString();
-        if (id != null && id.isNotEmpty) newOrderIds.add(id);
+        if (id != null && id.isNotEmpty) {
+          newOrderIds.add(id);
+          newNotifIds.add('order-$id');
+          newNotifIds.add('payment-$id');
+          newNotifIds.add('refund-$id');
+        }
       }
     }
-    final newNotifIds = Set<String>.from(state.readNotificationIds)..addAll(initialUnreadNotificationIds);
     final newBadges = {0: 0, 1: 0, 2: 0, 3: 0};
 
     state = NotificationReadState(
@@ -183,7 +207,6 @@ class NotificationsPage extends ConsumerStatefulWidget {
 class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   bool _showBanner = true;
   int _selectedCategoryIndex = 0;
-  static const Set<String> _initialUnreadNotificationIds = {'promo-1', 'update-1'};
 
   bool _isOrderUnread(Map<String, dynamic> order, NotificationReadState notifState) {
     final id = order['id']?.toString() ?? '';
@@ -195,29 +218,29 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   bool _isNotificationUnread(NotificationItem item, NotificationReadState notifState) {
     if (notifState.readNotificationIds.contains(item.id)) return false;
-    return _initialUnreadNotificationIds.contains(item.id);
+    return true;
   }
 
   final List<Map<String, dynamic>> _categories = const [
     {
-      'key': 'featured',
-      'title': 'Thông báo nổi bật',
-      'icon': Icons.thumb_up_alt_rounded,
+      'key': 'all',
+      'title': 'Tất cả',
+      'icon': Icons.notifications_none_rounded,
     },
     {
-      'key': 'promotions',
-      'title': 'Khuyến mãi',
-      'icon': Icons.confirmation_number_outlined,
+      'key': 'orders',
+      'title': 'Cập nhật đơn hàng',
+      'icon': Icons.local_shipping_outlined,
     },
     {
-      'key': 'finance',
-      'title': 'Thông tin Tài chính',
-      'icon': Icons.receipt_long_rounded,
+      'key': 'payments',
+      'title': 'Cập nhật ví & Thanh toán',
+      'icon': Icons.account_balance_wallet_outlined,
     },
     {
-      'key': 'updates',
-      'title': 'Cập nhật Sàn',
-      'icon': Icons.shopping_bag_outlined,
+      'key': 'refunds',
+      'title': 'Đổi trả & Hoàn tiền',
+      'icon': Icons.assignment_return_outlined,
     },
   ];
 
@@ -253,6 +276,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   String _getOrderStatusTitle(String status) {
     switch (status.toUpperCase()) {
+      case 'AWAITING_PAYMENT':
+        return 'Chờ thanh toán';
       case 'SHIPPED':
         return 'Đang vận chuyển';
       case 'DELIVERED':
@@ -260,9 +285,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         return 'Đã giao thành công';
       case 'CANCELLED':
         return 'Đã hủy đơn hàng';
+      case 'EXPIRED':
+        return 'Đơn hàng hết hạn';
       case 'PROCESSING':
       case 'CONFIRMED':
+      case 'PREPARING':
         return 'Đang chuẩn bị hàng';
+      case 'RECOVERING':
+        return 'Đang đối soát đơn hàng';
       case 'RETURN_REFUND':
       case 'REFUNDED':
         return 'Cập nhật hoàn tiền';
@@ -276,6 +306,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   String _getOrderStatusDetail(Map<String, dynamic> order) {
     final status = (order['status']?.toString() ?? 'PENDING').toUpperCase();
     switch (status) {
+      case 'AWAITING_PAYMENT':
+        return 'Đơn hàng đang chờ thanh toán trực tuyến qua Sepay hoặc Ví số dư.';
       case 'SHIPPED':
         return 'Đơn hàng đang vận chuyển và dự kiến giao đến bạn trong 1-2 ngày tới.';
       case 'CANCELLED':
@@ -284,12 +316,17 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           return reason.toString();
         }
         return 'Hủy tự động bởi hệ thống.';
+      case 'EXPIRED':
+        return 'Đơn hàng đã hết hạn thanh toán giữ hàng.';
       case 'DELIVERED':
       case 'COMPLETED':
         return 'Đơn hàng đã được giao thành công. Đánh giá ngay để nhận ưu đãi nhé!';
       case 'PROCESSING':
       case 'CONFIRMED':
+      case 'PREPARING':
         return 'Người bán đang đóng gói sản phẩm để giao cho đơn vị vận chuyển.';
+      case 'RECOVERING':
+        return 'Hệ thống đang đối soát trạng thái tồn kho và thanh toán cho đơn hàng.';
       case 'RETURN_REFUND':
       case 'REFUNDED':
         return 'Yêu cầu trả hàng / hoàn tiền của bạn đang được hệ thống xử lý.';
@@ -300,61 +337,79 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     }
   }
 
-  List<NotificationItem> _getPromotionsNotifications() {
-    return [
-      NotificationItem(
-        id: 'promo-1',
-        categoryKey: 'promotions',
-        title: 'Mã giảm giá 50.000₫ dành riêng cho bạn!',
-        body: 'Nhập mã RIENGCHOBAN để được giảm 50.000₫ cho đơn hàng từ 250.000₫. Áp dụng cho mọi sản phẩm.',
-        time: '08:30',
-        icon: Icons.confirmation_number_rounded,
-        iconColor: const Color(0xFFEA580C),
-        iconBgColor: const Color(0xFFFFF7ED),
-        badge: 'Dành riêng cho bạn',
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Đã lưu mã RIENGCHOBAN vào ví voucher của bạn!')),
-          );
-        },
-      ),
-      NotificationItem(
-        id: 'promo-2',
-        categoryKey: 'promotions',
-        title: 'Siêu Sale 11.11 - Đón Bão Deal Khủng Toàn Sàn',
-        body: 'Hàng ngàn sản phẩm giảm giá đến 50%, triệu voucher Freeship Extra 0₫ mở mới mỗi khung giờ 0H - 9H - 12H - 21H.',
-        time: '08:15',
-        icon: Icons.local_fire_department_rounded,
-        iconColor: const Color(0xFFDC2626),
-        iconBgColor: const Color(0xFFFEF2F2),
-        badge: 'Hot Sale',
-        onTap: () => Navigator.pushNamed(context, '/'),
-      ),
-      NotificationItem(
-        id: 'promo-3',
-        categoryKey: 'promotions',
-        title: 'Voucher Freeship 100% đã sẵn sàng trong ví',
-        body: 'Mã miễn phí vận chuyển tối đa 30.000₫ cho đơn hàng từ 150.000₫ đã được tự động thêm vào ví voucher của bạn.',
-        time: 'Hôm qua',
-        icon: Icons.local_shipping_rounded,
-        iconColor: const Color(0xFF0284C7),
-        iconBgColor: const Color(0xFFF0F9FF),
-        badge: 'Freeship Extra',
-      ),
-      NotificationItem(
-        id: 'promo-4',
-        categoryKey: 'promotions',
-        title: 'Hoàn xu 15% tối đa 50.000 xu cho đơn hàng tiếp theo',
-        body: 'Áp dụng cho mọi đơn hàng thời trang & phong cách sống khi mua sắm tại gian hàng chính hãng tuần này.',
-        time: '06/11',
-        icon: Icons.monetization_on_rounded,
-        iconColor: const Color(0xFFD97706),
-        iconBgColor: const Color(0xFFFFFBEB),
-      ),
-    ];
+  bool _hasRefund(Map<String, dynamic> order) {
+    if (order['refund'] != null) return true;
+    final rStatus = order['refund_status']?.toString().toUpperCase();
+    if (rStatus != null && rStatus.isNotEmpty && rStatus != 'NONE' && rStatus != 'NULL') {
+      return true;
+    }
+    final oStatus = (order['status']?.toString() ?? '').toUpperCase();
+    if (['RETURN_REFUND', 'REFUNDED', 'RETURN_REQUESTED', 'DISPUTING', 'RETURNED'].contains(oStatus)) {
+      return true;
+    }
+    return false;
   }
 
-  List<NotificationItem> _getFinanceNotifications(List<dynamic> orders) {
+  List<NotificationItem> _getOrderNotifications(List<dynamic> orders) {
+    final List<NotificationItem> list = [];
+
+    for (final orderRaw in orders) {
+      if (orderRaw is! Map) continue;
+      final order = Map<String, dynamic>.from(orderRaw);
+      final orderId = order['id']?.toString() ?? '';
+      final shortId = orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+      final status = (order['status']?.toString() ?? 'PENDING').toUpperCase();
+      final timeStr = _formatTime(order['updated_at'] ?? order['created_at']);
+
+      IconData icon = Icons.local_shipping_outlined;
+      Color iconColor = const Color(0xFF2563EB);
+      Color iconBgColor = const Color(0xFFEFF6FF);
+
+      if (['DELIVERED', 'COMPLETED'].contains(status)) {
+        icon = Icons.check_circle_outline_rounded;
+        iconColor = const Color(0xFF16A34A);
+        iconBgColor = const Color(0xFFF0FDF4);
+      } else if (status == 'CANCELLED' || status == 'EXPIRED') {
+        icon = Icons.cancel_outlined;
+        iconColor = const Color(0xFFDC2626);
+        iconBgColor = const Color(0xFFFEF2F2);
+      } else if (['PROCESSING', 'CONFIRMED', 'PREPARING', 'RECOVERING']
+          .contains(status)) {
+        icon = Icons.inventory_2_outlined;
+        iconColor = const Color(0xFFEA580C);
+        iconBgColor = const Color(0xFFFFF7ED);
+      }
+
+      list.add(
+        NotificationItem(
+          id: 'order-$orderId',
+          categoryKey: 'orders',
+          title: 'Đơn hàng #$shortId - ${_getOrderStatusTitle(status)}',
+          body: _getOrderStatusDetail(order),
+          time: timeStr.isNotEmpty ? timeStr : 'Hôm nay',
+          icon: icon,
+          iconColor: iconColor,
+          iconBgColor: iconBgColor,
+          badge: _getOrderStatusTitle(status),
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OrderDetailPage(
+                  orderId: orderId,
+                  initialOrder: order,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    return list;
+  }
+
+  List<NotificationItem> _getPaymentNotifications(List<dynamic> orders) {
     final List<NotificationItem> list = [];
 
     final paidOrders = orders.where((o) {
@@ -376,13 +431,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       if (payable is String) payableInt = int.tryParse(payable) ?? 0;
 
       final method = (order['payment_method']?.toString() ?? 'COD').toUpperCase();
-      final methodStr = method == 'SANDBOX' ? 'Cổng trực tuyến (Sepay)' : 'COD';
+      final methodStr = method == 'WALLET'
+          ? 'Ví số dư PBL6'
+          : (method == 'SANDBOX' ? 'Cổng trực tuyến (Sepay)' : 'COD');
       final timeStr = _formatTime(order['updated_at'] ?? order['created_at']);
 
       list.add(
         NotificationItem(
-          id: 'fin-$orderId',
-          categoryKey: 'finance',
+          id: 'payment-$orderId',
+          categoryKey: 'payments',
           title: 'Đơn hàng #$shortId đã thanh toán thành công',
           body: 'Đơn hàng trị giá ${_formatPrice(payableInt)} qua $methodStr đã được xác nhận thanh toán thành công.',
           time: timeStr.isNotEmpty ? timeStr : 'Hôm nay',
@@ -405,18 +462,62 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       );
     }
 
-    if (list.isEmpty) {
+    return list;
+  }
+
+  List<NotificationItem> _getRefundNotifications(List<dynamic> orders) {
+    final List<NotificationItem> list = [];
+
+    final refundOrders = orders.where((o) {
+      if (o is! Map) return false;
+      return _hasRefund(Map<String, dynamic>.from(o));
+    }).toList();
+
+    for (final orderRaw in refundOrders) {
+      final order = Map<String, dynamic>.from(orderRaw as Map);
+      final orderId = order['id']?.toString() ?? '';
+      final shortId = orderId.length > 8 ? orderId.substring(0, 8) : orderId;
+      final amounts = order['amounts'] is Map ? order['amounts'] as Map : order;
+      final payable = order['refunded_vnd'] ?? amounts['payable_vnd'] ?? amounts['payable_total_vnd'] ?? 0;
+      int payableInt = 0;
+      if (payable is num) payableInt = payable.toInt();
+      if (payable is String) payableInt = int.tryParse(payable) ?? 0;
+
+      final refundObj = order['refund'] is Map ? Map<String, dynamic>.from(order['refund'] as Map) : null;
+      final refundStatus = (refundObj?['status'] ?? order['refund_status'] ?? 'PENDING').toString().toUpperCase();
+      final timeStr = _formatTime(refundObj?['created_at'] ?? order['updated_at'] ?? order['created_at']);
+
+      String statusLabel = 'Đang xử lý';
+      if (refundStatus == 'COMPLETED' || refundStatus == 'REFUNDED') {
+        statusLabel = 'Đã hoàn tiền';
+      } else if (refundStatus == 'REJECTED' || refundStatus == 'FAILED') {
+        statusLabel = 'Từ chối';
+      } else if (refundStatus == 'DISPUTING') {
+        statusLabel = 'Đang khiếu nại';
+      }
+
       list.add(
         NotificationItem(
-          id: 'fin-default',
-          categoryKey: 'finance',
-          title: 'Đơn hàng #69e4fec4 đã thanh toán thành công',
-          body: 'Đơn hàng trị giá 380.000 ₫ qua Cổng thanh toán trực tuyến đã được xác nhận thanh toán thành công.',
-          time: 'Hôm nay',
-          icon: Icons.check_circle_rounded,
-          iconColor: const Color(0xFF16A34A),
-          iconBgColor: const Color(0xFFF0FDF4),
-          badge: 'Thành công',
+          id: 'refund-$orderId',
+          categoryKey: 'refunds',
+          title: 'Yêu cầu Trả hàng / Hoàn tiền #$shortId',
+          body: 'Yêu cầu hoàn tiền trị giá ${_formatPrice(payableInt)} của bạn ($statusLabel). Vui lòng kiểm tra chi tiết trong đơn hàng.',
+          time: timeStr.isNotEmpty ? timeStr : 'Hôm nay',
+          icon: Icons.assignment_return_rounded,
+          iconColor: const Color(0xFF0D9488),
+          iconBgColor: const Color(0xFFF0FDFA),
+          badge: statusLabel,
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OrderDetailPage(
+                  orderId: orderId,
+                  initialOrder: order,
+                ),
+              ),
+            );
+          },
         ),
       );
     }
@@ -424,77 +525,167 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     return list;
   }
 
-  List<NotificationItem> _getPlatformUpdatesNotifications() {
-    return [
-      NotificationItem(
-        id: 'update-1',
-        categoryKey: 'updates',
-        title: 'Cập nhật ứng dụng phiên bản 2.2.0',
-        body: 'Phiên bản mới nâng cấp hiệu năng tải trang, giao diện hiện đại mượt mà và tối ưu trải nghiệm giỏ hàng, đơn hàng.',
-        time: 'Hôm nay',
-        icon: Icons.system_update_rounded,
-        iconColor: const Color(0xFF2563EB),
-        iconBgColor: const Color(0xFFEFF6FF),
-        badge: 'v2.2.0',
-        onTap: () {
-          AppNoticeDialog.show(
-            context,
-            title: 'Phiên bản 2.2.0',
-            message: '• Giao diện mới hiện đại, đồng bộ màu sắc thương hiệu.\n'
-                '• Nâng cấp tính năng Trả hàng & Hoàn tiền tiện lợi.\n'
-                '• Tối ưu tốc độ tải danh mục và gợi ý tìm kiếm.',
-            buttonText: 'Đã hiểu',
-            duration: const Duration(seconds: 5),
-          );
-        },
-      ),
-      NotificationItem(
-        id: 'update-2',
-        categoryKey: 'updates',
-        title: 'Tính năng mới: Trợ lý mua sắm AI thông minh',
-        body: 'Trợ lý AI giúp bạn tìm kiếm quà tặng, phân tích đánh giá sản phẩm và đề xuất ưu đãi phù hợp ngay tại mục Chat.',
-        time: 'Hôm qua',
-        icon: Icons.auto_awesome_rounded,
-        iconColor: const Color(0xFF9333EA),
-        iconBgColor: const Color(0xFFFAF5FF),
-        badge: 'MỚI',
-      ),
-      NotificationItem(
-        id: 'update-3',
-        categoryKey: 'updates',
-        title: 'Tính năng mới: Yêu cầu Trả hàng & Hoàn tiền',
-        body: 'Khách hàng có thể dễ dàng gửi yêu cầu Trả hàng / Hoàn tiền trực tiếp từ trang Chi tiết đơn hàng giao thành công.',
-        time: '06/11',
-        icon: Icons.assignment_return_rounded,
-        iconColor: const Color(0xFF0D9488),
-        iconBgColor: const Color(0xFFF0FDFA),
-        badge: 'MỚI',
-      ),
-      NotificationItem(
-        id: 'update-4',
-        categoryKey: 'updates',
-        title: 'Nâng cấp chính sách bảo vệ khách hàng 2026',
-        body: 'Bảo đảm quyền lợi đổi trả trong 7 ngày, miễn phí vận chuyển hàng hoàn trả và bồi thường 100% nếu có lỗi từ nhà sản xuất.',
-        time: '01/11',
-        icon: Icons.verified_user_rounded,
-        iconColor: const Color(0xFF4B5563),
-        iconBgColor: const Color(0xFFF3F4F6),
-      ),
-    ];
+  List<NotificationItem> _getServerNotifications(
+    List<dynamic> serverRaw,
+    List<dynamic> orders,
+    String categoryFilter,
+  ) {
+    final ordersById = <String, Map<String, dynamic>>{};
+    for (final o in orders) {
+      if (o is Map && o['id'] != null) {
+        ordersById[o['id'].toString()] = Map<String, dynamic>.from(o);
+      }
+    }
+
+    final list = <NotificationItem>[];
+    for (final raw in serverRaw) {
+      if (raw is! Map) continue;
+      final kind = raw['kind']?.toString().toUpperCase() ?? 'ORDER_STATUS';
+      final categoryKey = kind == 'RETURN_STATUS'
+          ? 'refunds'
+          : (kind == 'PAYMENT_EVENT' ? 'payments' : 'orders');
+      if (categoryFilter != 'all' && categoryFilter != categoryKey) continue;
+
+      final id = raw['id']?.toString() ?? '';
+      final orderId = raw['order_id']?.toString() ?? '';
+      final shortId = orderId.length > 8
+          ? orderId.substring(orderId.length - 8).toUpperCase()
+          : orderId;
+      final eventStatus =
+          raw['event_status']?.toString().toUpperCase() ?? 'PENDING';
+      final isRead = raw['read'] == true;
+      final timeStr = _formatTime(raw['created_at']);
+
+      String title;
+      String body;
+      IconData icon;
+      Color iconColor;
+      Color iconBg;
+      String badge;
+
+      if (kind == 'RETURN_STATUS') {
+        title = _serverReturnTitle(eventStatus);
+        body =
+            'Yêu cầu đổi trả đơn #$shortId đã được cập nhật: ${_serverReturnStatusLabel(eventStatus)}.';
+        icon = Icons.assignment_return_rounded;
+        iconColor = const Color(0xFF0D9488);
+        iconBg = const Color(0xFFF0FDFA);
+        badge = _serverReturnStatusLabel(eventStatus);
+      } else if (kind == 'PAYMENT_EVENT') {
+        title = eventStatus == 'SUCCEEDED' || eventStatus == 'COD_COLLECTED'
+            ? 'Thanh toán thành công'
+            : (eventStatus == 'REFUNDED'
+                ? 'Hoàn tiền thành công'
+                : 'Cập nhật thanh toán');
+        body = 'Giao dịch thanh toán cho đơn #$shortId: $eventStatus.';
+        icon = Icons.account_balance_wallet_rounded;
+        iconColor = const Color(0xFF16A34A);
+        iconBg = const Color(0xFFF0FDF4);
+        badge = title;
+      } else {
+        title = _getOrderStatusTitle(eventStatus);
+        body = 'Đơn hàng #$shortId đã chuyển sang trạng thái: $title.';
+        icon = Icons.local_shipping_outlined;
+        iconColor = const Color(0xFF2563EB);
+        iconBg = const Color(0xFFEFF6FF);
+        badge = title;
+      }
+
+      if (isRead) {
+        // Defer marking in readNotificationIds by preserving server read flag via badge/opacity or synced set
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            ref
+                .read(notificationStateProvider.notifier)
+                .markNotificationAsRead(id, categoryKey);
+          }
+        });
+      }
+
+      list.add(
+        NotificationItem(
+          id: id,
+          categoryKey: categoryKey,
+          title: '$title (#$shortId)',
+          body: body,
+          time: timeStr.isNotEmpty ? timeStr : 'Hôm nay',
+          icon: icon,
+          iconColor: iconColor,
+          iconBgColor: iconBg,
+          badge: badge,
+          onTap: () async {
+            if (id.isNotEmpty) {
+              try {
+                await ref.read(apiProvider).markNotificationRead(id);
+                ref.invalidate(serverNotificationsProvider);
+              } catch (_) {}
+            }
+            if (!mounted) return;
+            if (kind == 'RETURN_STATUS') {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ReturnsPage(
+                    initialOrderId: orderId.isNotEmpty ? orderId : null,
+                  ),
+                ),
+              );
+            } else if (orderId.isNotEmpty) {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => OrderDetailPage(
+                    orderId: orderId,
+                    initialOrder: ordersById[orderId],
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+      );
+    }
+    return list;
   }
 
-  List<NotificationItem> _getFeaturedNotifications(List<dynamic> orders) {
-    final promos = _getPromotionsNotifications();
-    final finances = _getFinanceNotifications(orders);
-    final updates = _getPlatformUpdatesNotifications();
+  String _serverReturnTitle(String status) {
+    switch (status) {
+      case 'APPROVED':
+        return 'Yêu cầu đổi trả đã được chấp thuận';
+      case 'COMPLETED':
+        return 'Đổi trả hoàn tất';
+      case 'REJECTED':
+        return 'Yêu cầu đổi trả bị từ chối';
+      default:
+        return 'Cập nhật đổi trả';
+    }
+  }
 
-    final List<NotificationItem> featured = [];
-    if (promos.isNotEmpty) featured.add(promos[0]);
-    if (finances.isNotEmpty) featured.add(finances[0]);
-    if (updates.isNotEmpty) featured.add(updates[0]);
-    if (promos.length > 1) featured.add(promos[1]);
-    if (updates.length > 1) featured.add(updates[1]);
-    return featured;
+  String _serverReturnStatusLabel(String status) {
+    switch (status) {
+      case 'REQUESTED':
+        return 'Đã gửi yêu cầu';
+      case 'APPROVED':
+        return 'Đã chấp thuận';
+      case 'REJECTED':
+        return 'Đã từ chối';
+      case 'RECEIVED':
+        return 'Đã nhận hàng trả';
+      case 'EXCHANGE_SENT':
+        return 'Đã gửi hàng đổi';
+      case 'COMPLETED':
+        return 'Đã hoàn tất';
+      default:
+        return status;
+    }
+  }
+
+  List<NotificationItem> _getAllNotifications(List<dynamic> orders) {
+    final List<NotificationItem> all = [];
+    all.addAll(_getOrderNotifications(orders));
+    all.addAll(_getPaymentNotifications(orders));
+    all.addAll(_getRefundNotifications(orders));
+    return all;
   }
 
   Widget _buildNotificationItem(NotificationItem item, NotificationReadState notifState) {
@@ -600,6 +791,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   Widget build(BuildContext context) {
     final cartCount = ref.watch(cartBadgeCountProvider);
     final ordersAsync = ref.watch(customerOrdersProvider);
+    final serverNotifAsync = ref.watch(serverNotificationsProvider);
     final notifState = ref.watch(notificationStateProvider);
 
     return Scaffold(
@@ -871,9 +1063,8 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
-                    children: displayOrders.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final order = Map<String, dynamic>.from(entry.value as Map);
+                    children: displayOrders.map((raw) {
+                      final order = Map<String, dynamic>.from(raw as Map);
                       final orderId = order['id']?.toString() ?? '';
                       final status = order['status']?.toString() ?? 'PENDING';
                       final isCancelled = status.toUpperCase() == 'CANCELLED';
@@ -983,7 +1174,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                                               .watch(
                                                 productThumbnailProvider(productId),
                                               )
-                                              .value
+                                              .valueOrNull
                                           : null;
                                       final imgUrl = directImg ?? liveImg;
 
@@ -1053,9 +1244,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                           ),
                         ),
                   InkWell(
-                    onTap: () {
-                      final items = (ordersAsync.value?['items'] as List?) ?? [];
-                      ref.read(notificationStateProvider.notifier).markAllAsRead(items, _initialUnreadNotificationIds);
+                    onTap: () async {
+                      final items = (ordersAsync.valueOrNull?['items'] as List?) ?? [];
+                      ref.read(notificationStateProvider.notifier).markAllAsRead(items);
+                      try {
+                        await ref.read(apiProvider).markAllNotificationsRead();
+                        if (!mounted) return;
+                        ref.invalidate(serverNotificationsProvider);
+                      } catch (_) {}
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text('Đã đánh dấu tất cả là đã đọc.'),
@@ -1197,22 +1394,34 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             // 5. Notifications List for Selected Category
             Builder(
               builder: (context) {
-                final orders = (ordersAsync.value?['items'] as List?) ?? [];
+                final orders = (ordersAsync.valueOrNull?['items'] as List?) ?? [];
+                final serverItems =
+                    (serverNotifAsync.valueOrNull?['items'] as List?) ?? [];
                 List<NotificationItem> currentList = [];
 
-                switch (_selectedCategoryIndex) {
-                  case 0:
-                    currentList = _getFeaturedNotifications(orders);
-                    break;
-                  case 1:
-                    currentList = _getPromotionsNotifications();
-                    break;
-                  case 2:
-                    currentList = _getFinanceNotifications(orders);
-                    break;
-                  case 3:
-                    currentList = _getPlatformUpdatesNotifications();
-                    break;
+                if (serverItems.isNotEmpty) {
+                  final catKey = switch (_selectedCategoryIndex) {
+                    1 => 'orders',
+                    2 => 'payments',
+                    3 => 'refunds',
+                    _ => 'all',
+                  };
+                  currentList = _getServerNotifications(serverItems, orders, catKey);
+                } else {
+                  switch (_selectedCategoryIndex) {
+                    case 0:
+                      currentList = _getAllNotifications(orders);
+                      break;
+                    case 1:
+                      currentList = _getOrderNotifications(orders);
+                      break;
+                    case 2:
+                      currentList = _getPaymentNotifications(orders);
+                      break;
+                    case 3:
+                      currentList = _getRefundNotifications(orders);
+                      break;
+                  }
                 }
 
                 return Column(

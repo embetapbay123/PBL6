@@ -16,8 +16,14 @@ bool isProductOutOfStock(Map<dynamic, dynamic>? p) {
   if (variants.isNotEmpty) {
     int totalStock = 0;
     bool hasExplicitStock = false;
+    bool hasNonInactiveVariant = false;
     for (final v in variants) {
       if (v is Map) {
+        final vStatus = v['status']?.toString().toUpperCase() ?? '';
+        if (vStatus == 'INACTIVE' || vStatus == 'STOPPED') {
+          continue;
+        }
+        hasNonInactiveVariant = true;
         final s1 = (v['available_quantity'] as num?)?.toInt();
         final s2 = (v['stock'] as num?)?.toInt();
         final s3 = (v['inventory_quantity'] as num?)?.toInt();
@@ -28,6 +34,7 @@ bool isProductOutOfStock(Map<dynamic, dynamic>? p) {
         }
       }
     }
+    if (!hasNonInactiveVariant) return true;
     if (hasExplicitStock && totalStock <= 0) return true;
   } else {
     final s1 = (p['available_quantity'] as num?)?.toInt();

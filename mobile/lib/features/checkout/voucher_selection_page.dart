@@ -1,18 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../main.dart';
 
 class VoucherSelectionResult {
   final String? platformVoucher;
   final Map<String, String> storeVouchers;
+  final String? optimality;
+  final int? discountTotalVnd;
+  final int? netGoodsTotalVnd;
+  final Map<String, dynamic>? quote;
 
   const VoucherSelectionResult({
     this.platformVoucher,
     required this.storeVouchers,
+    this.optimality,
+    this.discountTotalVnd,
+    this.netGoodsTotalVnd,
+    this.quote,
   });
 }
 
-class VoucherSelectionPage extends StatefulWidget {
+class VoucherSelectionPage extends ConsumerStatefulWidget {
   const VoucherSelectionPage({
     super.key,
     required this.suggestedVouchers,
@@ -23,6 +33,14 @@ class VoucherSelectionPage extends StatefulWidget {
     this.targetStoreId,
     this.onlyPlatform = false,
     this.onValidateCode,
+    this.cartItemIds = const [],
+    this.buyNow,
+    this.addressId,
+    this.paymentMethods = const {},
+    this.initialOptimality,
+    this.initialDiscountTotalVnd,
+    this.initialNetGoodsTotalVnd,
+    this.initialQuote,
   });
 
   final List<Map<String, dynamic>> suggestedVouchers;
@@ -33,18 +51,36 @@ class VoucherSelectionPage extends StatefulWidget {
   final String? targetStoreId;
   final bool onlyPlatform;
   final Future<Map<String, dynamic>?> Function(String code)? onValidateCode;
+  final List<String> cartItemIds;
+  final Map<String, dynamic>? buyNow;
+  final String? addressId;
+  final Map<String, String> paymentMethods;
+  final String? initialOptimality;
+  final int? initialDiscountTotalVnd;
+  final int? initialNetGoodsTotalVnd;
+  final Map<String, dynamic>? initialQuote;
 
   @override
-  State<VoucherSelectionPage> createState() => _VoucherSelectionPageState();
+  ConsumerState<VoucherSelectionPage> createState() => _VoucherSelectionPageState();
 }
 
-class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
+class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
   late final TextEditingController _codeController;
   late final FocusNode _codeFocusNode;
   String? _selectedPlatformVoucher;
   late final Map<String, String> _selectedStoreVouchers;
   late List<Map<String, dynamic>> _allVouchers;
   bool _isValidatingCode = false;
+  bool _pendingSuggestion = false;
+  int _suggestionFlight = 0;
+  String? _optimality;
+  int? _discountTotalVnd;
+  int? _netGoodsTotalVnd;
+  Map<String, dynamic>? _latestQuote;
+  String? _suggestionError;
+
+  bool get _hasSuggestionContext =>
+      widget.cartItemIds.isNotEmpty || widget.buyNow != null;
 
   @override
   void initState() {
@@ -57,11 +93,27 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     _selectedPlatformVoucher = widget.initialPlatformVoucher;
     _selectedStoreVouchers = Map<String, String>.from(widget.initialStoreVouchers);
     _allVouchers = List<Map<String, dynamic>>.from(widget.suggestedVouchers);
+    _optimality = widget.initialOptimality;
+    _discountTotalVnd = widget.initialDiscountTotalVnd;
+    _netGoodsTotalVnd = widget.initialNetGoodsTotalVnd;
+    _latestQuote = widget.initialQuote;
 
-    // If initial vouchers were empty, provide server active vouchers
-    if (_allVouchers.isEmpty) {
-      _loadServerFallbackVouchers();
-    }
+    // Load eligible active vouchers via canonical GET /me/vouchers & run suggestion
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadServerVouchers();
+      if (_hasSuggestionContext) {
+        final hasInitial = (_selectedPlatformVoucher != null &&
+                _selectedPlatformVoucher!.isNotEmpty) ||
+            _selectedStoreVouchers.values.any((v) => v.isNotEmpty);
+        _runCheckoutSuggestion(
+          mode: hasInitial ? 'MANUAL' : 'AUTO',
+          platformCode: _selectedPlatformVoucher,
+          storeVouchers: _selectedStoreVouchers,
+          silentIfUnsupported: true,
+        );
+      }
+    });
 
     // Ensure initially selected platform voucher has representation in _allVouchers
     if (_selectedPlatformVoucher != null && _selectedPlatformVoucher!.isNotEmpty) {
@@ -96,7 +148,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
           return v['code']?.toString().toUpperCase() == storeCode.toUpperCase();
         });
         if (!exists) {
-          final sName = widget.storeNames[storeId] ?? 'An Nhiên Studio';
+          final sName = _resolveStoreName(storeId);
           _allVouchers.insert(0, {
             'voucher': {
               'code': storeCode,
@@ -126,7 +178,46 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     super.dispose();
   }
 
-  Future<void> _loadServerFallbackVouchers() async {
+  Future<void> _loadServerVouchers() async {
+    try {
+      final client = ref.read(apiProvider);
+      final sIds = widget.storeNames.keys.where((k) => k.isNotEmpty).toList();
+      final res = await client.listAvailableVouchers(storeIds: sIds, page: 1, size: 50);
+      final rawItems = res['items'];
+      if (rawItems is List && rawItems.isNotEmpty) {
+        final merged = List<Map<String, dynamic>>.from(_allVouchers);
+        final seen = <String>{
+          for (final it in merged)
+            (it['voucher'] as Map?)?['code']?.toString().toUpperCase() ?? '',
+        };
+        for (final entry in rawItems) {
+          if (entry is Map) {
+            final map = Map<String, dynamic>.from(entry);
+            final v = map['voucher'] is Map
+                ? Map<String, dynamic>.from(map['voucher'] as Map)
+                : map;
+            final c = v['code']?.toString().toUpperCase() ?? '';
+            if (c.isEmpty || seen.contains(c)) continue;
+            seen.add(c);
+            merged.add(map['voucher'] is Map
+                ? map
+                : {
+                    'voucher': v,
+                    'eligible': true,
+                    'reason': 'Có thể áp dụng',
+                    'estimated_discount_vnd': v['discount_value'] ?? 0,
+                  });
+          }
+        }
+        if (mounted) {
+          setState(() => _allVouchers = merged);
+        }
+        return;
+      }
+    } catch (_) {}
+
+    if (_allVouchers.isNotEmpty) return;
+
     try {
       final data = await ApiClient.loadServerVouchers();
       final items = <Map<String, dynamic>>[];
@@ -165,11 +256,87 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       }
 
       if (mounted && items.isNotEmpty) {
-        setState(() {
-          _allVouchers = items;
-        });
+        setState(() => _allVouchers = items);
       }
     } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>?> _runCheckoutSuggestion({
+    required String mode,
+    String? platformCode,
+    Map<String, String>? storeVouchers,
+    String? code,
+    bool silentIfUnsupported = false,
+  }) async {
+    if (!_hasSuggestionContext) return null;
+    final flight = ++_suggestionFlight;
+
+    setState(() {
+      _pendingSuggestion = true;
+      _suggestionError = null;
+    });
+
+    try {
+      final client = ref.read(apiProvider);
+      final res = await client.suggestCheckoutVouchers(
+        mode: mode,
+        cartItemIds: widget.cartItemIds,
+        source: widget.buyNow != null ? 'BUY_NOW' : 'CART',
+        buyNow: widget.buyNow,
+        addressId: widget.addressId,
+        paymentMethods: widget.paymentMethods,
+        platformVoucherCode: platformCode,
+        storeVouchers: storeVouchers,
+        code: code,
+      );
+      if (!mounted || flight != _suggestionFlight) return null;
+      if (res.isEmpty) {
+        setState(() => _pendingSuggestion = false);
+        return null;
+      }
+
+      final selected = res['selected'] is Map
+          ? Map<String, dynamic>.from(res['selected'] as Map)
+          : <String, dynamic>{};
+      final nextPlat = selected['platform_voucher_code']?.toString();
+      final rawStores = selected['store_vouchers'] is Map
+          ? Map<String, dynamic>.from(selected['store_vouchers'] as Map)
+          : <String, dynamic>{};
+      final nextStores = <String, String>{
+        for (final entry in rawStores.entries)
+          if (entry.value != null && entry.value.toString().isNotEmpty)
+            entry.key: entry.value.toString(),
+      };
+
+      setState(() {
+        _selectedPlatformVoucher =
+            (nextPlat != null && nextPlat.isNotEmpty) ? nextPlat : null;
+        _selectedStoreVouchers
+          ..clear()
+          ..addAll(nextStores);
+        _optimality = res['optimality']?.toString();
+        _discountTotalVnd = (res['discount_total_vnd'] as num?)?.toInt();
+        _netGoodsTotalVnd = (res['net_goods_total_vnd'] as num?)?.toInt();
+        _latestQuote = res['quote'] is Map
+            ? Map<String, dynamic>.from(res['quote'] as Map)
+            : null;
+        _pendingSuggestion = false;
+        _suggestionError = null;
+      });
+      return res;
+    } catch (e) {
+      if (!mounted || flight != _suggestionFlight) return null;
+      setState(() {
+        _pendingSuggestion = false;
+        if (!silentIfUnsupported) {
+          _suggestionError = apiFriendlyMessage(
+            e,
+            fallback: 'Chưa kiểm tra được mã. Hãy thử lại.',
+          );
+        }
+      });
+      return null;
+    }
   }
 
   String _resolveStoreIdForVoucher(Map<String, dynamic> v) {
@@ -189,6 +356,14 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       return widget.storeNames.keys.first;
     }
     return vStoreId;
+  }
+
+  String _resolveStoreName(String storeId, [Map<String, dynamic>? voucher]) {
+    final mapped = widget.storeNames[storeId]?.trim();
+    if (mapped != null && mapped.isNotEmpty) return mapped;
+    final fromVoucher = voucher?['store_name']?.toString().trim();
+    if (fromVoucher != null && fromVoucher.isNotEmpty) return fromVoucher;
+    return 'Cửa hàng';
   }
 
   bool _isStoreInOrder(Map<String, dynamic> v) {
@@ -231,8 +406,35 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
   }
 
   Future<void> _applyTypedCode() async {
-    final code = _codeController.text.trim();
-    if (code.isEmpty || _isValidatingCode) return;
+    final code = _codeController.text.trim().toUpperCase();
+    if (code.isEmpty || _isValidatingCode || _pendingSuggestion) return;
+
+    // 0. If live checkout context is present, delegate validation/application directly to backend suggestCheckoutVouchers (matching Web VoucherPicker.tsx)
+    if (_hasSuggestionContext) {
+      setState(() {
+        _isValidatingCode = true;
+      });
+      final res = await _runCheckoutSuggestion(
+        mode: 'MANUAL',
+        platformCode: _selectedPlatformVoucher,
+        storeVouchers: _selectedStoreVouchers,
+        code: code,
+      );
+      if (!mounted) return;
+      setState(() => _isValidatingCode = false);
+      if (res != null) {
+        _codeController.clear();
+        AppNoticeDialog.show(
+          context,
+          message: 'Đã áp dụng mã $code',
+        );
+        return;
+      }
+      if (_suggestionError != null && _suggestionError!.isNotEmpty) {
+        _showErrorMessage(_suggestionError!);
+        return;
+      }
+    }
 
     // 1. Check if code matches any voucher in _allVouchers
     Map<String, dynamic>? match;
@@ -246,6 +448,13 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
 
     if (match != null) {
       final v = match['voucher'] as Map<String, dynamic>? ?? {};
+      final startsAt = v['starts_at']?.toString();
+      final isNotStarted = startsAt != null && startsAt.isNotEmpty &&
+          DateTime.tryParse(startsAt)?.isAfter(DateTime.now()) == true;
+      if (isNotStarted) {
+        _showErrorMessage('Mã giảm giá này chưa đến ngày bắt đầu có hiệu lực');
+        return;
+      }
       final endsAt = v['ends_at']?.toString();
       final isExpired = endsAt != null && DateTime.tryParse(endsAt)?.isBefore(DateTime.now()) == true;
       final status = v['status']?.toString().toUpperCase();
@@ -302,7 +511,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
               : (widget.storeNames.containsKey(rawStoreId)
                   ? rawStoreId
                   : (widget.storeNames.isNotEmpty ? widget.storeNames.keys.first : rawStoreId));
-          final sName = widget.storeNames[effectiveStoreId] ?? 'An Nhiên Studio';
+          final sName = _resolveStoreName(effectiveStoreId);
 
           final newVoucherItem = {
             'voucher': {
@@ -400,6 +609,25 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     return discountVal;
   }
 
+  bool _isVoucherEffective(Map<String, dynamic> vItem) {
+    final v = (vItem['voucher'] as Map<String, dynamic>?) ?? {};
+    final startsAt = v['starts_at']?.toString();
+    if (startsAt != null && startsAt.isNotEmpty) {
+      final sDate = DateTime.tryParse(startsAt);
+      if (sDate != null && sDate.isAfter(DateTime.now())) {
+        return false;
+      }
+    }
+    final endsAt = v['ends_at']?.toString();
+    if (endsAt != null && endsAt.isNotEmpty) {
+      final eDate = DateTime.tryParse(endsAt);
+      if (eDate != null && eDate.isBefore(DateTime.now())) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   bool _isVoucherEligibleByMinGoods(Map<String, dynamic> vItem) {
     // If backend marked it strictly ineligible due to spend/min goods
     if (vItem['eligible'] == false) {
@@ -426,6 +654,11 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     final storeVouchers = <Map<String, dynamic>>[];
 
     for (final it in _allVouchers) {
+      // Ẩn các voucher chưa đến ngày bắt đầu có hiệu lực hoặc đã hết hạn
+      if (!_isVoucherEffective(it)) {
+        continue;
+      }
+
       // Ẩn các voucher không hợp lệ do giá trị đơn không đạt mức tối thiểu
       if (!_isVoucherEligibleByMinGoods(it)) {
         continue;
@@ -783,16 +1016,22 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
                             ),
                             elevation: 0,
                           ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                            Navigator.pop(
-                              context,
-                              VoucherSelectionResult(
-                                platformVoucher: _selectedPlatformVoucher,
-                                storeVouchers: _selectedStoreVouchers,
-                              ),
-                            );
-                          },
+                          onPressed: _pendingSuggestion
+                              ? null
+                              : () {
+                                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                                  Navigator.pop(
+                                    context,
+                                    VoucherSelectionResult(
+                                      platformVoucher: _selectedPlatformVoucher,
+                                      storeVouchers: _selectedStoreVouchers,
+                                      optimality: _optimality,
+                                      discountTotalVnd: _discountTotalVnd,
+                                      netGoodsTotalVnd: _netGoodsTotalVnd,
+                                      quote: _latestQuote,
+                                    ),
+                                  );
+                                },
                           child: const Text(
                             'ĐỒNG Ý',
                             style: TextStyle(
@@ -818,7 +1057,7 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
     final v = (vItem['voucher'] as Map<String, dynamic>?) ?? {};
     final code = v['code']?.toString() ?? 'VOUCHER';
     final effectiveStoreId = isPlatform ? '' : _resolveStoreIdForVoucher(v);
-    final storeName = widget.storeNames[effectiveStoreId] ?? v['store_name']?.toString() ?? 'An Nhiên Studio';
+    final storeName = _resolveStoreName(effectiveStoreId, v);
 
     final discountType = v['discount_type']?.toString().toUpperCase() ?? 'FIXED';
     final discountValue = (v['discount_value'] as num?)?.toInt() ?? 0;
@@ -854,20 +1093,33 @@ class _VoucherSelectionPageState extends State<VoucherSelectionPage> {
       child: Opacity(
         opacity: eligible ? 1.0 : 0.6,
         child: InkWell(
-          onTap: !eligible
+          onTap: (!eligible || _pendingSuggestion)
               ? null
               : () {
-                  setState(() {
-                    if (isPlatform) {
-                      _selectedPlatformVoucher = isSelected ? null : code;
+                  final nextStores = Map<String, String>.from(_selectedStoreVouchers);
+                  String? nextPlatform = _selectedPlatformVoucher;
+                  if (isPlatform) {
+                    nextPlatform = isSelected ? null : code;
+                  } else {
+                    if (isSelected) {
+                      nextStores.remove(effectiveStoreId);
                     } else {
-                      if (isSelected) {
-                        _selectedStoreVouchers.remove(effectiveStoreId);
-                      } else {
-                        _selectedStoreVouchers[effectiveStoreId] = code;
-                      }
+                      nextStores[effectiveStoreId] = code;
                     }
+                  }
+                  setState(() {
+                    _selectedPlatformVoucher = nextPlatform;
+                    _selectedStoreVouchers
+                      ..clear()
+                      ..addAll(nextStores);
                   });
+                  if (_hasSuggestionContext) {
+                    _runCheckoutSuggestion(
+                      mode: 'MANUAL',
+                      platformCode: nextPlatform,
+                      storeVouchers: nextStores,
+                    );
+                  }
                 },
           borderRadius: BorderRadius.circular(4),
           child: Container(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/product_utils.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
 import '../catalog/product_detail_page.dart';
@@ -21,6 +23,8 @@ class FavoriteProductItem {
   final List<Map<String, dynamic>> variants;
   final int discountPercent;
   final String soldCount;
+  final double rating;
+  final bool isAvailable;
   final bool isMall;
   final bool hasVideo;
 
@@ -36,8 +40,10 @@ class FavoriteProductItem {
     required this.variantId,
     this.categoryName = 'Thời trang',
     this.variants = const [],
-    this.discountPercent = 25,
-    this.soldCount = '120 đã bán',
+    this.discountPercent = 0,
+    this.soldCount = '0 đã bán',
+    this.rating = 0.0,
+    this.isAvailable = true,
     this.isMall = true,
     this.hasVideo = false,
   });
@@ -57,6 +63,7 @@ class FavoriteProductItem {
     'images': [{'image_url': imageUrl}],
     'discount_percent': discountPercent,
     'sold_count': soldCount,
+    'rating': rating,
     'is_mall': isMall,
     'has_video': hasVideo,
   };
@@ -95,17 +102,55 @@ class FavoriteProductItem {
       imageUrl = map['thumbnail']?.toString() ?? '';
     }
 
+    final storeId = map['store_id']?.toString() ?? '';
+    final storeObj = map['store'];
     final storeName = map['store_name']?.toString() ??
+        (storeObj is Map ? storeObj['name']?.toString() : null) ??
+        (storeId.isNotEmpty ? ApiClient.getStoreNameStatic(storeId) : null) ??
         (map['attributes'] is Map ? map['attributes']['brand']?.toString() : null) ??
-        'An Nhiên Studio';
+        'Gian hàng PBL6';
 
-    final sold = map['sold_count']?.toString() ??
-        (map['monthly_sales'] != null ? '${map['monthly_sales']} đã bán' : (map['sold'] != null ? '${map['sold']} đã bán' : '0 đã bán'));
+    String sold;
+    final rawSoldCount = map['sold_count'];
+    if (rawSoldCount is num) {
+      sold = '${rawSoldCount.toInt()} đã bán';
+    } else if (rawSoldCount != null && rawSoldCount.toString().isNotEmpty) {
+      final s = rawSoldCount.toString();
+      sold = s.contains('đã bán') ? s : '$s đã bán';
+    } else if (map['monthly_sales'] != null) {
+      sold = '${map['monthly_sales']} đã bán';
+    } else if (map['sold'] != null) {
+      sold = '${map['sold']} đã bán';
+    } else {
+      sold = '0 đã bán';
+    }
+
+    final rs = map['review_summary'];
+    final rawRating = (rs is Map ? rs['average'] : null) ??
+        map['rating'] ??
+        map['rating_average'] ??
+        map['avg_rating'];
+    final rating = rawRating is num
+        ? rawRating.toDouble()
+        : (rawRating is String ? (double.tryParse(rawRating) ?? 0.0) : 0.0);
+
+    final categoryName = map['category_name']?.toString() ??
+        (map['category'] is Map ? map['category']['name']?.toString() : null) ??
+        'Sản phẩm';
+
+    int discountPercent = (map['discount_percent'] as num?)?.toInt() ?? 0;
+    if (discountPercent <= 0) {
+      final orig = (map['original_price_vnd'] as num?)?.toInt() ??
+          (map['original_price'] as num?)?.toInt();
+      if (orig != null && orig > price) {
+        discountPercent = (((orig - price) / orig) * 100).round();
+      }
+    }
 
     return FavoriteProductItem(
       id: map['id']?.toString() ?? '',
       title: map['title']?.toString() ?? map['name']?.toString() ?? 'Sản phẩm',
-      storeId: map['store_id']?.toString() ?? 'store-default',
+      storeId: storeId.isNotEmpty ? storeId : 'store-default',
       storeName: storeName,
       priceVnd: price,
       priceDisplay: map['price_display']?.toString() ?? _formatVnd(price),
@@ -115,12 +160,14 @@ class FavoriteProductItem {
           : 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=500&q=80',
       variantId: map['variant_id']?.toString() ??
           (variantsList.isNotEmpty
-              ? variantsList.first['id']?.toString() ?? 'v-1'
-              : 'v-1'),
-      categoryName: map['category_name']?.toString() ?? 'Thời trang',
+              ? variantsList.first['id']?.toString() ?? ''
+              : ''),
+      categoryName: categoryName,
       variants: variantsList,
-      discountPercent: (map['discount_percent'] as num?)?.toInt() ?? 25,
+      discountPercent: discountPercent,
       soldCount: sold,
+      rating: rating,
+      isAvailable: !isProductOutOfStock(map),
       isMall: map['is_mall'] as bool? ?? true,
       hasVideo: map['has_video'] as bool? ?? false,
     );
@@ -139,34 +186,191 @@ class FavoriteProductItem {
   }
 }
 
+final favoritesSyncingProvider = StateProvider<bool>((ref) => false);
+
 class FavoritesNotifier extends StateNotifier<List<FavoriteProductItem>> {
-  FavoritesNotifier([List<FavoriteProductItem>? initial]) : super(initial ?? const []);
+  FavoritesNotifier([List<FavoriteProductItem>? initial, Ref? ref])
+      : _ref = ref,
+        super(initial ?? const []);
+
+  final Ref? _ref;
+  String? _syncedUserKey;
+  Future<void>? _inFlightSync;
 
   bool isFavorite(String id) => state.any((item) => item.id == id);
 
-  void toggleFavorite(Map<String, dynamic> product) {
-    final id = product['id']?.toString() ?? '';
-    if (id.isEmpty) return;
-    if (isFavorite(id)) {
-      removeFavorite(id);
-    } else {
-      state = [...state, FavoriteProductItem.fromMap(product)];
+  void clearOnLogout() {
+    _syncedUserKey = null;
+    state = const [];
+  }
+
+  Future<void> syncForUser(String? userId, {bool force = false}) {
+    if (_ref == null) return Future.value();
+    if (!force && _syncedUserKey != null && _syncedUserKey == userId) {
+      return Future.value();
+    }
+    return syncFromServer(userId: userId, force: force);
+  }
+
+  Future<void> syncFromServer({String? userId, bool force = false}) {
+    if (_ref == null) return Future.value();
+    final client = _ref.read(apiProvider);
+    if (!client.isAuthenticated) return Future.value();
+    if (_inFlightSync != null && !force) return _inFlightSync!;
+
+    final future = _performSync(client, userId: userId);
+    _inFlightSync = future;
+    return future.whenComplete(() {
+      if (_inFlightSync == future) _inFlightSync = null;
+    });
+  }
+
+  Future<void> _performSync(ApiClient client, {String? userId}) async {
+    await Future<void>.value();
+    if (!mounted) return;
+    _ref?.read(favoritesSyncingProvider.notifier).state = true;
+    try {
+      final ids = await client.listAllFavoriteIds();
+      if (!mounted) return;
+      if (ids.isEmpty) {
+        state = const [];
+        _syncedUserKey = userId ?? _syncedUserKey;
+        return;
+      }
+
+      // Batch resolve favorite product metadata (up to 100 IDs per request)
+      final byId = <String, Map<String, dynamic>>{};
+      for (int offset = 0; offset < ids.length; offset += 100) {
+        final chunk = ids.sublist(offset, (offset + 100).clamp(0, ids.length));
+        try {
+          final res = await client.getProducts(
+            ids: chunk.join(','),
+            page: 1,
+            size: 100,
+          );
+          final rawItems = (res['items'] as List?) ?? [];
+          for (final item in rawItems) {
+            if (item is Map) {
+              final map = Map<String, dynamic>.from(item);
+              final id = map['id']?.toString() ?? '';
+              if (id.isNotEmpty) {
+                byId[id] = map;
+              }
+            }
+          }
+        } catch (_) {
+          // If batch call fails for this chunk, continue gracefully
+        }
+      }
+
+      if (!mounted) return;
+      final existingById = {for (final item in state) item.id: item};
+      final resolved = <FavoriteProductItem>[];
+      for (final id in ids) {
+        final raw = byId[id];
+        if (raw != null) {
+          resolved.add(FavoriteProductItem.fromMap(raw));
+        } else if (existingById.containsKey(id)) {
+          resolved.add(existingById[id]!);
+        }
+      }
+
+      state = resolved;
+      _syncedUserKey = userId ?? _syncedUserKey;
+    } catch (_) {
+      // Preserve current state if server is temporarily unreachable
+    } finally {
+      if (mounted) {
+        _ref?.read(favoritesSyncingProvider.notifier).state = false;
+      }
     }
   }
 
-  void removeFavorite(String id) {
-    state = state.where((item) => item.id != id).toList();
+  Future<bool> toggleFavorite(Map<String, dynamic> product) async {
+    final id = product['id']?.toString() ?? '';
+    if (id.isEmpty) return false;
+
+    final previous = state;
+    final wasFav = isFavorite(id);
+    if (wasFav) {
+      state = state.where((item) => item.id != id).toList();
+    } else {
+      state = [FavoriteProductItem.fromMap(product), ...state];
+    }
+
+    final client = _ref?.read(apiProvider);
+    if (client != null && client.isAuthenticated) {
+      try {
+        if (wasFav) {
+          await client.removeFavorite(id);
+        } else {
+          await client.addFavorite(id);
+        }
+        return !wasFav;
+      } catch (_) {
+        if (mounted) {
+          state = previous;
+        }
+        return wasFav;
+      }
+    }
+    return !wasFav;
   }
 
-  void removeMultiple(Iterable<String> ids) {
+  Future<void> removeFavorite(String id) async {
+    final previous = state;
+    state = state.where((item) => item.id != id).toList();
+
+    final client = _ref?.read(apiProvider);
+    if (client != null && client.isAuthenticated) {
+      try {
+        await client.removeFavorite(id);
+      } catch (_) {
+        if (mounted) {
+          state = previous;
+        }
+      }
+    }
+  }
+
+  Future<void> removeMultiple(Iterable<String> ids) async {
     final set = ids.toSet();
+    if (set.isEmpty) return;
+    final previous = state;
     state = state.where((item) => !set.contains(item.id)).toList();
+
+    final client = _ref?.read(apiProvider);
+    if (client != null && client.isAuthenticated) {
+      try {
+        await Future.wait(set.map((id) => client.removeFavorite(id)));
+      } catch (_) {
+        if (mounted) {
+          state = previous;
+        }
+      }
+    }
   }
 }
 
 final favoritesProvider =
     StateNotifierProvider<FavoritesNotifier, List<FavoriteProductItem>>(
-  (ref) => FavoritesNotifier(),
+  (ref) {
+    final notifier = FavoritesNotifier(const [], ref);
+    ref.listen<AsyncValue<Map<String, dynamic>>>(
+      profileProvider,
+      (_, next) {
+        next.whenData((profile) {
+          final uid = (profile['user_id'] ?? profile['id'])?.toString();
+          Future.microtask(() => notifier.syncForUser(uid));
+        });
+        if (next.hasError && !ref.read(apiProvider).isAuthenticated) {
+          Future.microtask(() => notifier.clearOnLogout());
+        }
+      },
+      fireImmediately: true,
+    );
+    return notifier;
+  },
 );
 
 class _CornerTrianglePainter extends CustomPainter {
@@ -204,6 +408,16 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   final TextEditingController _searchController = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(favoritesProvider.notifier).syncFromServer(force: true);
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
@@ -222,8 +436,14 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   }
 
   Future<void> _quickAddToCart(FavoriteProductItem item) async {
+    final client = ref.read(apiProvider);
+    if (!client.isAuthenticated) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final variants = item.variants;
-    if (variants.length > 1) {
+    if (variants.length > 1 || item.variantId.isEmpty) {
       await CartVariantModal.show(
         context: context,
         cartItem: {
@@ -237,20 +457,18 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
           final selVariantId = selectedVariant['id']?.toString() ?? '';
           if (selVariantId.isEmpty) return;
           try {
-            final client = ref.read(apiProvider);
             await client.addToCart(
               variantId: selVariantId,
               productId: item.id,
               quantity: quantity,
             );
+            if (!mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${item.title}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${item.title}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (mounted) {
               AppNoticeDialog.show(
@@ -265,20 +483,18 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     }
 
     try {
-      final client = ref.read(apiProvider);
       await client.addToCart(
         variantId: item.variantId,
         productId: item.id,
         quantity: 1,
       );
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${item.title}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${item.title}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (mounted) {
         AppNoticeDialog.show(
@@ -394,6 +610,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   @override
   Widget build(BuildContext context) {
     final allFavorites = ref.watch(favoritesProvider);
+    final isSyncing = ref.watch(favoritesSyncingProvider);
     final cartCount = ref.watch(cartBadgeCountProvider);
 
     // Apply filtering
@@ -409,7 +626,9 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
           .toList();
     }
 
-    if (_activeTab == 'discount') {
+    if (_activeTab == 'status') {
+      filteredList = filteredList.where((item) => item.isAvailable).toList();
+    } else if (_activeTab == 'discount') {
       filteredList = filteredList.where((item) => item.discountPercent > 0).toList();
     } else if (_activeTab == 'category' && _selectedCategory.isNotEmpty) {
       filteredList =
@@ -524,7 +743,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
           } else if (index == 1) {
             Navigator.pushNamed(context, '/cart');
           } else if (index == 2) {
-            ChatAiModal.show(context);
+            ChatAiModal.show(context, ref: ref);
           } else if (index == 3) {
             Navigator.pushNamed(context, '/profile');
           }
@@ -537,22 +756,37 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
 
           // Product Grid or Empty State
           Expanded(
-            child: filteredList.isEmpty
-                ? (searchQuery.isNotEmpty
-                    ? _buildSearchEmptyState(searchQuery)
-                    : _buildEmptyState())
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 10,
-                      mainAxisSpacing: 10,
-                      childAspectRatio: 0.58,
-                    ),
-                    itemCount: filteredList.length,
-                    itemBuilder: (context, index) =>
-                        _buildProductCard(filteredList[index]),
-                  ),
+            child: RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: () =>
+                  ref.read(favoritesProvider.notifier).syncFromServer(force: true),
+              child: isSyncing && allFavorites.isEmpty
+                  ? const Center(
+                      child: CircularProgressIndicator(color: AppColors.primary),
+                    )
+                  : filteredList.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: [
+                            searchQuery.isNotEmpty
+                                ? _buildSearchEmptyState(searchQuery)
+                                : _buildEmptyState(),
+                          ],
+                        )
+                      : GridView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.all(12),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: 10,
+                            childAspectRatio: 0.58,
+                          ),
+                          itemCount: filteredList.length,
+                          itemBuilder: (context, index) =>
+                              _buildProductCard(filteredList[index]),
+                        ),
+            ),
           ),
         ],
       ),
@@ -650,16 +884,20 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      'Trạng thái',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: _activeTab == 'status'
-                            ? AppColors.primary
-                            : const Color(0xFF374151),
-                        fontWeight: _activeTab == 'status'
-                            ? FontWeight.w600
-                            : FontWeight.normal,
+                    Flexible(
+                      child: Text(
+                        'Trạng thái',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: _activeTab == 'status'
+                              ? AppColors.primary
+                              : const Color(0xFF374151),
+                          fontWeight: _activeTab == 'status'
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 2),
@@ -774,7 +1012,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
   Widget _buildProductCard(FavoriteProductItem item) {
     final id = item.id;
     final title = item.title;
-    final storeName = item.storeName.isNotEmpty ? item.storeName : 'An Nhiên Studio';
+    final storeName = item.storeName.isNotEmpty ? item.storeName : 'Cửa hàng';
     final variants = item.variants;
 
     int? lowestPrice;
@@ -793,7 +1031,10 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     }
     lowestPrice ??= (item.priceVnd > 0 ? item.priceVnd : 100000);
 
-    final originalPriceInt = (lowestPrice * 1.25).round();
+    final hasDiscount = item.discountPercent > 0;
+    final originalPriceInt = hasDiscount && item.discountPercent < 100
+        ? (lowestPrice * 100 / (100 - item.discountPercent)).round()
+        : null;
     final imageUrl = item.imageUrl;
 
     return GestureDetector(
@@ -831,23 +1072,24 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                             ),
                           ),
                   ),
-                  // Discount Badge Top-Left
-                  Positioned(
-                    top: 8,
-                    left: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
-                      decoration: AppDecorations.discountTag,
-                      child: Text(
-                        item.discountPercent > 0 ? '-${item.discountPercent}%' : '-25%',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.bold,
+                  // Discount Badge Top-Left (only when discountPercent > 0)
+                  if (hasDiscount)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        decoration: AppDecorations.discountTag,
+                        child: Text(
+                          '-${item.discountPercent}%',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                   // Favorite Heart Button Top-Right
                   Positioned(
                     top: 2,
@@ -931,15 +1173,17 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                           fontSize: 13.5,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$originalPriceInt ₫',
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 10,
-                          decoration: TextDecoration.lineThrough,
+                      if (originalPriceInt != null && originalPriceInt > lowestPrice) ...[
+                        const SizedBox(width: 4),
+                        Text(
+                          '$originalPriceInt ₫',
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 10,
+                            decoration: TextDecoration.lineThrough,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -948,9 +1192,9 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                     children: [
                       const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
                       const SizedBox(width: 2),
-                      const Text(
-                        '4.8',
-                        style: TextStyle(
+                      Text(
+                        item.rating > 0 ? item.rating.toStringAsFixed(1) : '0',
+                        style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textPrimary,
@@ -958,7 +1202,9 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        '• Đã bán ${item.soldCount}',
+                        item.soldCount.contains('đã bán')
+                            ? '• ${item.soldCount}'
+                            : '• Đã bán ${item.soldCount}',
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,

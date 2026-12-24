@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,9 +25,83 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
 
   bool _busy = false;
   String? _errorMessage;
+  List<Map<String, dynamic>> _vnProvinces = const [];
+  bool _showProvinceSuggestions = false;
+  bool _showWardSuggestions = false;
 
   bool get _isEditMode =>
       widget.initialAddress != null && widget.initialAddress!['id'] != null;
+
+  static String _normalizeVn(String input) {
+    const src =
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const dst =
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+    var s = input.trim().toLowerCase();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      final ch = s[i];
+      final idx = src.indexOf(ch);
+      buf.write(idx >= 0 ? dst[idx] : ch);
+    }
+    return buf.toString();
+  }
+
+  Future<void> _loadAddressSuggestions() async {
+    try {
+      final raw = await rootBundle
+          .loadString('assets/vietnam-address-suggestions.json');
+      final decoded = jsonDecode(raw);
+      if (decoded is Map && decoded['provinces'] is List && mounted) {
+        final list = (decoded['provinces'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        setState(() => _vnProvinces = list);
+      }
+    } catch (_) {
+      // Safe fallback when asset bundle is absent in isolated widget tests.
+    }
+  }
+
+  List<String> _matchingProvinces() {
+    if (_vnProvinces.isEmpty) return const [];
+    final q = _normalizeVn(_provinceController.text);
+    return _vnProvinces
+        .map((p) => p['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty && (q.isEmpty || _normalizeVn(name).contains(q)))
+        .take(6)
+        .toList();
+  }
+
+  List<String> _matchingWards() {
+    if (_vnProvinces.isEmpty) return const [];
+    final cityNorm = _normalizeVn(_provinceController.text);
+    final wardQuery = _normalizeVn(_wardController.text);
+
+    List<String> wardsForProvince = [];
+    if (cityNorm.isNotEmpty) {
+      for (final p in _vnProvinces) {
+        final nameNorm = _normalizeVn(p['name']?.toString() ?? '');
+        if (nameNorm == cityNorm || nameNorm.contains(cityNorm)) {
+          wardsForProvince = ((p['wards'] as List?) ?? [])
+              .map((w) => w.toString())
+              .toList();
+          break;
+        }
+      }
+    }
+    final pool = wardsForProvince.isNotEmpty
+        ? wardsForProvince
+        : _vnProvinces
+            .expand((p) => ((p['wards'] as List?) ?? []).map((w) => w.toString()))
+            .toList();
+
+    return pool
+        .where((w) => wardQuery.isEmpty || _normalizeVn(w).contains(wardQuery))
+        .take(6)
+        .toList();
+  }
 
   @override
   void initState() {
@@ -51,6 +126,7 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
       text: addr?['line1']?.toString() ?? '',
     );
     _isDefault = addr?['is_default'] == true;
+    _loadAddressSuggestions();
   }
 
   @override
@@ -98,7 +174,7 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
                   ? 'Cập nhật địa chỉ thành công!'
                   : 'Thêm địa chỉ mới thành công!',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
         Navigator.pop(context, true);
@@ -177,9 +253,24 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
                   Expanded(
                     child: TextFormField(
                       controller: _provinceController,
-                      decoration: const InputDecoration(
+                      onChanged: (_) => setState(() => _showProvinceSuggestions = true),
+                      onTap: () => setState(() => _showProvinceSuggestions = true),
+                      decoration: InputDecoration(
                         labelText: 'Tỉnh/Thành phố *',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        suffixIcon: _vnProvinces.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: Icon(
+                                  _showProvinceSuggestions
+                                      ? Icons.expand_less
+                                      : Icons.expand_more,
+                                  size: 20,
+                                ),
+                                onPressed: () => setState(
+                                  () => _showProvinceSuggestions = !_showProvinceSuggestions,
+                                ),
+                              ),
                       ),
                       validator: (value) =>
                           (value == null || value.trim().isEmpty)
@@ -203,17 +294,68 @@ class _AddressFormPageState extends ConsumerState<AddressFormPage> {
                   ),
                 ],
               ),
+              if (_showProvinceSuggestions && _matchingProvinces().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _matchingProvinces().map((city) {
+                    return ActionChip(
+                      label: Text(city, style: const TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        setState(() {
+                          _provinceController.text = city;
+                          _showProvinceSuggestions = false;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _wardController,
-                decoration: const InputDecoration(
+                onChanged: (_) => setState(() => _showWardSuggestions = true),
+                onTap: () => setState(() => _showWardSuggestions = true),
+                decoration: InputDecoration(
                   labelText: 'Phường/Xã *',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  suffixIcon: _vnProvinces.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: Icon(
+                            _showWardSuggestions
+                                ? Icons.expand_less
+                                : Icons.expand_more,
+                            size: 20,
+                          ),
+                          onPressed: () => setState(
+                            () => _showWardSuggestions = !_showWardSuggestions,
+                          ),
+                        ),
                 ),
                 validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Vui lòng nhập phường/xã.'
                     : null,
               ),
+              if (_showWardSuggestions && _matchingWards().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: _matchingWards().map((ward) {
+                    return ActionChip(
+                      label: Text(ward, style: const TextStyle(fontSize: 12)),
+                      onPressed: () {
+                        setState(() {
+                          _wardController.text = ward;
+                          _showWardSuggestions = false;
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
               const SizedBox(height: 16),
               TextFormField(
                 controller: _streetController,

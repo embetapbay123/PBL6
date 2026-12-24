@@ -1,6 +1,7 @@
 import '../../core/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../main.dart';
 import '../chat/chat_ai_modal.dart';
 import '../shared/chat_badge_button.dart';
 
@@ -13,18 +14,73 @@ class StoreMessagesPage extends ConsumerStatefulWidget {
 
 class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
   late final ScrollController _navScrollCtrl;
+  List<Map<String, dynamic>> _serverConversations = [];
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
     // Scroll so active tab "Tin nhắn" is centered and visible on entrance
     _navScrollCtrl = ScrollController(initialScrollOffset: 230);
+    _loadConversations();
   }
 
   @override
   void dispose() {
     _navScrollCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadConversations() async {
+    final client = ref.read(apiProvider);
+    if (!client.isAuthenticated) return;
+    setState(() => _isLoading = true);
+    try {
+      final res = await client.listOwnConversations(page: 1, size: 30);
+      final raw = res['items'] as List? ?? [];
+      final parsed = raw.whereType<Map>().map<Map<String, dynamic>>((m) {
+        final store = m['store'] is Map ? m['store'] as Map : const {};
+        final lastMsg =
+            m['last_message'] is Map ? m['last_message'] as Map : const {};
+        final name = (m['store_name'] ?? store['name'] ?? 'Gian hàng').toString();
+        final parts = name.trim().split(RegExp(r'\s+'));
+        final initials = parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty
+            ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+            : (name.length >= 2
+                ? name.substring(0, 2).toUpperCase()
+                : (name.isNotEmpty ? name.toUpperCase() : 'GH'));
+        final iso =
+            (m['last_message_at'] ?? lastMsg['created_at'] ?? m['updated_at'])
+                ?.toString();
+        final dt = iso != null ? DateTime.tryParse(iso)?.toLocal() : null;
+        final timeStr = dt != null
+            ? '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} ${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}'
+            : 'Vừa xong';
+        final snippet = (m['last_message_preview'] ??
+                m['last_message_text'] ??
+                lastMsg['content'] ??
+                (m['last_message'] is String ? m['last_message'] : null) ??
+                'Bắt đầu trao đổi với gian hàng')
+            .toString();
+        return {
+          'id': m['id']?.toString(),
+          'store_id': (m['store_id'] ?? store['id'])?.toString(),
+          'initials': initials,
+          'storeName': name,
+          'time': timeStr,
+          'message': snippet,
+        };
+      }).toList();
+
+      if (!mounted) return;
+      setState(() {
+        _serverConversations = parsed;
+        _isLoading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -36,7 +92,11 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, size: 18, color: Color(0xFF0F172A)),
+          icon: const Icon(
+            Icons.arrow_back_ios_new,
+            size: 18,
+            color: Color(0xFF0F172A),
+          ),
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
@@ -62,7 +122,8 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
             _buildSubNavTabs(context),
 
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16.0, vertical: 20.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -158,21 +219,19 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
                   } else if (label == 'Đơn hàng') {
                     Navigator.pushNamed(context, '/orders');
                   } else if (label == 'Yêu thích') {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Danh sách sản phẩm yêu thích')),
-                    );
+                    Navigator.pushNamed(context, '/customer/favorites');
                   } else if (label == 'Đánh giá của tôi') {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Đánh giá của tôi')),
-                    );
+                    Navigator.pushNamed(context, '/customer/reviews');
                   } else if (label == 'Thông báo') {
                     Navigator.pushNamed(context, '/notifications');
                   }
                 },
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isActive ? const Color(0xFFFBF2ED) : Colors.transparent,
+                    color:
+                        isActive ? const Color(0xFFFBF2ED) : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -180,7 +239,9 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                      color: isActive ? const Color(0xFFBA3416) : const Color(0xFF475569),
+                      color: isActive
+                          ? const Color(0xFFBA3416)
+                          : const Color(0xFF475569),
                     ),
                   ),
                 ),
@@ -194,6 +255,10 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
 
   /// Conversations Card matching Web Screenshot
   Widget _buildConversationsCard(BuildContext context) {
+    final isAuth = ref.read(apiProvider).isAuthenticated;
+    final useServer = isAuth;
+    final badgeCount = useServer ? _serverConversations.length : 1;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
@@ -205,7 +270,7 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card Header: "Hội thoại" and Badge "1"
+          // Card Header: "Hội thoại" and Badge count
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -217,43 +282,94 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
                   color: Color(0xFF0F172A),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Text(
-                  '1',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF64748B),
+              Row(
+                children: [
+                  if (_isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(right: 8),
+                      child: SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF64748B),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
           const SizedBox(height: 14),
 
-          // Conversation Item 1: An Nhiên Studio (matches Web Screenshot)
-          _buildConversationTile(
-            context,
-            initials: 'AN',
-            storeName: 'An Nhiên Studio',
-            time: '01:30 03-11',
-            message: 'DEMO-CHAT-1793644239974 — Gian hàng demo đã nhận và trả lời.',
-          ),
-          const SizedBox(height: 10),
+          if (useServer) ...[
+            if (_isLoading && _serverConversations.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'Đang tải hội thoại...',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                ),
+              )
+            else if (_serverConversations.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  'Bạn chưa có hội thoại nào với gian hàng.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
+                ),
+              )
+            else
+              for (var i = 0; i < _serverConversations.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                _buildConversationTile(
+                  context,
+                  conversationId: _serverConversations[i]['id']?.toString(),
+                  storeId: _serverConversations[i]['store_id']?.toString(),
+                  initials:
+                      _serverConversations[i]['initials']?.toString() ?? 'GH',
+                  storeName:
+                      _serverConversations[i]['storeName']?.toString() ??
+                          'Gian hàng',
+                  time: _serverConversations[i]['time']?.toString() ?? '',
+                  message:
+                      _serverConversations[i]['message']?.toString() ?? '',
+                ),
+              ],
+          ] else ...[
+            // Conversation Item 1: An Nhiên Studio (matches Web Screenshot)
+            _buildConversationTile(
+              context,
+              initials: 'AN',
+              storeName: 'An Nhiên Studio',
+              time: '01:30 03-11',
+              message:
+                  'Chào bạn, An Nhiên Studio đã nhận được câu hỏi của bạn.',
+            ),
+            const SizedBox(height: 10),
 
-          // Conversation Item 2: Mây Xanh Living
-          _buildConversationTile(
-            context,
-            initials: 'MX',
-            storeName: 'Mây Xanh Living',
-            time: 'Hôm qua',
-            message: 'Ấm trà kim loại hình học đang có sẵn hàng bạn nhé!',
-          ),
+            // Conversation Item 2: Mây Xanh Living
+            _buildConversationTile(
+              context,
+              initials: 'MX',
+              storeName: 'Mây Xanh Living',
+              time: 'Hôm qua',
+              message: 'Ấm trà kim loại hình học đang có sẵn hàng bạn nhé!',
+            ),
+          ],
         ],
       ),
     );
@@ -261,6 +377,8 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
 
   Widget _buildConversationTile(
     BuildContext context, {
+    String? conversationId,
+    String? storeId,
     required String initials,
     required String storeName,
     required String time,
@@ -275,7 +393,12 @@ class _StoreMessagesPageState extends ConsumerState<StoreMessagesPage> {
             context,
             initialTab: 1,
             initialStoreName: storeName,
-          );
+            initialStoreId: storeId,
+            initialConversationId: conversationId,
+            ref: ref,
+          ).then((_) {
+            if (mounted) _loadConversations();
+          });
         },
         borderRadius: BorderRadius.circular(12),
         child: Container(

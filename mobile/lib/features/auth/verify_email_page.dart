@@ -38,10 +38,14 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
             content: Text(
               res['message']?.toString() ?? 'Xác minh email thành công!',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/login');
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else {
+          Navigator.pushReplacementNamed(context, '/login');
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -136,8 +140,13 @@ class _VerifyEmailPageState extends ConsumerState<VerifyEmailPage> {
               ),
               const SizedBox(height: 16),
               TextButton(
-                onPressed: () =>
-                    Navigator.pushReplacementNamed(context, '/login'),
+                onPressed: () {
+                  if (Navigator.canPop(context)) {
+                    Navigator.pop(context);
+                  } else {
+                    Navigator.pushReplacementNamed(context, '/login');
+                  }
+                },
                 child: const Text('Quay lại đăng nhập'),
               ),
             ],

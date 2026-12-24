@@ -19,8 +19,8 @@ class UserProfile {
     this.avatarUrl,
     this.roles = const ['CUSTOMER'],
     this.tier = 'CUSTOMER',
-    this.followingCount = 513,
-    this.followersCount = 1,
+    this.followingCount = 0,
+    this.followersCount = 0,
     this.unreadMessagesCount = 0,
     this.emailVerifiedAt,
   });
@@ -55,7 +55,7 @@ class UserProfile {
         (roles.isNotEmpty ? roles.first : 'CUSTOMER');
 
     // Following count
-    int following = 513;
+    int following = 0;
     final rawFollowing = stats?['following_count'] ??
         stats?['following_stores_count'] ??
         stats?['following'] ??
@@ -63,16 +63,16 @@ class UserProfile {
         json['following_stores_count'] ??
         json['following'];
     if (rawFollowing is num) following = rawFollowing.toInt();
-    if (rawFollowing is String) following = int.tryParse(rawFollowing) ?? 513;
+    if (rawFollowing is String) following = int.tryParse(rawFollowing) ?? 0;
 
     // Followers count
-    int followers = 1;
+    int followers = 0;
     final rawFollowers = stats?['followers_count'] ??
         stats?['followers'] ??
         json['followers_count'] ??
         json['followers'];
     if (rawFollowers is num) followers = rawFollowers.toInt();
-    if (rawFollowers is String) followers = int.tryParse(rawFollowers) ?? 1;
+    if (rawFollowers is String) followers = int.tryParse(rawFollowers) ?? 0;
 
     // Unread messages count
     int unreadMessages = 0;

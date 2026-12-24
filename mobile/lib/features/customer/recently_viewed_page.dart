@@ -172,17 +172,25 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
   }
 
   Future<void> _quickAddToCart(RecentlyViewedItem item) async {
+    final client = ref.read(apiProvider);
+    if (!client.isAuthenticated) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final rawProduct = item.rawProduct;
     final variants = (rawProduct['variants'] as List?) ?? [];
     final productId = item.id;
-    final defaultVariantId = variants.isNotEmpty ? (variants.first as Map)['id']?.toString() ?? 'v-1' : 'v-1';
+    final resolvedVariantId = variants.isNotEmpty
+        ? ((variants.first as Map)['id']?.toString() ?? '')
+        : '';
 
-    if (variants.length > 1) {
+    if (variants.length > 1 || resolvedVariantId.isEmpty) {
       await CartVariantModal.show(
         context: context,
         cartItem: {
           'product_id': productId,
-          'variant_id': defaultVariantId,
+          'variant_id': resolvedVariantId,
           'quantity': 1,
           'image_url': item.imageUrl,
         },
@@ -191,20 +199,18 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
           final selVariantId = selectedVariant['id']?.toString() ?? '';
           if (selVariantId.isEmpty) return;
           try {
-            final client = ref.read(apiProvider);
             await client.addToCart(
               variantId: selVariantId,
               productId: productId,
               quantity: quantity,
             );
+            if (!mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${item.title}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${item.title}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (mounted) {
               AppNoticeDialog.show(
@@ -219,20 +225,18 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
     }
 
     try {
-      final client = ref.read(apiProvider);
       await client.addToCart(
-        variantId: defaultVariantId,
+        variantId: resolvedVariantId,
         productId: productId,
         quantity: 1,
       );
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${item.title}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${item.title}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (mounted) {
         AppNoticeDialog.show(
@@ -397,7 +401,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
           } else if (index == 1) {
             Navigator.pushNamed(context, '/cart');
           } else if (index == 2) {
-            ChatAiModal.show(context);
+            ChatAiModal.show(context, ref: ref);
           } else if (index == 3) {
             Navigator.pushNamed(context, '/profile');
           }
@@ -489,12 +493,16 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      'Trạng thái',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: _activeTab == 'status' ? AppColors.primary : const Color(0xFF374151),
-                        fontWeight: _activeTab == 'status' ? FontWeight.w600 : FontWeight.normal,
+                    Flexible(
+                      child: Text(
+                        'Trạng thái',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: _activeTab == 'status' ? AppColors.primary : const Color(0xFF374151),
+                          fontWeight: _activeTab == 'status' ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 2),
@@ -704,6 +712,14 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                           return GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
+                              final client = ref.read(apiProvider);
+                              final profileAsync = ref.read(profileProvider);
+                              final isExplicitlyUnauth = profileAsync.hasError &&
+                                  errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                              if (!client.isAuthenticated || isExplicitlyUnauth) {
+                                Navigator.pushNamed(context, '/login');
+                                return;
+                              }
                               ref.read(favoritesProvider.notifier).toggleFavorite(
                                     rawProduct.isNotEmpty
                                         ? rawProduct

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
+import 'profile_provider.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key, this.initialProfile});
@@ -21,6 +22,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   late String _email;
   late String _avatarUrl;
   bool _busy = false;
+  bool _hasChanges = false;
+  bool _syncedFromProvider = false;
 
   @override
   void initState() {
@@ -28,11 +31,11 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final profile = widget.initialProfile;
     _displayName = profile?['display_name']?.toString() ??
         profile?['name']?.toString() ??
-        'kophai?mincong';
-    _email = profile?['email']?.toString() ?? 'nminhcong24@gmail.com';
+        '';
+    _email = profile?['email']?.toString() ?? '';
     _phone = profile?['phone']?.toString() ??
         profile?['phone_number']?.toString() ??
-        '0901234582';
+        '';
     _bio = profile?['bio']?.toString() ?? '';
     _gender = profile?['gender']?.toString() ?? '';
     _birthDate = profile?['birth_date']?.toString() ??
@@ -55,7 +58,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final trimmed = email.trim();
     if (trimmed.isEmpty) return 'Thiết lập ngay';
     final parts = trimmed.split('@');
-    if (parts.length != 2) return trimmed;
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
+      return trimmed;
+    }
     final user = parts[0];
     final domain = parts[1];
     if (user.length <= 2) {
@@ -87,7 +92,9 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         avatarUrl: newAvatarUrl ?? (_avatarUrl.isNotEmpty ? _avatarUrl : null),
       );
 
+      if (!mounted) return;
       setState(() {
+        _hasChanges = true;
         if (newName != null) _displayName = updatedName;
         if (newPhone != null) _phone = updatedPhone;
         if (newBio != null) _bio = newBio.trim();
@@ -97,21 +104,20 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       });
 
       ref.invalidate(profileProvider);
+      ref.invalidate(userProfileProvider);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Cập nhật thông tin thành công!'),
-            backgroundColor: Color(0xFF059669),
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Cập nhật thông tin thành công!'),
+          backgroundColor: Color(0xFF4B5563),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Không thể cập nhật: ${errorMessage(e)}'),
-            backgroundColor: Colors.red,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
       }
@@ -555,9 +561,10 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.initialProfile == null) {
+    if (widget.initialProfile == null && !_syncedFromProvider) {
       final profileDataAsync = ref.watch(profileProvider);
       profileDataAsync.whenData((data) {
+        _syncedFromProvider = true;
         final dName = data['display_name']?.toString() ?? data['name']?.toString();
         final eml = data['email']?.toString();
         final phn = data['phone']?.toString() ?? data['phone_number']?.toString();
@@ -566,13 +573,13 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
         final bDate = data['birth_date']?.toString() ?? data['birthday']?.toString();
         final avt = data['avatar_url']?.toString() ?? data['avatar']?.toString();
 
-        if (dName != null && dName.isNotEmpty && _displayName == 'kophai?mincong') {
+        if (dName != null && dName.isNotEmpty && _displayName.isEmpty) {
           _displayName = dName;
         }
-        if (eml != null && eml.isNotEmpty && _email == 'nminhcong24@gmail.com') {
+        if (eml != null && eml.isNotEmpty && _email.isEmpty) {
           _email = eml;
         }
-        if (phn != null && _phone.isEmpty) {
+        if (phn != null && phn.isNotEmpty && _phone.isEmpty) {
           _phone = phn;
         }
         if (bioVal != null && _bio.isEmpty) {
@@ -590,7 +597,14 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
       });
     }
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          Navigator.pop(context, _hasChanges);
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF6F6F6),
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -603,7 +617,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             color: AppColors.primary,
             size: 24,
           ),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Navigator.pop(context, _hasChanges),
         ),
         title: const Text(
           'Thông tin cá nhân',
@@ -792,6 +806,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
             const SizedBox(height: 32),
           ],
         ),
+      ),
       ),
     );
   }

@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+import 'package:pbl6_mobile/core/chat_media_utils.dart';
 import 'package:pbl6_mobile/features/catalog/recently_viewed_provider.dart';
 import 'package:pbl6_mobile/features/chat/chat_ai_modal.dart';
+import 'package:pbl6_mobile/features/chat/chat_media_widgets.dart';
 import 'package:pbl6_mobile/features/shared/app_bottom_nav.dart';
 import 'package:pbl6_mobile/features/shared/chat_badge_button.dart';
 import 'package:flutter/material.dart';
@@ -25,9 +28,12 @@ import 'package:pbl6_mobile/main.dart';
 import 'package:pbl6_mobile/features/cart/cart_page.dart';
 import 'package:pbl6_mobile/features/cart/cart_variant_modal.dart';
 import 'package:pbl6_mobile/features/checkout/checkout_page.dart';
+import 'package:pbl6_mobile/features/checkout/voucher_selection_page.dart';
 import 'package:pbl6_mobile/features/checkout/order_success_page.dart';
+import 'package:pbl6_mobile/features/catalog/virtual_try_on_modal.dart';
 import 'package:pbl6_mobile/features/customer/customer_settings_page.dart';
 import 'package:pbl6_mobile/features/customer/store_application_page.dart';
+import 'package:pbl6_mobile/features/customer/wallet_page.dart';
 import 'package:pbl6_mobile/features/customer/favorites_page.dart';
 import 'package:pbl6_mobile/features/customer/recently_viewed_page.dart';
 import 'package:pbl6_mobile/features/notifications/notifications_page.dart';
@@ -36,10 +42,18 @@ import 'package:pbl6_mobile/features/orders/order_detail_page.dart';
 import 'package:pbl6_mobile/features/orders/order_refund_page.dart';
 import 'package:pbl6_mobile/features/shared/recommendations_section.dart';
 import 'package:pbl6_mobile/features/catalog/shop_page.dart';
+import 'package:pbl6_mobile/features/store/store_model.dart';
 import 'package:pbl6_mobile/features/store/store_provider.dart';
+import 'package:pbl6_mobile/features/seller/storefront_cms_page.dart';
 import 'package:pbl6_mobile/features/banner/hero_banner_carousel.dart';
 
 class MockApiClient extends ApiClient {
+  @override
+  Future<bool> hasValidSession() async => isAuthenticated;
+
+  @override
+  Future<bool> ensureAuthenticated() async => isAuthenticated;
+
   @override
   Future<Map<String, dynamic>> listOwnChatSessions({
     int page = 1,
@@ -64,6 +78,16 @@ class MockApiClient extends ApiClient {
     'total': 1,
     'page': 1,
     'size': 20,
+  };
+
+  @override
+  Future<Map<String, dynamic>> deleteOwnChatSession(String sessionId) async => {
+    'deleted_count': 1,
+  };
+
+  @override
+  Future<Map<String, dynamic>> deleteOwnChatHistory() async => {
+    'deleted_count': 1,
   };
 
   @override
@@ -125,6 +149,10 @@ class MockApiClient extends ApiClient {
   Future<Map<String, dynamic>> getProducts({
     String? q,
     String? categoryId,
+    String? productTypeId,
+    int? minPriceVnd,
+    int? maxPriceVnd,
+    String? ids,
     int page = 1,
     int size = 20,
     String? sort,
@@ -136,15 +164,67 @@ class MockApiClient extends ApiClient {
   };
 
   @override
+  Future<Map<String, dynamic>> listFavorites({
+    int page = 1,
+    int size = 100,
+  }) async => {
+    'items': <String>[],
+    'total': 0,
+    'page': page,
+    'size': size,
+  };
+
+  @override
+  Future<List<String>> listAllFavoriteIds() async => [];
+
+  @override
+  Future<Map<String, dynamic>> addFavorite(String productId) async => {
+    'product_id': productId,
+  };
+
+  @override
+  Future<Map<String, dynamic>> removeFavorite(String productId) async => {
+    'product_id': productId,
+  };
+
+  @override
+  Future<Map<String, dynamic>> getAuthContext() async => {
+    'roles': const ['CUSTOMER'],
+  };
+
+  @override
+  Future<Map<String, dynamic>> getPublicStorefront(String storeId) async => {
+    'store_id': storeId,
+    'version': 0,
+    'content': {
+      'enabled': false,
+      'banner': {'asset_id': null, 'title': null, 'subtitle': null},
+      'campaign': {'voucher_id': null, 'title': null, 'subtitle': null, 'starts_at': null, 'ends_at': null},
+      'groups': const [],
+    },
+    'campaign_voucher': null,
+    'products': {
+      'curated': const {},
+      'newest': const [],
+      'bestsellers': const [],
+    },
+  };
+
+  @override
   Future<Map<String, dynamic>> getStoreProducts(
     String storeId, {
+    String? q,
+    String? categoryId,
+    String? sort,
     int page = 1,
     int size = 20,
+    bool includeCategories = false,
   }) async => {
     'items': <Map<String, dynamic>>[],
     'total': 0,
     'page': page,
     'size': size,
+    if (includeCategories) 'categories': const <Map<String, dynamic>>[],
   };
 
   @override
@@ -266,7 +346,9 @@ class MockApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> quoteCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     Map<String, String>? paymentMethods,
     Map<String, String>? storeVouchers,
@@ -333,7 +415,9 @@ class MockApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> confirmCheckout({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     required Map<String, String> paymentMethods,
     Map<String, String>? storeVouchers,
@@ -377,7 +461,9 @@ class MockApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> suggestVouchers({
-    required List<String> cartItemIds,
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
     required String addressId,
     required Map<String, String> paymentMethods,
     String? platformVoucherCode,
@@ -563,6 +649,7 @@ class MockApiClient extends ApiClient {
 
   MockApiClient() {
     _mockRefunds.clear();
+    setAccessTokenForTesting('mock-token');
   }
 
   @override
@@ -575,9 +662,12 @@ class MockApiClient extends ApiClient {
     required int amountVnd,
     List<Map<String, dynamic>>? items,
     String? note,
+    String returnType = 'REFUND',
+    int? expectedOrderVersion,
   }) async {
     _mockRefunds[orderId] = {
       'status': 'PENDING',
+      'type': returnType,
       'order_id': orderId,
       'reason': reason,
       'amount_vnd': amountVnd,
@@ -623,6 +713,8 @@ class MockApiClient extends ApiClient {
 }
 
 void main() {
+  _registerStorefrontTests();
+  _registerVoucherAndTryOnTests();
   group('Pending and Utility Tests', () {
     testWidgets('Pending screens disclose unfinished behavior', (tester) async {
       await tester.pumpWidget(const MaterialApp(home: PendingPage('Cart')));
@@ -2043,7 +2135,7 @@ void main() {
         expect(find.text('Tìm kiếm'), findsOneWidget);
 
         // Search for 'hoodie'
-        final searchField = find.byType(TextField);
+        final searchField = find.byType(TextField).first;
         await tester.enterText(searchField, 'hoodie');
         await tester.tap(find.text('Tìm kiếm'));
         await tester.pumpAndSettle();
@@ -3348,6 +3440,55 @@ void main() {
         expect(find.text('Bạn đang tìm\nsản phẩm gì?'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      'ChatCenterView renders Đính kèm bar and supports deleting session & clearing all history',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiProvider.overrideWithValue(MockApiClient()),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: ChatCenterView(
+                  isPage: true,
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Verify "Đính kèm" label and guidance text
+        expect(find.text('Đính kèm'), findsOneWidget);
+        expect(
+          find.text('Tối đa 3 ảnh, 5 MB/ảnh hoặc 1 video MP4, 20 MB, 30 giây.'),
+          findsOneWidget,
+        );
+
+        // Toggle to history view
+        await tester.tap(find.text('Trợ lý AI'));
+        await tester.pumpAndSettle();
+
+        // Verify history UI
+        expect(find.text('Lịch sử của bạn'), findsOneWidget);
+        expect(find.text('Tìm lịch sử AI'), findsOneWidget);
+        expect(find.text('Nội dung đã trò chuyện'), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline_rounded), findsWidgets);
+
+        // Tap delete single session icon
+        final firstDeleteBtn = find.byIcon(Icons.delete_outline_rounded).first;
+        await tester.tap(firstDeleteBtn);
+        await tester.pumpAndSettle();
+
+        // Dialog pops up
+        expect(find.text('Xóa phiên trò chuyện?'), findsOneWidget);
+        await tester.tap(find.text('Hủy'));
+        await tester.pumpAndSettle();
+      },
+    );
   });
 
   group('ApiClient Unit Tests', () {
@@ -3670,6 +3811,8 @@ void main() {
       expect(find.text('500.000 đ'), findsWidgets);
 
       // Tapping "Ví số dư" opens wallet bottom sheet
+      await tester.ensureVisible(find.text('Ví số dư'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ví số dư'));
       await tester.pumpAndSettle();
       expect(find.text('Ví số dư PBL6'), findsOneWidget);
@@ -3684,6 +3827,8 @@ void main() {
       expect(find.text('Lịch sử Chat AI'), findsNothing);
 
       // Tap on "Đã xem"
+      await tester.ensureVisible(find.text('Đã xem'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Đã xem'));
       await tester.pumpAndSettle();
 
@@ -3758,6 +3903,11 @@ void main() {
                 {
                   'id': 'order-101',
                   'status': 'SHIPPED',
+                  'payment_status': 'SUCCEEDED',
+                  'payment_method': 'SANDBOX',
+                  'amounts': {
+                    'payable_vnd': 350000,
+                  },
                   'updated_at': '2026-11-09T08:19:00Z',
                   'items': [
                     {
@@ -3771,6 +3921,8 @@ void main() {
                   'id': 'order-102',
                   'status': 'CANCELLED',
                   'cancellation_reason': 'Hủy tự động bởi hệ thống.',
+                  'refund_status': 'COMPLETED',
+                  'refunded_vnd': 120000,
                   'updated_at': '2026-11-09T00:03:00Z',
                   'items': [
                     {
@@ -3805,41 +3957,43 @@ void main() {
         expect(find.text('Bật'), findsOneWidget);
 
         // Section: Cập nhật đơn hàng from server
-        expect(find.text('Cập nhật đơn hàng'), findsOneWidget);
+        expect(find.text('Cập nhật đơn hàng'), findsWidgets);
         expect(find.text('Xem thêm'), findsOneWidget);
-        expect(find.text('Đang vận chuyển'), findsOneWidget);
-        expect(find.textContaining('Đơn hàng đang vận chuyển và dự kiến giao đến bạn'), findsOneWidget);
-        expect(find.text('Đã hủy đơn hàng'), findsOneWidget);
-        expect(find.textContaining('Hủy tự động bởi hệ thống.'), findsOneWidget);
+        expect(find.text('Đang vận chuyển'), findsWidgets);
+        expect(find.textContaining('Đơn hàng đang vận chuyển và dự kiến giao đến bạn'), findsWidgets);
+        expect(find.text('Đã hủy đơn hàng'), findsWidgets);
+        expect(find.textContaining('Hủy tự động bởi hệ thống.'), findsWidgets);
 
         // Section: Cập nhật mới nhất
         expect(find.text('Cập nhật mới nhất'), findsOneWidget);
         expect(find.text('Đọc Tất Cả'), findsOneWidget);
-        expect(find.text('Thông báo nổi bật'), findsOneWidget);
-        expect(find.text('Khuyến mãi'), findsOneWidget);
-        expect(find.text('Live, Video & Thưởng'), findsNothing);
-        expect(find.text('Thông tin Tài chính'), findsOneWidget);
-        expect(find.text('Cập nhật Sàn'), findsOneWidget);
+        expect(find.text('Tất cả'), findsWidgets);
+        expect(find.text('Cập nhật đơn hàng'), findsWidgets);
+        expect(find.text('Cập nhật ví & Thanh toán'), findsOneWidget);
+        expect(find.text('Đổi trả & Hoàn tiền'), findsOneWidget);
         expect(find.text('Không có cập nhật mới'), findsOneWidget);
 
-        // Tab 0 (Thông báo nổi bật) aggregates latest promotions, finance and updates
-        expect(find.textContaining('Mã giảm giá 50.000₫ dành riêng cho bạn!'), findsOneWidget);
-        expect(find.textContaining('Cập nhật ứng dụng phiên bản 2.2.0'), findsOneWidget);
+        // Tab 0 (Tất cả) aggregates all notifications from server orders
+        expect(find.textContaining('Đơn hàng #order-10 - Đang vận chuyển'), findsOneWidget);
+        expect(find.textContaining('Đơn hàng #order-10 đã thanh toán thành công'), findsOneWidget);
 
-        // Tab 1 (Khuyến mãi) displays vouchers and sale programs
-        await tester.tap(find.text('Khuyến mãi'));
+        // Tab 1 (Cập nhật đơn hàng)
+        await tester.tap(find.widgetWithText(InkWell, 'Cập nhật đơn hàng').first);
         await tester.pumpAndSettle();
-        expect(find.textContaining('Siêu Sale 11.11 - Đón Bão Deal Khủng Toàn Sàn'), findsOneWidget);
+        expect(find.textContaining('Đơn hàng #order-10 - Đang vận chuyển'), findsOneWidget);
+        expect(find.textContaining('Đơn hàng #order-10 - Đã hủy đơn hàng'), findsOneWidget);
 
-        // Tab 2 (Thông tin Tài chính) displays successfully paid orders
-        await tester.tap(find.text('Thông tin Tài chính'));
+        // Tab 2 (Cập nhật ví & Thanh toán) displays successfully paid orders
+        await tester.tap(find.text('Cập nhật ví & Thanh toán'));
         await tester.pumpAndSettle();
         expect(find.textContaining('đã thanh toán thành công'), findsWidgets);
+        expect(find.textContaining('350.000 ₫'), findsOneWidget);
 
-        // Tab 3 (Cập nhật Sàn) displays app version and new features
-        await tester.tap(find.text('Cập nhật Sàn'));
+        // Tab 3 (Đổi trả & Hoàn tiền) displays refund orders
+        await tester.tap(find.text('Đổi trả & Hoàn tiền'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Tính năng mới: Trợ lý mua sắm AI thông minh'), findsOneWidget);
+        expect(find.textContaining('Yêu cầu Trả hàng / Hoàn tiền'), findsWidgets);
+        expect(find.textContaining('120.000 ₫'), findsOneWidget);
 
         // Verify unread orders badge starts at 2
         expect(find.text('2'), findsWidgets);
@@ -3884,6 +4038,1839 @@ void main() {
 
       // Dialog is immediately dismissed
       expect(find.text('Đã xóa khỏi danh sách yêu thích.'), findsNothing);
+    });
+
+    test('catalogProductsProvider forwards price filters & server sorts and globally sorts best_selling', () async {
+      final capturedCalls = <Map<String, dynamic>>[];
+      final container = ProviderContainer(
+        overrides: [
+          apiProvider.overrideWithValue(
+            _RecordingCatalogApiClient(
+              onGetProducts: (call) {
+                capturedCalls.add(call);
+              },
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // 1. Server-native sort + price filter
+      final priceRes = await container.read(
+        catalogProductsProvider(
+          '{"q":"ao khoac","min_price_vnd":200000,"max_price_vnd":600000,"sort":"price_asc","page":1,"size":20}',
+        ).future,
+      );
+      expect(capturedCalls.last['q'], 'ao khoac');
+      expect(capturedCalls.last['min_price_vnd'], 200000);
+      expect(capturedCalls.last['max_price_vnd'], 600000);
+      expect(capturedCalls.last['sort'], 'price_asc');
+      expect((priceRes['items'] as List).first['id'], 'p-cheap');
+
+      // 2. Global best_selling sort fetches full server pool (size: 100) and orders by sold_count desc
+      final bestRes = await container.read(
+        catalogProductsProvider(
+          '{"q":"","sort":"best_selling","page":1,"size":2}',
+        ).future,
+      );
+      expect(capturedCalls.last['size'], 100);
+      final bestItems = bestRes['items'] as List;
+      expect(bestItems.length, 2);
+      expect(bestItems[0]['id'], 'p-hot');
+      expect(bestItems[1]['id'], 'p-mid');
+      expect(bestRes['total'], 3);
+    });
+
+    test('favoritesProvider syncs from server in batch and persists toggles with rollback', () async {
+      final api = _FavoritesMockApiClient();
+      api.setAccessTokenForTesting('test-token');
+      final container = ProviderContainer(
+        overrides: [
+          apiProvider.overrideWithValue(api),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await container.read(favoritesProvider.notifier).syncFromServer(force: true);
+      final synced = container.read(favoritesProvider);
+      expect(synced.map((e) => e.id).toList(), ['fav-2', 'fav-1']);
+      expect(synced.first.rating, 4.5);
+      expect(synced.first.soldCount, '7 đã bán');
+      expect(api.batchRequests, 1);
+
+      // Optimistic add syncs to server
+      await container.read(favoritesProvider.notifier).toggleFavorite({
+        'id': 'fav-3',
+        'title': 'Sản phẩm mới',
+        'price_vnd': 199000,
+      });
+      expect(api.serverFavoriteIds, contains('fav-3'));
+      expect(container.read(favoritesProvider).any((e) => e.id == 'fav-3'), isTrue);
+
+      // Rollback when server throws on remove
+      api.failRemove = true;
+      await container.read(favoritesProvider.notifier).removeFavorite('fav-3');
+      expect(container.read(favoritesProvider).any((e) => e.id == 'fav-3'), isTrue);
+    });
+
+    test('chat_media_utils validates SHA-256, UUIDv4, media kinds, and selection limits', () {
+      expect(
+        computeSha256Hex(Uint8List.fromList([97, 98, 99])),
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
+      final uuid = generateUuidV4();
+      expect(
+        RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')
+            .hasMatch(uuid),
+        isTrue,
+      );
+      expect(inferChatMediaKind('photo.JPG'), 'IMAGE');
+      expect(inferChatMediaKind('pic.webp'), 'IMAGE');
+      expect(inferChatMediaKind('clip.mp4'), 'VIDEO');
+      expect(inferChatMediaKind('doc.pdf'), isNull);
+
+      expect(
+        validateChatAttachmentSelection(
+          newKinds: ['IMAGE', 'IMAGE'],
+          newSizes: [1024, 2048],
+          existingKinds: ['IMAGE'],
+        ),
+        isNull,
+      );
+      expect(
+        validateChatAttachmentSelection(
+          newKinds: ['IMAGE'],
+          newSizes: [1024],
+          existingKinds: ['IMAGE', 'IMAGE', 'IMAGE'],
+        ),
+        isNotNull,
+      );
+      expect(
+        validateChatAttachmentSelection(
+          newKinds: ['VIDEO'],
+          newSizes: [1024 * 1024],
+          existingKinds: ['IMAGE'],
+        ),
+        isNotNull,
+      );
+      expect(
+        validateChatAttachmentSelection(
+          newKinds: ['IMAGE'],
+          newSizes: [kChatImageMaxBytes + 1],
+          existingKinds: [],
+        ),
+        isNotNull,
+      );
+      expect(
+        validateChatAttachmentSelection(
+          newKinds: ['VIDEO'],
+          newSizes: [kChatVideoMaxBytes + 1],
+          existingKinds: [],
+        ),
+        isNotNull,
+      );
+    });
+
+    testWidgets('AiMediaConsentCard displays quota, consent toggle, and demo password input', (tester) async {
+      var consented = false;
+      final pwdCtrl = TextEditingController();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => AiMediaConsentCard(
+                remaining: 7,
+                limit: 10,
+                hasVideo: true,
+                consent: consented,
+                demoPasswordRequired: true,
+                demoPasswordController: pwdCtrl,
+                locked: false,
+                onConsentChanged: (v) => setState(() => consented = v),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('7/10'), findsOneWidget);
+      expect(find.text('Tôi đồng ý gửi ảnh để phân tích.'), findsOneWidget);
+      expect(find.text('Mật khẩu demo'), findsOneWidget);
+      expect(find.textContaining('khung hình'), findsOneWidget);
+
+      await tester.tap(find.text('Tôi đồng ý gửi ảnh để phân tích.'));
+      await tester.pumpAndSettle();
+      expect(consented, isTrue);
+      pwdCtrl.dispose();
+    });
+
+    testWidgets(
+      'ChatCenterView batches AI product_cards via getProducts(ids:) and loads/sends real Store Chat conversations when authenticated',
+      (tester) async {
+        final chatApi = _FakeAuthenticatedChatApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              apiProvider.overrideWithValue(chatApi),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: ChatCenterView(
+                  isPage: true,
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. AI Tab: send text prompt and verify batched product_cards resolution (no N+1 getProduct)
+        await tester.enterText(find.byType(TextField).first, 'Tìm đèn bàn');
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Gợi ý cho bạn 2 mẫu đèn đẹp'), findsOneWidget);
+        expect(find.text('Đèn ngủ gốm sứ'), findsOneWidget);
+        expect(find.text('Đèn học chống cận'), findsOneWidget);
+        expect(chatApi.batchProductIdsQueries, contains('p-1,p-2'));
+        expect(chatApi.singleGetProductCalls, 0);
+
+        // 2. Store Chat Tab: authenticated listOwnConversations replaces mock list cleanly
+        await tester.tap(find.text('Gian hàng'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Gốm Xinh Workshop'), findsOneWidget);
+        expect(find.text('GX'), findsOneWidget);
+        expect(find.text('An Nhiên Studio'), findsNothing);
+
+        // Open real server conversation & send a store message
+        await tester.tap(find.text('Gốm Xinh Workshop'));
+        await tester.pumpAndSettle();
+        expect(find.text('Shop còn bình hoa men rạn không ạ?'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField).first, 'Cho mình xem ảnh thật nhé');
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.pumpAndSettle();
+
+        expect(chatApi.sentStoreContents, contains('Cho mình xem ảnh thật nhé'));
+        expect(find.text('Cho mình xem ảnh thật nhé'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WalletPage displays balance, filters transactions, generates SePay QR, links bank, and withdraws',
+      (tester) async {
+        final walletApi = _FakeWalletApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(walletApi)],
+            child: const MaterialApp(home: WalletPage()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ví điện tử & Số dư'), findsOneWidget);
+        expect(find.text('850.000 đ'), findsOneWidget);
+
+        // Toggle hide/show balance
+        await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+        await tester.pumpAndSettle();
+        expect(find.text('•••••••• đ'), findsOneWidget);
+
+        // Scroll down to transaction history
+        await tester.drag(find.byType(ListView).first, const Offset(0, -350));
+        await tester.pumpAndSettle();
+        expect(find.text('Nạp tiền SePay VCB'), findsOneWidget);
+        expect(find.text('Hoàn tiền đơn COD #ORD12345'), findsOneWidget);
+
+        // Filter transactions: Chi tiêu (-)
+        await tester.tap(find.text('Chi tiêu (-)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Thanh toán đơn hàng #ORD999 bằng Ví số dư'), findsOneWidget);
+        expect(find.text('Nạp tiền SePay VCB'), findsNothing);
+
+        // Scroll back up to top card to tap Nạp tiền SePay
+        await tester.drag(find.byType(ListView).first, const Offset(0, 350));
+        await tester.pumpAndSettle();
+
+        // Open SePay Topup sheet -> generate QR -> close cleanly (cancels timer)
+        await tester.tap(find.text('Nạp tiền SePay'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Tạo mã VietQR SePay'));
+        await tester.pumpAndSettle();
+        expect(find.text('PBL6TOPUP123456'), findsOneWidget);
+        expect(walletApi.requestedTopupAmount, 200000);
+        await tester.tap(find.byIcon(Icons.close).last);
+        await tester.pumpAndSettle();
+
+        // Withdraw flow -> submits withdraw and deducts balance
+        await tester.tap(find.text('Rút tiền'));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).last, '150000');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Xác nhận rút tiền'));
+        await tester.pumpAndSettle();
+        expect(walletApi.withdrawnAmounts, contains(150000));
+        expect(walletApi.balanceVnd, 700000);
+
+        // Bank Links tab -> add bank link
+        await tester.tap(find.text('Ngân hàng (1)'));
+        await tester.pumpAndSettle();
+        expect(find.text('STK: 0123456789'), findsOneWidget);
+        await tester.tap(find.text('Thêm'));
+        await tester.pumpAndSettle();
+        final bankFields = find.byType(TextField);
+        await tester.enterText(bankFields.at(0), '9876543210');
+        await tester.enterText(bankFields.at(1), 'TRAN THI B');
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lưu liên kết'));
+        await tester.pumpAndSettle();
+        expect(find.text('STK: 9876543210'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'CheckoutPage converts WALLET -> SANDBOX for API and automatically calls payOrderWithWallet',
+      (tester) async {
+        final walletApi = _FakeWalletApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(walletApi)],
+            child: MaterialApp(
+              routes: {
+                '/customer/wallet': (_) => const WalletPage(),
+              },
+              home: const CheckoutPage(
+                cartItemIds: ['ci-1'],
+                initialSelectedItems: [
+                  {
+                    'id': 'ci-1',
+                    'store_id': 's1',
+                    'store_name': 'Shop Gốm Việt',
+                    'product_id': 'p1',
+                    'title': 'Cốc gốm thủ công',
+                    'price_vnd': 150000,
+                    'quantity': 1,
+                  },
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Select WALLET payment option
+        final paymentDropdown = find.byKey(const Key('payment_method_dropdown'));
+        await tester.ensureVisible(paymentDropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(paymentDropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ví số dư (850.000 đ)'));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Số dư ví đủ thanh toán'), findsOneWidget);
+        expect(walletApi.lastQuotedMethods['s1'], 'SANDBOX');
+
+        // Submit order (terms checkbox defaults to checked)
+        await tester.tap(find.widgetWithText(FilledButton, 'Đặt hàng'));
+        await tester.pumpAndSettle();
+
+        expect(walletApi.lastConfirmedMethods['s1'], 'SANDBOX');
+        expect(walletApi.paidOrderIds, contains('ord-wallet-1'));
+        expect(find.byKey(const Key('wallet_paid_section')), findsOneWidget);
+        expect(find.byKey(const Key('sepay_qr_section')), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'OrderDetailPage payment sheet offers Ví Số Dư payment tab for AWAITING_PAYMENT SANDBOX orders',
+      (tester) async {
+        final walletApi = _FakeWalletApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(walletApi)],
+            child: const MaterialApp(
+              home: OrderDetailPage(orderId: 'ord-awaiting-1'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Thanh toán ngay'), findsOneWidget);
+        await tester.tap(find.text('Thanh toán ngay'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ví Số Dư'), findsOneWidget);
+        expect(find.text('QR SePay'), findsOneWidget);
+        await tester.tap(find.text('Xác nhận thanh toán 180.000 đ bằng Ví'));
+        await tester.pumpAndSettle();
+
+        expect(walletApi.paidOrderIds, contains('ord-awaiting-1'));
+      },
+    );
+  });
+}
+
+class _RecordingCatalogApiClient extends MockApiClient {
+  _RecordingCatalogApiClient({required this.onGetProducts});
+
+  final void Function(Map<String, dynamic> call) onGetProducts;
+
+  @override
+  Future<Map<String, dynamic>> getProducts({
+    String? q,
+    String? categoryId,
+    String? productTypeId,
+    int? minPriceVnd,
+    int? maxPriceVnd,
+    String? ids,
+    int page = 1,
+    int size = 20,
+    String? sort,
+  }) async {
+    onGetProducts({
+      'q': q,
+      'category_id': categoryId,
+      'min_price_vnd': minPriceVnd,
+      'max_price_vnd': maxPriceVnd,
+      'sort': sort,
+      'page': page,
+      'size': size,
+    });
+    if (sort == 'price_asc') {
+      return {
+        'items': [
+          {
+            'id': 'p-cheap',
+            'title': 'Áo khoác nhẹ',
+            'sold_count': 1,
+            'variants': [{'id': 'v1', 'price_vnd': 250000, 'available_quantity': 5}],
+          },
+          {
+            'id': 'p-exp',
+            'title': 'Áo khoác dày',
+            'sold_count': 10,
+            'variants': [{'id': 'v2', 'price_vnd': 550000, 'available_quantity': 5}],
+          },
+        ],
+        'total': 2,
+        'page': page,
+        'size': size,
+      };
+    }
+    return {
+      'items': [
+        {
+          'id': 'p-cheap',
+          'title': 'Áo A',
+          'sold_count': 1,
+          'variants': [{'id': 'v1', 'price_vnd': 250000, 'available_quantity': 5}],
+        },
+        {
+          'id': 'p-mid',
+          'title': 'Túi B',
+          'sold_count': 8,
+          'variants': [{'id': 'v2', 'price_vnd': 350000, 'available_quantity': 5}],
+        },
+        {
+          'id': 'p-hot',
+          'title': 'Ví C',
+          'sold_count': 25,
+          'variants': [{'id': 'v3', 'price_vnd': 450000, 'available_quantity': 5}],
+        },
+      ],
+      'total': 3,
+      'page': page,
+      'size': size,
+    };
+  }
+}
+
+class _FavoritesMockApiClient extends MockApiClient {
+  final List<String> serverFavoriteIds = ['fav-2', 'fav-1'];
+  int batchRequests = 0;
+  bool failRemove = false;
+
+  @override
+  Future<List<String>> listAllFavoriteIds() async => List.from(serverFavoriteIds);
+
+  @override
+  Future<Map<String, dynamic>> addFavorite(String productId) async {
+    if (!serverFavoriteIds.contains(productId)) {
+      serverFavoriteIds.insert(0, productId);
+    }
+    return {'product_id': productId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> removeFavorite(String productId) async {
+    if (failRemove) throw Exception('Network error');
+    serverFavoriteIds.remove(productId);
+    return {'product_id': productId};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getProducts({
+    String? q,
+    String? categoryId,
+    String? productTypeId,
+    int? minPriceVnd,
+    int? maxPriceVnd,
+    String? ids,
+    int page = 1,
+    int size = 20,
+    String? sort,
+  }) async {
+    if (ids != null && ids.isNotEmpty) {
+      batchRequests++;
+      return {
+        'items': [
+          {
+            'id': 'fav-1',
+            'title': 'Áo khoác denim',
+            'sold_count': 3,
+            'review_summary': {'count': 2, 'average': 5.0},
+            'variants': [{'id': 'v1', 'price_vnd': 649000, 'available_quantity': 5}],
+          },
+          {
+            'id': 'fav-2',
+            'title': 'Bình pha cà phê',
+            'sold_count': 7,
+            'review_summary': {'count': 4, 'average': 4.5},
+            'variants': [{'id': 'v2', 'price_vnd': 289000, 'available_quantity': 5}],
+          },
+        ],
+        'total': 2,
+        'page': 1,
+        'size': 100,
+      };
+    }
+    return super.getProducts(
+      q: q,
+      categoryId: categoryId,
+      productTypeId: productTypeId,
+      minPriceVnd: minPriceVnd,
+      maxPriceVnd: maxPriceVnd,
+      ids: ids,
+      page: page,
+      size: size,
+      sort: sort,
+    );
+  }
+}
+
+class _FakeAuthenticatedChatApiClient extends MockApiClient {
+  final List<String> batchProductIdsQueries = [];
+  int singleGetProductCalls = 0;
+  final List<String> sentStoreContents = [];
+  final List<Map<String, dynamic>> _storeMsgs = [
+    {
+      'id': 'm-1',
+      'sender_side': 'CUSTOMER',
+      'content': 'Shop còn bình hoa men rạn không ạ?',
+      'created_at': '2026-12-01T08:59:00Z',
+    },
+  ];
+
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<Map<String, dynamic>> getChatMediaCapabilities(
+    ChatMediaScope scope, [
+    String? conversationId,
+  ]) async => {
+    'enabled': true,
+    'remaining': 8,
+    'limit': 10,
+    'demo_password_required': false,
+  };
+
+  @override
+  Future<Map<String, dynamic>> createChatSession({String? firstMessage}) async => {
+    'id': 'ai-sess-1',
+    'anonymous_key': null,
+  };
+
+  @override
+  Future<Map<String, dynamic>> sendChatMessage(
+    String sessionId,
+    String content, {
+    String? chatKey,
+  }) async => {
+    'content': 'Gợi ý cho bạn 2 mẫu đèn đẹp',
+    'product_cards': [
+      {'product_id': 'p-1', 'current_price_vnd': 320000},
+      {'product_id': 'p-2', 'current_price_vnd': 490000},
+    ],
+  };
+
+  @override
+  Future<Map<String, dynamic>> getProduct(String id) async {
+    singleGetProductCalls++;
+    return super.getProduct(id);
+  }
+
+  @override
+  Future<Map<String, dynamic>> getProducts({
+    String? q,
+    String? categoryId,
+    String? productTypeId,
+    int? minPriceVnd,
+    int? maxPriceVnd,
+    String? ids,
+    int page = 1,
+    int size = 20,
+    String? sort,
+  }) async {
+    if (ids != null && ids.isNotEmpty) {
+      batchProductIdsQueries.add(ids);
+      return {
+        'items': [
+          {'id': 'p-1', 'title': 'Đèn ngủ gốm sứ', 'min_price_vnd': 320000},
+          {'id': 'p-2', 'title': 'Đèn học chống cận', 'min_price_vnd': 490000},
+        ],
+        'total': 2,
+      };
+    }
+    return super.getProducts(
+      q: q,
+      categoryId: categoryId,
+      productTypeId: productTypeId,
+      minPriceVnd: minPriceVnd,
+      maxPriceVnd: maxPriceVnd,
+      ids: ids,
+      page: page,
+      size: size,
+      sort: sort,
+    );
+  }
+
+  @override
+  Future<Map<String, dynamic>> listOwnConversations({
+    int page = 1,
+    int size = 20,
+    String? q,
+  }) async => {
+    'items': [
+      {
+        'id': 'conv-1',
+        'store_id': 'store-gx',
+        'store_name': 'Gốm Xinh Workshop',
+        'last_message_preview': 'Shop còn bình hoa men rạn không ạ?',
+        'last_message_at': '2026-12-01T09:00:00Z',
+      },
+    ],
+  };
+
+  @override
+  Future<Map<String, dynamic>> listOwnConversationMessages(
+    String conversationId, {
+    int page = 1,
+    int size = 50,
+  }) async => {
+    'items': List<Map<String, dynamic>>.from(_storeMsgs),
+  };
+
+  @override
+  Future<Map<String, dynamic>> sendOwnConversationMessage(
+    String conversationId, {
+    required String content,
+    required String clientMessageId,
+    String? orderId,
+    List<String>? attachmentIds,
+  }) async {
+    sentStoreContents.add(content);
+    final msg = {
+      'id': 'm-${_storeMsgs.length + 1}',
+      'sender_side': 'CUSTOMER',
+      'content': content,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    _storeMsgs.add(msg);
+    return msg;
+  }
+}
+
+class _FakeWalletApiClient extends MockApiClient {
+  int balanceVnd = 850000;
+  int? requestedTopupAmount;
+  final List<int> withdrawnAmounts = [];
+  final List<String> paidOrderIds = [];
+  Map<String, String> lastQuotedMethods = {};
+  Map<String, String> lastConfirmedMethods = {};
+
+  final List<Map<String, dynamic>> _bankLinks = [
+    {
+      'id': 'bl-1',
+      'bank_code': 'VCB',
+      'account_number': '0123456789',
+      'account_holder': 'NGUYEN VAN A',
+      'is_default': true,
+    },
+  ];
+
+  final List<Map<String, dynamic>> _transactions = [
+    {
+      'id': 'tx-1',
+      'type': 'TOPUP',
+      'amount_vnd': 500000,
+      'balance_after_vnd': 500000,
+      'reference_code': 'PBL6INIT01',
+      'description': 'Nạp tiền SePay VCB',
+      'status': 'COMPLETED',
+      'created_at': '2026-12-01T08:00:00Z',
+    },
+    {
+      'id': 'tx-2',
+      'type': 'REFUND',
+      'amount_vnd': 450000,
+      'balance_after_vnd': 950000,
+      'reference_code': 'REFUND12345',
+      'description': 'Hoàn tiền đơn COD #ORD12345',
+      'status': 'COMPLETED',
+      'created_at': '2026-12-01T08:30:00Z',
+    },
+    {
+      'id': 'tx-3',
+      'type': 'PAYMENT',
+      'amount_vnd': 100000,
+      'balance_after_vnd': 850000,
+      'reference_code': 'WALLETPAY999',
+      'description': 'Thanh toán đơn hàng #ORD999 bằng Ví số dư',
+      'status': 'COMPLETED',
+      'created_at': '2026-12-01T09:00:00Z',
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> getWallet() async => {
+    'balance_vnd': balanceVnd,
+    'status': 'ACTIVE',
+    'bank_links': _bankLinks.map((e) => Map<String, dynamic>.from(e)).toList(),
+    'transactions': _transactions.map((e) => Map<String, dynamic>.from(e)).toList(),
+  };
+
+  @override
+  Future<Map<String, dynamic>> getWalletBalance() async => getWallet();
+
+  @override
+  Future<Map<String, dynamic>> createWalletTopupQr(int amountVnd) async {
+    requestedTopupAmount = amountVnd;
+    return {
+      'reference_code': 'PBL6TOPUP123456',
+      'amount_vnd': amountVnd,
+      'qr_url': '',
+      'bank_account': '0987654321',
+      'bank_name': 'MB',
+      'expires_at': DateTime.now().add(const Duration(minutes: 15)).toIso8601String(),
+      'instructions': 'Chuyển khoản đúng số tiền.',
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> addWalletBankLink({
+    required String bankCode,
+    required String accountNumber,
+    required String accountHolder,
+    bool isDefault = false,
+  }) async {
+    if (isDefault) {
+      for (final b in _bankLinks) {
+        b['is_default'] = false;
+      }
+    }
+    final created = {
+      'id': 'bl-${_bankLinks.length + 1}',
+      'bank_code': bankCode,
+      'account_number': accountNumber,
+      'account_holder': accountHolder,
+      'is_default': isDefault,
+    };
+    _bankLinks.add(created);
+    return created;
+  }
+
+  @override
+  Future<void> deleteWalletBankLink(String id) async {
+    _bankLinks.removeWhere((b) => b['id'] == id);
+  }
+
+  @override
+  Future<Map<String, dynamic>> withdrawFromWallet({
+    required int amountVnd,
+    String? bankLinkId,
+    String? bankCode,
+    String? accountNumber,
+    String? accountHolder,
+  }) async {
+    withdrawnAmounts.add(amountVnd);
+    balanceVnd -= amountVnd;
+    _transactions.insert(0, {
+      'id': 'tx-${_transactions.length + 1}',
+      'type': 'WITHDRAW',
+      'amount_vnd': amountVnd,
+      'balance_after_vnd': balanceVnd,
+      'reference_code': 'WD-${withdrawnAmounts.length}',
+      'description': 'Rút tiền về ngân hàng',
+      'status': 'COMPLETED',
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+    return {
+      'success': true,
+      'new_balance_vnd': balanceVnd,
+      'reference_code': 'WD-${withdrawnAmounts.length}',
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> payOrderWithWallet(String orderId) async {
+    paidOrderIds.add(orderId);
+    balanceVnd -= 180000;
+    return {
+      'success': true,
+      'order_id': orderId,
+      'new_wallet_balance_vnd': balanceVnd,
+      'message': 'Thanh toán bằng Ví số dư thành công!',
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> quoteCheckout({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    required String addressId,
+    Map<String, String>? paymentMethods,
+    Map<String, String>? storeVouchers,
+    String? platformVoucherCode,
+  }) async {
+    lastQuotedMethods = Map<String, String>.from(paymentMethods ?? {});
+    return {
+      'quote_id': 'quote-w-1',
+      'expires_at': DateTime.now().add(const Duration(minutes: 10)).toIso8601String(),
+      'payable_total_vnd': 180000,
+      'goods_total_vnd': 150000,
+      'shipping_total_vnd': 30000,
+      'discount_total_vnd': 0,
+      'stores': [
+        {
+          'store_id': 's1',
+          'store_name': 'Shop Gốm Việt',
+          'amounts': {
+            'goods_vnd': 150000,
+            'shipping_vnd': 30000,
+            'store_discount_vnd': 0,
+            'platform_discount_vnd': 0,
+            'payable_vnd': 180000,
+          },
+        },
+      ],
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> confirmCheckout({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    required String addressId,
+    required Map<String, String> paymentMethods,
+    Map<String, String>? storeVouchers,
+    String? platformVoucherCode,
+    required String quoteId,
+    required int expectedPayableTotalVnd,
+    required String idempotencyKey,
+  }) async {
+    lastConfirmedMethods = Map<String, String>.from(paymentMethods);
+    return {
+      'purchase_group_id': 'pg-wallet-1',
+      'order_ids': ['ord-wallet-1'],
+      'payable_total_vnd': expectedPayableTotalVnd,
+      'orders': [
+        {
+          'id': 'ord-wallet-1',
+          'store_id': 's1',
+          'store_name': 'Shop Gốm Việt',
+          'payment_method': paymentMethods['s1'] ?? 'SANDBOX',
+          'status': 'AWAITING_PAYMENT',
+          'amounts': {'payable_vnd': expectedPayableTotalVnd},
+        },
+      ],
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> getOwnOrder(String id) async {
+    final isPaid = paidOrderIds.contains(id);
+    return {
+      'id': id,
+      'purchase_group_id': 'pg-w',
+      'store_id': 's1',
+      'store_name': 'Shop Gốm Việt',
+      'status': isPaid ? 'PREPARING' : 'AWAITING_PAYMENT',
+      'payment_status': isPaid ? 'SUCCEEDED' : 'PENDING',
+      'version': isPaid ? 2 : 1,
+      'payment_method': 'SANDBOX',
+      'amounts': {
+        'goods_vnd': 150000,
+        'shipping_vnd': 30000,
+        'store_discount_vnd': 0,
+        'platform_discount_vnd': 0,
+        'payable_vnd': 180000,
+      },
+      'items': [
+        {
+          'id': 'oi-w',
+          'order_id': id,
+          'product_id': 'p1',
+          'product_title': 'Cốc gốm thủ công',
+          'price_vnd': 150000,
+          'quantity': 1,
+        },
+      ],
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> createPaymentAttempt(
+    String orderId, {
+    required int expectedOrderVersion,
+  }) async => {
+    'id': 'att-1',
+    'payment_code': 'PBL6TESTATT1',
+    'qr_url': '',
+  };
+}
+
+class _FakeStorefrontApiClient extends MockApiClient {
+  _FakeStorefrontApiClient({this.authenticated = true});
+
+  final bool authenticated;
+  int _version = 3;
+  String? _publishedVersion;
+  bool updateCalled = false;
+  bool publishCalled = false;
+  bool previewCalled = false;
+  Map<String, dynamic> _contentJson = {
+    'enabled': true,
+    'banner': {
+      'asset_id': null,
+      'title': 'Chào hè nhẹ tênh',
+      'subtitle': 'Bộ sưu tập linen mới nhất',
+      'action_type': 'NONE',
+      'action_value': null,
+    },
+    'campaign': {
+      'voucher_id': 'v-cms-1',
+      'title': 'Ưu đãi thành viên',
+      'subtitle': 'Giảm thêm cho đơn từ 199K',
+      'starts_at': null,
+      'ends_at': null,
+    },
+    'groups': [
+      {
+        'id': 'g-curated-1',
+        'kind': 'CURATED',
+        'title': 'Áo mặc hằng ngày',
+        'product_ids': ['p-cms-1'],
+        'limit': null,
+      },
+      {
+        'id': 'g-best-1',
+        'kind': 'BEST_SELLING',
+        'title': 'Bán chạy',
+        'product_ids': <String>[],
+        'limit': 6,
+      },
+    ],
+  };
+
+  @override
+  bool get isAuthenticated => authenticated;
+
+  @override
+  Future<Map<String, dynamic>> getAuthContext() async => authenticated
+      ? {
+          'roles': const ['CUSTOMER', 'STORE_OWNER'],
+          'store_membership': {
+            'store_id': 'store-cms-1',
+            'store_name': 'An Nhiên Studio',
+            'role': 'OWNER',
+            'status': 'ACTIVE',
+          },
+        }
+      : {
+          'roles': const ['CUSTOMER'],
+        };
+
+  @override
+  Future<Map<String, dynamic>> getStore(String storeId) async => {
+    'id': storeId,
+    'name': 'An Nhiên Studio',
+    'description': 'Thời trang tối giản',
+  };
+
+  @override
+  Future<List<Map<String, dynamic>>> getStoreVouchers(String storeId) async =>
+      const <Map<String, dynamic>>[];
+
+  @override
+  Future<Map<String, dynamic>> getStoreProducts(
+    String storeId, {
+    String? q,
+    String? categoryId,
+    String? sort,
+    int page = 1,
+    int size = 20,
+    bool includeCategories = false,
+  }) async => {
+    'items': [
+      {
+        'id': 'p-cms-1',
+        'store_id': storeId,
+        'title': 'Áo sơ mi linen An Nhiên',
+        'price_vnd': 285000,
+        'sold_count': 42,
+        'available_quantity': 10,
+        'category_id': 'cat-fashion',
+        'category': {'id': 'cat-fashion', 'name': 'Thời trang'},
+      },
+    ],
+    'total': 1,
+    'page': page,
+    'size': size,
+    if (includeCategories)
+      'categories': [
+        {'id': 'cat-fashion', 'name': 'Thời trang', 'product_count': 1},
+      ],
+  };
+
+  @override
+  Future<Map<String, dynamic>> getPublicStorefront(String storeId) async => {
+    'store_id': storeId,
+    'version': _version,
+    'content': _contentJson,
+    'campaign_voucher': {
+      'id': 'v-cms-1',
+      'code': 'DEMO-A-10K',
+      'discount_type': 'FIXED',
+      'value': 10000,
+      'min_order_amount_vnd': 199000,
+      'max_discount_vnd': null,
+      'starts_at': '2026-01-01T00:00:00Z',
+      'ends_at': '2027-01-01T00:00:00Z',
+      'status': 'ACTIVE',
+    },
+    'products': {
+      'curated': [
+        {
+          'id': 'p-cms-1',
+          'title': 'Áo sơ mi linen An Nhiên',
+          'price_vnd': 285000,
+          'sold_count': 42,
+        },
+      ],
+      'newest': const <Map<String, dynamic>>[],
+      'bestsellers': [
+        {
+          'id': 'p-cms-1',
+          'title': 'Áo sơ mi linen An Nhiên',
+          'price_vnd': 285000,
+          'sold_count': 42,
+        },
+      ],
+    },
+  };
+
+  @override
+  Future<Map<String, dynamic>> getOwnStorefront() async => {
+    'store_id': 'store-cms-1',
+    'version': _version,
+    'published_version': _publishedVersion != null ? int.parse(_publishedVersion!) : null,
+    'published_at': _publishedVersion != null ? '2026-12-01T10:00:00Z' : null,
+    'content': _contentJson,
+  };
+
+  @override
+  Future<Map<String, dynamic>> updateOwnStorefront({
+    required int expectedVersion,
+    required Map<String, dynamic> content,
+  }) async {
+    updateCalled = true;
+    _version = expectedVersion + 1;
+    _contentJson = Map<String, dynamic>.from(content);
+    return await getOwnStorefront();
+  }
+
+  @override
+  Future<Map<String, dynamic>> publishOwnStorefront({
+    required int expectedVersion,
+  }) async {
+    publishCalled = true;
+    _publishedVersion = '$_version';
+    return await getOwnStorefront();
+  }
+
+  @override
+  Future<Map<String, dynamic>> previewOwnStorefront() async {
+    previewCalled = true;
+    return await getPublicStorefront('store-cms-1');
+  }
+
+  @override
+  Future<Map<String, dynamic>> listOwnStoreProducts({
+    String? q,
+    int page = 1,
+    int size = 20,
+  }) async => {
+    'items': [
+      {
+        'id': 'p-cms-1',
+        'title': 'Áo sơ mi linen An Nhiên',
+        'price_vnd': 285000,
+        'status': 'ACTIVE',
+      },
+    ],
+    'total': 1,
+    'page': page,
+    'size': size,
+  };
+
+  @override
+  Future<Map<String, dynamic>> listOwnStoreVouchers({
+    String? status,
+    int page = 1,
+    int size = 50,
+  }) async => {
+    'items': [
+      {
+        'id': 'v-cms-1',
+        'code': 'DEMO-A-10K',
+        'discount_type': 'FIXED',
+        'value': 10000,
+        'min_order_amount_vnd': 199000,
+        'starts_at': '2026-01-01T00:00:00Z',
+        'ends_at': '2027-01-01T00:00:00Z',
+        'status': 'ACTIVE',
+      },
+    ],
+  };
+
+  @override
+  Future<Map<String, dynamic>> getProducts({
+    int page = 1,
+    int size = 20,
+    String? q,
+    String? categoryId,
+    String? productTypeId,
+    int? minPriceVnd,
+    int? maxPriceVnd,
+    String? sort,
+    String? ids,
+  }) async => {
+    'items': [
+      {
+        'id': 'p-cms-1',
+        'title': 'Áo sơ mi linen An Nhiên',
+        'price_vnd': 285000,
+        'sold_count': 42,
+      },
+    ],
+    'total': 1,
+  };
+}
+
+void _registerStorefrontTests() {
+  // Additional Storefront & CMS tests below; invoke via flutter test
+  group('Storefront & CMS Integration Tests', () {
+    test('PublicStorefrontData.fromJson & validateStorefrontContent work per CMS rules', () {
+      final data = PublicStorefrontData.fromJson({
+        'store_id': 's1',
+        'version': 4,
+        'content': {
+          'enabled': true,
+          'banner': {
+            'asset_id': 'a1',
+            'title': 'Banner title',
+            'subtitle': 'Banner sub',
+          },
+          'campaign': {
+            'voucher_id': 'v1',
+            'title': 'Sale',
+          },
+          'groups': [
+            {
+              'id': 'g1',
+              'kind': 'CURATED',
+              'title': 'Nổi bật',
+              'product_ids': ['p1'],
+            },
+          ],
+        },
+        'campaign_voucher': {
+          'id': 'v1',
+          'code': 'DEMO10K',
+          'discount_type': 'FIXED',
+          'value': 10000,
+        },
+        'products': {
+          'curated': [
+            {'id': 'p1', 'title': 'Sản phẩm 1', 'price_vnd': 99000},
+          ],
+          'newest': const [],
+          'bestsellers': const [],
+        },
+      });
+
+      expect(data.hasVisibleContent, isTrue);
+      expect(data.campaignVoucher?['code'], 'DEMO10K');
+      expect(data.products.curated.length, 1);
+      expect(validateStorefrontContent(data.content), isNull);
+
+      final invalid = data.content.copyWith(
+        groups: const [
+          StorefrontGroup(id: 'g-empty', kind: 'CURATED', title: 'Trống', productIds: []),
+        ],
+      );
+      expect(validateStorefrontContent(invalid), isNotNull);
+    });
+
+    testWidgets('StorePage renders published CMS banner, voucher campaign, curated groups, and owner CMS button', (tester) async {
+      final fakeApi = _FakeStorefrontApiClient(authenticated: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(fakeApi)],
+          child: MaterialApp(
+            routes: {
+              '/seller/storefront': (_) => const Scaffold(body: Text('CMS Route')),
+            },
+            home: const StorePage(
+              shopId: 'store-cms-1',
+              shopName: 'An Nhiên Studio',
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chào hè nhẹ tênh'), findsOneWidget);
+      expect(find.text('DEMO-A-10K'), findsOneWidget);
+      expect(find.text('Áo mặc hằng ngày'), findsOneWidget);
+      expect(find.text('Bạn là chủ gian hàng này'), findsOneWidget);
+      expect(find.text('Quản lý CMS'), findsOneWidget);
+      expect(find.text('ƯU ĐÃI RIÊNG TẠI SHOP'), findsNothing);
+    });
+
+    testWidgets('StorefrontCmsPage shows forbidden card for unauthenticated/non-owner users', (tester) async {
+      final fakeApi = _FakeStorefrontApiClient(authenticated: false);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(fakeApi)],
+          child: const MaterialApp(home: StorefrontCmsPage()),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Xem hồ sơ mở Store'), findsOneWidget);
+    });
+
+    testWidgets('StorefrontCmsPage supports owner draft save, publish, and preview', (tester) async {
+      final fakeApi = _FakeStorefrontApiClient(authenticated: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(fakeApi)],
+          child: const MaterialApp(home: StorefrontCmsPage()),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trang gian hàng (CMS)'), findsOneWidget);
+      expect(find.text('Chưa xuất bản'), findsOneWidget);
+
+      final bannerTitleField = find.widgetWithText(TextField, 'Chào hè nhẹ tênh');
+      await tester.scrollUntilVisible(bannerTitleField, 200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.enterText(bannerTitleField, 'Chào thu 2026');
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(find.text('Lưu nháp'), -200, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu nháp'));
+      await tester.pumpAndSettle();
+      expect(fakeApi.updateCalled, isTrue);
+
+      await tester.tap(find.text('Xuất bản'));
+      await tester.pumpAndSettle();
+      expect(fakeApi.publishCalled, isTrue);
+      expect(find.textContaining('Xuất bản lúc'), findsOneWidget);
+
+      final previewBtn = find.text('Xem trước bản đã lưu');
+      await tester.scrollUntilVisible(previewBtn, 250, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(previewBtn);
+      await tester.pumpAndSettle();
+      expect(fakeApi.previewCalled, isTrue);
+      expect(find.text('Chào thu 2026'), findsWidgets);
+    });
+
+    testWidgets('CustomerSettingsPage merchant tab exposes Storefront CMS entry', (tester) async {
+      final fakeApi = _FakeStorefrontApiClient(authenticated: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(fakeApi)],
+          child: const MaterialApp(
+            home: CustomerSettingsPage(initialTab: SettingsTab.merchant),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('Trang gian hàng (CMS)'), findsOneWidget);
+      expect(find.text('Quản lý Trang gian hàng (CMS)'), findsOneWidget);
+      expect(find.text('Xem trang công khai'), findsOneWidget);
+      expect(find.text('Bắt đầu bán hàng'), findsOneWidget);
+    });
+  });
+}
+
+class _FakeCheckoutVoucherApiClient extends MockApiClient {
+  final List<Map<String, dynamic>> suggestCalls = [];
+
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<List<Map<String, dynamic>>> getAddresses() async => [
+    {
+      'id': 'addr-1',
+      'recipient_name': 'Nguyễn Minh An',
+      'phone': '0900000001',
+      'line1': '12 Nguyễn Huệ',
+      'ward': 'Bến Nghé',
+      'district': 'Quận 1',
+      'city': 'TP. Hồ Chí Minh',
+      'is_default': true,
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> getWalletBalance() async => {
+    'balance_vnd': 500000,
+  };
+
+  @override
+  Future<Map<String, dynamic>> suggestVouchers({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    required String addressId,
+    required Map<String, String> paymentMethods,
+    String? platformVoucherCode,
+    Map<String, String>? storeVouchers,
+    List<String>? storeIds,
+  }) async {
+    final suggestion = await suggestCheckoutVouchers(
+      cartItemIds: cartItemIds,
+      source: source,
+      buyNow: buyNow,
+      addressId: addressId,
+      paymentMethods: paymentMethods,
+      mode: (platformVoucherCode == null && (storeVouchers == null || storeVouchers.isEmpty))
+          ? 'AUTO'
+          : 'MANUAL',
+      platformVoucherCode: platformVoucherCode,
+      storeVouchers: storeVouchers,
+    );
+    final avail = await listAvailableVouchers(storeIds: storeIds ?? ['store-a']);
+    final items = (avail['items'] as List)
+        .map((v) => {
+              'voucher': v,
+              'eligible': true,
+              'reason': 'Có thể áp dụng',
+              'estimated_discount_vnd': (v as Map)['discount_value'] ?? 0,
+            })
+        .toList();
+    return {'items': items, 'suggestion': suggestion};
+  }
+
+  @override
+  Future<Map<String, dynamic>> quoteCheckout({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    required String addressId,
+    Map<String, String>? paymentMethods,
+    Map<String, String>? storeVouchers,
+    String? platformVoucherCode,
+  }) async {
+    final storeDisc = (storeVouchers?['store-a'] == 'DEMO-A-10K') ? 10000 : 0;
+    final platDisc = (platformVoucherCode == 'DEMO-SAN-5K') ? 5000 : 0;
+    final payable = 1190000 - storeDisc - platDisc + 20000;
+    return {
+      'quote_id': 'q-${storeDisc + platDisc}',
+      'payable_total_vnd': payable,
+      'expires_at': DateTime.now()
+          .add(const Duration(minutes: 10))
+          .toUtc()
+          .toIso8601String(),
+      'stores': [
+        {
+          'store_id': 'store-a',
+          'store_name': 'An Nhiên Studio',
+          'amounts': {
+            'goods_vnd': 1190000,
+            'store_discount_vnd': storeDisc,
+            'platform_discount_vnd': platDisc,
+            'shipping_vnd': 20000,
+            'payable_vnd': payable,
+          },
+          'items': [
+            {
+              'product_id': 'prod-1',
+              'product_title': 'Áo khoác linen',
+              'sku': 'AK-01',
+              'unit_price_vnd': 1190000,
+              'quantity': 1,
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> listAvailableVouchers({
+    required List<String> storeIds,
+    int page = 1,
+    int size = 50,
+  }) async => {
+    'items': [
+      {
+        'id': 'v-san-1',
+        'code': 'DEMO-SAN-5K',
+        'scope': 'PLATFORM',
+        'discount_type': 'FIXED',
+        'discount_value': 5000,
+        'min_goods_vnd': 100000,
+        'usage_limit': 200,
+        'per_customer_limit': 50,
+        'starts_at': '2026-01-01T00:00:00Z',
+        'ends_at': '2027-11-02T14:32:00Z',
+        'status': 'ACTIVE',
+      },
+      {
+        'id': 'v-shop-1',
+        'code': 'DEMO-A-10K',
+        'scope': 'STORE',
+        'store_id': 'store-a',
+        'store_name': 'An Nhiên Studio',
+        'discount_type': 'FIXED',
+        'discount_value': 10000,
+        'min_goods_vnd': 100000,
+        'usage_limit': 200,
+        'per_customer_limit': 50,
+        'starts_at': '2026-01-01T00:00:00Z',
+        'ends_at': '2027-11-02T14:32:00Z',
+        'status': 'ACTIVE',
+      },
+    ],
+    'page': 1,
+    'size': 50,
+    'total': 2,
+  };
+
+  @override
+  Future<Map<String, dynamic>> suggestCheckoutVouchers({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    String? addressId,
+    Map<String, String>? paymentMethods,
+    String mode = 'AUTO',
+    String? platformVoucherCode,
+    Map<String, String>? storeVouchers,
+    String? code,
+  }) async {
+    suggestCalls.add({
+      'mode': mode,
+      'platform_voucher_code': platformVoucherCode,
+      'store_vouchers': storeVouchers,
+      'code': code,
+    });
+
+    if (mode == 'MANUAL' && code == 'INVALID99') {
+      throw StateError('Mã giảm giá không tồn tại.');
+    }
+
+    String? chosenPlat;
+    final chosenStores = <String, String>{};
+    String optimality = 'MANUAL';
+
+    if (mode == 'AUTO') {
+      chosenPlat = 'DEMO-SAN-5K';
+      chosenStores['store-a'] = 'DEMO-A-10K';
+      optimality = 'OPTIMAL';
+    } else {
+      chosenPlat = platformVoucherCode;
+      if (storeVouchers != null) chosenStores.addAll(storeVouchers);
+      if (code == 'HIDDEN20K') {
+        chosenPlat = 'HIDDEN20K';
+      } else if (code == 'DEMO-SAN-5K') {
+        chosenPlat = 'DEMO-SAN-5K';
+      } else if (code == 'DEMO-A-10K') {
+        chosenStores['store-a'] = 'DEMO-A-10K';
+      }
+    }
+
+    final storeDisc = (chosenStores['store-a'] == 'DEMO-A-10K') ? 10000 : 0;
+    final platDisc = chosenPlat == 'HIDDEN20K'
+        ? 20000
+        : (chosenPlat == 'DEMO-SAN-5K' ? 5000 : 0);
+    final totalDisc = storeDisc + platDisc;
+    final netGoods = 1190000 - totalDisc;
+    final payable = netGoods + 20000;
+
+    return {
+      'selected': {
+        'platform_voucher_code': ?chosenPlat,
+        if (chosenStores.isNotEmpty) 'store_vouchers': chosenStores,
+      },
+      'goods_total_vnd': 1190000,
+      'discount_total_vnd': totalDisc,
+      'net_goods_total_vnd': netGoods,
+      'optimality': optimality,
+      if (addressId != null && addressId.isNotEmpty && paymentMethods != null && paymentMethods.isNotEmpty)
+        'quote': {
+          'quote_id': 'q-opt-$totalDisc',
+          'payable_total_vnd': payable,
+          'expires_at': DateTime.now()
+              .add(const Duration(minutes: 10))
+              .toUtc()
+              .toIso8601String(),
+          'stores': [
+            {
+              'store_id': 'store-a',
+              'store_name': 'An Nhiên Studio',
+              'amounts': {
+                'goods_vnd': 1190000,
+                'store_discount_vnd': storeDisc,
+                'platform_discount_vnd': platDisc,
+                'shipping_vnd': 20000,
+                'payable_vnd': payable,
+              },
+              'items': [
+                {
+                  'product_id': 'prod-1',
+                  'product_title': 'Áo khoác linen',
+                  'sku': 'AK-01',
+                  'unit_price_vnd': 1190000,
+                  'quantity': 1,
+                },
+              ],
+            },
+          ],
+        },
+    };
+  }
+}
+
+class _FakeTryOnApiClient extends MockApiClient {
+  _FakeTryOnApiClient({
+    this.authenticated = true,
+    this.capabilitiesEnabled = true,
+    this.capabilitiesFail = false,
+    this.unsupportedMessage,
+    this.initialJobs = const [],
+  });
+
+  final bool authenticated;
+  final bool capabilitiesEnabled;
+  final bool capabilitiesFail;
+  final String? unsupportedMessage;
+  final List<Map<String, dynamic>> initialJobs;
+  bool deleteCalled = false;
+
+  @override
+  bool get isAuthenticated => authenticated;
+
+  @override
+  Future<Map<String, dynamic>> getTryOnCapabilities(
+    String productId,
+    String variantId,
+  ) async {
+    if (capabilitiesFail) {
+      throw StateError('TRY_ON_UNAVAILABLE');
+    }
+    return {
+      'enabled': capabilitiesEnabled,
+      'demo_password_required': true,
+      if (unsupportedMessage != null) 'message': unsupportedMessage,
+      'quota': {
+        'remaining': 3,
+        'limit': 3,
+        'reset_at': '2026-12-02T17:00:00Z',
+      },
+      'consent_version': 'try-on-openai-v1',
+      'privacy': {
+        'provider_label': 'OpenAI',
+        'retention_hours': 24,
+      },
+    };
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listTryOnJobs(
+    String productId,
+    String variantId,
+  ) async => initialJobs;
+
+  @override
+  Future<Map<String, dynamic>> getTryOnJob(String id) async {
+    for (final j in initialJobs) {
+      if (j['id']?.toString() == id) return j;
+    }
+    return {'id': id, 'status': 'FAILED'};
+  }
+
+  @override
+  Future<void> deleteTryOnJob(String id) async {
+    deleteCalled = true;
+  }
+}
+
+void _registerVoucherAndTryOnTests() {
+  group('Checkout Voucher Suggestions & Try-On Web Parity Tests', () {
+    testWidgets(
+      'CheckoutPage auto-applies optimal voucher combination without extra banner pills',
+      (tester) async {
+        final fakeApi = _FakeCheckoutVoucherApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(fakeApi)],
+            child: const MaterialApp(
+              home: CheckoutPage(
+                cartItemIds: ['ci-1'],
+                initialSelectedItems: [
+                  {
+                    'id': 'ci-1',
+                    'store_id': 'store-a',
+                    'store_name': 'An Nhiên Studio',
+                    'title': 'Áo khoác linen',
+                    'unit_price_vnd': 1190000,
+                    'quantity': 1,
+                  },
+                ],
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ưu đãi tốt nhất'), findsNothing);
+        expect(find.text('Sàn: DEMO-SAN-5K'), findsNothing);
+        expect(find.text('Shop: DEMO-A-10K'), findsNothing);
+        expect(find.text('-10k₫'), findsOneWidget);
+        expect(find.text('-5k₫'), findsOneWidget);
+        expect(find.text('1.195.000 đ'), findsWidgets);
+        expect(
+          fakeApi.suggestCalls.any((c) => c['mode'] == 'AUTO'),
+          isTrue,
+        );
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
+    testWidgets(
+      'VoucherSelectionPage optimizes via AUTO and supports manual code lookup cleanly',
+      (tester) async {
+        final fakeApi = _FakeCheckoutVoucherApiClient();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(fakeApi)],
+            child: const MaterialApp(
+              home: VoucherSelectionPage(
+                suggestedVouchers: [],
+                initialStoreVouchers: {},
+                payableTotal: 1190000,
+                storeNames: {'store-a': 'An Nhiên Studio'},
+                cartItemIds: ['ci-1'],
+                addressId: 'addr-1',
+                paymentMethods: {'store-a': 'COD'},
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Tự chọn lại'), findsNothing);
+        expect(find.text('Bỏ tất cả'), findsNothing);
+        expect(find.text('Đã chọn 2 Voucher'), findsOneWidget);
+
+        await tester.enterText(find.byKey(const Key('voucher_input_field')), 'HIDDEN20K');
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('voucher_apply_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Đã áp dụng mã HIDDEN20K'), findsOneWidget);
+      },
+    );
+
+    test('ApiClient.resolveTryOnResultUrl resolves origin-safe URLs and rejects expired ones', () {
+      final api = ApiClient(baseUrl: 'https://demo.congnguyen.me/api/v1');
+      final futureIso = DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String();
+      final pastIso = DateTime.now().subtract(const Duration(minutes: 1)).toUtc().toIso8601String();
+
+      expect(
+        api.resolveTryOnResultUrl(
+          '/api/v1/ai/try-on/results/job-1?expires=9999&signature=abc',
+          futureIso,
+        ),
+        'https://demo.congnguyen.me/api/v1/ai/try-on/results/job-1?expires=9999&signature=abc',
+      );
+      expect(
+        api.resolveTryOnResultUrl('/api/v1/ai/try-on/results/job-1', pastIso),
+        isNull,
+      );
+    });
+
+    test('validateTryOnPhotoBytes rejects oversized and invalid images cleanly', () async {
+      final huge = Uint8List(8 * 1024 * 1024 + 10);
+      expect(
+        await validateTryOnPhotoBytes(huge, 'big.jpg'),
+        'Ảnh vượt quá 8 MB. Hãy chọn ảnh nhỏ hơn.',
+      );
+
+      final invalid = Uint8List.fromList([1, 2, 3, 4, 5]);
+      expect(
+        await validateTryOnPhotoBytes(invalid, 'note.txt'),
+        'Chọn ảnh JPG, PNG hoặc WebP.',
+      );
+    });
+
+    testWidgets('VirtualTryOnModal fails closed when unauthenticated or capabilities fail', (tester) async {
+      final guestApi = _FakeTryOnApiClient(authenticated: false);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(guestApi)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: VirtualTryOnModal(
+                product: {'id': 'p1', 'title': 'Áo thun', 'price_vnd': 149000},
+                selectedVariant: {'id': 'v1', 'price_vnd': 149000},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Đăng nhập để thử'), findsOneWidget);
+      expect(find.text('2 / 3'), findsNothing);
+
+      final downApi = _FakeTryOnApiClient(authenticated: true, capabilitiesFail: true);
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [apiProvider.overrideWithValue(downApi)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: VirtualTryOnModal(
+                product: {'id': 'p1', 'title': 'Áo thun', 'price_vnd': 149000},
+                selectedVariant: {'id': 'v1', 'price_vnd': 149000},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Kiểm tra lại'), findsOneWidget);
+      expect(find.text('Tạo ảnh thử đồ'), findsOneWidget);
+      final createBtn = tester.widget<ElevatedButton>(
+        find.ancestor(
+          of: find.text('Tạo ảnh thử đồ'),
+          matching: find.byType(ElevatedButton),
+        ),
+      );
+      expect(createBtn.onPressed, isNull);
+    });
+
+    testWidgets('VirtualTryOnModal displays unsupported garment message and deletes recovered result', (tester) async {
+      final unsupportedApi = _FakeTryOnApiClient(
+        authenticated: true,
+        capabilitiesEnabled: false,
+        unsupportedMessage: 'Thử đồ hiện hỗ trợ áo và quần.',
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiProvider.overrideWithValue(unsupportedApi)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: VirtualTryOnModal(
+                product: {'id': 'p2', 'title': 'Balo City', 'price_vnd': 450000},
+                selectedVariant: {'id': 'v2', 'price_vnd': 450000},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Thử đồ hiện hỗ trợ áo và quần.'), findsOneWidget);
+      expect(find.textContaining('3 / 3'), findsNothing);
+      expect(find.text('Tạo ảnh thử đồ'), findsOneWidget);
+
+      final futureExp = DateTime.now().add(const Duration(minutes: 5)).toUtc().toIso8601String();
+      final resultApi = _FakeTryOnApiClient(
+        authenticated: true,
+        initialJobs: [
+          {
+            'id': 'job-ok-1',
+            'product_id': 'p1',
+            'variant_id': 'v1',
+            'idempotency_key': 'k1',
+            'status': 'SUCCEEDED',
+            'result_url': '/api/v1/ai/try-on/results/job-ok-1?expires=9999&signature=sig',
+            'expires_at': futureExp,
+          },
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          key: UniqueKey(),
+          overrides: [apiProvider.overrideWithValue(resultApi)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: VirtualTryOnModal(
+                product: const {'id': 'p1', 'title': 'Áo thun', 'price_vnd': 149000},
+                selectedVariant: const {'id': 'v1', 'price_vnd': 149000},
+                onAddToCart: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('+ Try-On'), findsOneWidget);
+      expect(find.text('Ảnh gốc'), findsOneWidget);
+      expect(find.text('Kết quả'), findsOneWidget);
+      expect(find.text('Xóa ảnh kết quả'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Xóa ảnh kết quả'),
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Xóa ảnh kết quả'));
+      await tester.pumpAndSettle();
+      expect(resultApi.deleteCalled, isTrue);
     });
   });
 }

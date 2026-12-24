@@ -18,6 +18,7 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
   final Set<String> _selectedItemIds = {};
   final Map<String, int> _itemQuantities = {};
   String? _selectedReason;
+  String _returnType = 'REFUND'; // 'REFUND' | 'EXCHANGE'
   final TextEditingController _noteController = TextEditingController();
   final List<String> _evidencePhotos = [];
   bool _isSubmitting = false;
@@ -157,12 +158,15 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
         }
       }
 
+      final expectedVersion = (widget.order['version'] as num?)?.toInt();
       await client.requestOrderRefund(
         orderId: orderId,
         reason: _selectedReason!,
         amountVnd: totalAmount,
         items: selectedItemsPayload,
         note: _noteController.text.trim(),
+        returnType: _returnType,
+        expectedOrderVersion: expectedVersion,
       );
 
       if (!mounted) return;
@@ -185,7 +189,7 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
       if (mounted) {
         AppNoticeDialog.show(
           context,
-          message: 'Không thể gửi yêu cầu: $e',
+          message: 'Không thể gửi yêu cầu: ${errorMessage(e)}',
           buttonText: 'Đóng',
         );
       }
@@ -223,7 +227,7 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
         address?['name']?.toString() ??
         address?['full_name']?.toString() ??
         order['customer_name']?.toString() ??
-        '[DEMO] Nguyễn Minh An';
+        'Khách hàng';
     final phone = address?['phone']?.toString() ??
         address?['phone_number']?.toString() ??
         order['customer_phone']?.toString() ??
@@ -486,7 +490,7 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
                             builder: (context, ref, _) {
                               final liveImg = ref
                                   .watch(productThumbnailProvider(productId))
-                                  .value;
+                                  .valueOrNull;
                               final imgUrl = directImg ?? liveImg;
                               return ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
@@ -647,6 +651,24 @@ class _OrderRefundPageState extends ConsumerState<OrderRefundPage> {
                           fontWeight: FontWeight.bold,
                           color: Colors.red,
                         ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Hoàn tiền (Trả hàng)'),
+                        selected: _returnType == 'REFUND',
+                        selectedColor: const Color(0xFFFFF0EE),
+                        onSelected: (_) => setState(() => _returnType = 'REFUND'),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Đổi hàng mới'),
+                        selected: _returnType == 'EXCHANGE',
+                        selectedColor: const Color(0xFFF3E8FF),
+                        onSelected: (_) => setState(() => _returnType = 'EXCHANGE'),
                       ),
                     ],
                   ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/api_client.dart';
 import 'core/app_theme.dart';
+import 'core/product_utils.dart';
 import 'features/auth/login_page.dart';
 import 'features/auth/register_page.dart';
 import 'features/auth/verify_email_page.dart';
@@ -17,228 +18,281 @@ import 'features/address/address_form_page.dart';
 
 import 'features/catalog/catalog_page.dart';
 import 'features/catalog/product_detail_page.dart';
+import 'features/catalog/recently_viewed_provider.dart';
 import 'features/cart/cart_page.dart';
 import 'features/checkout/checkout_page.dart';
 import 'features/checkout/order_success_page.dart';
 import 'features/orders/order_list_page.dart';
 import 'features/orders/order_detail_page.dart';
+import 'features/orders/returns_page.dart';
+import 'features/customer/own_reviews_page.dart';
 import 'features/customer/store_application_page.dart';
 import 'features/customer/customer_settings_page.dart';
 import 'features/customer/favorites_page.dart';
 import 'features/customer/recently_viewed_page.dart';
+import 'features/customer/wallet_page.dart';
+import 'features/customer/wallet_provider.dart';
 import 'features/notifications/notifications_page.dart';
+import 'features/profile/profile_provider.dart';
+import 'features/seller/storefront_cms_page.dart';
 import 'features/chat/chat_ai_modal.dart';
 
-final apiProvider = Provider<ApiClient>((ref) => ApiClient());
+import 'features/store/store_provider.dart';
+
+final Provider<ApiClient> apiProvider = Provider<ApiClient>((ref) {
+  final client = ApiClient();
+  client.onSessionChanged = () {
+    ref.invalidate(profileProvider);
+    ref.invalidate(userProfileProvider);
+    ref.invalidate(userSocialStatsProvider);
+    ref.invalidate(authContextProvider);
+    ref.invalidate(walletBalanceProvider);
+    ref.invalidate(walletProvider);
+    ref.invalidate(addressListProvider);
+    ref.invalidate(cartItemsProvider);
+    ref.invalidate(storeUnreadMessagesCountProvider);
+    ref.invalidate(recommendationProvider);
+    ref.invalidate(forYouProductsProvider);
+    ref.invalidate(customerOrdersProvider);
+    ref.invalidate(serverNotificationsProvider);
+    ref.invalidate(storeApplicationsProvider);
+  };
+  return client;
+});
+
+int? _parseCatalogInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
+}
+
+int _catalogSoldCount(Map<String, dynamic> p) {
+  final v = p['sold_count'] ??
+      p['monthly_sales'] ??
+      p['sales_monthly'] ??
+      p['sales'] ??
+      p['sold'];
+  return _parseCatalogInt(v) ?? 0;
+}
+
+double _catalogRating(Map<String, dynamic> p) {
+  final rs = p['review_summary'];
+  final raw = (rs is Map ? rs['average'] : null) ??
+      p['rating'] ??
+      p['rating_average'] ??
+      p['avg_rating'];
+  if (raw is num) return raw.toDouble();
+  if (raw is String) return double.tryParse(raw) ?? 0.0;
+  return 0.0;
+}
+
+DateTime? _catalogPublishedDate(Map<String, dynamic> p) {
+  final raw = p['first_published_at'] ??
+      p['published_at'] ??
+      p['created_at'] ??
+      p['updated_at'];
+  if (raw is DateTime) return raw;
+  if (raw is int) return DateTime.fromMillisecondsSinceEpoch(raw);
+  if (raw != null) return DateTime.tryParse(raw.toString());
+  return null;
+}
+
+void _sortCatalogPool(
+  List<Map<String, dynamic>> items, {
+  required String? sortParam,
+  required Set<String> viewedIds,
+}) {
+  items.sort((a, b) {
+    final aOos = isProductOutOfStock(a);
+    final bOos = isProductOutOfStock(b);
+    if (aOos != bOos) return aOos ? 1 : -1;
+
+    final aId = a['id']?.toString() ?? '';
+    final bId = b['id']?.toString() ?? '';
+    final aViewed = viewedIds.contains(aId);
+    final bViewed = viewedIds.contains(bId);
+
+    switch (sortParam) {
+      case 'best_selling':
+        final salesCmp = _catalogSoldCount(b).compareTo(_catalogSoldCount(a));
+        if (salesCmp != 0) return salesCmp;
+        if (aViewed != bViewed) return aViewed ? 1 : -1;
+        return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
+      case 'rating':
+        final ratingCmp = _catalogRating(b).compareTo(_catalogRating(a));
+        if (ratingCmp != 0) return ratingCmp;
+        final salesCmp = _catalogSoldCount(b).compareTo(_catalogSoldCount(a));
+        if (salesCmp != 0) return salesCmp;
+        return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
+      case 'newest':
+      default:
+        // Ưu tiên sản phẩm chưa xem lên trước đã xem, sau đó tới mới nhất
+        if (aViewed != bViewed) return aViewed ? 1 : -1;
+        final aDate = _catalogPublishedDate(a);
+        final bDate = _catalogPublishedDate(b);
+        if (aDate != null && bDate != null && aDate != bDate) {
+          return bDate.compareTo(aDate);
+        }
+        if (aDate != null && bDate == null) return -1;
+        if (aDate == null && bDate != null) return 1;
+        final salesCmp = _catalogSoldCount(b).compareTo(_catalogSoldCount(a));
+        if (salesCmp != 0) return salesCmp;
+        return (a['title']?.toString() ?? '').compareTo(b['title']?.toString() ?? '');
+    }
+  });
+}
+
+/// Server-filtered full product pool (cached per filter criteria, up to 1000 items)
+/// used for global server-backed sorting (`best_selling`, `newest`, `rating`)
+/// while `title`, `price_asc`, `price_desc` query paginated directly from server.
+final filteredCatalogPoolProvider =
+    FutureProvider.family<List<Map<String, dynamic>>, String>((ref, filterKey) async {
+      final params = jsonDecode(filterKey) as Map<String, dynamic>;
+      final client = ref.read(apiProvider);
+      final q = params['q'] as String?;
+      final categoryId = params['category_id'] as String?;
+      final productTypeId = params['product_type_id'] as String?;
+      final minPriceVnd = _parseCatalogInt(params['min_price_vnd']);
+      final maxPriceVnd = _parseCatalogInt(params['max_price_vnd']);
+      final ids = params['ids'] as String?;
+
+      final first = await client.getProducts(
+        q: q,
+        categoryId: categoryId,
+        productTypeId: productTypeId,
+        minPriceVnd: minPriceVnd,
+        maxPriceVnd: maxPriceVnd,
+        ids: ids,
+        page: 1,
+        size: 100,
+      );
+
+      final allItems = <Map<String, dynamic>>[
+        ...((first['items'] as List?) ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
+      ];
+      final total = _parseCatalogInt(first['total']) ?? allItems.length;
+      final totalPages = ((total + 99) ~/ 100).clamp(1, 10);
+
+      if (totalPages > 1) {
+        final rest = await Future.wait([
+          for (int p = 2; p <= totalPages; p++)
+            client.getProducts(
+              q: q,
+              categoryId: categoryId,
+              productTypeId: productTypeId,
+              minPriceVnd: minPriceVnd,
+              maxPriceVnd: maxPriceVnd,
+              ids: ids,
+              page: p,
+              size: 100,
+            ),
+        ]);
+        for (final pageRes in rest) {
+          final pageItems = (pageRes['items'] as List?) ?? [];
+          allItems.addAll(
+            pageItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+          );
+        }
+      }
+
+      return allItems;
+    });
 
 final catalogProductsProvider =
     FutureProvider.family<Map<String, dynamic>, String>((ref, query) async {
       final params = query.startsWith('{')
           ? jsonDecode(query) as Map<String, dynamic>
           : {'q': query};
-      try {
-        final sortParam = params['sort'] as String?;
-        final backendSort = (sortParam == 'title' ||
-                sortParam == 'price_asc' ||
-                sortParam == 'price_desc')
-            ? sortParam
-            : null;
-        final page = (params['page'] as int?) ?? 1;
-        final size = (params['size'] as int?) ?? 20;
-        return await ref
-            .read(apiProvider)
-            .getProducts(
-              q: params['q'] as String?,
-              categoryId: params['category_id'] as String?,
-              sort: backendSort,
+      final q = params['q'] as String?;
+      final categoryId = params['category_id'] as String?;
+      final productTypeId = params['product_type_id'] as String?;
+      final minPriceVnd = _parseCatalogInt(params['min_price_vnd']);
+      final maxPriceVnd = _parseCatalogInt(params['max_price_vnd']);
+      final ids = params['ids'] as String?;
+      final sortParam = params['sort'] as String?;
+      final page = _parseCatalogInt(params['page']) ?? 1;
+      final size = _parseCatalogInt(params['size']) ?? 20;
+
+      // Server-native paginated sorts (title/relevance, price_asc, price_desc)
+      if (sortParam == 'title' ||
+          sortParam == 'price_asc' ||
+          sortParam == 'price_desc') {
+        return await ref.read(apiProvider).getProducts(
+              q: q,
+              categoryId: categoryId,
+              productTypeId: productTypeId,
+              minPriceVnd: minPriceVnd,
+              maxPriceVnd: maxPriceVnd,
+              ids: ids,
+              sort: sortParam,
               page: page,
               size: size,
             );
-      } catch (e) {
-        return buildFallbackProducts(
-          categoryId: params['category_id'] as String?,
-          q: params['q'] as String?,
-          page: (params['page'] as int?) ?? 1,
-          size: (params['size'] as int?) ?? 20,
-        );
       }
+
+      // Global server-filtered sorts (best_selling, newest, rating, or default)
+      if (sortParam == 'best_selling' ||
+          sortParam == 'newest' ||
+          sortParam == 'rating') {
+        final filterKey = jsonEncode({
+          'q': q,
+          'category_id': categoryId,
+          'product_type_id': productTypeId,
+          'min_price_vnd': minPriceVnd,
+          'max_price_vnd': maxPriceVnd,
+          'ids': ids,
+        });
+        final pool = await ref.watch(filteredCatalogPoolProvider(filterKey).future);
+        final viewedList = ref.watch(recentlyViewedProvider);
+        final viewedIds = viewedList.map((e) => e.id).toSet();
+
+        final inStockPool = pool.where((p) => !isProductOutOfStock(p)).toList();
+        _sortCatalogPool(
+          inStockPool,
+          sortParam: sortParam,
+          viewedIds: viewedIds,
+        );
+
+        final total = inStockPool.length;
+        final safePage = page < 1 ? 1 : page;
+        final start = (safePage - 1) * size;
+        final pageItems = start >= total
+            ? <Map<String, dynamic>>[]
+            : inStockPool.sublist(start, (start + size).clamp(0, total));
+
+        return {
+          'items': pageItems,
+          'total': total,
+          'page': safePage,
+          'size': size,
+        };
+      }
+
+      // Generic fallback call (e.g. catalogProductsProvider(''))
+      final res = await ref.read(apiProvider).getProducts(
+            q: q,
+            categoryId: categoryId,
+            productTypeId: productTypeId,
+            minPriceVnd: minPriceVnd,
+            maxPriceVnd: maxPriceVnd,
+            ids: ids,
+            page: page,
+            size: size,
+          );
+      if (res['items'] is List) {
+        final viewedList = ref.watch(recentlyViewedProvider);
+        final viewedIds = viewedList.map((e) => e.id).toSet();
+        final items = List<Map<String, dynamic>>.from(
+          (res['items'] as List).map((e) => Map<String, dynamic>.from(e as Map)),
+        );
+        _sortCatalogPool(items, sortParam: null, viewedIds: viewedIds);
+        return {...res, 'items': items};
+      }
+      return res;
     });
-
-Map<String, dynamic> buildFallbackProducts({
-  String? categoryId,
-  String? q,
-  int page = 1,
-  int size = 20,
-}) {
-  final all = [
-    {
-      'id': '26d45e7d-4663-43d6-840f-e31b7d6192aa',
-      'title': 'Áo hoodie xám Weekend',
-      'store_name': 'An Nhiên Studio',
-      'category_id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-      'price_vnd': 389000,
-      'monthly_sales': 1200,
-      'created_at': '2026-10-15T08:00:00Z',
-      'variants': [{'id': 'v-1', 'price_vnd': 389000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=500&q=80'}],
-    },
-    {
-      'id': '1367cbaf-40bb-46d1-b95e-9d1f97645e4a',
-      'title': 'Áo thun Everyday cổ tròn',
-      'store_name': 'An Nhiên Studio',
-      'category_id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-      'price_vnd': 149000,
-      'monthly_sales': 2500,
-      'created_at': '2026-09-10T10:00:00Z',
-      'variants': [{'id': 'v-2', 'price_vnd': 149000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1521572267360-ee0c2909d518?w=500&q=80'}],
-    },
-    {
-      'id': 'e466c6b5-151d-425a-bf92-7d6f905eefd3',
-      'title': 'Áo thun trắng có túi ngực',
-      'store_name': 'An Nhiên Studio',
-      'category_id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-      'price_vnd': 189000,
-      'monthly_sales': 850,
-      'created_at': '2026-10-25T14:30:00Z',
-      'variants': [{'id': 'v-3', 'price_vnd': 189000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1581655353564-df123a1eb820?w=500&q=80'}],
-    },
-    {
-      'id': '4227588f-76a4-4923-a9d9-1c05fb43e7df',
-      'title': 'Áo thun xám Basic Essential',
-      'store_name': 'An Nhiên Studio',
-      'category_id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-      'price_vnd': 169000,
-      'monthly_sales': 620,
-      'created_at': '2026-11-02T16:00:00Z',
-      'variants': [{'id': 'v-4', 'price_vnd': 169000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1523381294911-8d3cead13475?w=500&q=80'}],
-    },
-    {
-      'id': 'e23cab0c-9a5b-46a2-91e5-349358f2e95d',
-      'title': 'Áo thun xanh teal City',
-      'store_name': 'An Nhiên Studio',
-      'category_id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-      'price_vnd': 179000,
-      'monthly_sales': 410,
-      'created_at': '2026-11-05T09:00:00Z',
-      'variants': [{'id': 'v-5', 'price_vnd': 179000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1503342217505-b0a15ec3261c?w=500&q=80'}],
-    },
-    {
-      'id': '4b17b456-0068-4799-848d-dc574e5713c7',
-      'title': 'Đèn bàn kim loại Nordic',
-      'store_name': 'Mây Xanh Living',
-      'category_id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-      'price_vnd': 459000,
-      'monthly_sales': 980,
-      'created_at': '2026-09-22T11:00:00Z',
-      'variants': [{'id': 'v-6', 'price_vnd': 459000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=500&q=80'}],
-    },
-    {
-      'id': '4b86e585-7706-4659-a8c3-a25f9a4ba844',
-      'title': 'Khay gỗ sắp xếp bàn làm việc',
-      'store_name': 'Mây Xanh Living',
-      'category_id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-      'price_vnd': 199000,
-      'monthly_sales': 340,
-      'created_at': '2026-10-18T13:00:00Z',
-      'variants': [{'id': 'v-7', 'price_vnd': 199000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?w=500&q=80'}],
-    },
-    {
-      'id': '137bc125-5bd4-46dc-8a73-3e390a11dcee',
-      'title': 'Sổ tay ghi chép Daily Notes',
-      'store_name': 'Mây Xanh Living',
-      'category_id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-      'price_vnd': 79000,
-      'monthly_sales': 1950,
-      'created_at': '2026-08-15T08:00:00Z',
-      'variants': [{'id': 'v-8', 'price_vnd': 79000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=500&q=80'}],
-    },
-    {
-      'id': '036bbd08-0cb6-4f3e-82e8-d594e8b1fb1f',
-      'title': 'Tai nghe chụp tai Studio',
-      'store_name': 'Mây Xanh Living',
-      'category_id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-      'price_vnd': 549000,
-      'monthly_sales': 780,
-      'created_at': '2026-10-08T07:00:00Z',
-      'variants': [{'id': 'v-9', 'price_vnd': 549000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&q=80'}],
-    },
-    {
-      'id': '4c9e3908-01a9-4bf4-845b-0c57b7d10cd0',
-      'title': 'Ấm trà kim loại hình học',
-      'store_name': 'Mây Xanh Living',
-      'category_id': '33e0b2c4-c52c-4839-9796-41d6214e3bcd',
-      'price_vnd': 399000,
-      'monthly_sales': 290,
-      'created_at': '2026-10-12T15:00:00Z',
-      'variants': [{'id': 'v-10', 'price_vnd': 399000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=500&q=80'}],
-    },
-    {
-      'id': '3a782d25-a413-4aa6-bf42-788d5857bbfa',
-      'title': 'Cốc sứ tối giản Dune',
-      'store_name': 'Mây Xanh Living',
-      'category_id': '33e0b2c4-c52c-4839-9796-41d6214e3bcd',
-      'price_vnd': 129000,
-      'monthly_sales': 1100,
-      'created_at': '2026-09-08T14:00:00Z',
-      'variants': [{'id': 'v-11', 'price_vnd': 129000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?w=500&q=80'}],
-    },
-    {
-      'id': 'ddba6c89-1cf9-4733-9fb9-034c22284601',
-      'title': 'Túi đeo chéo da chần bông',
-      'store_name': 'An Nhiên Studio',
-      'category_id': 'ddba6c89-1cf9-4733-9fb9-034c222846c9',
-      'price_vnd': 850000,
-      'monthly_sales': 520,
-      'created_at': '2026-10-28T10:00:00Z',
-      'variants': [{'id': 'v-12', 'price_vnd': 850000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?w=500&q=80'}],
-    },
-    {
-      'id': 'ddba6c89-1cf9-4733-9fb9-034c22284602',
-      'title': 'Balo canvas du lịch Minimalist',
-      'store_name': 'An Nhiên Studio',
-      'category_id': 'ddba6c89-1cf9-4733-9fb9-034c222846c9',
-      'price_vnd': 490000,
-      'monthly_sales': 670,
-      'created_at': '2026-11-06T12:00:00Z',
-      'variants': [{'id': 'v-13', 'price_vnd': 490000}],
-      'images': [{'image_url': 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=500&q=80'}],
-    },
-  ];
-
-  var filtered = all;
-  if (categoryId != null && categoryId.isNotEmpty) {
-    filtered = filtered.where((p) => p['category_id'] == categoryId).toList();
-  }
-  if (q != null && q.trim().isNotEmpty) {
-    final lower = q.trim().toLowerCase();
-    filtered = filtered
-        .where((p) => (p['title'] as String).toLowerCase().contains(lower))
-        .toList();
-  }
-
-  final start = (page - 1) * size;
-  final pagedItems = start >= filtered.length
-      ? <Map<String, dynamic>>[]
-      : filtered.skip(start).take(size).toList();
-
-  return {
-    'items': pagedItems,
-    'total': filtered.length,
-    'page': page,
-    'size': size,
-  };
-}
 
 final categoriesProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
@@ -252,11 +306,88 @@ final recommendationProvider = FutureProvider<Map<String, dynamic>>((
   return await ref.read(apiProvider).getRecommendations();
 });
 
+final forYouProductsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final client = ref.read(apiProvider);
+  final viewedList = ref.watch(recentlyViewedProvider);
+  final viewedIds = viewedList.map((e) => e.id).toSet();
+
+  List<Map<String, dynamic>> prioritizeUnviewed(List<Map<String, dynamic>> products) {
+    final list = List<Map<String, dynamic>>.from(products);
+    list.sort((a, b) {
+      final aId = a['id']?.toString() ?? '';
+      final bId = b['id']?.toString() ?? '';
+      final aViewed = viewedIds.contains(aId);
+      final bViewed = viewedIds.contains(bId);
+
+      // 1. Chưa xem lên trước đã xem
+      if (aViewed != bViewed) {
+        return aViewed ? 1 : -1;
+      }
+
+      // 2. Sản phẩm mới hơn lên trước
+      final aDateStr = a['created_at'] ?? a['published_at'];
+      final bDateStr = b['created_at'] ?? b['published_at'];
+      if (aDateStr != null && bDateStr != null) {
+        final aDate = DateTime.tryParse(aDateStr.toString());
+        final bDate = DateTime.tryParse(bDateStr.toString());
+        if (aDate != null && bDate != null && aDate != bDate) {
+          return bDate.compareTo(aDate);
+        }
+      }
+
+      return 0;
+    });
+    return list;
+  }
+
+  // 1. Thử lấy từ endpoint AI recommendations (yêu cầu đăng nhập Customer)
+  try {
+    final rec = await client.getRecommendations();
+    final productIds = (rec['product_ids'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        [];
+    if (productIds.isNotEmpty) {
+      final fetched = await Future.wait(
+        productIds.map((id) async {
+          try {
+            return await client.getProduct(id);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+
+      final validRecs = fetched
+          .whereType<Map<String, dynamic>>()
+          .where((p) => p['status'] == 'ACTIVE')
+          .toList();
+      if (validRecs.isNotEmpty) return prioritizeUnviewed(validRecs);
+    }
+  } catch (_) {
+    // Chưa đăng nhập hoặc chưa có hành vi cá nhân hóa từ AI
+  }
+
+  // 2. Lấy trực tiếp từ server danh sách sản phẩm nổi bật/mới nhất (100% từ server backend, không mock)
+  try {
+    final res = await client.getProducts(page: 1, size: 20);
+    final items = (res['items'] as List?) ?? [];
+    final activeItems = items
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((p) => p['status'] == 'ACTIVE')
+        .toList();
+    return prioritizeUnviewed(activeItems);
+  } catch (_) {
+    return [];
+  }
+});
+
 final productThumbnailProvider =
     FutureProvider.family<String?, String>((ref, productId) async {
   if (productId.isEmpty) return null;
   final catalogAsync = ref.watch(catalogProductsProvider(''));
-  final items = (catalogAsync.value?['items'] as List?) ?? [];
+  final items = (catalogAsync.valueOrNull?['items'] as List?) ?? [];
   for (final p in items) {
     if ((p as Map)['id']?.toString() == productId) {
       final images = p['images'] as List?;
@@ -266,6 +397,12 @@ final productThumbnailProvider =
       }
     }
   }
+
+  // Fast resolution from cached catalog snapshot (supports offline / instant load)
+  await ApiClient.loadCatalogCache();
+  final cached = ApiClient.findCachedProductImage(productId: productId);
+  if (cached != null && cached.isNotEmpty) return cached;
+
   try {
     final client = ref.read(apiProvider);
     final p = await client.getProduct(productId);
@@ -279,7 +416,9 @@ final productThumbnailProvider =
 });
 
 final cartItemsProvider = FutureProvider<Map<String, dynamic>>((ref) async {
-  return await ref.read(apiProvider).getAllCartItems();
+  final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) return {'items': <dynamic>[]};
+  return await client.getAllCartItems();
 });
 
 final cartBadgeCountProvider = Provider<int>((ref) {
@@ -298,6 +437,7 @@ final cartBadgeCountProvider = Provider<int>((ref) {
 
 final storeUnreadMessagesCountProvider = FutureProvider<int>((ref) async {
   final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) return 0;
   return await client.getStoreUnreadMessagesCount();
 });
 
@@ -309,18 +449,27 @@ final chatBadgeCountProvider = Provider<int>((ref) {
   );
 });
 
-final profileProvider = FutureProvider<Map<String, dynamic>>((ref) async {
-  return await ref.read(apiProvider).getProfile();
+final FutureProvider<Map<String, dynamic>> profileProvider =
+    FutureProvider<Map<String, dynamic>>((ref) async {
+  final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) {
+    throw StateError('Vui lòng đăng nhập.');
+  }
+  return await client.getProfile();
 });
 
 final addressListProvider = FutureProvider<List<Map<String, dynamic>>>((
   ref,
 ) async {
-  return await ref.read(apiProvider).getAddresses();
+  final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) return const [];
+  return await client.getAddresses();
 });
 
 final walletBalanceProvider = FutureProvider<Map<String, dynamic>>((ref) async {
-  return await ref.read(apiProvider).getWalletBalance();
+  final client = ref.read(apiProvider);
+  if (!client.isAuthenticated) return const {'balance_vnd': 0};
+  return await client.getWalletBalance();
 });
 
 void main() => runApp(const ProviderScope(child: SessionBootstrap()));
@@ -405,9 +554,15 @@ class BootstrapApp extends StatelessWidget {
             final items = (args?['items'] as List?)
                 ?.map((e) => Map<String, dynamic>.from(e as Map))
                 .toList();
+            final source = args?['source']?.toString() ?? 'CART';
+            final buyNow = args?['buy_now'] is Map
+                ? Map<String, dynamic>.from(args!['buy_now'] as Map)
+                : null;
             return MaterialPageRoute(
               builder: (_) => CheckoutPage(
                 cartItemIds: itemIds,
+                source: source,
+                buyNow: buyNow,
                 initialSelectedItems: items,
               ),
             );
@@ -456,8 +611,13 @@ class BootstrapApp extends StatelessWidget {
               builder: (_) => OrderListPage(initialIndex: initialIndex),
             );
           case '/store-applications':
+          case '/customer/store-application':
             return MaterialPageRoute(
               builder: (_) => const StoreApplicationPage(),
+            );
+          case '/seller/storefront':
+            return MaterialPageRoute(
+              builder: (_) => const StorefrontCmsPage(),
             );
           case '/customer/settings':
           case '/settings':
@@ -465,6 +625,18 @@ class BootstrapApp extends StatelessWidget {
             final tab = args?['tab'] as SettingsTab?;
             return MaterialPageRoute(
               builder: (_) => CustomerSettingsPage(initialTab: tab),
+            );
+          case '/customer/returns':
+            final args = settings.arguments as Map<String, dynamic>?;
+            final orderId = args?['orderId']?.toString();
+            return MaterialPageRoute(
+              builder: (_) => ReturnsPage(initialOrderId: orderId),
+            );
+          case '/customer/reviews':
+            final args = settings.arguments as Map<String, dynamic>?;
+            final productId = args?['productId']?.toString();
+            return MaterialPageRoute(
+              builder: (_) => OwnReviewsPage(productId: productId),
             );
           case '/order-detail':
             final args = settings.arguments as Map<String, dynamic>? ?? {};
@@ -478,11 +650,37 @@ class BootstrapApp extends StatelessWidget {
             );
           case '/notifications':
             return MaterialPageRoute(
-              builder: (_) => const NotificationsPage(),
+              builder: (ctx) {
+                return Consumer(
+                  builder: (context, ref, _) {
+                    final isAuth = ref.watch(apiProvider).isAuthenticated;
+                    final profileAsync = ref.watch(profileProvider);
+                    final isExplicitlyUnauth = profileAsync.hasError &&
+                        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                    if (!isAuth || isExplicitlyUnauth) {
+                      return const LoginPage(embeddedInRouteGuard: true);
+                    }
+                    return const NotificationsPage();
+                  },
+                );
+              },
             );
           case '/chat':
             return MaterialPageRoute(
-              builder: (_) => const ChatCenterPage(),
+              builder: (ctx) {
+                return Consumer(
+                  builder: (context, ref, _) {
+                    final isAuth = ref.watch(apiProvider).isAuthenticated;
+                    final profileAsync = ref.watch(profileProvider);
+                    final isExplicitlyUnauth = profileAsync.hasError &&
+                        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                    if (!isAuth || isExplicitlyUnauth) {
+                      return const LoginPage(embeddedInRouteGuard: true);
+                    }
+                    return const ChatCenterPage();
+                  },
+                );
+              },
             );
           case '/favorites':
           case '/customer/favorites':
@@ -493,6 +691,15 @@ class BootstrapApp extends StatelessWidget {
           case '/customer/recently-viewed':
             return MaterialPageRoute(
               builder: (_) => const RecentlyViewedPage(),
+            );
+          case '/wallet':
+          case '/customer/wallet':
+            final args = settings.arguments as Map<String, dynamic>?;
+            return MaterialPageRoute(
+              builder: (_) => WalletPage(
+                initialTopupAmount: args?['initialTopupAmount'] as int?,
+                openTopupOnStart: args?['openTopupOnStart'] == true,
+              ),
             );
           default:
             return MaterialPageRoute(builder: (_) => const CatalogPage());
@@ -523,6 +730,45 @@ String errorMessage(Object error) {
       .toString()
       .replaceAll('Exception: ', '')
       .replaceAll('StateError: ', '');
+}
+
+String? apiErrorCode(Object error) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map && data['code'] != null) {
+      return data['code'].toString();
+    }
+  }
+  return null;
+}
+
+String apiFriendlyMessage(Object error, {String fallback = 'Có lỗi xảy ra. Vui lòng thử lại.'}) {
+  if (error is DioException) {
+    final data = error.response?.data;
+    if (data is Map && data['message'] != null && data['message'].toString().trim().isNotEmpty) {
+      return data['message'].toString().trim();
+    }
+    if (error.response?.statusCode == 401) {
+      return 'Vui lòng đăng nhập để tiếp tục.';
+    }
+    return 'Không kết nối được máy chủ. Vui lòng thử lại.';
+  }
+  return errorMessage(error).trim().isNotEmpty ? errorMessage(error) : fallback;
+}
+
+bool isUncertainApiError(Object error) {
+  if (error is DioException) {
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.sendTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.connectionError ||
+        error.type == DioExceptionType.unknown) {
+      return true;
+    }
+    final status = error.response?.statusCode ?? 0;
+    return status >= 500;
+  }
+  return false;
 }
 
 class PendingPage extends StatelessWidget {

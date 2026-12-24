@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
+import '../customer/wallet_provider.dart';
+import '../notifications/notifications_page.dart';
+import '../orders/order_list_page.dart';
 import 'order_success_page.dart';
 import 'order_terms_page.dart';
 import 'voucher_selection_page.dart';
@@ -12,11 +15,15 @@ import 'voucher_selection_page.dart';
 class CheckoutPage extends ConsumerStatefulWidget {
   const CheckoutPage({
     super.key,
-    required this.cartItemIds,
+    this.cartItemIds = const [],
+    this.source = 'CART',
+    this.buyNow,
     this.initialSelectedItems,
   });
 
   final List<String> cartItemIds;
+  final String source;
+  final Map<String, dynamic>? buyNow;
   final List<Map<String, dynamic>>? initialSelectedItems;
 
   @override
@@ -38,6 +45,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   // Platform voucher
   final _platformVoucherController = TextEditingController();
+  final _voucherDisplayController = TextEditingController();
   String? _appliedPlatformVoucher;
 
   // Order notes per store
@@ -58,6 +66,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   // Suggested Vouchers State
   List<Map<String, dynamic>> _suggestedVouchers = [];
   bool _loadingVouchers = false;
+  bool _triedAutomaticVouchers = false;
+  bool _validatingVouchers = false;
+  String? _voucherOptimality;
+  int? _suggestedDiscountTotalVnd;
+  int? _suggestedNetGoodsTotalVnd;
+  String? _voucherInlineError;
 
   // Quote State
   Map<String, dynamic>? _quote;
@@ -86,19 +100,29 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return '${buffer.toString().split('').reversed.join('')} đ';
   }
 
-  String _formatVoucherDate(String? isoString) {
-    if (isoString == null || isoString.isEmpty) return '31/12/2027';
-    final dt = DateTime.tryParse(isoString)?.toLocal();
-    if (dt == null) return '31/12/2027';
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    final day = dt.day.toString().padLeft(2, '0');
-    final month = dt.month.toString().padLeft(2, '0');
-    final year = dt.year.toString();
-    return '$hour:$minute $day/$month/$year';
+  bool _applyCanonicalQuoteMap(Map<String, dynamic> res) {
+    final expiresAt = DateTime.tryParse(res['expires_at']?.toString() ?? '');
+    final amount = res['payable_total_vnd'];
+    if (expiresAt == null ||
+        !expiresAt.isAfter(DateTime.now()) ||
+        res['quote_id'] is! String ||
+        (res['quote_id'] as String).isEmpty ||
+        amount is! int ||
+        amount < 0 ||
+        amount > 9007199254740991) {
+      return false;
+    }
+    setState(() {
+      _quote = res;
+      _loadingQuote = false;
+      _quoteError = null;
+      _warningMessage = null;
+    });
+    _startTimer(expiresAt);
+    return true;
   }
 
-  Future<void> _fetchSuggestedVouchers() async {
+  Future<void> _fetchSuggestedVouchers({bool allowAutoApply = false}) async {
     setState(() => _loadingVouchers = true);
     try {
       final client = ref.read(apiProvider);
@@ -115,20 +139,98 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
       final res = await client.suggestVouchers(
         cartItemIds: widget.cartItemIds,
+        source: widget.source,
+        buyNow: widget.buyNow,
         addressId: _selectedAddress?['id']?.toString() ?? '',
-        paymentMethods: Map<String, String>.from(_paymentMethods),
+        paymentMethods: _apiPaymentMethods(),
         platformVoucherCode: _appliedPlatformVoucher,
         storeVouchers: Map<String, String>.from(_storeVouchers),
         storeIds: storeIds,
       );
       final items = (res['items'] as List?)
           ?.map((e) => Map<String, dynamic>.from(e as Map))
+          .where((it) {
+            final v = it['voucher'] as Map<String, dynamic>? ?? {};
+            final startsAt = v['starts_at']?.toString();
+            if (startsAt != null && startsAt.isNotEmpty) {
+              final sDate = DateTime.tryParse(startsAt);
+              if (sDate != null && sDate.isAfter(DateTime.now())) return false;
+            }
+            final endsAt = v['ends_at']?.toString();
+            if (endsAt != null && endsAt.isNotEmpty) {
+              final eDate = DateTime.tryParse(endsAt);
+              if (eDate != null && eDate.isBefore(DateTime.now())) return false;
+            }
+            return true;
+          })
           .toList();
+
+      final rawSuggestion = res['suggestion'];
+      Map<String, dynamic>? suggestion =
+          rawSuggestion is Map ? Map<String, dynamic>.from(rawSuggestion) : null;
+
       if (mounted) {
+        var appliedAuto = false;
+        Map<String, dynamic>? quoteFromSuggestion;
+        final hasCurrentSelection =
+            (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty) ||
+                _storeVouchers.isNotEmpty;
+        if (allowAutoApply &&
+            !_triedAutomaticVouchers &&
+            !hasCurrentSelection &&
+            suggestion != null) {
+          _triedAutomaticVouchers = true;
+          final sel = suggestion['selected'] is Map
+              ? Map<String, dynamic>.from(suggestion['selected'] as Map)
+              : <String, dynamic>{};
+          final autoPlat = sel['platform_voucher_code']?.toString();
+          final autoStores = sel['store_vouchers'] is Map
+              ? Map<String, dynamic>.from(sel['store_vouchers'] as Map)
+              : <String, dynamic>{};
+          final hasAutoPlat = autoPlat != null && autoPlat.trim().isNotEmpty;
+          final cleanAutoStores = <String, String>{
+            for (final e in autoStores.entries)
+              if (e.value != null && e.value.toString().trim().isNotEmpty)
+                e.key: e.value.toString().trim(),
+          };
+
+          if (hasAutoPlat || cleanAutoStores.isNotEmpty) {
+            _appliedPlatformVoucher = hasAutoPlat ? autoPlat.trim() : null;
+            _platformVoucherController.text = _appliedPlatformVoucher ?? '';
+            _storeVouchers
+              ..clear()
+              ..addAll(cleanAutoStores);
+            _voucherOptimality = suggestion['optimality']?.toString();
+            _suggestedDiscountTotalVnd =
+                (suggestion['discount_total_vnd'] as num?)?.toInt();
+            _suggestedNetGoodsTotalVnd =
+                (suggestion['net_goods_total_vnd'] as num?)?.toInt();
+            if (suggestion['quote'] is Map) {
+              quoteFromSuggestion =
+                  Map<String, dynamic>.from(suggestion['quote'] as Map);
+            }
+            appliedAuto = true;
+          }
+        }
+
         setState(() {
           _suggestedVouchers = items ?? [];
           _loadingVouchers = false;
+          if (suggestion != null && !appliedAuto) {
+            _voucherOptimality ??= suggestion['optimality']?.toString();
+            _suggestedDiscountTotalVnd ??=
+                (suggestion['discount_total_vnd'] as num?)?.toInt();
+            _suggestedNetGoodsTotalVnd ??=
+                (suggestion['net_goods_total_vnd'] as num?)?.toInt();
+          }
         });
+
+        if (appliedAuto) {
+          if (quoteFromSuggestion == null ||
+              !_applyCanonicalQuoteMap(quoteFromSuggestion)) {
+            _fetchQuote();
+          }
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -140,38 +242,66 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  void _toggleVoucher(Map<String, dynamic> vItem) {
-    if (_submittingOrder) return;
-    final v = vItem['voucher'] as Map<String, dynamic>? ?? {};
-    final code = v['code']?.toString() ?? '';
-    final scope = (v['scope']?.toString() ?? 'PLATFORM').toUpperCase();
-    final isPlatform = scope == 'PLATFORM';
-    final storeId = v['store_id']?.toString() ??
-        widget.initialSelectedItems?.firstOrNull?['store_id']?.toString() ??
-        '';
-
+  Future<void> _autoOptimizeVouchers() async {
+    if (_submittingOrder || _validatingVouchers || _selectedAddress == null) return;
     setState(() {
-      if (isPlatform) {
-        if (_appliedPlatformVoucher == code) {
-          _appliedPlatformVoucher = null;
-          _platformVoucherController.clear();
-        } else {
-          _appliedPlatformVoucher = code;
-          _platformVoucherController.text = code;
+      _validatingVouchers = true;
+      _voucherInlineError = null;
+    });
+    try {
+      final client = ref.read(apiProvider);
+      final res = await client.suggestCheckoutVouchers(
+        mode: 'AUTO',
+        cartItemIds: widget.cartItemIds,
+        source: widget.source,
+        buyNow: widget.buyNow,
+        addressId: _selectedAddress!['id']?.toString(),
+        paymentMethods: _apiPaymentMethods(),
+      );
+      if (!mounted) return;
+      final sel = res['selected'] is Map
+          ? Map<String, dynamic>.from(res['selected'] as Map)
+          : <String, dynamic>{};
+      final plat = sel['platform_voucher_code']?.toString();
+      final rawStores = sel['store_vouchers'] is Map
+          ? Map<String, dynamic>.from(sel['store_vouchers'] as Map)
+          : <String, dynamic>{};
+
+      setState(() {
+        _triedAutomaticVouchers = true;
+        _validatingVouchers = false;
+        _appliedPlatformVoucher =
+            (plat != null && plat.trim().isNotEmpty) ? plat.trim() : null;
+        _platformVoucherController.text = _appliedPlatformVoucher ?? '';
+        _storeVouchers
+          ..clear()
+          ..addAll({
+            for (final e in rawStores.entries)
+              if (e.value != null && e.value.toString().trim().isNotEmpty)
+                e.key: e.value.toString().trim(),
+          });
+        _voucherOptimality = res['optimality']?.toString();
+        _suggestedDiscountTotalVnd = (res['discount_total_vnd'] as num?)?.toInt();
+        _suggestedNetGoodsTotalVnd =
+            (res['net_goods_total_vnd'] as num?)?.toInt();
+      });
+      if (res['quote'] is Map) {
+        if (!_applyCanonicalQuoteMap(Map<String, dynamic>.from(res['quote'] as Map))) {
+          _fetchQuote();
         }
       } else {
-        if (_storeVouchers[storeId] == code) {
-          _storeVouchers.remove(storeId);
-          _storeVoucherControllers[storeId]?.clear();
-        } else {
-          _storeVouchers[storeId] = code;
-          _storeVoucherControllers[storeId]?.text = code;
-        }
+        _fetchQuote();
       }
-    });
-
-    _fetchQuote();
-    _fetchSuggestedVouchers();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _validatingVouchers = false;
+        _voucherInlineError = apiFriendlyMessage(
+          e,
+          fallback: 'Chưa gợi ý được mã tốt nhất.',
+        );
+      });
+    }
   }
 
   @override
@@ -181,15 +311,35 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _loadAddresses();
   }
 
+  bool get _isWalletSelected =>
+      _paymentMethods.values.any((m) => m == 'WALLET');
+
+  Map<String, String> _apiPaymentMethods() {
+    return _paymentMethods.map(
+      (k, v) => MapEntry(k, v == 'WALLET' ? 'SANDBOX' : v),
+    );
+  }
+
+  void _openWalletTopup({int shortage = 0}) {
+    Navigator.pushNamed(
+      context,
+      '/customer/wallet',
+      arguments: {
+        'openTopupOnStart': true,
+        'initialTopupAmount': shortage >= 10000 ? shortage : 50000,
+      },
+    ).then((_) {
+      if (mounted) _fetchWalletBalance();
+    });
+  }
+
   Future<void> _fetchWalletBalance() async {
     setState(() => _loadingWallet = true);
+    final client = ref.read(apiProvider);
     try {
-      final client = ref.read(apiProvider);
       final res = await client.getWalletBalance();
-      final bal = (res['balance_vnd'] as num?)?.toInt() ??
-          (res['balance'] as num?)?.toInt() ??
-          (res['amount_vnd'] as num?)?.toInt() ??
-          500000;
+      final rawBal = res['balance_vnd'] ?? res['balance'] ?? res['amount_vnd'];
+      final bal = (rawBal as num?)?.toInt() ?? (client.isAuthenticated ? 0 : 500000);
       if (mounted) {
         setState(() {
           _walletBalance = bal;
@@ -199,7 +349,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _walletBalance = 500000;
+          _walletBalance = client.isAuthenticated ? 0 : 500000;
           _loadingWallet = false;
         });
       }
@@ -210,6 +360,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void dispose() {
     _quoteTimer?.cancel();
     _platformVoucherController.dispose();
+    _voucherDisplayController.dispose();
     for (final c in _storeNoteControllers.values) {
       c.dispose();
     }
@@ -252,7 +403,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
         if (_selectedAddress != null) {
           _fetchQuote();
-          _fetchSuggestedVouchers();
+          _fetchSuggestedVouchers(allowAutoApply: true);
         }
       }
     } catch (error) {
@@ -297,6 +448,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     _secondsLeft = 0;
     _checkoutKey = null;
     _quote = null;
+
+    if (widget.source != 'BUY_NOW' && widget.cartItemIds.length > 20) {
+      setState(() {
+        _loadingQuote = false;
+        _quoteError = 'Mỗi lần mua chỉ được chọn tối đa 20 món. Vui lòng quay lại giỏ hàng và chọn lại.';
+      });
+      return;
+    }
+
     if (_selectedAddress == null) return;
     final addressId = _selectedAddress!['id']?.toString() ?? '';
 
@@ -310,8 +470,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       final client = ref.read(apiProvider);
       final res = await client.quoteCheckout(
         cartItemIds: widget.cartItemIds,
+        source: widget.source,
+        buyNow: widget.buyNow,
         addressId: addressId,
-        paymentMethods: Map<String, String>.from(_paymentMethods),
+        paymentMethods: _apiPaymentMethods(),
         storeVouchers: Map<String, String>.from(_storeVouchers),
         platformVoucherCode: _appliedPlatformVoucher,
       );
@@ -384,6 +546,28 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     final quoteId = _quote!['quote_id']?.toString() ?? '';
     final expectedTotal = (_quote!['payable_total_vnd'] as num?)?.toInt() ?? 0;
     final addressId = _selectedAddress!['id']?.toString() ?? '';
+
+    if (_isWalletSelected && _loadingWallet) {
+      await _fetchWalletBalance();
+      if (!mounted) return;
+    }
+
+    if (_isWalletSelected && _walletBalance < expectedTotal) {
+      final shortage = expectedTotal - _walletBalance;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Số dư ví (${_formatPrice(_walletBalance)}) không đủ thanh toán (${_formatPrice(expectedTotal)}). Vui lòng nạp thêm hoặc chọn phương thức khác.',
+          ),
+          action: SnackBarAction(
+            label: 'Nạp tiền',
+            onPressed: () => _openWalletTopup(shortage: shortage),
+          ),
+        ),
+      );
+      return;
+    }
+
     final idempotencyKey = _checkoutKey ??= _generateIdempotencyKey();
 
     setState(() => _submittingOrder = true);
@@ -391,10 +575,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     try {
       final client = ref.read(apiProvider);
+      final apiMethods = _apiPaymentMethods();
       final result = await client.confirmCheckout(
         cartItemIds: widget.cartItemIds,
+        source: widget.source,
+        buyNow: widget.buyNow,
         addressId: addressId,
-        paymentMethods: Map<String, String>.from(_paymentMethods),
+        paymentMethods: apiMethods,
         storeVouchers: Map<String, String>.from(_storeVouchers),
         platformVoucherCode: _appliedPlatformVoucher,
         quoteId: quoteId,
@@ -425,8 +612,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       enrichedResult['store_notes'] = storeNotes;
       enrichedResult['store_names'] = storeNamesMap;
       if (enrichedResult['orders'] is List) {
-        enrichedResult['orders'] = (enrichedResult['orders'] as List).map((o) {
-          final m = Map<String, dynamic>.from(o as Map);
+        final rawOrders = (enrichedResult['orders'] as List)
+            .map((o) => Map<String, dynamic>.from(o as Map))
+            .toList();
+
+        var paidAnyWithWallet = false;
+        for (final m in rawOrders) {
           final sid = m['store_id']?.toString() ?? '';
           final oid = m['id']?.toString() ?? '';
           final note = storeNotes[sid] ?? '';
@@ -441,21 +632,52 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           if (sName != null && sName.isNotEmpty && !ApiClient.isHexUuidPlaceholder(sName)) {
             m['store_name'] = sName;
           }
-          return m;
-        }).toList();
+
+          final wantsWallet = _paymentMethods[sid] == 'WALLET' ||
+              (_paymentMethods.isEmpty && _isWalletSelected);
+          final orderAmounts = m['amounts'] is Map ? m['amounts'] as Map : const {};
+          final orderPayable = (orderAmounts['payable_vnd'] as num?)?.toInt() ?? 0;
+
+          if (wantsWallet && oid.isNotEmpty && orderPayable > 0) {
+            if (client.isAuthenticated) {
+              try {
+                await client.payOrderWithWallet(oid);
+                m['status'] = 'PREPARING';
+                m['payment_status'] = 'SUCCEEDED';
+                m['payment_method'] = 'WALLET';
+                m['wallet_paid'] = true;
+                paidAnyWithWallet = true;
+              } catch (payErr) {
+                m['wallet_paid'] = false;
+                m['wallet_pay_error'] = errorMessage(payErr);
+              }
+            } else {
+              // Mock / offline checkout preserves WALLET selection cleanly
+              m['payment_method'] = 'WALLET';
+              m['wallet_paid'] = true;
+            }
+          }
+        }
+        if (!mounted) return;
+        if (paidAnyWithWallet) {
+          ref.invalidate(walletProvider);
+          ref.invalidate(walletBalanceProvider);
+        }
+        enrichedResult['orders'] = rawOrders;
       }
 
-      // Invalidate cart to clear ordered items
+      if (!mounted) return;
+      // Invalidate cart, orders, and notifications to reflect new order immediately
       ref.invalidate(cartItemsProvider);
+      ref.invalidate(customerOrdersProvider);
+      ref.invalidate(serverNotificationsProvider);
 
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => OrderSuccessPage(orderBatch: enrichedResult),
-          ),
-        );
-      }
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OrderSuccessPage(orderBatch: enrichedResult),
+        ),
+      );
     } catch (e) {
       if (mounted) {
         final errText = errorMessage(e);
@@ -469,7 +691,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           refreshQuote = true;
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(errText), backgroundColor: Colors.red),
+            SnackBar(content: Text(errText), backgroundColor: const Color(0xFF4B5563)),
           );
         }
       }
@@ -576,9 +798,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
 
     final payableTotal = (_quote?['payable_total_vnd'] as num?)?.toInt() ?? 0;
-    final firstStoreName = storeNames.values.isNotEmpty
-        ? storeNames.values.first
-        : 'TechZone Official';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -1564,10 +1783,119 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     ),
                   ],
                 ),
+                if (currentPayment == 'WALLET') ...[
+                  const SizedBox(height: 10),
+                  _buildWalletCheckoutNotice(),
+                ],
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildWalletCheckoutNotice() {
+    final payableTotal = (_quote?['payable_total_vnd'] as num?)?.toInt() ?? 0;
+    final hasEnough = _walletBalance >= payableTotal;
+    final shortage = payableTotal > _walletBalance ? payableTotal - _walletBalance : 0;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: hasEnough ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: hasEnough ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_balance_wallet_rounded,
+                size: 16,
+                color: hasEnough
+                    ? const Color(0xFF047857)
+                    : const Color(0xFFB45309),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Số dư ví: ${_formatPrice(_walletBalance)}',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: hasEnough
+                        ? const Color(0xFF065F46)
+                        : const Color(0xFF92400E),
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  Navigator.pushNamed(context, '/customer/wallet').then((_) {
+                    if (mounted) _fetchWalletBalance();
+                  });
+                },
+                child: Text(
+                  'Quản lý ví ↗',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: hasEnough
+                        ? const Color(0xFF047857)
+                        : const Color(0xFF6D28D9),
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (hasEnough)
+            Text(
+              'Số dư ví đủ thanh toán (${_formatPrice(payableTotal)}). Khi bấm Đặt hàng, hệ thống sẽ tự động trừ ví và xác nhận đơn ngay.',
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFF047857),
+                height: 1.35,
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Số dư chưa đủ (cần ${_formatPrice(payableTotal)}, còn thiếu ${_formatPrice(shortage)}).',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF92400E),
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () => _openWalletTopup(shortage: shortage),
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFF6D28D9),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Nạp tiền ngay',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
@@ -1748,7 +2076,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     for (final sid in storeIds) {
       if (!storeNames.containsKey(sid) || storeNames[sid]!.isEmpty) {
         final cached = ApiClient.getStoreNameStatic(sid);
-        storeNames[sid] = (cached != null && cached.isNotEmpty) ? cached : 'An Nhiên Studio';
+        storeNames[sid] = (cached != null && cached.isNotEmpty) ? cached : 'Cửa hàng';
       }
     }
 
@@ -1763,54 +2091,88 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           storeNames: storeNames,
           targetStoreId: targetStoreId,
           onlyPlatform: onlyPlatform,
+          cartItemIds: widget.cartItemIds,
+          buyNow: widget.buyNow,
+          addressId: _selectedAddress?['id']?.toString(),
+          paymentMethods: _apiPaymentMethods(),
+          initialOptimality: _voucherOptimality,
+          initialDiscountTotalVnd: _suggestedDiscountTotalVnd,
+          initialNetGoodsTotalVnd: _suggestedNetGoodsTotalVnd,
+          initialQuote: _quote,
           onValidateCode: (code) async {
             final client = ref.read(apiProvider);
             final addressId = _selectedAddress?['id']?.toString() ?? '';
+            final apiMethods = _apiPaymentMethods();
             // 1. Test platform voucher
             try {
               final res = await client.quoteCheckout(
                 cartItemIds: widget.cartItemIds,
+                source: widget.source,
+                buyNow: widget.buyNow,
                 addressId: addressId,
-                paymentMethods: Map<String, String>.from(_paymentMethods),
+                paymentMethods: apiMethods,
                 storeVouchers: Map<String, String>.from(_storeVouchers),
                 platformVoucherCode: code,
               );
               int platDiscount = 0;
               if (res['stores'] is List) {
                 for (final s in (res['stores'] as List)) {
+                  if (s is! Map) continue;
                   platDiscount += (s['platform_discount_vnd'] as num?)?.toInt() ??
-                      (s['amounts']?['platform_discount_vnd'] as num?)?.toInt() ?? 0;
+                      (s['platform_voucher_discount_vnd'] as num?)?.toInt() ??
+                      (s['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
+                      0;
                 }
               }
-              return {
-                'valid': true,
-                'code': code.toUpperCase(),
-                'scope': 'PLATFORM',
-                'discount_value': platDiscount,
-              };
-            } catch (_) {
-              // 2. Try as store voucher for each store
-              for (final sId in storeIds) {
-                try {
-                  final testStoreVouchers = Map<String, String>.from(_storeVouchers);
-                  testStoreVouchers[sId] = code;
-                  final res = await client.quoteCheckout(
-                    cartItemIds: widget.cartItemIds,
-                    addressId: addressId,
-                    paymentMethods: Map<String, String>.from(_paymentMethods),
-                    storeVouchers: testStoreVouchers,
-                    platformVoucherCode: _appliedPlatformVoucher,
-                  );
+              if (platDiscount > 0) {
+                return {
+                  'valid': true,
+                  'code': code.toUpperCase(),
+                  'scope': 'PLATFORM',
+                  'discount_value': platDiscount,
+                };
+              }
+            } catch (_) {}
+
+            // 2. Try as store voucher for each store
+            for (final sId in storeIds) {
+              try {
+                final testStoreVouchers = Map<String, String>.from(_storeVouchers);
+                testStoreVouchers[sId] = code;
+                final res = await client.quoteCheckout(
+                  cartItemIds: widget.cartItemIds,
+                  source: widget.source,
+                  buyNow: widget.buyNow,
+                  addressId: addressId,
+                  paymentMethods: apiMethods,
+                  storeVouchers: testStoreVouchers,
+                  platformVoucherCode: _appliedPlatformVoucher,
+                );
+                int storeDiscount = 0;
+                if (res['stores'] is List) {
+                  for (final s in (res['stores'] as List)) {
+                    if (s is! Map) continue;
+                    final sidMatch =
+                        (s['store_id']?.toString() ?? s['id']?.toString() ?? '') == sId;
+                    if (!sidMatch) continue;
+                    storeDiscount += (s['store_discount_vnd'] as num?)?.toInt() ??
+                        (s['store_voucher_discount_vnd'] as num?)?.toInt() ??
+                        (s['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
+                        0;
+                  }
+                }
+                if (storeDiscount > 0) {
                   return {
                     'valid': true,
                     'code': code.toUpperCase(),
                     'scope': 'STORE',
                     'store_id': sId,
+                    'discount_value': storeDiscount,
                   };
-                } catch (_) {}
-              }
-              return null;
+                }
+              } catch (_) {}
             }
+            return null;
           },
         ),
       ),
@@ -1818,12 +2180,34 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
     if (result != null && mounted) {
       setState(() {
-        _appliedPlatformVoucher = result.platformVoucher;
-        _platformVoucherController.text = result.platformVoucher ?? '';
-        _storeVouchers.clear();
-        _storeVouchers.addAll(result.storeVouchers);
+        _triedAutomaticVouchers = true;
+        _voucherInlineError = null;
+        if (result.optimality != null) _voucherOptimality = result.optimality;
+        if (result.discountTotalVnd != null) {
+          _suggestedDiscountTotalVnd = result.discountTotalVnd;
+        }
+        if (result.netGoodsTotalVnd != null) {
+          _suggestedNetGoodsTotalVnd = result.netGoodsTotalVnd;
+        }
+        if (onlyPlatform && result.quote == null) {
+          _appliedPlatformVoucher = result.platformVoucher;
+          _platformVoucherController.text = result.platformVoucher ?? '';
+        } else if (targetStoreId != null && result.quote == null) {
+          if (result.storeVouchers.containsKey(targetStoreId)) {
+            _storeVouchers[targetStoreId] = result.storeVouchers[targetStoreId]!;
+          } else {
+            _storeVouchers.remove(targetStoreId);
+          }
+        } else {
+          _appliedPlatformVoucher = result.platformVoucher;
+          _platformVoucherController.text = result.platformVoucher ?? '';
+          _storeVouchers.clear();
+          _storeVouchers.addAll(result.storeVouchers);
+        }
       });
-      _fetchQuote();
+      if (result.quote == null || !_applyCanonicalQuoteMap(result.quote!)) {
+        _fetchQuote();
+      }
     }
   }
 
@@ -1893,11 +2277,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       }
     }
     // Total discount from both shop vouchers and platform voucher (freeship excluded)
-    final totalGoodsDiscount = storeVch + platVch;
 
     // Check if free shipping voucher is active (Platform voucher with shipping discount or standard platform voucher)
-    final bool hasFreeShippingVoucher = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
-    final bool hasAnyVoucherApplied = appliedVoucherTexts.isNotEmpty;
+    final bool hasPlatformVoucherApplied = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
 
     return Container(
       decoration: BoxDecoration(
@@ -1934,7 +2316,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
                 ),
                 const Spacer(),
-                if (hasAnyVoucherApplied)
+                if (hasPlatformVoucherApplied)
                   InkWell(
                     onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
                     borderRadius: BorderRadius.circular(6),
@@ -1943,18 +2325,10 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (storeVch > 0)
-                            _buildTicketBadge(
-                              text: _formatKDiscount(storeVch),
-                              color: const Color(0xFFEE4D2D),
-                            ),
-                          if (storeVch > 0 && (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty))
-                            const SizedBox(width: 6),
-                          if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
-                            _buildTicketBadge(
-                              text: platVch > 0 ? _formatKDiscount(platVch) : '-30k₫',
-                              color: const Color(0xFF26AA99),
-                            ),
+                          _buildTicketBadge(
+                            text: platVch > 0 ? _formatKDiscount(platVch) : '-30k₫',
+                            color: const Color(0xFF26AA99),
+                          ),
                           const SizedBox(width: 4),
                           const Icon(
                             Icons.arrow_forward_ios,
@@ -1964,8 +2338,28 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         ],
                       ),
                     ),
+                  )
+                else if (!_loadingVouchers && !_validatingVouchers)
+                  TextButton.icon(
+                    onPressed: (_submittingOrder || _selectedAddress == null)
+                        ? null
+                        : _autoOptimizeVouchers,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.auto_awesome, size: 13, color: AppColors.primary),
+                    label: const Text(
+                      'Gợi ý tốt nhất',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
                   ),
-                if (_loadingVouchers)
+                if (_loadingVouchers || _validatingVouchers)
                   const SizedBox(
                     width: 14,
                     height: 14,
@@ -1976,43 +2370,60 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   ),
               ],
             ),
+            if (_voucherInlineError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _voucherInlineError!,
+                style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626)),
+              ),
+            ],
             const SizedBox(height: 10),
             InkWell(
-              onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
+              onTap: _submittingOrder ? null : () => _openVoucherPage(context),
               borderRadius: BorderRadius.circular(8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('checkout_voucher_field'),
-                      controller: TextEditingController(text: displayText),
-                      readOnly: true,
-                      onTap: _submittingOrder
-                          ? null
-                          : () => _openVoucherPage(context, onlyPlatform: true),
-                      decoration: const InputDecoration(
-                        hintText: 'Nhập mã giảm giá toàn sàn',
-                        hintStyle: TextStyle(fontSize: 12.5),
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
+              child: Builder(
+                builder: (context) {
+                  final nextText = appliedVoucherTexts.isNotEmpty
+                      ? appliedVoucherTexts.join(', ')
+                      : displayText;
+                  if (_voucherDisplayController.text != nextText) {
+                    _voucherDisplayController.text = nextText;
+                  }
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('checkout_voucher_field'),
+                          controller: _voucherDisplayController,
+                          readOnly: true,
+                          onTap: _submittingOrder
+                              ? null
+                              : () => _openVoucherPage(context),
+                          decoration: const InputDecoration(
+                            hintText: 'Chọn hoặc nhập mã ưu đãi',
+                            hintStyle: TextStyle(fontSize: 12.5),
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                        border: OutlineInputBorder(),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                    ),
-                    onPressed: _submittingOrder
-                        ? null
-                        : () => _openVoucherPage(context, onlyPlatform: true),
-                    child: const Text('Áp dụng'),
-                  ),
-                ],
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                        ),
+                        onPressed: _submittingOrder
+                            ? null
+                            : () => _openVoucherPage(context),
+                        child: const Text('Áp dụng'),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -2079,7 +2490,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
 
     final totalCount = widget.initialSelectedItems?.length ?? widget.cartItemIds.length;
-    final totalVoucherDiscount = storeVch + platVch;
 
     return Container(
       decoration: BoxDecoration(
@@ -2239,9 +2649,27 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Chọn địa chỉ nhận hàng',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Chọn địa chỉ nhận hàng',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(context);
+                        final created =
+                            await Navigator.pushNamed(this.context, '/address-form');
+                        if (created == true && mounted) {
+                          _loadAddresses();
+                        }
+                      },
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Thêm mới'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 Flexible(
@@ -2273,6 +2701,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                           setState(() => _selectedAddress = addr);
                           Navigator.pop(context);
                           _fetchQuote();
+                          _fetchSuggestedVouchers();
                         },
                       );
                     },
@@ -2290,13 +2719,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 class _TicketNotchPainter extends CustomPainter {
   final Color borderColor;
   final double notchRadius;
-  final double cornerRadius;
+  final double cornerRadius = 2.0;
   final double borderWidth;
 
   _TicketNotchPainter({
     required this.borderColor,
     this.notchRadius = 3.5,
-    this.cornerRadius = 2.0,
     this.borderWidth = 1.2,
   });
 

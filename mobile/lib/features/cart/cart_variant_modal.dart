@@ -47,7 +47,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
   int _quantity = 1;
   late final TextEditingController _quantityController;
   late final FocusNode _quantityFocusNode;
-  bool _isSubmitting = false;
+  final bool _isSubmitting = false;
 
   // Multi-axis variant values: e.g. {"Màu sắc": "Đen", "Kích cỡ": "XL"}
   final Map<String, String> _selectedAttributes = {};
@@ -265,13 +265,26 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
     }
   }
 
+  bool _isVariantUnavailable(Map<String, dynamic>? variant) {
+    if (variant == null) return true;
+    final status = variant['status']?.toString().toUpperCase() ?? 'ACTIVE';
+    return status == 'STOPPED' ||
+        status == 'INACTIVE' ||
+        status == 'OUT_OF_STOCK';
+  }
+
   int _getStock(Map<String, dynamic>? variant) {
-    if (variant == null) return 0;
-    if (variant.containsKey('available_quantity') && variant['available_quantity'] != null) {
+    if (_isVariantUnavailable(variant)) return 0;
+    if (variant!.containsKey('available_quantity') &&
+        variant['available_quantity'] != null) {
       return (variant['available_quantity'] as num).toInt();
     }
     if (variant.containsKey('stock') && variant['stock'] != null) {
       return (variant['stock'] as num).toInt();
+    }
+    if (variant.containsKey('inventory_quantity') &&
+        variant['inventory_quantity'] != null) {
+      return (variant['inventory_quantity'] as num).toInt();
     }
     return 70; // Default fallback stock if API does not constrain
   }
@@ -323,8 +336,8 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
         }
       }
 
+      _selectedVariant = match;
       if (match != null) {
-        _selectedVariant = match;
         final stock = _getStock(match);
         if (_quantity > stock && stock > 0) {
           _quantity = stock;
@@ -393,10 +406,10 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
     _syncQuantityFromText();
     if (_selectedVariant == null) return;
     final stock = _getStock(_selectedVariant);
-    if (stock <= 0) {
+    if (_isVariantUnavailable(_selectedVariant) || stock <= 0) {
       AppNoticeDialog.show(
         context,
-        message: 'Phân loại này hiện đã hết hàng, vui lòng chọn phân loại khác.',
+        message: 'Phân loại này hiện đã hết hàng hoặc ngừng kinh doanh, vui lòng chọn phân loại khác.',
       );
       return;
     }
@@ -639,6 +652,41 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                     ),
                                   );
                                 })
+                              else if (_variants.length <= 1)
+                                // Single variant or no variant
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF9FAFB),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: const Color(0xFFF3F4F6)),
+                                    ),
+                                    child: const Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: 'Đã chọn: ',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              color: Color(0xFF6B7280),
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: 'Phân loại tiêu chuẩn',
+                                            style: TextStyle(
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF1F2937),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                )
                               else if (_variants.isNotEmpty)
                                 // Flat variant list fallback
                                 Padding(
@@ -646,15 +694,6 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      const Text(
-                                        'Phân loại',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF1F2937),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
                                       Wrap(
                                         spacing: 8,
                                         runSpacing: 8,

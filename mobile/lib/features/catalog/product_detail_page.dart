@@ -1,14 +1,17 @@
 import 'recently_viewed_provider.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
 import '../chat/chat_ai_modal.dart';
+import '../checkout/checkout_page.dart';
 import '../customer/favorites_page.dart';
 import 'shop_page.dart';
+import 'virtual_try_on_modal.dart';
 
 class ProductDetailPage extends ConsumerStatefulWidget {
   const ProductDetailPage({
@@ -463,20 +466,20 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return '$count';
   }
 
-  Future<void> _addToCart({bool navigateToCart = false}) async {
+  Map<String, dynamic>? _validateSelectableVariant() {
     if (_isProductHiddenOrDeleted()) {
       AppNoticeDialog.show(
         context,
         message: 'Sản phẩm đã bị ẩn hoặc tạm ngừng kinh doanh',
       );
-      return;
+      return null;
     }
     if (_isProductOutOfStock()) {
       AppNoticeDialog.show(
         context,
         message: 'Sản phẩm hiện đã hết hàng',
       );
-      return;
+      return null;
     }
 
     final variants = (_product?['variants'] as List?) ?? [];
@@ -485,53 +488,174 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         context,
         message: 'Sản phẩm chưa có phiên bản để mua.',
       );
-      return;
+      return null;
     }
 
     final selectedVariant =
         variants[_selectedVariantIndex] as Map<String, dynamic>;
-    final variantId =
-        selectedVariant['id']?.toString() ??
-        selectedVariant['sku']?.toString() ??
-        '';
+    final variantStatus =
+        selectedVariant['status']?.toString().toUpperCase() ?? 'ACTIVE';
     final stock = (selectedVariant['available_quantity'] as num?)?.toInt() ??
         (selectedVariant['stock'] as num?)?.toInt() ??
         (selectedVariant['inventory_quantity'] as num?)?.toInt();
-    if (stock != null && stock > 0 && _quantity > stock) {
+    if (variantStatus == 'STOPPED' ||
+        variantStatus == 'INACTIVE' ||
+        variantStatus == 'OUT_OF_STOCK' ||
+        (stock != null && stock <= 0)) {
+      AppNoticeDialog.show(
+        context,
+        message: 'Phiên bản này hiện đã hết hàng hoặc ngừng kinh doanh, vui lòng chọn phân loại khác.',
+      );
+      return null;
+    }
+    if (stock != null && _quantity > stock) {
       AppNoticeDialog.show(
         context,
         message: 'Chỉ còn lại ' + stock.toString() + ' sản phẩm cho mặt hàng này',
       );
-      return;
+      return null;
     }
+    return selectedVariant;
+  }
+
+  void _selectVariantIndex(int targetIndex, List<dynamic> variants) {
+    setState(() {
+      _selectedVariantIndex = targetIndex;
+      if (targetIndex >= 0 && targetIndex < variants.length && variants[targetIndex] is Map) {
+        final newV = variants[targetIndex] as Map<String, dynamic>;
+        final newStock = (newV['available_quantity'] as num?)?.toInt() ??
+            (newV['stock'] as num?)?.toInt() ??
+            (newV['inventory_quantity'] as num?)?.toInt();
+        if (newStock != null && newStock > 0 && _quantity > newStock) {
+          _quantity = newStock;
+        }
+      }
+    });
+  }
+
+  Future<void> _addToCart({bool navigateToCart = false}) async {
+    final selectedVariant = _validateSelectableVariant();
+    if (selectedVariant == null) return;
+    final variantId =
+        selectedVariant['id']?.toString() ??
+        selectedVariant['sku']?.toString() ??
+        '';
 
     setState(() => _addingToCart = true);
     try {
       final client = ref.read(apiProvider);
+      final profileAsync = ref.read(profileProvider);
+      final isExplicitlyUnauth = profileAsync.hasError &&
+          errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+      if (!client.isAuthenticated || isExplicitlyUnauth) {
+        if (mounted) {
+          Navigator.pushNamed(context, '/login');
+        }
+        return;
+      }
       await client.addToCart(
         variantId: variantId,
         productId: widget.productId,
         quantity: _quantity,
       );
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm ' + _quantity.toString() + ' sản phẩm vào giỏ hàng!',
-        );
-        if (navigateToCart) {
-          Navigator.pushNamed(context, '/cart');
-        }
+      if (!mounted) return;
+      ref.invalidate(cartItemsProvider);
+      ref.invalidate(cartBadgeCountProvider);
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm $_quantity sản phẩm vào giỏ hàng!',
+      );
+      if (navigateToCart) {
+        Navigator.pushNamed(context, '/cart');
       }
     } catch (e) {
       if (mounted) {
+        final errText = errorMessage(e);
+        if (errText.toLowerCase().contains('đăng nhập') ||
+            e is StateError ||
+            errText.toLowerCase().contains('hết hạn') ||
+            errText.toLowerCase().contains('không hợp lệ')) {
+          Navigator.pushNamed(context, '/login');
+          return;
+        }
         AppNoticeDialog.show(
           context,
-          message: errorMessage(e),
+          message: errText,
         );
       }
     } finally {
       if (mounted) setState(() => _addingToCart = false);
     }
+  }
+
+  /// Direct `BUY_NOW` flow matching Web `CheckoutPage` (does not pollute cart).
+  Future<void> _buyNow() async {
+    final selectedVariant = _validateSelectableVariant();
+    if (selectedVariant == null) return;
+    final client = ref.read(apiProvider);
+    final profileAsync = ref.read(profileProvider);
+    final isExplicitlyUnauth = profileAsync.hasError &&
+        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+    if (!client.isAuthenticated || isExplicitlyUnauth) {
+      if (mounted) {
+        Navigator.pushNamed(context, '/login');
+      }
+      return;
+    }
+
+    final variantId =
+        selectedVariant['id']?.toString() ??
+        selectedVariant['sku']?.toString() ??
+        '';
+    final productId = _product?['id']?.toString() ?? widget.productId;
+    final storeId = _product?['store_id']?.toString() ??
+        _storeData?['id']?.toString() ??
+        '';
+    final storeName = _storeData?['name']?.toString() ??
+        _product?['store_name']?.toString() ??
+        'Gian hàng đối tác';
+    final images = (_product?['images'] as List?) ?? [];
+    final firstImage = images.isNotEmpty
+        ? (images.first is Map
+            ? images.first['image_url']?.toString()
+            : images.first.toString())
+        : _product?['image_url']?.toString();
+    final price = (selectedVariant['price_vnd'] as num?)?.toInt() ??
+        (_product?['price_vnd'] as num?)?.toInt() ??
+        0;
+    final sku = selectedVariant['sku']?.toString() ?? '';
+    final variantValues = selectedVariant['variant_values'] is Map
+        ? (selectedVariant['variant_values'] as Map).values.join(' / ')
+        : '';
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CheckoutPage(
+          source: 'BUY_NOW',
+          buyNow: {
+            'product_id': productId,
+            'variant_id': variantId,
+            'quantity': _quantity.clamp(1, 19),
+          },
+          initialSelectedItems: [
+            {
+              'id': 'buy-now:$variantId',
+              'product_id': productId,
+              'variant_id': variantId,
+              'store_id': storeId,
+              'store_name': storeName,
+              'title': _product?['title']?.toString() ?? 'Sản phẩm',
+              'sku': sku,
+              'variant_text': variantValues.isNotEmpty ? variantValues : sku,
+              'unit_price_vnd': price,
+              'quantity': _quantity.clamp(1, 19),
+              if (firstImage != null) 'image_url': firstImage,
+            },
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -603,14 +727,20 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         'PBL6 Store';
 
     Map<String, dynamic>? activeVariant;
-    if (variants.isNotEmpty && _selectedVariantIndex < variants.length) {
-      activeVariant = variants[_selectedVariantIndex] as Map<String, dynamic>;
+    if (_selectedVariantIndex >= 0 &&
+        _selectedVariantIndex < variants.length &&
+        variants[_selectedVariantIndex] is Map) {
+      activeVariant = Map<String, dynamic>.from(
+        variants[_selectedVariantIndex] as Map,
+      );
     }
 
+    final firstVariantMap =
+        variants.isNotEmpty && variants.first is Map ? variants.first as Map : null;
     final priceStr = activeVariant != null
         ? activeVariant['price_vnd']?.toString() ?? '100000'
-        : (variants.isNotEmpty
-            ? variants[0]['price_vnd']?.toString() ?? '100000'
+        : (firstVariantMap != null
+            ? firstVariantMap['price_vnd']?.toString() ?? '100000'
             : '100000');
 
     final cartCount = ref.watch(cartBadgeCountProvider);
@@ -659,6 +789,13 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             icon: const Icon(Icons.share_outlined, size: 22, color: Color(0xFF374151)),
             tooltip: 'Chia sẻ',
             onPressed: () {
+              final apiUri = Uri.tryParse(ref.read(apiProvider).baseUrl);
+              final origin = (apiUri != null && apiUri.hasScheme && apiUri.host.isNotEmpty)
+                  ? '${apiUri.scheme}://${apiUri.host}${apiUri.hasPort ? ':${apiUri.port}' : ''}'
+                  : 'https://demo.congnguyen.me';
+              Clipboard.setData(
+                ClipboardData(text: '$origin/products/${widget.productId}'),
+              );
               AppNoticeDialog.show(
                 context,
                 message: 'Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!',
@@ -677,6 +814,14 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             ),
             tooltip: 'Yêu thích',
             onPressed: () {
+              final client = ref.read(apiProvider);
+              final profileAsync = ref.read(profileProvider);
+              final isExplicitlyUnauth = profileAsync.hasError &&
+                  errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+              if (!client.isAuthenticated || isExplicitlyUnauth) {
+                Navigator.pushNamed(context, '/login');
+                return;
+              }
               final isFav = ref
                   .read(favoritesProvider)
                   .any((f) => f.id == widget.productId);
@@ -834,6 +979,63 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF1F2937),
                         height: 1.3,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    // AI Virtual Try-On Action Button (Matching Web format: icon shirt, "Thử với ảnh của bạn", "Xem cách phối trước khi chọn mua", arrow)
+                    InkWell(
+                      onTap: () {
+                        Map<String, dynamic>? currentVariant;
+                        if (variants.isNotEmpty && _selectedVariantIndex < variants.length) {
+                          currentVariant = variants[_selectedVariantIndex] as Map<String, dynamic>;
+                        }
+                        VirtualTryOnModal.show(
+                          context,
+                          product: product,
+                          selectedVariant: currentVariant ?? (variants.isNotEmpty ? (variants.first as Map<String, dynamic>) : null),
+                          onAddToCart: () => _addToCart(navigateToCart: false),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFBF9F5),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFE4DDD3), width: 1),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.checkroom, color: Color(0xFF9C553A), size: 22),
+                            SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Thử với ảnh của bạn',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF38382F),
+                                    ),
+                                  ),
+                                  SizedBox(height: 2),
+                                  Text(
+                                    'Xem cách phối trước khi chọn mua',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Color(0xFF716E67),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.north_east, color: Color(0xFF716E67), size: 16),
+                          ],
+                        ),
                       ),
                     ),
 
@@ -1167,7 +1369,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     );
   }
 
-  /// Variant & Quantity Card
+  /// Variant & Quantity Card (Matching Web VariantPicker: multi-axis for Size/Color or fallback to SKU)
   Widget _buildVariantAndQuantityCard(List variants) {
     final currentVariant = variants.isNotEmpty && _selectedVariantIndex < variants.length
         ? (variants[_selectedVariantIndex] as Map<String, dynamic>)
@@ -1176,182 +1378,266 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         (currentVariant?['stock'] as num?)?.toInt() ??
         (currentVariant?['inventory_quantity'] as num?)?.toInt();
 
+    // 1. Check if product has variant axes or variant_values (like web: axes: [{code: 'color', name: 'Màu sắc'}, {code: 'size', name: 'Kích cỡ'}])
+    final rawAxes = _product?['variant_axes'] as List?;
+    final List<Map<String, String>> axes = [];
+    if (rawAxes != null && rawAxes.isNotEmpty) {
+      for (final a in rawAxes) {
+        if (a is Map) {
+          final code = a['code']?.toString() ?? '';
+          final name = a['name']?.toString() ?? code;
+          if (code.isNotEmpty) {
+            axes.add({'code': code, 'name': name});
+          }
+        }
+      }
+    }
+
+    // Auto-detect axes from variant_values if not explicitly provided in variant_axes
+    if (axes.isEmpty && variants.isNotEmpty) {
+      final seenCodes = <String>{};
+      for (final v in variants) {
+        if (v is Map && v['variant_values'] is Map) {
+          final vv = v['variant_values'] as Map;
+          for (final key in vv.keys) {
+            final kStr = key.toString();
+            if (seenCodes.add(kStr)) {
+              String labelName = kStr;
+              final kLower = kStr.toLowerCase();
+              if (kLower == 'color' || kLower == 'mau' || kLower == 'mau_sac') {
+                labelName = 'Màu sắc';
+              } else if (kLower == 'size' || kLower == 'kich_co' || kLower == 'co') {
+                labelName = 'Kích cỡ';
+              }
+              axes.add({'code': kStr, 'name': labelName});
+            }
+          }
+        }
+      }
+    }
+
+    // Filter axes that actually exist in variants
+    final activeAxes = axes.where((axis) {
+      return variants.any((v) => v is Map && v['variant_values'] is Map && (v['variant_values'] as Map)[axis['code']] != null);
+    }).toList();
+
+    // Compute selected summary text matching web: "Đã chọn: Be / L"
+    String selectedSummary = '';
+    if (currentVariant != null) {
+      if (currentVariant['variant_values'] is Map && (currentVariant['variant_values'] as Map).isNotEmpty) {
+        final vv = currentVariant['variant_values'] as Map;
+        final parts = <String>[];
+        // Follow axes order if present, else sorted keys
+        if (activeAxes.isNotEmpty) {
+          for (final ax in activeAxes) {
+            final val = vv[ax['code']];
+            if (val != null && val.toString().trim().isNotEmpty) {
+              parts.add(val.toString());
+            }
+          }
+        } else {
+          final sortedKeys = vv.keys.map((k) => k.toString()).toList()..sort();
+          for (final k in sortedKeys) {
+            final val = vv[k];
+            if (val != null && val.toString().trim().isNotEmpty) {
+              parts.add(val.toString());
+            }
+          }
+        }
+        selectedSummary = parts.join(' / ');
+      }
+      if (selectedSummary.isEmpty) {
+        selectedSummary = currentVariant['sku']?.toString() ?? '';
+      }
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
       ),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Left: Variants
-              Expanded(
-                flex: 6,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Phiên bản / Phân loại',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (variants.isEmpty)
-                      const Text(
-                        'Phiên bản tiêu chuẩn',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF6B7280)),
-                      )
-                    else
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: List.generate(variants.length, (idx) {
-                          final v = variants[idx] as Map<String, dynamic>;
-                          final vSku = v['sku']?.toString() ?? 'SKU-${idx + 1}';
-                          final vPrice = v['price_vnd']?.toString() ?? '';
-                          final isSelected = _selectedVariantIndex == idx;
-
-                          return InkWell(
-                            onTap: () => setState(() => _selectedVariantIndex = idx),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.primaryLight
-                                    : Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : const Color(0xFFE5E7EB),
-                                  width: isSelected ? 1.4 : 1,
-                                ),
-                              ),
-                              child: Text(
-                                '$vSku ($vPrice ₫)',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? AppColors.primary
-                                      : const Color(0xFF1F2937),
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                  ],
-                ),
+          // If we have axes (Màu sắc, Kích cỡ), render inline option buttons next to title
+          if (activeAxes.isNotEmpty) ...[
+            for (int axisIdx = 0; axisIdx < activeAxes.length; axisIdx++) ...[
+              _buildAxisFieldset(
+                axis: activeAxes[axisIdx],
+                axisIndex: axisIdx,
+                allAxes: activeAxes,
+                variants: variants,
+                currentVariant: currentVariant,
               ),
-
-              const SizedBox(width: 12),
-
-              // Right: Quantity Stepper
-              Expanded(
-                flex: 4,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              if (axisIdx < activeAxes.length - 1) const SizedBox(height: 12),
+            ],
+          ] else if (variants.length <= 1) ...[
+            // Single variant or no variant: show "Đã chọn: Phân loại tiêu chuẩn" matching web
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF9FAFB),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFFF3F4F6)),
+              ),
+              child: const Text.rich(
+                TextSpan(
                   children: [
-                    const Text(
-                      'Số lượng',
+                    TextSpan(
+                      text: 'Đã chọn: ',
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        // Minus button
-                        InkWell(
-                          onTap: _quantity > 1
-                              ? () => setState(() => _quantity--)
-                              : null,
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade100,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.remove,
-                              size: 16,
-                              color: _quantity > 1
-                                  ? const Color(0xFF1F2937)
-                                  : Colors.grey.shade400,
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            '$_quantity',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        // Plus button
-                        InkWell(
-                          onTap: () {
-                            if (availableQuantity != null && availableQuantity > 0 && _quantity >= availableQuantity) {
-                              AppNoticeDialog.show(
-                                context,
-                                message: 'Chỉ còn lại ' + availableQuantity.toString() + ' sản phẩm cho mặt hàng này',
-                              );
-                              return;
-                            }
-                            setState(() => _quantity++);
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: const BoxDecoration(
-                              color: AppColors.primary,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.add,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      availableQuantity != null
-                          ? 'Còn $availableQuantity sản phẩm'
-                          : 'Sẵn hàng',
-                      style: const TextStyle(
-                        fontSize: 10.5,
                         color: Color(0xFF6B7280),
                       ),
                     ),
+                    TextSpan(
+                      text: 'Phân loại tiêu chuẩn',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
                   ],
                 ),
+              ),
+            ),
+          ] else ...[
+            // Multiple variants without structured axes: render clean option chips
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: List.generate(variants.length, (idx) {
+                final v = variants[idx] as Map<String, dynamic>;
+                final vSku = v['sku']?.toString() ?? 'SKU-${idx + 1}';
+                final vPrice = v['price_vnd']?.toString() ?? '';
+                final isSelected = _selectedVariantIndex == idx;
+
+                return InkWell(
+                  onTap: () => _selectVariantIndex(idx, variants),
+                  borderRadius: BorderRadius.circular(6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isSelected ? const Color(0xFFFFF6EE) : Colors.white,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: isSelected ? AppColors.primary : const Color(0xFFDDD7CD),
+                        width: isSelected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      vPrice.isNotEmpty ? '$vSku ($vPrice ₫)' : vSku,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                        color: isSelected ? AppColors.primary : const Color(0xFF4D4740),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 14),
+          ],
+
+          // Quantity Stepper Row (Matching Web)
+          const Divider(height: 1, color: Color(0xFFF3F4F6)),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    'Số lượng',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF374151),
+                    ),
+                  ),
+                  if (availableQuantity != null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      availableQuantity == 0
+                          ? '(Hết hàng)'
+                          : '($availableQuantity có sẵn)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: availableQuantity == 0 ? Colors.red : const Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // Minus button
+                  InkWell(
+                    onTap: _quantity > 1 ? () => setState(() => _quantity--) : null,
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Icon(
+                        Icons.remove,
+                        size: 15,
+                        color: _quantity > 1 ? const Color(0xFF1F2937) : Colors.grey.shade400,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: 44,
+                    height: 32,
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$_quantity',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                  ),
+                  // Plus button
+                  InkWell(
+                    onTap: () {
+                      if (availableQuantity != null && availableQuantity > 0 && _quantity >= availableQuantity) {
+                        AppNoticeDialog.show(
+                          context,
+                          message: 'Chỉ còn lại $availableQuantity sản phẩm cho mặt hàng này',
+                        );
+                        return;
+                      }
+                      setState(() => _quantity++);
+                    },
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: const Icon(
+                        Icons.add,
+                        size: 15,
+                        color: Color(0xFF1F2937),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1359,6 +1645,150 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       ),
     );
   }
+
+  /// Builds a single axis fieldset (e.g. "Màu sắc: Be" or "Kích cỡ: L") with Web-style option buttons
+  Widget _buildAxisFieldset({
+    required Map<String, String> axis,
+    required int axisIndex,
+    required List<Map<String, String>> allAxes,
+    required List variants,
+    required Map<String, dynamic>? currentVariant,
+  }) {
+    final axisCode = axis['code']!;
+    final axisName = axis['name']!;
+
+    // Current value for this axis
+    final currentVal = (currentVariant?['variant_values'] is Map)
+        ? (currentVariant!['variant_values'] as Map)[axisCode]?.toString() ?? ''
+        : '';
+
+    // Collect all unique options for this axis
+    final standardSizes = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+    final optionsSet = <String>{};
+    for (final v in variants) {
+      if (v is Map && v['variant_values'] is Map) {
+        final val = (v['variant_values'] as Map)[axisCode];
+        if (val != null && val.toString().trim().isNotEmpty) {
+          optionsSet.add(val.toString().trim());
+        }
+      }
+    }
+    final options = optionsSet.toList()
+      ..sort((a, b) {
+        final aIdx = standardSizes.indexOf(a.toUpperCase());
+        final bIdx = standardSizes.indexOf(b.toUpperCase());
+        if (aIdx != -1 && bIdx != -1) return aIdx.compareTo(bIdx);
+        return a.compareTo(b);
+      });
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        // Title (e.g. "Cỡ" or "Màu sắc")
+        SizedBox(
+          width: 65,
+          child: Text(
+            axisName,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Color(0xFF6B7280),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+
+        // Inline options: S M L XL, boxes wrapped to contents
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: options.map((option) {
+              final isPressed = currentVal == option;
+
+            // Find matching candidate variant that shares this option and previously selected axes
+            int targetIndex = -1;
+
+            for (int i = 0; i < variants.length; i++) {
+              final v = variants[i];
+              if (v is! Map || v['variant_values'] is! Map) continue;
+              final vv = v['variant_values'] as Map;
+              if (vv[axisCode]?.toString() == option) {
+                // Check if it matches prior axes
+                bool matchPrior = true;
+                for (int p = 0; p < axisIndex; p++) {
+                  final pCode = allAxes[p]['code']!;
+                  final pVal = (currentVariant?['variant_values'] as Map?)?[pCode];
+                  if (vv[pCode]?.toString() != pVal?.toString()) {
+                    matchPrior = false;
+                    break;
+                  }
+                }
+                if (matchPrior) {
+                  final stock = (v['available_quantity'] as num?)?.toInt() ??
+                      (v['stock'] as num?)?.toInt() ??
+                      (v['inventory_quantity'] as num?)?.toInt() ??
+                      1;
+                  if (stock > 0 && v['status'] != 'INACTIVE') {
+                    targetIndex = i;
+                    break;
+                  } else if (targetIndex == -1) {
+                    targetIndex = i;
+                  }
+                }
+              }
+            }
+
+            // Fallback: any variant with this option
+            if (targetIndex == -1) {
+              for (int i = 0; i < variants.length; i++) {
+                final v = variants[i];
+                if (v is Map && v['variant_values'] is Map && (v['variant_values'] as Map)[axisCode]?.toString() == option) {
+                  targetIndex = i;
+                  break;
+                }
+              }
+            }
+
+            final isDisabled = targetIndex == -1;
+
+            return InkWell(
+              onTap: isDisabled
+                  ? null
+                  : () => _selectVariantIndex(targetIndex, variants),
+              borderRadius: BorderRadius.circular(4),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: isPressed
+                      ? const Color(0xFFFFF6EE)
+                      : (isDisabled ? const Color(0xFFF3F4F6) : Colors.white),
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(
+                    color: isPressed
+                        ? AppColors.primary
+                        : (isDisabled ? const Color(0xFFE5E7EB) : const Color(0xFFDDD7CD)),
+                    width: isPressed ? 1.5 : 1,
+                  ),
+                ),
+                child: Text(
+                  option,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: isPressed ? FontWeight.bold : FontWeight.w400,
+                    color: isPressed
+                        ? AppColors.primary
+                        : (isDisabled ? const Color(0xFF9CA3AF) : const Color(0xFF1F2937)),
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    ],
+  );
+}
 
   /// Store Profile Card
   Widget _buildStoreProfileCard(String storeName, String storeId) {
@@ -1700,7 +2130,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             ),
           ),
           InkWell(
-            onTap: () => ChatAiModal.show(context, productContext: product),
+            onTap: () => ChatAiModal.show(context, productContext: product, ref: ref),
             borderRadius: BorderRadius.circular(16),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1835,10 +2265,23 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   }
 
   Future<void> _quickAddToCartRelated(Map<String, dynamic> item) async {
+    final client = ref.read(apiProvider);
+    final profileAsync = ref.read(profileProvider);
+    final isExplicitlyUnauth = profileAsync.hasError &&
+        errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+    if (!client.isAuthenticated || isExplicitlyUnauth) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final variants = (item['variants'] as List?) ?? [];
     final productId = item['id']?.toString() ?? '';
+    final firstVariantId = variants.isNotEmpty
+        ? ((variants.first as Map)['id']?.toString() ?? '')
+        : '';
 
-    if (variants.length > 1) {
+    if (variants.length > 1 || firstVariantId.isEmpty) {
+      if (productId.isEmpty) return;
       final images = item['images'] as List?;
       final imageUrl = (images != null && images.isNotEmpty)
           ? (images[0] is Map ? images[0]['image_url']?.toString() : images[0]?.toString())
@@ -1848,7 +2291,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         context: context,
         cartItem: {
           'product_id': productId,
-          'variant_id': (variants.first as Map)['id']?.toString() ?? '',
+          'variant_id': firstVariantId,
           'quantity': 1,
           'image_url': imageUrl,
         },
@@ -1857,25 +2300,31 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           final selVariantId = selectedVariant['id']?.toString() ?? '';
           if (selVariantId.isEmpty) return;
           try {
-            final client = ref.read(apiProvider);
             await client.addToCart(
               variantId: selVariantId,
               productId: productId,
               quantity: quantity,
             );
+            if (!mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${item['title'] ?? 'sản phẩm'}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${item['title'] ?? 'sản phẩm'}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (mounted) {
+              final errText = errorMessage(e);
+              if (errText.toLowerCase().contains('đăng nhập') ||
+                  e is StateError ||
+                  errText.toLowerCase().contains('hết hạn') ||
+                  errText.toLowerCase().contains('không hợp lệ')) {
+                Navigator.pushNamed(context, '/login');
+                return;
+              }
               AppNoticeDialog.show(
                 context,
-                message: errorMessage(e),
+                message: errText,
               );
             }
           }
@@ -1884,30 +2333,32 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       return;
     }
 
-    final variantId = variants.isNotEmpty
-        ? (variants.first as Map)['id']?.toString() ?? ''
-        : 'v-1';
-
     try {
-      final client = ref.read(apiProvider);
       await client.addToCart(
-        variantId: variantId,
+        variantId: firstVariantId,
         productId: productId,
         quantity: 1,
       );
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${item['title'] ?? 'sản phẩm'}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${item['title'] ?? 'sản phẩm'}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (mounted) {
+        final errText = errorMessage(e);
+        if (errText.toLowerCase().contains('đăng nhập') ||
+            e is StateError ||
+            errText.toLowerCase().contains('hết hạn') ||
+            errText.toLowerCase().contains('không hợp lệ')) {
+          Navigator.pushNamed(context, '/login');
+          return;
+        }
         AppNoticeDialog.show(
           context,
-          message: errorMessage(e),
+          message: errText,
         );
       }
     }
@@ -2079,6 +2530,14 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                   return GestureDetector(
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () {
+                                      final client = ref.read(apiProvider);
+                                      final profileAsync = ref.read(profileProvider);
+                                      final isExplicitlyUnauth = profileAsync.hasError &&
+                                          errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                                      if (!client.isAuthenticated || isExplicitlyUnauth) {
+                                        Navigator.pushNamed(context, '/login');
+                                        return;
+                                      }
                                       ref.read(favoritesProvider.notifier).toggleFavorite(item);
                                       AppNoticeDialog.show(
                                         context,
@@ -2279,7 +2738,27 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             children: [
               // "Chat ngay" Button
               InkWell(
-                onTap: () => ChatAiModal.show(context, productContext: _product),
+                onTap: () {
+                  final store = _product?['store'];
+                  final storeId = (_product?['store_id'] ??
+                          (store is Map ? store['id'] : null))
+                      ?.toString();
+                  final storeName = (_product?['store_name'] ??
+                          (store is Map ? store['name'] : null))
+                      ?.toString();
+                  if (storeId != null && storeId.isNotEmpty) {
+                    ChatAiModal.show(
+                      context,
+                      initialTab: 1,
+                      initialStoreId: storeId,
+                      initialStoreName: storeName,
+                      productContext: _product,
+                      ref: ref,
+                    );
+                  } else {
+                    ChatAiModal.show(context, productContext: _product, ref: ref);
+                  }
+                },
                 borderRadius: BorderRadius.circular(12),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -2374,7 +2853,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   child: FilledButton(
                     onPressed: (_addingToCart || isUnavailable)
                         ? null
-                        : () => _addToCart(navigateToCart: true),
+                        : _buyNow,
                     style: FilledButton.styleFrom(
                       backgroundColor: isUnavailable ? const Color(0xFFE5E7EB) : AppColors.primary,
                       foregroundColor: isUnavailable ? const Color(0xFF9CA3AF) : Colors.white,

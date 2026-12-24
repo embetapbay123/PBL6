@@ -37,6 +37,8 @@ dependencies:
   flutter_riverpod: ^2.6.1
   dio: ^5.11.1
   flutter_secure_storage: ^11.2.0
+  image_picker: ^1.2.4
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:
@@ -62,6 +64,8 @@ flutter:
   assets:
     - assets/contracts/fixtures.generated.json
     - assets/server_vouchers.json
+    - assets/catalog_products_cache.json
+    - assets/vietnam-address-suggestions.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

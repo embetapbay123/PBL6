@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,8 +8,155 @@ import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../cart/cart_page.dart';
 import '../catalog/shop_page.dart';
+import '../customer/wallet_provider.dart';
+import '../notifications/notifications_page.dart';
 import 'order_list_page.dart';
 import 'order_refund_page.dart';
+import 'returns_page.dart';
+
+/// Re-adds [rawItems] to the cart without overwriting distinct variants,
+/// surfaces an error dialog if none succeed, and navigates to [CartPage].
+Future<void> performOrderReorder({
+  required BuildContext context,
+  required WidgetRef ref,
+  required List<dynamic> rawItems,
+}) async {
+  final items = rawItems
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  if (items.isEmpty) {
+    AppNoticeDialog.show(
+      context,
+      message: 'Đơn hàng không có sản phẩm để mua lại.',
+      buttonText: 'Đóng',
+    );
+    return;
+  }
+
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(
+      child: CircularProgressIndicator(color: AppColors.primary),
+    ),
+  );
+
+  final client = ref.read(apiProvider);
+  final reorderedVariantIds = <String>{};
+  String? firstError;
+
+  Map<String, dynamic>? currentCart;
+  try {
+    currentCart = await client.getAllCartItems();
+  } catch (_) {
+    try {
+      currentCart = await client.getCartItems();
+    } catch (_) {}
+  }
+  final existingItems = ((currentCart?['items'] as List?) ?? [])
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .toList();
+
+  for (final it in items) {
+    final variantId =
+        (it['variant_id'] ?? it['product_variant_id'])?.toString() ?? '';
+    final productId = it['product_id']?.toString() ?? '';
+    final qty = (it['quantity'] as num?)?.toInt() ?? 1;
+    if (variantId.isEmpty && productId.isEmpty) continue;
+
+    // Only match by product_id when variant_id is missing so distinct variants stay isolated.
+    Map<String, dynamic>? matchedCartItem;
+    for (final cartItem in existingItems) {
+      final cVariantId =
+          (cartItem['variant_id'] ?? cartItem['product_variant_id'])
+                  ?.toString() ??
+              '';
+      final cProductId = cartItem['product_id']?.toString() ?? '';
+
+      if (variantId.isNotEmpty && cVariantId.isNotEmpty) {
+        if (cVariantId == variantId) {
+          matchedCartItem = cartItem;
+          break;
+        }
+        continue;
+      }
+      if (productId.isNotEmpty &&
+          cProductId.isNotEmpty &&
+          cProductId == productId) {
+        matchedCartItem = cartItem;
+        break;
+      }
+    }
+
+    final targetKey = variantId.isNotEmpty ? variantId : productId;
+
+    if (matchedCartItem != null) {
+      final cartItemId = matchedCartItem['id']?.toString() ?? '';
+      if (cartItemId.isNotEmpty) {
+        try {
+          await client.updateCartItem(cartItemId, quantity: qty);
+          if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
+        } catch (e) {
+          firstError ??= errorMessage(e);
+          try {
+            await client.addToCart(
+              variantId: variantId,
+              productId: productId,
+              quantity: qty,
+            );
+            if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
+          } catch (_) {}
+        }
+      }
+    } else {
+      try {
+        await client.addToCart(
+          variantId: variantId,
+          productId: productId,
+          quantity: qty,
+        );
+        if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
+      } catch (e) {
+        firstError ??= errorMessage(e);
+      }
+    }
+  }
+
+  if (!context.mounted) return;
+
+  if (reorderedVariantIds.isNotEmpty) {
+    ref.invalidate(cartItemsProvider);
+    ref.invalidate(cartBadgeCountProvider);
+  }
+
+  if (Navigator.canPop(context)) {
+    Navigator.pop(context);
+  }
+
+  if (!context.mounted) return;
+
+  if (reorderedVariantIds.isEmpty) {
+    AppNoticeDialog.show(
+      context,
+      message:
+          firstError ?? 'Không thể thêm sản phẩm vào giỏ hàng để mua lại.',
+      buttonText: 'Đóng',
+    );
+    return;
+  }
+
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => CartPage(
+        initialSelectedVariantIds: reorderedVariantIds,
+      ),
+    ),
+  );
+}
 
 class OrderDetailPage extends ConsumerStatefulWidget {
   const OrderDetailPage({
@@ -35,6 +183,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   bool _isRefundHistoryExpanded = true;
   final TextEditingController _disputeController = TextEditingController();
   bool _isSubmittingDispute = false;
+  bool _cancellingOrder = false;
 
   @override
   void dispose() {
@@ -50,6 +199,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
   }
 
   Future<void> _fetchOrder() async {
+    if (!mounted) return;
     if (_order == null) {
       setState(() {
         _loading = true;
@@ -154,32 +304,6 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         return 'Đơn hàng đã bị hủy.';
       default:
         return 'Đang cập nhật trạng thái đơn hàng.';
-    }
-  }
-
-  String _statusLabel(String status) {
-    switch (status.toUpperCase()) {
-      case 'AWAITING_PAYMENT':
-        return 'Chờ thanh toán';
-      case 'PENDING':
-      case 'CREATED':
-        return 'Chờ gian hàng xác nhận';
-      case 'CONFIRMED':
-        return 'Đã xác nhận';
-      case 'PROCESSING':
-        return 'Đang chuẩn bị hàng';
-      case 'SHIPPED':
-        return 'Đang giao hàng';
-      case 'COMPLETED':
-        return 'Hoàn tất';
-      case 'CANCELLED':
-        return 'Đã hủy';
-      case 'EXPIRED':
-        return 'Hết hạn';
-      case 'RECOVERING':
-        return 'Đang đối soát';
-      default:
-        return status;
     }
   }
 
@@ -477,7 +601,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         address?['name']?.toString() ??
         address?['full_name']?.toString() ??
         _order!['customer_name']?.toString() ??
-        '[DEMO] Nguyễn Minh An';
+        'Khách hàng';
     final phone = address?['phone']?.toString() ??
         address?['phone_number']?.toString() ??
         _order!['customer_phone']?.toString() ??
@@ -632,7 +756,10 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => ShopPage(shopId: storeId),
+                          builder: (_) => ShopPage(
+                            shopId: storeId,
+                            shopName: storeName,
+                          ),
                         ),
                       );
                     },
@@ -676,10 +803,17 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                   (it['unit_price_vnd'] as num?)?.toInt() ??
                   0;
               final productId = it['product_id']?.toString() ?? '';
+              final variantId = it['variant_id']?.toString() ?? '';
               final directImg = it['image_url']?.toString() ??
                   (it['product_snapshot'] is Map
                       ? (it['product_snapshot'] as Map)['image_url']?.toString()
-                      : null);
+                      : null) ??
+                  ApiClient.findCachedProductImage(
+                    productId: productId,
+                    variantId: variantId,
+                    sku: sku,
+                    title: title,
+                  );
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6.0),
@@ -690,7 +824,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                       builder: (context, ref, _) {
                         final liveImg = ref
                             .watch(productThumbnailProvider(productId))
-                            .value;
+                            .valueOrNull;
                         final imgUrl = directImg ?? liveImg;
                         return ClipRRect(
                           borderRadius: BorderRadius.circular(8),
@@ -868,9 +1002,11 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  method == 'SANDBOX'
-                      ? 'Thanh toán trực tuyến (Sepay)'
-                      : 'Thanh toán khi nhận hàng (COD)',
+                  method == 'WALLET'
+                      ? 'Ví số dư PBL6'
+                      : (method == 'SANDBOX'
+                          ? 'Thanh toán trực tuyến (Sepay)'
+                          : 'Thanh toán khi nhận hàng (COD)'),
                   style: const TextStyle(
                     fontSize: 13,
                     color: AppColors.textPrimary,
@@ -1412,6 +1548,39 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               ),
               const SizedBox(width: 8),
             ],
+            if (hasRefund) ...[
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.primary,
+                  side: const BorderSide(color: AppColors.primary, width: 0.8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ReturnsPage(
+                        initialOrderId: _order?['id']?.toString() ?? widget.orderId,
+                      ),
+                    ),
+                  ).then((_) => _fetchOrder());
+                },
+                child: const Text(
+                  'Quản lý Đổi trả',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
@@ -1439,114 +1608,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final rawItems = (_order?['items'] as List?) ??
         (widget.initialOrder?['items'] as List?) ??
         [];
-    final items = rawItems
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-
-    if (items.isEmpty) {
-      AppNoticeDialog.show(
-        context,
-        message: 'Đơn hàng không có sản phẩm để mua lại.',
-        buttonText: 'Đóng',
-      );
-      return;
-    }
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      ),
-    );
-
-    final client = ref.read(apiProvider);
-    final reorderedVariantIds = <String>{};
-
-    Map<String, dynamic>? currentCart;
-    try {
-      currentCart = await client.getAllCartItems();
-    } catch (_) {
-      try {
-        currentCart = await client.getCartItems();
-      } catch (_) {}
-    }
-    final existingItems = ((currentCart?['items'] as List?) ?? [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-
-    for (final it in items) {
-      final variantId = (it['variant_id'] ?? it['product_variant_id'])?.toString() ?? '';
-      final productId = it['product_id']?.toString() ?? '';
-      final qty = (it['quantity'] as num?)?.toInt() ?? 1;
-
-      // Find if this item already exists in the cart
-      Map<String, dynamic>? matchedCartItem;
-      for (final cartItem in existingItems) {
-        final cVariantId = (cartItem['variant_id'] ?? cartItem['product_variant_id'])?.toString() ?? '';
-        final cProductId = cartItem['product_id']?.toString() ?? '';
-
-        if (variantId.isNotEmpty && cVariantId.isNotEmpty && cVariantId == variantId) {
-          matchedCartItem = cartItem;
-          break;
-        }
-        if (productId.isNotEmpty && cProductId.isNotEmpty && cProductId == productId) {
-          matchedCartItem = cartItem;
-          break;
-        }
-      }
-
-      final targetKey = variantId.isNotEmpty ? variantId : productId;
-
-      if (matchedCartItem != null) {
-        final cartItemId = matchedCartItem['id']?.toString() ?? '';
-        if (cartItemId.isNotEmpty) {
-          try {
-            // Adjust quantity to be exactly the order's quantity, no cumulation
-            await client.updateCartItem(cartItemId, quantity: qty);
-            if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-          } catch (_) {
-            try {
-              await client.addToCart(
-                variantId: variantId,
-                productId: productId,
-                quantity: qty,
-              );
-              if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-            } catch (_) {}
-          }
-        }
-      } else {
-        try {
-          await client.addToCart(
-            variantId: variantId,
-            productId: productId,
-            quantity: qty,
-          );
-          if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-        } catch (_) {}
-      }
-    }
-
-    ref.invalidate(cartItemsProvider);
-    ref.invalidate(cartBadgeCountProvider);
-
-    if (mounted && Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-
-    if (!mounted) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CartPage(
-          initialSelectedVariantIds: reorderedVariantIds,
-        ),
-      ),
-    );
+    await performOrderReorder(context: context, ref: ref, rawItems: rawItems);
   }
 
   Future<void> _showCancelOrderDialog() async {
@@ -1565,6 +1627,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1580,14 +1643,8 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.cancel_outlined,
-                          color: Colors.red,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 8),
                         const Text(
-                          'Hủy đơn hàng',
+                          'Lý do hủy đơn hàng',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
@@ -1657,6 +1714,8 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                         Expanded(
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: const BorderSide(color: AppColors.primary),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -1670,7 +1729,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                         Expanded(
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.red,
+                              backgroundColor: AppColors.primary,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -1694,8 +1753,9 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       },
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || _cancellingOrder) return;
 
+    setState(() => _cancellingOrder = true);
     try {
       final client = ref.read(apiProvider);
       await client.cancelOwnOrder(
@@ -1703,31 +1763,55 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
         expectedVersion: version,
         reason: selectedReason,
       );
+      if (!mounted) return;
       ref.invalidate(customerOrdersProvider);
+      ref.invalidate(walletBalanceProvider);
+      ref.invalidate(walletProvider);
+      ref.invalidate(serverNotificationsProvider);
       await _fetchOrder();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Đã hủy đơn hàng thành công.'),
-            backgroundColor: Colors.green,
+            backgroundColor: Color(0xFF4B5563),
           ),
         );
       }
     } catch (e) {
+      final errText = errorMessage(e);
+      if (errText.contains('VERSION_CONFLICT') || errText.contains('409')) {
+        await _fetchOrder();
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(errorMessage(e)),
-            backgroundColor: Colors.red,
+            content: Text(errText),
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
       }
+    } finally {
+      if (mounted) setState(() => _cancellingOrder = false);
     }
   }
 
   void _showRatingDialog() {
+    final rawItems = (_order?['items'] as List?) ??
+        (widget.initialOrder?['items'] as List?) ??
+        const [];
+    final reviewableItems = rawItems
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((it) =>
+            (it['id']?.toString().isNotEmpty ?? false) &&
+            (it['product_id']?.toString().isNotEmpty ?? false))
+        .toList();
+
     int rating = 5;
     final commentCtrl = TextEditingController();
+    int selectedIndex = 0;
+    bool isSubmitting = false;
+    String? submitError;
 
     showDialog(
       context: context,
@@ -1745,12 +1829,55 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (reviewableItems.length > 1) ...[
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedIndex,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Chọn sản phẩm',
+                        border: OutlineInputBorder(),
+                        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      ),
+                      items: [
+                        for (int i = 0; i < reviewableItems.length; i++)
+                          DropdownMenuItem<int>(
+                            value: i,
+                            child: Text(
+                              _extractItemTitle(reviewableItems[i]),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                      ],
+                      onChanged: isSubmitting
+                          ? null
+                          : (val) {
+                              if (val != null) {
+                                setDialogState(() => selectedIndex = val);
+                              }
+                            },
+                    ),
+                    const SizedBox(height: 12),
+                  ] else if (reviewableItems.length == 1) ...[
+                    Text(
+                      _extractItemTitle(reviewableItems.first),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   const Text(
                     'Bạn cảm thấy chất lượng sản phẩm và dịch vụ thế nào?',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 13, color: Colors.grey),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(5, (idx) {
@@ -1761,15 +1888,18 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                           color: Colors.amber,
                           size: 32,
                         ),
-                        onPressed: () {
-                          setDialogState(() => rating = star);
-                        },
+                        onPressed: isSubmitting
+                            ? null
+                            : () {
+                                setDialogState(() => rating = star);
+                              },
                       );
                     }),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: commentCtrl,
+                    enabled: !isSubmitting,
                     maxLines: 3,
                     decoration: const InputDecoration(
                       hintText: 'Hãy chia sẻ cảm nhận của bạn về sản phẩm...',
@@ -1777,27 +1907,70 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  if (submitError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      submitError!,
+                      style: const TextStyle(fontSize: 12, color: Colors.red),
+                    ),
+                  ],
                 ],
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(ctx),
+                  onPressed: isSubmitting ? null : () => Navigator.pop(ctx),
                   child: const Text('Hủy'),
                 ),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                   ),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Cảm ơn bạn đã gửi đánh giá!'),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
-                  },
-                  child: const Text('Gửi đánh giá'),
+                  onPressed: isSubmitting
+                      ? null
+                      : () async {
+                          if (reviewableItems.isEmpty) {
+                            setDialogState(() {
+                              submitError = 'Không tìm thấy sản phẩm hợp lệ trong đơn hàng để đánh giá.';
+                            });
+                            return;
+                          }
+                          final item = reviewableItems[selectedIndex];
+                          final productId = item['product_id'].toString();
+                          final orderItemId = item['id'].toString();
+                          setDialogState(() {
+                            isSubmitting = true;
+                            submitError = null;
+                          });
+                          try {
+                            await ref.read(apiProvider).createReview(
+                                  productId: productId,
+                                  orderItemId: orderItemId,
+                                  rating: rating,
+                                  comment: commentCtrl.text,
+                                );
+                            if (mounted) {
+                              ref.invalidate(customerOrdersProvider);
+                            }
+                            if (!ctx.mounted) return;
+                            Navigator.pop(ctx);
+                            if (mounted) {
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Cảm ơn bạn đã gửi đánh giá!'),
+                                  backgroundColor: Color(0xFF059669),
+                                ),
+                              );
+                            }
+                            await _fetchOrder();
+                          } catch (e) {
+                            if (!ctx.mounted) return;
+                            setDialogState(() {
+                              isSubmitting = false;
+                              submitError = errorMessage(e);
+                            });
+                          }
+                        },
+                  child: Text(isSubmitting ? 'Đang gửi...' : 'Gửi đánh giá'),
                 ),
               ],
             );
@@ -1927,172 +2100,358 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     final amounts = _order!['amounts'] as Map?;
     final payableVnd = (amounts?['payable_vnd'] as num?)?.toInt() ?? 0;
 
+    final client = ref.read(apiProvider);
+    final attemptFuture = client.createPaymentAttempt(
+      orderId,
+      expectedOrderVersion: version,
+    );
+    var walletBalance = ref.read(walletProvider).balanceVnd;
+    var selectedTab = walletBalance >= payableVnd ? 'WALLET' : 'SEPAY';
+    var loadedWallet = false;
+    var payingWallet = false;
+    String? walletError;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
-            return FutureBuilder<Map<String, dynamic>>(
-              future: ref.read(apiProvider).createPaymentAttempt(
-                    orderId,
-                    expectedOrderVersion: version,
-                  ),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return Container(
-                    height: 240,
-                    alignment: Alignment.center,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 12),
-                        Text('Đang tạo mã thanh toán Sepay...'),
-                      ],
+            if (!loadedWallet) {
+              loadedWallet = true;
+              client.getWalletBalance().then((res) {
+                final bal = (res['balance_vnd'] as num?)?.toInt() ??
+                    (res['balance'] as num?)?.toInt() ??
+                    0;
+                if (context.mounted && ctx.mounted) {
+                  setSheetState(() {
+                    walletBalance = bal;
+                    if (bal >= payableVnd) selectedTab = 'WALLET';
+                  });
+                }
+              }).catchError((_) {});
+            }
+
+            Future<void> handlePayWithWallet() async {
+              setSheetState(() {
+                payingWallet = true;
+                walletError = null;
+              });
+              try {
+                await client.payOrderWithWallet(orderId);
+                if (!mounted) return;
+                ref.invalidate(walletProvider);
+                ref.invalidate(walletBalanceProvider);
+                ref.invalidate(customerOrdersProvider);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                if (mounted) {
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Thanh toán bằng Ví số dư thành công!'),
+                      backgroundColor: Color(0xFF059669),
                     ),
                   );
                 }
+                await _fetchOrder();
+              } catch (e) {
+                if (!ctx.mounted) return;
+                setSheetState(() {
+                  payingWallet = false;
+                  walletError = errorMessage(e);
+                });
+              }
+            }
 
-                if (snapshot.hasError) {
-                  return Container(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+                left: 20,
+                right: 20,
+                top: 18,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                        const SizedBox(height: 12),
                         const Text(
-                          'Không thể tạo mã thanh toán',
+                          'Thanh toán đơn hàng',
                           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          errorMessage(snapshot.error ?? ''),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 13, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton(
+                        IconButton(
+                          icon: const Icon(Icons.close),
                           onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Đóng'),
                         ),
                       ],
                     ),
-                  );
-                }
-
-                final attempt = snapshot.data ?? {};
-                final qrUrl = attempt['qr_url']?.toString();
-                final paymentCode = attempt['payment_code']?.toString() ?? 'PAY-$orderId';
-
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                    left: 20,
-                    right: 20,
-                    top: 20,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Row(
-                            children: [
-                              Icon(Icons.qr_code_2, color: AppColors.primary),
-                              SizedBox(width: 8),
-                              Text(
-                                'Cổng thanh toán Sepay',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => setSheetState(() => selectedTab = 'WALLET'),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: selectedTab == 'WALLET'
+                                    ? const Color(0xFFF3E8FF)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: selectedTab == 'WALLET'
+                                      ? const Color(0xFF7C3AED)
+                                      : const Color(0xFFE2E8F0),
+                                ),
                               ),
-                            ],
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                      const Divider(height: 24),
-                      if (qrUrl != null && qrUrl.isNotEmpty) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.network(
-                            qrUrl,
-                            width: 180,
-                            height: 180,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Container(
-                              width: 180,
-                              height: 180,
-                              color: Colors.grey.shade200,
-                              child: const Icon(Icons.qr_code, size: 80, color: Colors.grey),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Ví Số Dư',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: selectedTab == 'WALLET'
+                                          ? const Color(0xFF6D28D9)
+                                          : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _formatPrice(walletBalance),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF6D28D9),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () => setSheetState(() => selectedTab = 'SEPAY'),
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: selectedTab == 'SEPAY'
+                                    ? const Color(0xFFEFF6FF)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: selectedTab == 'SEPAY'
+                                      ? AppColors.primary
+                                      : const Color(0xFFE2E8F0),
+                                ),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'QR SePay',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: selectedTab == 'SEPAY'
+                                          ? AppColors.primary
+                                          : const Color(0xFF475569),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Chuyển khoản',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
+                    ),
+                    const Divider(height: 22),
+
+                    if (selectedTab == 'WALLET') ...[
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0xFFF5F3FF),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFDDD6FE)),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text('Nội dung chuyển khoản:', style: TextStyle(fontSize: 12.5)),
-                            Text(
-                              paymentCode,
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5, color: AppColors.primary),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Số dư ví hiện có:', style: TextStyle(fontSize: 12.5)),
+                                Text(
+                                  _formatPrice(walletBalance),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF5B21B6),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text('Số tiền cần thanh toán:', style: TextStyle(fontSize: 12.5)),
+                                Text(
+                                  _formatPrice(payableVnd),
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.green.shade50,
-                          borderRadius: BorderRadius.circular(8),
+                      if (walletError != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                          ),
+                          child: Text(
+                            walletError!,
+                            style: const TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
+                          ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('Số tiền thanh toán:', style: TextStyle(fontSize: 12.5)),
-                            Text(
-                              _formatPrice(payableVnd),
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.green.shade800),
+                      ],
+                      const SizedBox(height: 14),
+                      if (walletBalance >= payableVnd)
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: payingWallet ? null : handlePayWithWallet,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF6D28D9),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
                             ),
-                          ],
+                            child: Text(
+                              payingWallet
+                                  ? 'Đang trừ tiền ví...'
+                                  : 'Xác nhận thanh toán ${_formatPrice(payableVnd)} bằng Ví',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        )
+                      else ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                          ),
+                          child: Text(
+                            'Số dư ví còn thiếu ${_formatPrice(payableVnd - walletBalance)}. Hãy nạp thêm tiền qua SePay hoặc chuyển sang tab QR SePay.',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFF92400E)),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          minimumSize: const Size(double.infinity, 44),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              Navigator.pushNamed(
+                                this.context,
+                                '/customer/wallet',
+                                arguments: {
+                                  'openTopupOnStart': true,
+                                  'initialTopupAmount':
+                                      (payableVnd - walletBalance) >= 10000
+                                          ? (payableVnd - walletBalance)
+                                          : 50000,
+                                },
+                              ).then((_) => _fetchOrder());
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF6D28D9),
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
+                            child: const Text(
+                              'Nạp tiền vào ví qua SePay →',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ),
-                        onPressed: () async {
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
+                      ],
+                    ] else
+                      _SepayQrPaymentSection(
+                        attemptFuture: attemptFuture,
+                        orderId: orderId,
+                        payableVnd: payableVnd,
+                        client: client,
+                        formatPrice: _formatPrice,
+                        onCopyCode: (paymentCode) {
+                          Clipboard.setData(ClipboardData(text: paymentCode));
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            SnackBar(content: Text('Đã sao chép $paymentCode')),
+                          );
+                        },
+                        onPaymentSettled: () async {
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Thanh toán SePay thành công!'),
+                              backgroundColor: Color(0xFF059669),
+                            ),
+                          );
+                          await _fetchOrder();
+                          if (mounted) {
+                            ref.invalidate(customerOrdersProvider);
+                          }
+                        },
+                        onManualCheck: () async {
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                          }
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(this.context).showSnackBar(
                             const SnackBar(content: Text('Đang làm mới trạng thái đơn hàng...')),
                           );
                           await _fetchOrder();
-                          ref.invalidate(customerOrdersProvider);
+                          if (mounted) {
+                            ref.invalidate(customerOrdersProvider);
+                          }
                         },
-                        child: const Text('Kiểm tra trạng thái thanh toán', style: TextStyle(fontWeight: FontWeight.bold)),
                       ),
-                    ],
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             );
           },
         );
@@ -2318,124 +2677,6 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
       ),
     );
   }
-
-  Widget _buildStatusHistoryCard() {
-    if (_order == null) return const SizedBox.shrink();
-    final rawHistory = _order!['status_history'] ?? _order!['timeline'];
-    if (rawHistory is! List || rawHistory.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200, width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Lịch sử trạng thái',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14.5,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const Divider(height: 18, color: Color(0xFFF1F3F5)),
-            ...rawHistory.map((item) {
-              final map = item is Map ? item : <String, dynamic>{};
-              final toStatus =
-                  map['to_status']?.toString() ?? map['status']?.toString() ?? '';
-              final reason = map['reason']?.toString();
-              final createdAt = map['created_at'];
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10.0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 3),
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _statusLabel(toStatus),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (reason != null && reason.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                'Lý do: $reason',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ),
-                          if (createdAt != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                _formatDate(createdAt),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.grey.shade400,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  String _formatDate(dynamic value) {
-    if (value == null) return '';
-    try {
-      final dt = value is DateTime ? value : DateTime.parse(value.toString());
-      final local = dt.toLocal();
-      final day = local.day.toString().padLeft(2, '0');
-      final month = local.month.toString().padLeft(2, '0');
-      final year = local.year.toString();
-      final hour = local.hour.toString().padLeft(2, '0');
-      final min = local.minute.toString().padLeft(2, '0');
-      return '$day/$month/$year $hour:$min';
-    } catch (_) {
-      return value.toString();
-    }
-  }
-
 
   bool _shouldShowReturnRefundSection() {
     if (_order == null) return false;
@@ -2708,7 +2949,7 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
           children: [
             Consumer(
               builder: (context, ref, _) {
-                final liveImg = ref.watch(productThumbnailProvider(productId)).value;
+                final liveImg = ref.watch(productThumbnailProvider(productId)).valueOrNull;
                 final imgUrl = directImg ?? liveImg;
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(8),
@@ -3184,4 +3425,372 @@ class _OrderDetailPageState extends ConsumerState<OrderDetailPage> {
     );
   }
 
+}
+
+/// Auto-polling SePay QR payment section matching Web `usePaymentStatus`
+/// (`GET /payments/:id` every 4s, up to 5 consecutive failures, countdown clock).
+class _SepayQrPaymentSection extends StatefulWidget {
+  const _SepayQrPaymentSection({
+    required this.attemptFuture,
+    required this.orderId,
+    required this.payableVnd,
+    required this.client,
+    required this.formatPrice,
+    required this.onCopyCode,
+    required this.onPaymentSettled,
+    required this.onManualCheck,
+  });
+
+  final Future<Map<String, dynamic>> attemptFuture;
+  final String orderId;
+  final int payableVnd;
+  final ApiClient client;
+  final String Function(int) formatPrice;
+  final void Function(String code) onCopyCode;
+  final Future<void> Function() onPaymentSettled;
+  final Future<void> Function() onManualCheck;
+
+  @override
+  State<_SepayQrPaymentSection> createState() => _SepayQrPaymentSectionState();
+}
+
+class _SepayQrPaymentSectionState extends State<_SepayQrPaymentSection> {
+  static const int _maxConsecutiveFailures = 5;
+  Timer? _pollTimer;
+  Timer? _clockTimer;
+  String _phase = 'idle'; // idle|waiting|succeeded|refunded|failed|unknown|expired|error
+  String? _paymentId;
+  DateTime? _expiresAt;
+  int _consecutiveFailures = 0;
+  bool _settledNotified = false;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.attemptFuture.then((attempt) {
+      if (!mounted) return;
+      final pid = (attempt['payment_id'] ?? attempt['id'])?.toString() ?? '';
+      final expRaw = attempt['expires_at']?.toString();
+      final exp = expRaw != null ? DateTime.tryParse(expRaw) : null;
+      _startPolling(pid, exp);
+    }).catchError((_) {});
+  }
+
+  void _startPolling(String paymentId, DateTime? expiresAt) {
+    _pollTimer?.cancel();
+    _clockTimer?.cancel();
+    if (paymentId.isEmpty) return;
+
+    setState(() {
+      _paymentId = paymentId;
+      _expiresAt = expiresAt;
+      _phase = 'waiting';
+      _consecutiveFailures = 0;
+    });
+
+    if (expiresAt != null) {
+      _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _now = DateTime.now());
+      });
+    }
+
+    _tick();
+  }
+
+  Future<void> _tick() async {
+    if (!mounted || _paymentId == null || _paymentId!.isEmpty) return;
+    final pastExpiry =
+        _expiresAt != null && !DateTime.now().isBefore(_expiresAt!);
+    try {
+      final res = await widget.client.getPaymentStatus(_paymentId!);
+      if (!mounted) return;
+      _consecutiveFailures = 0;
+      final status = res['status']?.toString().toUpperCase() ?? 'PENDING';
+      final nextPhase = _classify(status);
+
+      if (nextPhase == 'waiting' && pastExpiry) {
+        setState(() => _phase = 'expired');
+        _stopTimers();
+        return;
+      }
+      setState(() => _phase = nextPhase);
+      if (nextPhase == 'succeeded' || nextPhase == 'refunded') {
+        _stopTimers();
+        if (!_settledNotified) {
+          _settledNotified = true;
+          await widget.onPaymentSettled();
+        }
+        return;
+      }
+      if (nextPhase != 'waiting') {
+        _stopTimers();
+        return;
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _consecutiveFailures += 1;
+      if (_consecutiveFailures >= _maxConsecutiveFailures) {
+        setState(() => _phase = 'error');
+        _stopTimers();
+        return;
+      }
+    }
+    _pollTimer = Timer(const Duration(seconds: 4), _tick);
+  }
+
+  String _classify(String status) {
+    switch (status) {
+      case 'SUCCEEDED':
+        return 'succeeded';
+      case 'FAILED':
+      case 'CANCELLED':
+        return 'failed';
+      case 'REFUNDED':
+        return 'refunded';
+      case 'PENDING':
+        return 'waiting';
+      default:
+        return 'unknown';
+    }
+  }
+
+  void _stopTimers() {
+    _pollTimer?.cancel();
+    _clockTimer?.cancel();
+  }
+
+  @override
+  void dispose() {
+    _stopTimers();
+    super.dispose();
+  }
+
+  String _formatClock(Duration d) {
+    final s = d.inSeconds.clamp(0, 86400);
+    final mm = (s ~/ 60).toString().padLeft(2, '0');
+    final ss = (s % 60).toString().padLeft(2, '0');
+    return '$mm:$ss';
+  }
+
+  Widget _buildPhaseBanner() {
+    String text;
+    Color bg;
+    Color fg;
+    IconData icon;
+    switch (_phase) {
+      case 'succeeded':
+        text = 'Đã ghi nhận thanh toán thành công!';
+        bg = const Color(0xFFECFDF5);
+        fg = const Color(0xFF047857);
+        icon = Icons.check_circle_outline;
+        break;
+      case 'failed':
+        text = 'Giao dịch thất bại hoặc đã hủy.';
+        bg = const Color(0xFFFEF2F2);
+        fg = const Color(0xFFB91C1C);
+        icon = Icons.error_outline;
+        break;
+      case 'expired':
+        text = 'Mã thanh toán đã hết hạn. Vui lòng tạo lại hoặc làm mới đơn.';
+        bg = const Color(0xFFFFFBEB);
+        fg = const Color(0xFFB45309);
+        icon = Icons.timer_off_outlined;
+        break;
+      case 'error':
+        text = 'Tạm gián đoạn kiểm tra tự động. Nhấn kiểm tra thủ công.';
+        bg = const Color(0xFFFFFBEB);
+        fg = const Color(0xFFB45309);
+        icon = Icons.wifi_off;
+        break;
+      case 'unknown':
+        text = 'Giao dịch đang chờ đối soát trạng thái.';
+        bg = const Color(0xFFFFFBEB);
+        fg = const Color(0xFFB45309);
+        icon = Icons.help_outline;
+        break;
+      default:
+        final rem = _expiresAt != null
+            ? ' • Còn ${_formatClock(_expiresAt!.difference(_now))}'
+            : '';
+        text = 'Đang chờ chuyển khoản (tự động cập nhật)$rem';
+        bg = const Color(0xFFEFF6FF);
+        fg = const Color(0xFF1D4ED8);
+        icon = Icons.sync;
+        break;
+    }
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: fg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg),
+            ),
+          ),
+          if (_phase == 'error' || _phase == 'unknown')
+            TextButton(
+              onPressed: () {
+                if (_paymentId != null) _startPolling(_paymentId!, _expiresAt);
+              },
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: const Text('Thử lại', style: TextStyle(fontSize: 12)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Map<String, dynamic>>(
+      future: widget.attemptFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            height: 220,
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Đang tạo mã thanh toán Sepay...'),
+              ],
+            ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline, size: 44, color: Colors.red),
+              const SizedBox(height: 10),
+              const Text(
+                'Không thể tạo mã thanh toán',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                errorMessage(snapshot.error ?? ''),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 13, color: Colors.grey),
+              ),
+            ],
+          );
+        }
+
+        final attempt = snapshot.data ?? {};
+        final qrUrl = attempt['qr_url']?.toString();
+        final paymentCode =
+            attempt['payment_code']?.toString() ?? 'PAY-${widget.orderId}';
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildPhaseBanner(),
+            if (qrUrl != null && qrUrl.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  qrUrl,
+                  width: 190,
+                  height: 190,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    width: 190,
+                    height: 190,
+                    color: Colors.grey.shade200,
+                    child: const Icon(Icons.qr_code, size: 80, color: Colors.grey),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Nội dung chuyển khoản:', style: TextStyle(fontSize: 12.5)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        paymentCode,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13.5,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      InkWell(
+                        onTap: () => widget.onCopyCode(paymentCode),
+                        child: const Icon(Icons.copy, size: 16, color: AppColors.primary),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Số tiền thanh toán:', style: TextStyle(fontSize: 12.5)),
+                  Text(
+                    widget.formatPrice(widget.payableVnd),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Colors.green.shade800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                minimumSize: const Size(double.infinity, 44),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: widget.onManualCheck,
+              child: const Text(
+                'Kiểm tra trạng thái thanh toán',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

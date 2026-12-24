@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
@@ -33,7 +34,8 @@ class _CartPageState extends ConsumerState<CartPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.initialSelectedVariantIds != null && widget.initialSelectedVariantIds!.isNotEmpty) {
+    if (widget.initialSelectedVariantIds != null &&
+        widget.initialSelectedVariantIds!.isNotEmpty) {
       _pendingVariantIds = Set<String>.from(widget.initialSelectedVariantIds!);
       _clearSelectionOnPending = true;
     }
@@ -80,7 +82,9 @@ class _CartPageState extends ConsumerState<CartPage> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isFocusedOrHovered ? const Color(0xFFBA3416) : const Color(0xFFD1D5DB),
+              color: isFocusedOrHovered
+                  ? const Color(0xFFBA3416)
+                  : const Color(0xFFD1D5DB),
               width: isFocusedOrHovered ? 1.5 : 1.2,
             ),
             boxShadow: _searchFocusNode.hasFocus
@@ -99,7 +103,9 @@ class _CartPageState extends ConsumerState<CartPage> {
                 padding: const EdgeInsets.only(left: 14),
                 child: Icon(
                   Icons.search,
-                  color: isFocusedOrHovered ? const Color(0xFFBA3416) : const Color(0xFF6B7280),
+                  color: isFocusedOrHovered
+                      ? const Color(0xFFBA3416)
+                      : const Color(0xFF6B7280),
                   size: 20,
                 ),
               ),
@@ -178,11 +184,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                   ),
                 ),
               ),
-        ],
+            ],
+          ),
+        ),
       ),
-    ),
-  ),
-);
+    );
   }
 
   @override
@@ -225,7 +231,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                 ),
                 const Text(
                   'Giỏ hàng của bạn',
-                  style: TextStyle(fontSize: 0, height: 0, color: Colors.transparent),
+                  style: TextStyle(
+                    fontSize: 0,
+                    height: 0,
+                    color: Colors.transparent,
+                  ),
                 ),
               ],
             );
@@ -264,9 +274,7 @@ class _CartPageState extends ConsumerState<CartPage> {
             },
             orElse: () => const SizedBox.shrink(),
           ),
-          const ChatBadgeButton(
-            tooltip: 'Chat',
-          ),
+          const ChatBadgeButton(tooltip: 'Chat'),
           const SizedBox(width: 4),
         ],
       ),
@@ -287,7 +295,8 @@ class _CartPageState extends ConsumerState<CartPage> {
           child: CircularProgressIndicator(color: AppColors.primary),
         ),
         error: (err, _) {
-          final isUnauth = !ref.watch(apiProvider).isAuthenticated ||
+          final isUnauth =
+              !ref.watch(apiProvider).isAuthenticated ||
               errorMessage(err).toLowerCase().contains('đăng nhập');
 
           if (isUnauth) {
@@ -344,7 +353,8 @@ class _CartPageState extends ConsumerState<CartPage> {
                               borderRadius: BorderRadius.circular(24),
                             ),
                           ),
-                          onPressed: () => Navigator.pushNamed(context, '/login'),
+                          onPressed: () =>
+                              Navigator.pushNamed(context, '/login'),
                           icon: const Icon(Icons.login_rounded),
                           label: const Text(
                             'Đăng nhập ngay',
@@ -486,11 +496,13 @@ class _CartPageState extends ConsumerState<CartPage> {
                   final title = (item['title'] ?? item['product_title'] ?? '')
                       .toString()
                       .toLowerCase();
-                  final store =
-                      (item['store_name'] ?? '').toString().toLowerCase();
+                  final store = (item['store_name'] ?? '')
+                      .toString()
+                      .toLowerCase();
                   final sku = (item['sku'] ?? '').toString().toLowerCase();
-                  final variant =
-                      (item['variant_text'] ?? '').toString().toLowerCase();
+                  final variant = (item['variant_text'] ?? '')
+                      .toString()
+                      .toLowerCase();
                   return title.contains(q) ||
                       store.contains(q) ||
                       sku.contains(q) ||
@@ -509,18 +521,19 @@ class _CartPageState extends ConsumerState<CartPage> {
             storeNames[storeId] = storeName;
           }
 
-          // Clean up selected items that are no longer available in the cart
-          final validAvailableItemIds = items
-              .where(_available)
+          // Clean up selected items that are no longer selectable in current mode
+          final validSelectableItemIds = items
+              .where(_canSelectItem)
               .map((e) => e['id']?.toString() ?? '')
               .where((id) => id.isNotEmpty)
               .toSet();
-          _selectedItemIds.retainAll(validAvailableItemIds);
+          _selectedItemIds.retainAll(validSelectableItemIds);
 
           // Restore selection for newly swapped variant item if applicable
           if (_pendingSelectVariantId != null) {
             for (final it in items) {
-              if (it['variant_id'] == _pendingSelectVariantId && _available(it)) {
+              if (it['variant_id'] == _pendingSelectVariantId &&
+                  _available(it)) {
                 _selectedItemIds.add(it['id']?.toString() ?? '');
                 break;
               }
@@ -535,9 +548,12 @@ class _CartPageState extends ConsumerState<CartPage> {
             }
             bool foundAny = false;
             for (final it in items) {
-              final vId = (it['variant_id'] ?? it['product_variant_id'])?.toString();
+              final vId = (it['variant_id'] ?? it['product_variant_id'])
+                  ?.toString();
               final pId = it['product_id']?.toString();
-              if ((_pendingVariantIds.contains(vId) || _pendingVariantIds.contains(pId)) && _available(it)) {
+              if ((_pendingVariantIds.contains(vId) ||
+                      _pendingVariantIds.contains(pId)) &&
+                  _available(it)) {
                 final itemId = it['id']?.toString() ?? '';
                 if (itemId.isNotEmpty) {
                   _selectedItemIds.add(itemId);
@@ -599,124 +615,151 @@ class _CartPageState extends ConsumerState<CartPage> {
                   else
                     // Store Groups List
                     ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    itemCount: storeGroups.keys.length,
-                    itemBuilder: (context, storeIdx) {
-                      final storeId = storeGroups.keys.elementAt(storeIdx);
-                      final storeItems = storeGroups[storeId]!;
-                      final storeName = storeNames[storeId]!;
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      itemCount: storeGroups.keys.length,
+                      itemBuilder: (context, storeIdx) {
+                        final storeId = storeGroups.keys.elementAt(storeIdx);
+                        final storeItems = storeGroups[storeId]!;
+                        final storeName = storeNames[storeId]!;
 
-                      final storeItemIds = storeItems
-                          .where(_available)
-                          .map((e) => e['id']?.toString() ?? '')
-                          .where((id) => id.isNotEmpty)
-                          .toSet();
+                        final storeItemIds = storeItems
+                            .where(_canSelectItem)
+                            .map((e) => e['id']?.toString() ?? '')
+                            .where((id) => id.isNotEmpty)
+                            .toSet();
 
-                      final isStoreFullySelected =
-                          storeItemIds.isNotEmpty &&
-                          _selectedItemIds.containsAll(storeItemIds);
+                        final isStoreFullySelected =
+                            storeItemIds.isNotEmpty &&
+                            _selectedItemIds.containsAll(storeItemIds);
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        clipBehavior: Clip.antiAlias,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.grey.shade200,
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withAlpha(6),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: Colors.grey.shade200,
+                              width: 1,
                             ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Store Header Row
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                              child: InkWell(
-                                onTap: () => _navigateToShop(storeId),
-                                borderRadius: BorderRadius.circular(8),
-                                child: Row(
-                                  children: [
-                                    Checkbox(
-                                      value: isStoreFullySelected,
-                                      activeColor: AppColors.primary,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(4),
-                                      ),
-                                      onChanged: _busy
-                                          ? null
-                                          : (checked) {
-                                              setState(() {
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withAlpha(6),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Store Header Row
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  12,
+                                  14,
+                                  12,
+                                ),
+                                child: InkWell(
+                                  onTap: () =>
+                                      _navigateToShop(storeId, storeName),
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Row(
+                                    children: [
+                                      Checkbox(
+                                        value: isStoreFullySelected,
+                                        activeColor: AppColors.primary,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                        onChanged: _busy
+                                            ? null
+                                            : (checked) {
                                                 if (checked == true) {
-                                                  _selectedItemIds.addAll(
-                                                    storeItemIds,
-                                                  );
-                                                } else {
-                                                  _selectedItemIds.removeAll(
-                                                    storeItemIds,
-                                                  );
+                                                  final newIds = storeItemIds
+                                                      .difference(
+                                                        _selectedItemIds,
+                                                      );
+                                                  if (_selectedItemIds.length +
+                                                          newIds.length >
+                                                      20) {
+                                                    AppNoticeDialog.show(
+                                                      context,
+                                                      message:
+                                                          'Mỗi lần mua chỉ được chọn tối đa 20 món.',
+                                                    );
+                                                    return;
+                                                  }
                                                 }
-                                              });
-                                            },
-                                    ),
-                                    Container(
-                                      width: 28,
-                                      height: 28,
-                                      decoration: const BoxDecoration(
+                                                setState(() {
+                                                  if (checked == true) {
+                                                    _selectedItemIds.addAll(
+                                                      storeItemIds,
+                                                    );
+                                                  } else {
+                                                    _selectedItemIds.removeAll(
+                                                      storeItemIds,
+                                                    );
+                                                  }
+                                                });
+                                              },
+                                      ),
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: const BoxDecoration(
+                                          color: AppColors.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.storefront,
+                                            size: 16,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          storeName,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 15,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.verified,
+                                        size: 15,
                                         color: AppColors.primary,
-                                        shape: BoxShape.circle,
                                       ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.storefront,
-                                          size: 16,
-                                          color: Colors.white,
-                                        ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.chevron_right,
+                                        size: 18,
+                                        color: Colors.grey,
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        storeName,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Icon(
-                                      Icons.verified,
-                                      size: 15,
-                                      color: AppColors.primary,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    const Icon(
-                                      Icons.chevron_right,
-                                      size: 18,
-                                      color: Colors.grey,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            const Divider(height: 1, color: Color(0xFFF1F3F5)),
+                              const Divider(
+                                height: 1,
+                                color: Color(0xFFF1F3F5),
+                              ),
 
                               // Store Items List (Swipeable full row)
                               ...storeItems.asMap().entries.map((entry) {
@@ -734,14 +777,14 @@ class _CartPageState extends ConsumerState<CartPage> {
                                         bottomRight: Radius.circular(16),
                                       )
                                     : (isLast
-                                        ? const BorderRadius.only(
-                                            topLeft: Radius.circular(12),
-                                            bottomLeft: Radius.circular(12),
-                                            bottomRight: Radius.circular(16),
-                                          )
-                                        : const BorderRadius.horizontal(
-                                            left: Radius.circular(12),
-                                          ));
+                                          ? const BorderRadius.only(
+                                              topLeft: Radius.circular(12),
+                                              bottomLeft: Radius.circular(12),
+                                              bottomRight: Radius.circular(16),
+                                            )
+                                          : const BorderRadius.horizontal(
+                                              left: Radius.circular(12),
+                                            ));
 
                                 final title =
                                     item['title']?.toString() ??
@@ -760,18 +803,19 @@ class _CartPageState extends ConsumerState<CartPage> {
                                 final isSelected = _selectedItemIds.contains(
                                   itemId,
                                 );
-                                final imageUrl =
-                                    item['image_url']?.toString();
+                                final imageUrl = item['image_url']?.toString();
 
                                 return Column(
                                   children: [
                                     if (index > 0)
                                       const Padding(
                                         padding: EdgeInsets.symmetric(
-                                            horizontal: 14),
+                                          horizontal: 14,
+                                        ),
                                         child: Divider(
-                                            height: 1,
-                                            color: Color(0xFFF3F4F6)),
+                                          height: 1,
+                                          color: Color(0xFFF3F4F6),
+                                        ),
                                       ),
                                     _SwipeableCartItem(
                                       key: ValueKey(itemId),
@@ -785,91 +829,51 @@ class _CartPageState extends ConsumerState<CartPage> {
                                           vertical: 10.0,
                                         ),
                                         child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Checkbox(
-                                        value: isSelected,
-                                        activeColor: AppColors.primary,
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            4,
-                                          ),
-                                        ),
-                                        onChanged: _busy || !available
-                                            ? null
-                                            : (checked) {
-                                                setState(() {
-                                                  if (checked == true) {
-                                                    _selectedItemIds.add(
-                                                      itemId,
-                                                    );
-                                                  } else {
-                                                    _selectedItemIds.remove(
-                                                      itemId,
-                                                    );
-                                                  }
-                                                });
-                                              },
-                                      ),
-                                      // Product Image
-                                      GestureDetector(
-                                        onTap: () {
-                                          final pId =
-                                              item['product_id']?.toString();
-                                          if (pId != null && pId.isNotEmpty) {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) =>
-                                                    ProductDetailPage(
-                                                      productId: pId,
-                                                    ),
-                                              ),
-                                            );
-                                          }
-                                        },
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                          child: Container(
-                                            width: 70,
-                                            height: 70,
-                                            color: Colors.grey.shade100,
-                                            child: imageUrl != null &&
-                                                    imageUrl.isNotEmpty
-                                                ? Image.network(
-                                                    imageUrl,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder:
-                                                        (ctx, _, _) =>
-                                                            const Center(
-                                                              child: Icon(
-                                                                Icons
-                                                                    .shopping_bag_outlined,
-                                                                color: Colors
-                                                                    .grey,
-                                                              ),
-                                                            ),
-                                                  )
-                                                : const Center(
-                                                    child: Icon(
-                                                      Icons
-                                                          .shopping_bag_outlined,
-                                                      color: Colors.grey,
-                                                    ),
-                                                  ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      // Product Info Column
-                                      Expanded(
-                                        child: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
+                                            Checkbox(
+                                              value: isSelected,
+                                              activeColor: AppColors.primary,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              onChanged:
+                                                  _busy ||
+                                                      (!available &&
+                                                          !_isEditing)
+                                                  ? null
+                                                  : (checked) {
+                                                      if (!_isEditing &&
+                                                          checked == true &&
+                                                          !_selectedItemIds
+                                                              .contains(
+                                                                itemId,
+                                                              ) &&
+                                                          _selectedItemIds
+                                                                  .length >=
+                                                              20) {
+                                                        AppNoticeDialog.show(
+                                                          context,
+                                                          message:
+                                                              'Mỗi lần mua chỉ được chọn tối đa 20 món.',
+                                                        );
+                                                        return;
+                                                      }
+                                                      setState(() {
+                                                        if (checked == true) {
+                                                          _selectedItemIds.add(
+                                                            itemId,
+                                                          );
+                                                        } else {
+                                                          _selectedItemIds
+                                                              .remove(itemId);
+                                                        }
+                                                      });
+                                                    },
+                                            ),
+                                            // Product Image
                                             GestureDetector(
                                               onTap: () {
                                                 final pId = item['product_id']
@@ -887,198 +891,312 @@ class _CartPageState extends ConsumerState<CartPage> {
                                                   );
                                                 }
                                               },
-                                              child: Text(
-                                                title,
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 13.5,
-                                                  color: AppColors.textPrimary,
-                                                  height: 1.3,
-                                                ),
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            // Variant dropdown pill (clickable modal selector matching Image 1 & 2)
-                                            InkWell(
-                                              onTap: _busy
-                                                  ? null
-                                                  : () => _openVariantSelector(item),
-                                              borderRadius: BorderRadius.circular(6),
-                                              child: Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 3.5,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: const Color(0xFFF3F4F6),
-                                                  borderRadius: BorderRadius.circular(6),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize: MainAxisSize.min,
-                                                  children: [
-                                                    Flexible(
-                                                      child: Text(
-                                                        variantText,
-                                                        style: const TextStyle(
-                                                          color: Color(0xFF4B5563),
-                                                          fontSize: 11,
-                                                          fontWeight: FontWeight.w500,
+                                              child: ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                                child: Container(
+                                                  width: 70,
+                                                  height: 70,
+                                                  color: Colors.grey.shade100,
+                                                  child:
+                                                      imageUrl != null &&
+                                                          imageUrl.isNotEmpty
+                                                      ? Image.network(
+                                                          imageUrl,
+                                                          fit: BoxFit.cover,
+                                                          errorBuilder:
+                                                              (
+                                                                ctx,
+                                                                _,
+                                                                _,
+                                                              ) => const Center(
+                                                                child: Icon(
+                                                                  Icons
+                                                                      .shopping_bag_outlined,
+                                                                  color: Colors
+                                                                      .grey,
+                                                                ),
+                                                              ),
+                                                        )
+                                                      : const Center(
+                                                          child: Icon(
+                                                            Icons
+                                                                .shopping_bag_outlined,
+                                                            color: Colors.grey,
+                                                          ),
                                                         ),
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    const Icon(
-                                                      Icons.keyboard_arrow_down,
-                                                      size: 14,
-                                                      color: Color(0xFF6B7280),
-                                                    ),
-                                                  ],
                                                 ),
                                               ),
                                             ),
-                                            const SizedBox(height: 8),
-                                            // Price & Stepper Row
-                                            Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                Text(
-                                                  available
-                                                      ? _formatPrice(price)
-                                                      : 'Chưa có giá',
-                                                  style: const TextStyle(
-                                                    color: AppColors.primary,
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 15,
+                                            const SizedBox(width: 12),
+                                            // Product Info Column
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  GestureDetector(
+                                                    onTap: () {
+                                                      final pId =
+                                                          item['product_id']
+                                                              ?.toString();
+                                                      if (pId != null &&
+                                                          pId.isNotEmpty) {
+                                                        Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                            builder: (_) =>
+                                                                ProductDetailPage(
+                                                                  productId:
+                                                                      pId,
+                                                                ),
+                                                          ),
+                                                        );
+                                                      }
+                                                    },
+                                                    child: Text(
+                                                      title,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                        fontSize: 13.5,
+                                                        color: AppColors
+                                                            .textPrimary,
+                                                        height: 1.3,
+                                                      ),
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
                                                   ),
-                                                ),
-                                                // Quantity Stepper
-                                                Row(
-                                                  children: [
-                                                    Container(
-                                                      height: 28,
+                                                  const SizedBox(height: 4),
+                                                  // Variant dropdown pill (clickable modal selector matching Image 1 & 2)
+                                                  InkWell(
+                                                    onTap: _busy
+                                                        ? null
+                                                        : () =>
+                                                              _openVariantSelector(
+                                                                item,
+                                                              ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 3.5,
+                                                          ),
                                                       decoration: BoxDecoration(
-                                                        border: Border.all(
-                                                          color: Colors
-                                                              .grey.shade300,
-                                                          width: 0.8,
+                                                        color: const Color(
+                                                          0xFFF3F4F6,
                                                         ),
                                                         borderRadius:
-                                                            BorderRadius
-                                                                .circular(6),
+                                                            BorderRadius.circular(
+                                                              6,
+                                                            ),
                                                       ),
                                                       child: Row(
                                                         mainAxisSize:
                                                             MainAxisSize.min,
                                                         children: [
-                                                          InkWell(
-                                                            onTap: (_busy ||
-                                                                    !available ||
-                                                                    qty <= 1)
-                                                                ? null
-                                                                : () =>
-                                                                      _updateQuantity(
-                                                                        itemId,
-                                                                        qty - 1,
-                                                                      ),
-                                                            child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        8.0,
-                                                                  ),
-                                                              child: Icon(
-                                                                Icons.remove,
-                                                                size: 14,
-                                                                color: qty <= 1
-                                                                    ? Colors
-                                                                          .grey
-                                                                          .shade300
-                                                                    : Colors
-                                                                          .grey
-                                                                          .shade700,
-                                                              ),
-                                                            ),
-                                                          ),
-                                                          Padding(
-                                                            padding:
-                                                                const EdgeInsets.symmetric(
-                                                                  horizontal:
-                                                                      6.0,
-                                                                ),
+                                                          Flexible(
                                                             child: Text(
-                                                              '$qty',
-                                                              style:
-                                                                  const TextStyle(
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .bold,
-                                                                    fontSize:
-                                                                        13,
-                                                                  ),
+                                                              variantText,
+                                                              style: const TextStyle(
+                                                                color: Color(
+                                                                  0xFF4B5563,
+                                                                ),
+                                                                fontSize: 11,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w500,
+                                                              ),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
                                                             ),
                                                           ),
-                                                          InkWell(
-                                                            onTap: _busy ||
-                                                                    !available
-                                                                ? null
-                                                                : () {
-                                                                    final stock = (item['stock'] as num?)?.toInt() ??
-                                                                        (item['available_quantity'] as num?)?.toInt();
-                                                                    if (stock != null && stock > 0 && qty >= stock) {
-                                                                      AppNoticeDialog.show(
-                                                                        context,
-                                                                        message: 'Chỉ còn lại $stock sản phẩm cho mặt hàng này',
-                                                                      );
-                                                                      return;
-                                                                    }
-                                                                    _updateQuantity(
-                                                                      itemId,
-                                                                      qty + 1,
-                                                                    );
-                                                                  },
-                                                            child: Padding(
-                                                              padding:
-                                                                  const EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        8.0,
-                                                                  ),
-                                                              child: Icon(
-                                                                Icons.add,
-                                                                size: 14,
-                                                                color: Colors
-                                                                    .grey
-                                                                    .shade700,
-                                                              ),
+                                                          const SizedBox(
+                                                            width: 4,
+                                                          ),
+                                                          const Icon(
+                                                            Icons
+                                                                .keyboard_arrow_down,
+                                                            size: 14,
+                                                            color: Color(
+                                                              0xFF6B7280,
                                                             ),
                                                           ),
                                                         ],
                                                       ),
                                                     ),
-                                                  ],
-                                                ),
-                                              ],
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  // Price & Stepper Row
+                                                  Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceBetween,
+                                                    children: [
+                                                      Text(
+                                                        available
+                                                            ? _formatPrice(
+                                                                price,
+                                                              )
+                                                            : 'Chưa có giá',
+                                                        style: const TextStyle(
+                                                          color:
+                                                              AppColors.primary,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          fontSize: 15,
+                                                        ),
+                                                      ),
+                                                      // Quantity Stepper
+                                                      Row(
+                                                        children: [
+                                                          Container(
+                                                            height: 28,
+                                                            decoration: BoxDecoration(
+                                                              border: Border.all(
+                                                                color: Colors
+                                                                    .grey
+                                                                    .shade300,
+                                                                width: 0.8,
+                                                              ),
+                                                              borderRadius:
+                                                                  BorderRadius.circular(
+                                                                    6,
+                                                                  ),
+                                                            ),
+                                                            child: Row(
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
+                                                              children: [
+                                                                InkWell(
+                                                                  onTap:
+                                                                      (_busy ||
+                                                                          !available ||
+                                                                          qty <=
+                                                                              1)
+                                                                      ? null
+                                                                      : () => _updateQuantity(
+                                                                          itemId,
+                                                                          qty -
+                                                                              1,
+                                                                        ),
+                                                                  child: Padding(
+                                                                    padding: const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          8.0,
+                                                                    ),
+                                                                    child: Icon(
+                                                                      Icons
+                                                                          .remove,
+                                                                      size: 14,
+                                                                      color:
+                                                                          qty <=
+                                                                              1
+                                                                          ? Colors.grey.shade300
+                                                                          : Colors.grey.shade700,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                                _CartItemQuantityInput(
+                                                                  key: ValueKey(
+                                                                    'qty_${itemId}_$qty',
+                                                                  ),
+                                                                  initialQuantity:
+                                                                      qty,
+                                                                  stock:
+                                                                      (item['stock']
+                                                                              as num?)
+                                                                          ?.toInt() ??
+                                                                      (item['available_quantity']
+                                                                              as num?)
+                                                                          ?.toInt(),
+                                                                  enabled:
+                                                                      !_busy &&
+                                                                      available,
+                                                                  onChanged:
+                                                                      (newQty) {
+                                                                        _updateQuantity(
+                                                                          itemId,
+                                                                          newQty,
+                                                                        );
+                                                                      },
+                                                                ),
+                                                                InkWell(
+                                                                  onTap:
+                                                                      _busy ||
+                                                                          !available
+                                                                      ? null
+                                                                      : () {
+                                                                          final stock =
+                                                                              (item['stock']
+                                                                                      as num?)
+                                                                                  ?.toInt() ??
+                                                                              (item['available_quantity']
+                                                                                      as num?)
+                                                                                  ?.toInt();
+                                                                          if (stock !=
+                                                                                  null &&
+                                                                              stock >
+                                                                                  0 &&
+                                                                              qty >=
+                                                                                  stock) {
+                                                                            AppNoticeDialog.show(
+                                                                              context,
+                                                                              message: 'Chỉ còn lại $stock sản phẩm cho mặt hàng này',
+                                                                            );
+                                                                            return;
+                                                                          }
+                                                                          _updateQuantity(
+                                                                            itemId,
+                                                                            qty +
+                                                                                1,
+                                                                          );
+                                                                        },
+                                                                  child: Padding(
+                                                                    padding: const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          8.0,
+                                                                    ),
+                                                                    child: Icon(
+                                                                      Icons.add,
+                                                                      size: 14,
+                                                                      color: Colors
+                                                                          .grey
+                                                                          .shade700,
+                                                                    ),
+                                                                  ),
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                            ],
-                                          ),
+                                          ],
                                         ),
-                                      ],
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          }),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                                  ],
+                                );
+                              }),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
 
                   // Recommendations Section ("Có thể bạn cũng thích")
                   _buildRecommendationsSection(),
@@ -1093,10 +1211,17 @@ class _CartPageState extends ConsumerState<CartPage> {
     );
   }
 
-  void _navigateToShop(String storeId) {
+  void _navigateToShop(String storeId, [String? storeName]) {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => ShopPage(shopId: storeId)),
+      MaterialPageRoute(
+        builder: (_) => ShopPage(
+          shopId: storeId,
+          shopName: (storeName != null && storeName.isNotEmpty)
+              ? storeName
+              : null,
+        ),
+      ),
     );
   }
 
@@ -1110,21 +1235,22 @@ class _CartPageState extends ConsumerState<CartPage> {
                 .toLowerCase();
             final store = (item['store_name'] ?? '').toString().toLowerCase();
             final sku = (item['sku'] ?? '').toString().toLowerCase();
-            final variant =
-                (item['variant_text'] ?? '').toString().toLowerCase();
+            final variant = (item['variant_text'] ?? '')
+                .toString()
+                .toLowerCase();
             return title.contains(q) ||
                 store.contains(q) ||
                 sku.contains(q) ||
                 variant.contains(q);
           }).toList();
 
-    final allAvailableItemIds = activeItems
-        .where(_available)
+    final allSelectableItemIds = activeItems
+        .where(_canSelectItem)
         .map((e) => e['id']?.toString() ?? '')
         .where((id) => id.isNotEmpty)
         .toSet();
 
-    final targetItemIds = allAvailableItemIds;
+    final targetItemIds = allSelectableItemIds;
 
     final isAllSelected =
         targetItemIds.isNotEmpty && _selectedItemIds.containsAll(targetItemIds);
@@ -1149,7 +1275,9 @@ class _CartPageState extends ConsumerState<CartPage> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: Border(top: BorderSide(color: Colors.grey.shade200, width: 0.8)),
+        border: Border(
+          top: BorderSide(color: Colors.grey.shade200, width: 0.8),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(8),
@@ -1167,6 +1295,20 @@ class _CartPageState extends ConsumerState<CartPage> {
               onTap: _busy
                   ? null
                   : () {
+                      if (!_isEditing &&
+                          !isAllSelected &&
+                          targetItemIds.length > 20) {
+                        setState(() {
+                          _selectedItemIds.clear();
+                          _selectedItemIds.addAll(targetItemIds.take(20));
+                        });
+                        AppNoticeDialog.show(
+                          context,
+                          message:
+                              'Đã chọn 20 món đầu tiên (tối đa 20 món mỗi lần mua).',
+                        );
+                        return;
+                      }
                       setState(() {
                         if (isAllSelected) {
                           _selectedItemIds.removeAll(targetItemIds);
@@ -1189,6 +1331,20 @@ class _CartPageState extends ConsumerState<CartPage> {
                     onChanged: _busy
                         ? null
                         : (checked) {
+                            if (!_isEditing &&
+                                checked == true &&
+                                targetItemIds.length > 20) {
+                              setState(() {
+                                _selectedItemIds.clear();
+                                _selectedItemIds.addAll(targetItemIds.take(20));
+                              });
+                              AppNoticeDialog.show(
+                                context,
+                                message:
+                                    'Đã chọn 20 món đầu tiên (tối đa 20 món mỗi lần mua).',
+                              );
+                              return;
+                            }
                             setState(() {
                               if (checked == true) {
                                 _selectedItemIds.addAll(targetItemIds);
@@ -1209,7 +1365,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                   ),
                   const Text(
                     'Chọn tất cả sản phẩm',
-                    style: TextStyle(fontSize: 0, height: 0, color: Colors.transparent),
+                    style: TextStyle(
+                      fontSize: 0,
+                      height: 0,
+                      color: Colors.transparent,
+                    ),
                   ),
                 ],
               ),
@@ -1250,6 +1410,13 @@ class _CartPageState extends ConsumerState<CartPage> {
                 onPressed: _selectedItemIds.isEmpty || _busy
                     ? null
                     : () {
+                        if (_selectedItemIds.length > 20) {
+                          AppNoticeDialog.show(
+                            context,
+                            message: 'Mỗi lần mua chỉ được chọn tối đa 20 món.',
+                          );
+                          return;
+                        }
                         final selectedList = items
                             .where(
                               (e) => _selectedItemIds.contains(
@@ -1310,10 +1477,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 ),
                 child: const Text(
                   'Lưu vào Đã thích',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1340,10 +1504,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 ),
                 child: const Text(
                   'Xóa',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500),
                 ),
               ),
             ],
@@ -1357,22 +1518,29 @@ class _CartPageState extends ConsumerState<CartPage> {
     return const RecommendationsSection();
   }
 
-  bool _available(Map<String, dynamic> item) =>
-      item['catalog_available'] != false &&
-      (item['unit_price_vnd'] is int || item['price_vnd'] is int);
+  bool _available(Map<String, dynamic> item) {
+    if (item['catalog_available'] == false) return false;
+    final hasPrice = item['unit_price_vnd'] is num || item['price_vnd'] is num;
+    if (!hasPrice) return false;
+    final stock = (item['stock'] as num?)?.toInt() ??
+        (item['available_quantity'] as num?)?.toInt();
+    if (stock != null && stock <= 0) return false;
+    return true;
+  }
+
+  bool _canSelectItem(Map<String, dynamic> item) =>
+      _isEditing || _available(item);
 
   Future<void> _updateQuantity(String itemId, int newQuantity) async {
     setState(() => _busy = true);
     try {
       final client = ref.read(apiProvider);
       await client.updateCartItem(itemId, quantity: newQuantity);
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
     } catch (e) {
       if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: errorMessage(e),
-        );
+        AppNoticeDialog.show(context, message: errorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1399,26 +1567,22 @@ class _CartPageState extends ConsumerState<CartPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
       final client = ref.read(apiProvider);
       await client.removeCartItem(itemId);
+      if (!mounted) return;
       _selectedItemIds.remove(itemId);
       ref.invalidate(cartItemsProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã xóa sản phẩm khỏi giỏ hàng.',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã xóa sản phẩm khỏi giỏ hàng.',
+      );
     } catch (e) {
       if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: errorMessage(e),
-        );
+        AppNoticeDialog.show(context, message: errorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1468,27 +1632,25 @@ class _CartPageState extends ConsumerState<CartPage> {
         }
       }
 
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
 
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã cập nhật phân loại sản phẩm!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã cập nhật phân loại sản phẩm!',
+      );
     } catch (e) {
       if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: errorMessage(e),
-        );
+        AppNoticeDialog.show(context, message: errorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _saveSelectedToFavorites(List<Map<String, dynamic>> items) async {
+  Future<void> _saveSelectedToFavorites(
+    List<Map<String, dynamic>> items,
+  ) async {
     if (_selectedItemIds.isEmpty) return;
     final selectedItems = items
         .where((e) => _selectedItemIds.contains(e['id']?.toString()))
@@ -1496,22 +1658,25 @@ class _CartPageState extends ConsumerState<CartPage> {
     if (selectedItems.isEmpty) return;
 
     final favNotifier = ref.read(favoritesProvider.notifier);
-    int count = 0;
+    final futures = <Future<bool>>[];
     for (final item in selectedItems) {
       final prodId = (item['product_id'] ?? item['id'])?.toString() ?? '';
       if (prodId.isNotEmpty && !favNotifier.isFavorite(prodId)) {
-        favNotifier.toggleFavorite({
-          'id': prodId,
-          'title': item['title'] ?? item['product_title'] ?? 'Sản phẩm',
-          'store_id': item['store_id']?.toString() ?? '',
-          'store_name': item['store_name']?.toString() ?? '',
-          'price_vnd': item['unit_price_vnd'] ?? item['price_vnd'] ?? 0,
-          'image_url': item['image_url'] ?? '',
-          'variant_id': item['variant_id']?.toString() ?? '',
-        });
-        count++;
+        futures.add(
+          favNotifier.toggleFavorite({
+            'id': prodId,
+            'title': item['title'] ?? item['product_title'] ?? 'Sản phẩm',
+            'store_id': item['store_id']?.toString() ?? '',
+            'store_name': item['store_name']?.toString() ?? '',
+            'price_vnd': item['unit_price_vnd'] ?? item['price_vnd'] ?? 0,
+            'image_url': item['image_url'] ?? '',
+            'variant_id': item['variant_id']?.toString() ?? '',
+          }),
+        );
       }
     }
+    final results = await Future.wait(futures);
+    final count = results.where((added) => added).length;
 
     if (mounted) {
       AppNoticeDialog.show(
@@ -1547,7 +1712,7 @@ class _CartPageState extends ConsumerState<CartPage> {
       ),
     );
 
-    if (confirmed != true) return;
+    if (confirmed != true || !mounted) return;
 
     setState(() => _busy = true);
     try {
@@ -1555,21 +1720,17 @@ class _CartPageState extends ConsumerState<CartPage> {
       for (final id in _selectedItemIds.toList()) {
         await client.removeCartItem(id);
       }
+      if (!mounted) return;
       _selectedItemIds.clear();
       _isEditing = false;
       ref.invalidate(cartItemsProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã xóa các sản phẩm được chọn khỏi giỏ hàng.',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã xóa các sản phẩm được chọn khỏi giỏ hàng.',
+      );
     } catch (e) {
       if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: errorMessage(e),
-        );
+        AppNoticeDialog.show(context, message: errorMessage(e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1626,8 +1787,10 @@ class _SwipeableCartItemState extends State<_SwipeableCartItem>
   void _handleDragUpdate(DragUpdateDetails details) {
     if (widget.isBusy) return;
     final delta = details.primaryDelta ?? 0.0;
-    final newValue =
-        (_controller.value - (delta / _actionWidth)).clamp(0.0, 1.0);
+    final newValue = (_controller.value - (delta / _actionWidth)).clamp(
+      0.0,
+      1.0,
+    );
     setState(() {
       _controller.value = newValue;
     });
@@ -1662,7 +1825,8 @@ class _SwipeableCartItemState extends State<_SwipeableCartItem>
                   height: double.infinity,
                   decoration: BoxDecoration(
                     color: AppColors.primary,
-                    borderRadius: widget.borderRadius ??
+                    borderRadius:
+                        widget.borderRadius ??
                         const BorderRadius.horizontal(
                           left: Radius.circular(12),
                           right: Radius.circular(16),
@@ -1714,6 +1878,121 @@ class _SwipeableCartItemState extends State<_SwipeableCartItem>
           ],
         );
       },
+    );
+  }
+}
+
+/// Editable quantity input widget for cart items with direct keyboard typing and validation
+class _CartItemQuantityInput extends StatefulWidget {
+  final int initialQuantity;
+  final int? stock;
+  final bool enabled;
+  final ValueChanged<int> onChanged;
+
+  const _CartItemQuantityInput({
+    super.key,
+    required this.initialQuantity,
+    this.stock,
+    this.enabled = true,
+    required this.onChanged,
+  });
+
+  @override
+  State<_CartItemQuantityInput> createState() => _CartItemQuantityInputState();
+}
+
+class _CartItemQuantityInputState extends State<_CartItemQuantityInput> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+  late int _currentQuantity;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentQuantity = widget.initialQuantity;
+    _controller = TextEditingController(text: '$_currentQuantity');
+    _focusNode = FocusNode();
+    _focusNode.addListener(() {
+      if (!_focusNode.hasFocus) {
+        _commitQuantity();
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _CartItemQuantityInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialQuantity != widget.initialQuantity) {
+      _currentQuantity = widget.initialQuantity;
+      if (!_focusNode.hasFocus) {
+        _controller.text = '$_currentQuantity';
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _commitQuantity() {
+    final text = _controller.text.trim();
+    int? parsed = int.tryParse(text);
+    if (parsed == null || parsed < 1) {
+      parsed = 1;
+    }
+
+    final maxStock = widget.stock;
+    if (maxStock != null && maxStock > 0 && parsed > maxStock) {
+      parsed = maxStock;
+      AppNoticeDialog.show(
+        context,
+        message: 'Chỉ còn lại $maxStock sản phẩm cho mặt hàng này',
+      );
+    }
+
+    _controller.text = '$parsed';
+    if (parsed != widget.initialQuantity) {
+      _currentQuantity = parsed;
+      widget.onChanged(parsed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      height: 28,
+      alignment: Alignment.center,
+      child: TextField(
+        controller: _controller,
+        focusNode: _focusNode,
+        enabled: widget.enabled,
+        keyboardType: TextInputType.number,
+        textAlign: TextAlign.center,
+        textAlignVertical: TextAlignVertical.center,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onSubmitted: (_) => _commitQuantity(),
+        style: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 13,
+          color: Color(0xFF1F2937),
+        ),
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
+          filled: false,
+          fillColor: Colors.transparent,
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
     );
   }
 }

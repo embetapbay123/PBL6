@@ -48,7 +48,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage> {
             content: Text(
               res['message']?.toString() ?? 'Đổi mật khẩu thành công!',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
         Navigator.pop(context);

@@ -87,10 +87,14 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               res['message']?.toString() ??
                   'Đặt lại mật khẩu thành công! Vui lòng đăng nhập.',
             ),
-            backgroundColor: Colors.green,
+            backgroundColor: const Color(0xFF4B5563),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/login');
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context);
+        } else {
+          Navigator.pushReplacementNamed(context, '/login');
+        }
       }
     } catch (e) {
       if (mounted) {

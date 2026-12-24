@@ -2,9 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
+import '../customer/favorites_page.dart';
+import '../customer/store_application_page.dart';
+import '../customer/wallet_provider.dart';
+import '../notifications/notifications_page.dart';
+import '../orders/order_list_page.dart';
+import '../profile/profile_provider.dart';
+import '../store/store_provider.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key});
+  const LoginPage({super.key, this.embeddedInRouteGuard = false});
+
+  /// True when rendered inline by a route guard (e.g., `/notifications`, `/chat`),
+  /// so successful login lets the guard rebuild in place without popping the route.
+  final bool embeddedInRouteGuard;
 
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
@@ -38,18 +49,35 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         _emailController.text.trim(),
         _passwordController.text,
       );
+      if (!mounted) return;
       ref.invalidate(profileProvider);
+      ref.invalidate(userProfileProvider);
+      ref.invalidate(userSocialStatsProvider);
+      ref.invalidate(authContextProvider);
+      ref.invalidate(walletBalanceProvider);
+      ref.invalidate(walletProvider);
       ref.invalidate(addressListProvider);
       ref.invalidate(cartItemsProvider);
+      ref.invalidate(storeUnreadMessagesCountProvider);
       ref.invalidate(recommendationProvider);
+      ref.invalidate(forYouProductsProvider);
+      ref.invalidate(customerOrdersProvider);
+      ref.invalidate(serverNotificationsProvider);
+      ref.invalidate(storeApplicationsProvider);
+      ref.read(favoritesProvider.notifier).syncFromServer(force: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Đăng nhập thành công!'),
-            backgroundColor: Colors.green,
+            backgroundColor: Color(0xFF4B5563),
           ),
         );
-        Navigator.pushReplacementNamed(context, '/profile');
+        if (widget.embeddedInRouteGuard) return;
+        if (Navigator.canPop(context)) {
+          Navigator.pop(context, true);
+        } else {
+          Navigator.pushReplacementNamed(context, '/profile');
+        }
       }
     } catch (e) {
       if (mounted) {

@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class RecentlyViewedItem {
   final String id;
@@ -15,16 +17,39 @@ class RecentlyViewedItem {
     required this.priceVnd,
     required this.priceDisplay,
     required this.imageUrl,
-    this.storeName = 'An Nhiên Studio',
+    this.storeName = 'Cửa hàng',
     this.rawProduct = const {},
   });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'title': title,
+    'price_vnd': priceVnd,
+    'price_display': priceDisplay,
+    'image_url': imageUrl,
+    'store_name': storeName,
+    'raw_product': rawProduct,
+  };
+
+  factory RecentlyViewedItem.fromJson(Map<String, dynamic> json) =>
+      RecentlyViewedItem(
+        id: json['id']?.toString() ?? '',
+        title: json['title']?.toString() ?? 'Sản phẩm',
+        priceVnd: (json['price_vnd'] as num?)?.toInt() ?? 0,
+        priceDisplay: json['price_display']?.toString() ?? '',
+        imageUrl: json['image_url']?.toString() ?? '',
+        storeName: json['store_name']?.toString() ?? 'Cửa hàng',
+        rawProduct: (json['raw_product'] is Map)
+            ? Map<String, dynamic>.from(json['raw_product'] as Map)
+            : const {},
+      );
 
   factory RecentlyViewedItem.fromProduct(Map<String, dynamic> product) {
     final id = product['id']?.toString() ?? '';
     final title = product['title']?.toString() ?? product['name']?.toString() ?? 'Sản phẩm';
     final storeName = product['store_name']?.toString() ??
         (product['attributes'] is Map ? product['attributes']['brand']?.toString() : null) ??
-        'An Nhiên Studio';
+        'Cửa hàng';
 
     int? lowestPrice;
     final variants = product['variants'] as List?;
@@ -80,21 +105,55 @@ class RecentlyViewedItem {
 }
 
 class RecentlyViewedNotifier extends StateNotifier<List<RecentlyViewedItem>> {
-  RecentlyViewedNotifier([List<RecentlyViewedItem>? initial]) : super(initial ?? const []);
+  RecentlyViewedNotifier([List<RecentlyViewedItem>? initial]) : super(initial ?? const []) {
+    _load();
+  }
 
-  void addProduct(Map<String, dynamic> product) {
+  static const _storageKey = 'recently_viewed_products';
+  final _storage = const FlutterSecureStorage();
+  bool _mutated = false;
+
+  Future<void> _load() async {
+    try {
+      final val = await _storage.read(key: _storageKey);
+      if (!mounted || _mutated) return;
+      if (val != null && val.isNotEmpty) {
+        final decoded = jsonDecode(val);
+        if (decoded is List) {
+          state = decoded
+              .whereType<Map>()
+              .map((e) => RecentlyViewedItem.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> addProduct(Map<String, dynamic> product) async {
     final id = product['id']?.toString() ?? '';
     if (id.isEmpty) return;
 
+    _mutated = true;
     final item = RecentlyViewedItem.fromProduct(product);
     // Remove if already exists so we can bump to the top
     final filtered = state.where((e) => e.id != id).toList();
-    // Prepend to the top of the list, keep at most 20
-    state = [item, ...filtered].take(20).toList();
+    // Prepend to the top of the list, keep at most 50
+    final updated = [item, ...filtered].take(50).toList();
+    state = updated;
+    try {
+      await _storage.write(
+        key: _storageKey,
+        value: jsonEncode(updated.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
   }
 
-  void clear() {
+  Future<void> clear() async {
+    _mutated = true;
     state = const [];
+    try {
+      await _storage.delete(key: _storageKey);
+    } catch (_) {}
   }
 }
 

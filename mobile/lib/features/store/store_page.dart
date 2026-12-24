@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../core/product_utils.dart';
 import '../../main.dart';
@@ -11,16 +13,17 @@ import '../shared/app_bottom_nav.dart';
 import 'store_model.dart';
 import 'store_provider.dart';
 import 'widgets/store_header_view.dart';
+import 'widgets/storefront_sections_view.dart';
 
 class StorePage extends ConsumerStatefulWidget {
   const StorePage({
     super.key,
     this.shopId = 'd3e00000-0000-4000-8000-000000000201',
-    this.shopName = 'TechZone Official',
+    this.shopName,
   });
 
   final String shopId;
-  final String shopName;
+  final String? shopName;
 
   @override
   ConsumerState<StorePage> createState() => _StorePageState();
@@ -35,6 +38,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   bool _isFollowing = false;
   final Set<String> _savedVouchers = {};
   String? _selectedCategory;
+  String? _selectedCategoryId;
   String _productSort = 'popular';
   final GlobalKey _featuredProductsKey = GlobalKey();
 
@@ -226,7 +230,9 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   }
 
   int _extractSold(Map<String, dynamic> item) {
-    final raw = item['sold']?.toString() ?? '0';
+    final rawVal = item['sold_count'] ?? item['monthly_sales'] ?? item['sold'];
+    if (rawVal is num) return rawVal.toInt();
+    final raw = rawVal?.toString() ?? '0';
     if (raw.endsWith('K') || raw.endsWith('k')) {
       final numPart = double.tryParse(raw.replaceAll(RegExp(r'[kK,]'), '.')) ?? 0;
       return (numPart * 1000).toInt();
@@ -234,35 +240,83 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     return int.tryParse(raw) ?? 0;
   }
 
+  String _mapStoreBackendSort() {
+    switch (_productSort) {
+      case 'latest':
+        return 'newest';
+      case 'best_selling':
+        return 'best_selling';
+      case 'price_asc':
+        return 'price_asc';
+      case 'price_desc':
+        return 'price_desc';
+      case 'popular':
+      default:
+        return 'title';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final effectiveShopName = (widget.shopName != null && widget.shopName!.isNotEmpty)
+        ? widget.shopName!
+        : (ApiClient.getStoreNameStatic(widget.shopId) ?? '');
+
     final storeProfileAsync = ref.watch(
-      storeProfileProvider((widget.shopId, widget.shopName)),
+      storeProfileProvider((widget.shopId, effectiveShopName)),
     );
+    final publishedStorefront =
+        ref.watch(publicStorefrontProvider(widget.shopId)).valueOrNull;
+    final overviewData =
+        ref.watch(storeOverviewProvider(widget.shopId)).valueOrNull;
+    final authContext = ref.watch(authContextProvider).valueOrNull;
+    final cartCount = ref.watch(cartBadgeCountProvider);
     final storeProductsAsync = ref.watch(storeProductsListProvider(widget.shopId));
+    final storeProducts = storeProductsAsync.valueOrNull ?? [];
+    final hasCategoryIdFilter =
+        _selectedCategoryId != null && _selectedCategoryId!.isNotEmpty;
+    final storeQueryKey = jsonEncode({
+      'store_id': widget.shopId,
+      'q': _searchQuery,
+      'category_id': _selectedCategoryId ?? '',
+      'sort': _mapStoreBackendSort(),
+      'page': 1,
+      'size': 100,
+    });
+    final storeQueriedAsync = (storeProducts.isNotEmpty &&
+            (_searchQuery.isNotEmpty ||
+                _productSort != 'popular' ||
+                hasCategoryIdFilter))
+        ? ref.watch(storeProductsQueryProvider(storeQueryKey))
+        : null;
     final storeVouchersAsync = ref.watch(storeVouchersListProvider(widget.shopId));
 
-    final profile = storeProfileAsync.value ??
+    final membership = authContext?['store_membership'];
+    final isStoreOwner = membership is Map &&
+        membership['store_id']?.toString() == widget.shopId &&
+        membership['role']?.toString().toUpperCase() == 'OWNER' &&
+        membership['status']?.toString().toUpperCase() == 'ACTIVE';
+
+    final profile = storeProfileAsync.valueOrNull ??
         StoreProfile(
           id: widget.shopId,
-          name: widget.shopName,
+          name: effectiveShopName.isNotEmpty ? effectiveShopName : 'Cửa hàng',
         );
 
-    final storeProducts = storeProductsAsync.value ?? [];
-    final storeVouchers = storeVouchersAsync.value ?? const [];
+    final storeVouchers = storeVouchersAsync.valueOrNull ?? const [];
 
     // Find products belonging to this store from catalog if API storeProducts is empty
     final catalogAsync = ref.watch(catalogProductsProvider(''));
-    final catalogProducts = (catalogAsync.value?['items'] as List?)
+    final catalogProducts = (catalogAsync.valueOrNull?['items'] as List?)
             ?.map((e) => Map<String, dynamic>.from(e as Map))
             .where((p) {
               final sId = p['store_id']?.toString();
               final sName = p['store_name']?.toString() ??
                   (p['store'] is Map ? p['store']['name']?.toString() : null);
               if (widget.shopId.isNotEmpty && sId == widget.shopId) return true;
-              if (widget.shopName.isNotEmpty &&
+              if (effectiveShopName.isNotEmpty &&
                   sName != null &&
-                  sName.toLowerCase() == widget.shopName.toLowerCase()) {
+                  sName.toLowerCase() == effectiveShopName.toLowerCase()) {
                 return true;
               }
               return false;
@@ -273,16 +327,21 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
         ? storeProducts
         : (catalogProducts.isNotEmpty ? catalogProducts : _featuredProductsFallback);
 
-    final filteredDisplayProducts = _searchQuery.isEmpty
-        ? displayProducts
-        : displayProducts.where((p) {
-            final q = _searchQuery.toLowerCase();
-            final title = (p['title'] ?? p['name'] ?? '').toString().toLowerCase();
-            final desc = (p['description'] ?? '').toString().toLowerCase();
-            final sku = (p['sku'] ?? '').toString().toLowerCase();
-            final cat = _extractCategory(p).toLowerCase();
-            return title.contains(q) || desc.contains(q) || sku.contains(q) || cat.contains(q);
-          }).toList();
+    final List<Map<String, dynamic>> filteredDisplayProducts;
+    if (storeProducts.isNotEmpty && storeQueriedAsync?.hasValue == true) {
+      filteredDisplayProducts = storeQueriedAsync!.value!;
+    } else {
+      filteredDisplayProducts = _searchQuery.isEmpty
+          ? displayProducts
+          : displayProducts.where((p) {
+              final q = _searchQuery.toLowerCase();
+              final title = (p['title'] ?? p['name'] ?? '').toString().toLowerCase();
+              final desc = (p['description'] ?? '').toString().toLowerCase();
+              final sku = (p['sku'] ?? '').toString().toLowerCase();
+              final cat = _extractCategory(p).toLowerCase();
+              return title.contains(q) || desc.contains(q) || sku.contains(q) || cat.contains(q);
+            }).toList();
+    }
 
     // Calculate real stats from actual store products
     final actualProductCount = displayProducts.length;
@@ -295,18 +354,40 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     double sumRatings = 0.0;
     int ratedCount = 0;
     int totalReviews = 0;
+    int positiveCount = 0;
     DateTime? earliestProductCreated;
 
     for (final p in displayProducts) {
-      final r = p['rating'] ?? p['avg_rating'] ?? p['rating_average'];
-      if (r is num && r > 0) {
-        sumRatings += r.toDouble();
-        ratedCount++;
+      // Check review_summary: { count: int, average: num }
+      final rs = p['review_summary'];
+      if (rs is Map) {
+        final avg = (rs['average'] as num?)?.toDouble() ?? 0.0;
+        final cnt = (rs['count'] as num?)?.toInt() ?? 0;
+        if (cnt > 0) {
+          totalReviews += cnt;
+          if (avg > 0) {
+            sumRatings += avg * cnt;
+            ratedCount += cnt;
+          }
+          if (avg >= 4.0) {
+            positiveCount += cnt;
+          }
+        }
+      } else {
+        final r = p['rating'] ?? p['avg_rating'] ?? p['rating_average'];
+        if (r is num && r > 0) {
+          sumRatings += r.toDouble();
+          ratedCount++;
+          if (r >= 4.0) {
+            positiveCount++;
+          }
+        }
+        final rev = p['reviews_count'] ?? p['review_count'] ?? p['rating_count'];
+        if (rev is num && rev > 0) {
+          totalReviews += rev.toInt();
+        }
       }
-      final rev = p['reviews_count'] ?? p['review_count'] ?? p['rating_count'];
-      if (rev is num && rev > 0) {
-        totalReviews += rev.toInt();
-      }
+
       if (p['created_at'] != null) {
         try {
           final dt = DateTime.parse(p['created_at'].toString());
@@ -329,6 +410,10 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 : totalReviews.toString())
             : (storeRating > 0 ? storeRating.toStringAsFixed(1) : '0'));
 
+    final int calculatedPositiveRate = totalReviews > 0
+        ? ((positiveCount / totalReviews) * 100).round()
+        : profile.positiveFeedbackRate;
+
     String activeDurationStr = (profile.activeDuration != '0' && profile.activeDuration.isNotEmpty)
         ? profile.activeDuration
         : '';
@@ -349,7 +434,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
 
     String storeSlogan = profile.slogan;
     if (storeSlogan.isEmpty) {
-      final sName = widget.shopName.toLowerCase();
+      final sName = effectiveShopName.toLowerCase();
       if (sName.contains('mây xanh')) {
         storeSlogan = 'Đồ dùng cho góc nhà và bàn làm việc. Mây Xanh Living mang tới không gian sống xanh, tối giản và tiện ích.';
       } else if (sName.contains('an nhiên')) {
@@ -364,17 +449,44 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
       reviewCount: reviewCountStr,
       activeDuration: activeDurationStr,
       rating: storeRating,
+      positiveFeedbackRate: calculatedPositiveRate,
       slogan: storeSlogan,
     );
 
-    // Dynamically extract categories present in the store's products
+    // Prefer server-returned store categories; fall back to local extraction
     final storeCategories = <String>[];
-    for (final p in displayProducts) {
-      final cat = _extractCategory(p);
-      if (cat.isNotEmpty && !storeCategories.contains(cat)) {
-        storeCategories.add(cat);
+    final categoryIdByName = <String, String>{};
+    final categoryCountByName = <String, int>{};
+    final rawServerCats = overviewData?['categories'];
+    if (rawServerCats is List && rawServerCats.isNotEmpty) {
+      for (final rawCat in rawServerCats) {
+        if (rawCat is Map) {
+          final parsed = StoreCategoryItem.fromJson(
+            Map<String, dynamic>.from(rawCat),
+          );
+          if (parsed.name.isNotEmpty && !storeCategories.contains(parsed.name)) {
+            storeCategories.add(parsed.name);
+            categoryIdByName[parsed.name.toLowerCase()] = parsed.id;
+            categoryCountByName[parsed.name.toLowerCase()] = parsed.productCount;
+          }
+        }
       }
     }
+    if (storeCategories.isEmpty) {
+      for (final p in displayProducts) {
+        final cat = _extractCategory(p);
+        if (cat.isNotEmpty && !storeCategories.contains(cat)) {
+          storeCategories.add(cat);
+        }
+        if (cat.isNotEmpty) {
+          categoryCountByName[cat.toLowerCase()] =
+              (categoryCountByName[cat.toLowerCase()] ?? 0) + 1;
+        }
+      }
+    }
+    final totalStoreProductsCount = _searchQuery.isEmpty
+        ? ((overviewData?['total'] as num?)?.toInt() ?? displayProducts.length)
+        : filteredDisplayProducts.length;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -386,7 +498,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
           } else if (index == 1) {
             Navigator.pushNamed(context, '/cart');
           } else if (index == 2) {
-            ChatAiModal.show(context);
+            ChatAiModal.show(context, ref: ref);
           } else if (index == 3) {
             Navigator.pushNamed(context, '/profile');
           }
@@ -504,28 +616,29 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         icon: const Icon(Icons.shopping_cart_outlined, color: Colors.white),
                         onPressed: () => Navigator.pushNamed(context, '/cart'),
                       ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
-                          child: const Center(
-                            child: Text(
-                              '5',
-                              style: TextStyle(
-                                color: Color(0xFFEE4D2D),
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
+                      if (cartCount > 0)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                            child: Center(
+                              child: Text(
+                                cartCount > 99 ? '99+' : '$cartCount',
+                                style: const TextStyle(
+                                  color: Color(0xFFEE4D2D),
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ],
@@ -584,16 +697,26 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 storeVouchers,
                 storeProductsAsync.isLoading,
                 storeCategories,
+                categoryIdByName: categoryIdByName,
+                publishedStorefront: publishedStorefront,
+                isStoreOwner: isStoreOwner,
               )
             else if (_tabController.index == 1)
               ..._buildProductsTab(
                 filteredDisplayProducts,
                 storeCategories,
+                totalCount: totalStoreProductsCount,
+                categoryCountByName: categoryCountByName,
+                categoryIdByName: categoryIdByName,
+                serverFilteredByCategory:
+                    hasCategoryIdFilter && storeQueriedAsync?.hasValue == true,
               )
             else
               ..._buildCategoriesTab(
                 filteredDisplayProducts,
                 storeCategories,
+                categoryCountByName: categoryCountByName,
+                categoryIdByName: categoryIdByName,
               ),
           ],
         ),
@@ -680,9 +803,59 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     List<Map<String, dynamic>> displayProducts,
     List<StoreVoucherItem> storeVouchers,
     bool isLoading,
-    List<String> categories,
-  ) {
+    List<String> categories, {
+    Map<String, String> categoryIdByName = const {},
+    PublicStorefrontData? publishedStorefront,
+    bool isStoreOwner = false,
+  }) {
+    final hasCms = publishedStorefront != null && publishedStorefront.hasVisibleContent;
+    final bannerAssetId = publishedStorefront?.content.banner?.assetId;
+    final publicBannerUrl = (bannerAssetId != null && bannerAssetId.isNotEmpty)
+        ? ref.read(apiProvider).publicStorefrontBannerUrl(widget.shopId, bannerAssetId)
+        : null;
+
     return [
+      if (isStoreOwner)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF7ED),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.primary.withAlpha(70)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.storefront_outlined, size: 18, color: AppColors.primary),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'Bạn là chủ gian hàng này',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, '/seller/storefront');
+                    if (mounted) {
+                      ref.invalidate(publicStorefrontProvider(widget.shopId));
+                    }
+                  },
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text(
+                    'Quản lý CMS',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       if (profile.slogan.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -709,6 +882,29 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
         ),
       const SizedBox(height: 12),
 
+      if (hasCms)
+        StorefrontSectionsView(
+          data: publishedStorefront,
+          publicBannerUrl: publicBannerUrl,
+          onExploreAllProducts: () {
+            setState(() => _tabController.animateTo(1));
+          },
+          onViewAllGroup: (kind) {
+            setState(() {
+              _selectedCategory = null;
+              _selectedCategoryId = null;
+              if (kind == 'NEW') {
+                _productSort = 'latest';
+              } else if (kind == 'BEST_SELLING') {
+                _productSort = 'best_selling';
+              } else {
+                _productSort = 'popular';
+              }
+              _tabController.animateTo(1);
+            });
+          },
+        )
+      else
       // Shop Promo Banner
       GestureDetector(
         onTap: _scrollToFeaturedProducts,
@@ -764,31 +960,33 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
       const SizedBox(height: 16),
 
       // Shop Vouchers Section (loaded from server)
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Icon(Icons.confirmation_num_outlined, color: AppColors.primary, size: 18),
-            SizedBox(width: 6),
-            Text(
-              'Mã giảm giá của Shop',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-            ),
-          ],
+      if (storeVouchers.isNotEmpty) ...[
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Icon(Icons.confirmation_num_outlined, color: AppColors.primary, size: 18),
+              SizedBox(width: 6),
+              Text(
+                'Mã giảm giá của Shop',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+            ],
+          ),
         ),
-      ),
 
-      // Voucher Cards Horizontal List
-      SizedBox(
-        height: 96,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: storeVouchers.map((v) => _buildVoucherCard(v)).toList(),
+        // Voucher Cards Horizontal List
+        SizedBox(
+          height: 96,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: storeVouchers.map((v) => _buildVoucherCard(v)).toList(),
+          ),
         ),
-      ),
 
-      const SizedBox(height: 16),
+        const SizedBox(height: 16),
+      ],
 
       // Shop Category Circles (scrollable horizontally, only categories of products in store, no "Xem thêm")
       if (categories.isNotEmpty)
@@ -807,6 +1005,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 onTap: () {
                   setState(() {
                     _selectedCategory = cat;
+                    _selectedCategoryId = categoryIdByName[cat.toLowerCase()];
                     _tabController.animateTo(1);
                   });
                 },
@@ -834,6 +1033,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
               onPressed: () {
                 setState(() {
                   _selectedCategory = null;
+                  _selectedCategoryId = null;
                   _tabController.animateTo(1);
                 });
               },
@@ -902,11 +1102,17 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
 
   List<Widget> _buildProductsTab(
     List<Map<String, dynamic>> allProducts,
-    List<String> categories,
-  ) {
-    // Filter by selected category if any
+    List<String> categories, {
+    int? totalCount,
+    Map<String, int> categoryCountByName = const {},
+    Map<String, String> categoryIdByName = const {},
+    bool serverFilteredByCategory = false,
+  }) {
+    // Filter by selected category if not already filtered server-side
     var filtered = allProducts;
-    if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
+    if (!serverFilteredByCategory &&
+        _selectedCategory != null &&
+        _selectedCategory!.isNotEmpty) {
       filtered = allProducts
           .where((p) => _extractCategory(p).toLowerCase() == _selectedCategory!.toLowerCase())
           .toList();
@@ -966,15 +1172,19 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 _buildCategoryFilterChip(
-                  label: 'Tất cả (${allProducts.length})',
+                  label: 'Tất cả (${totalCount ?? allProducts.length})',
                   isSelected: _selectedCategory == null,
-                  onTap: () => setState(() => _selectedCategory = null),
+                  onTap: () => setState(() {
+                    _selectedCategory = null;
+                    _selectedCategoryId = null;
+                  }),
                 ),
                 const SizedBox(width: 8),
                 ...categories.map((cat) {
-                  final count = allProducts
-                      .where((p) => _extractCategory(p).toLowerCase() == cat.toLowerCase())
-                      .length;
+                  final count = categoryCountByName[cat.toLowerCase()] ??
+                      allProducts
+                          .where((p) => _extractCategory(p).toLowerCase() == cat.toLowerCase())
+                          .length;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: _buildCategoryFilterChip(
@@ -983,8 +1193,10 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                       onTap: () => setState(() {
                         if (_selectedCategory?.toLowerCase() == cat.toLowerCase()) {
                           _selectedCategory = null;
+                          _selectedCategoryId = null;
                         } else {
                           _selectedCategory = cat;
+                          _selectedCategoryId = categoryIdByName[cat.toLowerCase()];
                         }
                       }),
                     ),
@@ -1121,8 +1333,10 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
 
   List<Widget> _buildCategoriesTab(
     List<Map<String, dynamic>> allProducts,
-    List<String> categories,
-  ) {
+    List<String> categories, {
+    Map<String, int> categoryCountByName = const {},
+    Map<String, String> categoryIdByName = const {},
+  }) {
     return [
       const SizedBox(height: 12),
       ListView.separated(
@@ -1133,9 +1347,10 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
         separatorBuilder: (context, index) => const Divider(height: 1),
         itemBuilder: (context, index) {
           final cat = categories[index];
-          final count = allProducts
-              .where((p) => _extractCategory(p).toLowerCase() == cat.toLowerCase())
-              .length;
+          final count = categoryCountByName[cat.toLowerCase()] ??
+              allProducts
+                  .where((p) => _extractCategory(p).toLowerCase() == cat.toLowerCase())
+                  .length;
           return ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             leading: Container(
@@ -1159,6 +1374,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             onTap: () {
               setState(() {
                 _selectedCategory = cat;
+                _selectedCategoryId = categoryIdByName[cat.toLowerCase()];
                 _tabController.animateTo(1);
               });
             },
@@ -1329,6 +1545,14 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         return GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () {
+                            final client = ref.read(apiProvider);
+                            final profileAsync = ref.read(profileProvider);
+                            final isExplicitlyUnauth = profileAsync.hasError &&
+                                errorMessage(profileAsync.error!).toLowerCase().contains('đăng nhập');
+                            if (!client.isAuthenticated || isExplicitlyUnauth) {
+                              Navigator.pushNamed(context, '/login');
+                              return;
+                            }
                             ref.read(favoritesProvider.notifier).toggleFavorite(item);
                             AppNoticeDialog.show(
                               context,
@@ -1522,6 +1746,12 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   }
 
   Future<void> _quickAddToCart(Map<String, dynamic> product) async {
+    final client = ref.read(apiProvider);
+    if (!client.isAuthenticated) {
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final variants = (product['variants'] as List?) ?? [];
     final productId = product['id']?.toString() ?? '';
 
@@ -1551,14 +1781,13 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
               productId: productId,
               quantity: quantity,
             );
+            if (!mounted) return;
             ref.invalidate(cartItemsProvider);
             ref.invalidate(cartBadgeCountProvider);
-            if (mounted) {
-              AppNoticeDialog.show(
-                context,
-                message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
-              );
-            }
+            AppNoticeDialog.show(
+              context,
+              message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
+            );
           } catch (e) {
             if (mounted) {
               AppNoticeDialog.show(
@@ -1593,14 +1822,13 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
         productId: productId,
         quantity: 1,
       );
+      if (!mounted) return;
       ref.invalidate(cartItemsProvider);
       ref.invalidate(cartBadgeCountProvider);
-      if (mounted) {
-        AppNoticeDialog.show(
-          context,
-          message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
-        );
-      }
+      AppNoticeDialog.show(
+        context,
+        message: 'Đã thêm "${product['title'] ?? 'Sản phẩm'}" vào giỏ hàng!',
+      );
     } catch (e) {
       if (mounted) {
         AppNoticeDialog.show(

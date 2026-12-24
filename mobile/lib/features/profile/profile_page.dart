@@ -43,7 +43,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       backgroundColor: const Color(0xFFF6F6F6),
       bottomNavigationBar: AppBottomNav(
         currentIndex: 3,
-        cartCount: 0,
         onTap: (index) {
           if (index == 3) {
             _scrollToTop();
@@ -54,7 +53,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           } else if (index == 1) {
             Navigator.pushNamed(context, '/cart');
           } else if (index == 2) {
-            ChatAiModal.show(context);
+            ChatAiModal.show(context, ref: ref);
           }
         },
       ),
@@ -237,8 +236,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         int shipped = 0;
         for (final it in items) {
           final st = (it as Map)['status']?.toString().toUpperCase() ?? '';
-          if (st == 'CREATED' || st == 'PENDING') pending++;
-          if (st == 'CONFIRMED' || st == 'PROCESSING') processing++;
+          if (st == 'CREATED' || st == 'PENDING' || st == 'AWAITING_PAYMENT') {
+            pending++;
+          }
+          if (st == 'CONFIRMED' ||
+              st == 'PROCESSING' ||
+              st == 'PREPARING' ||
+              st == 'RECOVERING') {
+            processing++;
+          }
           if (st == 'SHIPPED') shipped++;
         }
         pendingCount = pending;
@@ -469,11 +475,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     int balance = 0;
     if (!isUnauthenticated) {
       final walletAsync = ref.watch(walletBalanceProvider);
-      final walletData = walletAsync.value;
+      final walletData = walletAsync.valueOrNull;
       balance = (walletData?['balance_vnd'] as num?)?.toInt() ??
           (walletData?['balance'] as num?)?.toInt() ??
           (walletData?['amount_vnd'] as num?)?.toInt() ??
-          500000;
+          0;
     }
     final balanceStr = isUnauthenticated ? null : _formatPrice(balance);
 
@@ -516,6 +522,40 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     Navigator.pushNamed(context, '/login');
                   } else {
                     Navigator.pushNamed(context, '/customer/favorites');
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _buildActivityCard(
+                context,
+                icon: Icons.assignment_return_outlined,
+                title: 'Đổi trả',
+                onTap: () {
+                  if (isUnauthenticated) {
+                    Navigator.pushNamed(context, '/login');
+                  } else {
+                    Navigator.pushNamed(context, '/customer/returns');
+                  }
+                },
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _buildActivityCard(
+                context,
+                icon: Icons.star_border_rounded,
+                title: 'Đánh giá',
+                onTap: () {
+                  if (isUnauthenticated) {
+                    Navigator.pushNamed(context, '/login');
+                  } else {
+                    Navigator.pushNamed(context, '/customer/reviews');
                   }
                 },
               ),
@@ -729,18 +769,31 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       ),
                     ),
                     onPressed: () {
+                      Navigator.pop(ctx);
+                      if (client.isAuthenticated) {
+                        Navigator.pushNamed(
+                          context,
+                          '/customer/wallet',
+                          arguments: {
+                            'openTopupOnStart': true,
+                            'initialTopupAmount': amount,
+                          },
+                        ).then((_) {
+                          if (mounted) ref.invalidate(walletBalanceProvider);
+                        });
+                        return;
+                      }
                       client.topUpWallet(amount);
                       ref.invalidate(walletBalanceProvider);
-                      Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Đã nạp thành công ${_formatPrice(amount)} vào ví số dư!'),
-                          backgroundColor: Colors.green.shade700,
+                          backgroundColor: const Color(0xFF4B5563),
                         ),
                       );
                     },
                   );
-                }).toList(),
+                }).toList()..add(ActionChip(backgroundColor: const Color(0xFF6D28D9), label: const Text('Mở Ví Điện Tử (Nạp QR / Rút tiền / Lịch sử) →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)), onPressed: () { Navigator.pop(ctx); Navigator.pushNamed(context, '/customer/wallet').then((_) { if (mounted) ref.invalidate(walletBalanceProvider); }); })),
               ),
               const SizedBox(height: 20),
               SizedBox(
@@ -888,8 +941,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       '/edit-profile',
                       arguments: profile,
                     );
-                    if (changed == true) {
+                    if (changed == true && mounted) {
                       ref.invalidate(profileProvider);
+                      ref.invalidate(userProfileProvider);
                       ref.invalidate(addressListProvider);
                       ref.invalidate(cartItemsProvider);
                       ref.invalidate(recommendationProvider);
@@ -959,7 +1013,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 _buildMenuTile(
                   icon: Icons.tune_rounded,
                   title: 'Trung tâm Khách hàng & Cài đặt',
-                  subtitle: 'Quyền riêng tư, bảo mật, thông báo và bán hàng',
+                  subtitle: 'Quyền riêng tư, bảo mật và bán hàng',
                   onTap: () =>
                       Navigator.pushNamed(context, '/customer/settings'),
                 ),
@@ -980,12 +1034,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 _buildMenuTile(
                   icon: Icons.notifications_none_rounded,
                   title: 'Thông báo',
-                  subtitle: 'Cài đặt nhận tin khuyến mãi & đơn hàng',
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    '/customer/settings',
-                    arguments: {'tab': SettingsTab.notifications},
-                  ),
+                  subtitle: 'Xem các thông báo khuyến mãi & đơn hàng',
+                  onTap: () => Navigator.pushNamed(context, '/notifications'),
                 ),
                 const Divider(height: 1, indent: 56, endIndent: 16),
                 _buildMenuTile(

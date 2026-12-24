@@ -9,10 +9,12 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
 
   static const _storageKey = 'user_search_history';
   final _storage = const FlutterSecureStorage();
+  bool _mutated = false;
 
   Future<void> _load() async {
     try {
       final val = await _storage.read(key: _storageKey);
+      if (!mounted || _mutated) return;
       if (val != null && val.isNotEmpty) {
         final decoded = jsonDecode(val);
         if (decoded is List) {
@@ -25,6 +27,7 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
   Future<void> addSearch(String query) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return;
+    _mutated = true;
     final list = [trimmed, ...state.where((e) => e.toLowerCase() != trimmed.toLowerCase())];
     final updated = list.take(10).toList();
     state = updated;
@@ -34,6 +37,7 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
   }
 
   Future<void> removeSearch(String query) async {
+    _mutated = true;
     final updated = state.where((e) => e != query).toList();
     state = updated;
     try {
@@ -42,6 +46,7 @@ class SearchHistoryNotifier extends StateNotifier<List<String>> {
   }
 
   Future<void> clearHistory() async {
+    _mutated = true;
     state = const [];
     try {
       await _storage.delete(key: _storageKey);

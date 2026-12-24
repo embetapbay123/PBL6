@@ -53,7 +53,7 @@ class ProfileHeaderBanner extends ConsumerWidget {
                     '/edit-profile',
                     arguments: profile.toMap(),
                   );
-                  if (changed == true) {
+                  if (changed == true && context.mounted) {
                     ref.invalidate(profileProvider);
                     ref.invalidate(userProfileProvider);
                     ref.invalidate(addressListProvider);

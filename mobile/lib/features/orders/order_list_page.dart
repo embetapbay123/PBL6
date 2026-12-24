@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
-import '../cart/cart_page.dart';
 import '../catalog/shop_page.dart';
+import '../customer/wallet_provider.dart';
+import '../notifications/notifications_page.dart';
 import 'order_detail_page.dart';
 import 'order_refund_page.dart';
 import '../shared/chat_badge_button.dart';
@@ -273,15 +275,22 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
       case 'ALL':
         return true;
       case 'PENDING':
-        return (status == 'PENDING' || status == 'CREATED') && !hasRefund;
+        return (status == 'PENDING' ||
+                status == 'CREATED' ||
+                status == 'AWAITING_PAYMENT') &&
+            !hasRefund;
       case 'PROCESSING':
-        return (status == 'PROCESSING' || status == 'CONFIRMED') && !hasRefund;
+        return (status == 'PROCESSING' ||
+                status == 'CONFIRMED' ||
+                status == 'PREPARING' ||
+                status == 'RECOVERING') &&
+            !hasRefund;
       case 'SHIPPED':
         return status == 'SHIPPED' && !hasRefund;
       case 'COMPLETED':
         return (status == 'COMPLETED' || status == 'DELIVERED') && !hasRefund;
       case 'CANCELLED':
-        return status == 'CANCELLED' && !hasRefund;
+        return (status == 'CANCELLED' || status == 'EXPIRED') && !hasRefund;
       case 'RETURN_REFUND':
         return hasRefund;
       default:
@@ -302,16 +311,26 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
   String _statusDisplay(String status) {
     final upper = status.toUpperCase();
     switch (upper) {
+      case 'AWAITING_PAYMENT':
+        return 'Chờ thanh toán';
       case 'CREATED':
       case 'PENDING':
         return 'Chờ xác nhận';
       case 'CONFIRMED':
       case 'PROCESSING':
         return 'Đang xử lý';
+      case 'PREPARING':
+        return 'Đang chuẩn bị hàng';
+      case 'RECOVERING':
+        return 'Đang đối soát';
       case 'SHIPPED':
         return 'Đang giao';
+      case 'DELIVERED':
+        return 'Đã giao hàng';
       case 'COMPLETED':
         return 'Hoàn thành';
+      case 'EXPIRED':
+        return 'Hết hạn';
       case 'CANCELLED':
         return 'Đã hủy';
       case 'RETURN_REQUESTED':
@@ -323,25 +342,6 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
         return 'Đã hoàn tiền';
       default:
         return status;
-    }
-  }
-
-  String _refundStatusBadgeText(String refundStatus) {
-    final upper = refundStatus.toUpperCase();
-    switch (upper) {
-      case 'SUCCEEDED':
-      case 'COMPLETED':
-        return '(Đã hoàn tiền)';
-      case 'PROCESSING':
-        return '(Đang xử lý)';
-      case 'REQUESTED':
-      case 'PENDING':
-        return '(Yêu cầu hoàn tiền)';
-      case 'FAILED':
-      case 'REJECTED':
-        return '(Hoàn tiền thất bại)';
-      default:
-        return '()';
     }
   }
 
@@ -521,8 +521,9 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                   final store = o['store_name']?.toString().toLowerCase() ?? '';
                   final items = (o['items'] as List?) ?? [];
                   final hasMatchingItem = items.any((it) {
-                    final t = (it as Map)['product_title']?.toString().toLowerCase() ?? '';
-                    final s = it['sku']?.toString().toLowerCase() ?? '';
+                    final m = Map<String, dynamic>.from(it as Map);
+                    final t = _extractItemTitle(m).toLowerCase();
+                    final s = _extractItemSku(m).toLowerCase();
                     return t.contains(q) || s.contains(q);
                   });
                   return id.contains(q) || store.contains(q) || hasMatchingItem;
@@ -626,7 +627,13 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
     final orderId = order['id']?.toString() ?? '';
     final storeId = order['store_id']?.toString() ?? '';
     final shortStoreId = storeId.length > 8 ? storeId.substring(0, 8) : storeId;
-    final storeName = order['store_name']?.toString() ?? 'Cửa hàng $shortStoreId';
+    final cachedStoreName = ApiClient.getStoreNameStatic(storeId);
+    final rawStoreName = order['store_name']?.toString();
+    final storeName = (rawStoreName != null &&
+            rawStoreName.isNotEmpty &&
+            !ApiClient.isHexUuidPlaceholder(rawStoreName))
+        ? rawStoreName
+        : (cachedStoreName ?? 'Cửa hàng $shortStoreId');
     final status = order['status']?.toString() ?? 'PENDING';
     final hasRefund = _hasRefund(order);
     final amounts = order['amounts'] as Map?;
@@ -634,8 +641,11 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
     final items = ((order['items'] as List?) ?? [])
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
-    final isCancellable = status.toUpperCase() == 'CREATED' ||
-        status.toUpperCase() == 'PENDING';
+    final upperStatus = status.toUpperCase();
+    final isCancellable = upperStatus == 'CREATED' ||
+        upperStatus == 'AWAITING_PAYMENT' ||
+        upperStatus == 'PENDING' ||
+        upperStatus == 'CONFIRMED';
     final totalProductQty = items.fold<int>(
       0,
       (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1),
@@ -707,7 +717,10 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => ShopPage(shopId: storeId),
+                                builder: (_) => ShopPage(
+                                  shopId: storeId,
+                                  shopName: storeName,
+                                ),
                               ),
                             );
                           }
@@ -747,10 +760,17 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                         (it['unit_price_vnd'] as num?)?.toInt() ??
                         0;
                     final productId = it['product_id']?.toString() ?? '';
+                    final variantId = it['variant_id']?.toString() ?? '';
                     final directImg = it['image_url']?.toString() ??
                         (it['product_snapshot'] is Map
                             ? (it['product_snapshot'] as Map)['image_url']?.toString()
-                            : null);
+                            : null) ??
+                        ApiClient.findCachedProductImage(
+                          productId: productId,
+                          variantId: variantId,
+                          sku: sku,
+                          title: title,
+                        );
 
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4.0),
@@ -761,7 +781,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                             builder: (context, ref, _) {
                               final liveImg = ref
                                   .watch(productThumbnailProvider(productId))
-                                  .value;
+                                  .valueOrNull;
                               final imgUrl = directImg ?? liveImg;
                               return ClipRRect(
                                 borderRadius: BorderRadius.circular(8),
@@ -1017,8 +1037,8 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                             borderRadius: BorderRadius.circular(8),
                           ),
                         ),
-                        onPressed: () {
-                          Navigator.push(
+                        onPressed: () async {
+                          final res = await Navigator.push(
                             context,
                             MaterialPageRoute(
                               builder: (_) => OrderDetailPage(
@@ -1027,6 +1047,14 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                               ),
                             ),
                           );
+                          if (res == true && mounted) {
+                            ref.invalidate(customerOrdersProvider);
+                            final returnRefundIndex =
+                                _tabs.indexWhere((t) => t['key'] == 'RETURN_REFUND');
+                            if (returnRefundIndex != -1) {
+                              _tabController.animateTo(returnRefundIndex);
+                            }
+                          }
                         },
                         child: const Text(
                           'Chi tiết',
@@ -1063,6 +1091,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -1078,12 +1107,6 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.cancel_outlined,
-                          color: Colors.red,
-                          size: 22,
-                        ),
-                        const SizedBox(width: 8),
                         const Text(
                           'Lý do hủy đơn hàng',
                           style: TextStyle(
@@ -1155,6 +1178,8 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                         Expanded(
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.primary,
+                              side: const BorderSide(color: AppColors.primary),
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -1168,7 +1193,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                         Expanded(
                           child: FilledButton(
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.red,
+                              backgroundColor: AppColors.primary,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -1201,24 +1226,29 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
         expectedVersion: version,
         reason: selectedReason,
       );
+      if (!mounted) return;
       ref.invalidate(customerOrdersProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Đã hủy đơn hàng thành công.'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
+      ref.invalidate(walletBalanceProvider);
+      ref.invalidate(walletProvider);
+      ref.invalidate(serverNotificationsProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã hủy đơn hàng thành công.'),
+          backgroundColor: Color(0xFF4B5563),
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMessage(e)),
-            backgroundColor: Colors.red,
-          ),
-        );
+      final errText = errorMessage(e);
+      if (!mounted) return;
+      if (errText.contains('VERSION_CONFLICT') || errText.contains('409')) {
+        ref.invalidate(customerOrdersProvider);
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errText),
+          backgroundColor: const Color(0xFF4B5563),
+        ),
+      );
     }
   }
 
@@ -1244,114 +1274,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
 
   Future<void> _handleReorder(Map<String, dynamic> order) async {
     final rawItems = (order['items'] as List?) ?? [];
-    final items = rawItems
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-
-    if (items.isEmpty) {
-      AppNoticeDialog.show(
-        context,
-        message: 'Đơn hàng không có sản phẩm để mua lại.',
-        buttonText: 'Đóng',
-      );
-      return;
-    }
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      ),
-    );
-
-    final client = ref.read(apiProvider);
-    final reorderedVariantIds = <String>{};
-
-    Map<String, dynamic>? currentCart;
-    try {
-      currentCart = await client.getAllCartItems();
-    } catch (_) {
-      try {
-        currentCart = await client.getCartItems();
-      } catch (_) {}
-    }
-    final existingItems = ((currentCart?['items'] as List?) ?? [])
-        .whereType<Map>()
-        .map((e) => Map<String, dynamic>.from(e))
-        .toList();
-
-    for (final it in items) {
-      final variantId = (it['variant_id'] ?? it['product_variant_id'])?.toString() ?? '';
-      final productId = (it['product_id'])?.toString() ?? '';
-      final qty = (it['quantity'] as num?)?.toInt() ?? 1;
-
-      // Find if this item already exists in the cart
-      Map<String, dynamic>? matchedCartItem;
-      for (final cartItem in existingItems) {
-        final cVariantId = (cartItem['variant_id'] ?? cartItem['product_variant_id'])?.toString() ?? '';
-        final cProductId = cartItem['product_id']?.toString() ?? '';
-
-        if (variantId.isNotEmpty && cVariantId.isNotEmpty && cVariantId == variantId) {
-          matchedCartItem = cartItem;
-          break;
-        }
-        if (productId.isNotEmpty && cProductId.isNotEmpty && cProductId == productId) {
-          matchedCartItem = cartItem;
-          break;
-        }
-      }
-
-      final targetKey = variantId.isNotEmpty ? variantId : productId;
-
-      if (matchedCartItem != null) {
-        final cartItemId = matchedCartItem['id']?.toString() ?? '';
-        if (cartItemId.isNotEmpty) {
-          try {
-            // Adjust quantity to be exactly the order's quantity, no cumulation
-            await client.updateCartItem(cartItemId, quantity: qty);
-            if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-          } catch (_) {
-            try {
-              await client.addToCart(
-                variantId: variantId,
-                productId: productId,
-                quantity: qty,
-              );
-              if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-            } catch (_) {}
-          }
-        }
-      } else {
-        try {
-          await client.addToCart(
-            variantId: variantId,
-            productId: productId,
-            quantity: qty,
-          );
-          if (targetKey.isNotEmpty) reorderedVariantIds.add(targetKey);
-        } catch (_) {}
-      }
-    }
-
-    ref.invalidate(cartItemsProvider);
-    ref.invalidate(cartBadgeCountProvider);
-
-    if (mounted && Navigator.canPop(context)) {
-      Navigator.pop(context);
-    }
-
-    if (!mounted) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CartPage(
-          initialSelectedVariantIds: reorderedVariantIds,
-        ),
-      ),
-    );
+    await performOrderReorder(context: context, ref: ref, rawItems: rawItems);
   }
 
   String _extractItemSku(Map<String, dynamic> it) {

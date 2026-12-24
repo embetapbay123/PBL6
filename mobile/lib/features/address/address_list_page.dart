@@ -19,7 +19,7 @@ class AddressListPage extends ConsumerWidget {
         foregroundColor: Colors.white,
         onPressed: () async {
           final created = await Navigator.pushNamed(context, '/address-form');
-          if (created == true) {
+          if (created == true && context.mounted) {
             ref.invalidate(addressListProvider);
           }
         },
@@ -84,7 +84,7 @@ class AddressListPage extends ConsumerWidget {
                           context,
                           '/address-form',
                         );
-                        if (created == true) {
+                        if (created == true && context.mounted) {
                           ref.invalidate(addressListProvider);
                         }
                       },
@@ -195,22 +195,21 @@ class AddressListPage extends ConsumerWidget {
                                   await ref
                                       .read(apiProvider)
                                       .setDefaultAddress(id);
+                                  if (!context.mounted) return;
                                   ref.invalidate(addressListProvider);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Đã thiết lập địa chỉ mặc định.',
-                                        ),
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Đã thiết lập địa chỉ mặc định.',
                                       ),
-                                    );
-                                  }
+                                    ),
+                                  );
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(errorMessage(e)),
-                                        backgroundColor: Colors.red,
+                                        backgroundColor: const Color(0xFF4B5563),
                                       ),
                                     );
                                   }
@@ -230,7 +229,7 @@ class AddressListPage extends ConsumerWidget {
                                 '/address-form',
                                 arguments: addr,
                               );
-                              if (updated == true) {
+                              if (updated == true && context.mounted) {
                                 ref.invalidate(addressListProvider);
                               }
                             },
@@ -266,25 +265,24 @@ class AddressListPage extends ConsumerWidget {
                                 ),
                               );
 
-                              if (confirmed == true) {
+                              if (confirmed == true && context.mounted) {
                                 try {
                                   await ref.read(apiProvider).deleteAddress(id);
+                                  if (!context.mounted) return;
                                   ref.invalidate(addressListProvider);
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text(
-                                          'Đã xóa địa chỉ thành công.',
-                                        ),
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Đã xóa địa chỉ thành công.',
                                       ),
-                                    );
-                                  }
+                                    ),
+                                  );
                                 } catch (e) {
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(errorMessage(e)),
-                                        backgroundColor: Colors.red,
+                                        backgroundColor: const Color(0xFF4B5563),
                                       ),
                                     );
                                   }

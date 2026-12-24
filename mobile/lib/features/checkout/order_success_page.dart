@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../main.dart';
 import '../orders/order_detail_page.dart';
 
-class OrderSuccessPage extends StatelessWidget {
+class OrderSuccessPage extends StatefulWidget {
   const OrderSuccessPage({super.key, required this.orderBatch});
   final Map<String, dynamic> orderBatch;
 
@@ -24,30 +27,134 @@ class OrderSuccessPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final purchaseGroupId =
-        orderBatch['purchase_group_id']?.toString() ?? 'N/A';
-    final orders =
-        (orderBatch['orders'] as List?)
+  State<OrderSuccessPage> createState() => _OrderSuccessPageState();
+}
+
+class _OrderSuccessPageState extends State<OrderSuccessPage> {
+  static String _formatPrice(dynamic price) => OrderSuccessPage._formatPrice(price);
+
+  Timer? _pollTimer;
+  final Map<String, Map<String, dynamic>> _polledOrders = {};
+  bool _pollingPaid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeStartPolling());
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _effectiveOrders() {
+    final base = (widget.orderBatch['orders'] as List?)
             ?.map((e) => Map<String, dynamic>.from(e as Map))
             .toList() ??
         [];
+    return base.map((o) {
+      final id = o['id']?.toString();
+      if (id != null && _polledOrders.containsKey(id)) {
+        return {...o, ..._polledOrders[id]!};
+      }
+      return o;
+    }).toList();
+  }
+
+  void _maybeStartPolling() {
+    if (!mounted) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return; // Rendered standalone in unit test without ProviderScope
+    }
+    final client = container.read(apiProvider);
+    if (!client.isAuthenticated) return;
+
+    final orders = _effectiveOrders();
+    final pendingIds = orders
+        .where((o) {
+          final raw = o['payment_method']?.toString().toUpperCase() ?? '';
+          final isPaid = o['wallet_paid'] == true ||
+              o['status']?.toString().toUpperCase() == 'PREPARING' ||
+              o['payment_status']?.toString().toUpperCase() == 'SUCCEEDED';
+          return !isPaid && (raw == 'SANDBOX' || raw == 'SEPAY');
+        })
+        .map((o) => o['id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toList();
+
+    if (pendingIds.isEmpty) return;
+    var polls = 0;
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (timer) async {
+      polls++;
+      if (!mounted || polls > 30) {
+        timer.cancel();
+        return;
+      }
+      var allPaid = true;
+      for (final oid in pendingIds) {
+        try {
+          final fresh = await client.getOwnOrder(oid);
+          if (!mounted) return;
+          _polledOrders[oid] = fresh;
+          final st = fresh['status']?.toString().toUpperCase() ?? '';
+          final pSt = fresh['payment_status']?.toString().toUpperCase() ?? '';
+          if (st == 'AWAITING_PAYMENT' && pSt != 'SUCCEEDED') {
+            allPaid = false;
+          }
+        } catch (_) {
+          allPaid = false;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _pollingPaid = allPaid;
+      });
+      if (allPaid) {
+        timer.cancel();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final orderBatch = widget.orderBatch;
+    final purchaseGroupId =
+        orderBatch['purchase_group_id']?.toString() ?? 'N/A';
+    final orders = _effectiveOrders();
     final orderIds =
         (orderBatch['order_ids'] as List?)?.map((e) => e.toString()).toList() ??
         [];
     final totalVnd = (orderBatch['payable_total_vnd'] as num?)?.toInt() ?? 0;
 
-    final hasSepay = orders.any((o) {
-      final raw = o['payment_method']?.toString().toUpperCase() ?? '';
-      return raw == 'SANDBOX' || raw == 'SEPAY';
-    }) ||
-    orderBatch['payment_method']?.toString().toUpperCase() == 'SANDBOX' ||
-    orderBatch['payment_method']?.toString().toUpperCase() == 'SEPAY' ||
-    (orderBatch['payment_methods'] is Map &&
-        (orderBatch['payment_methods'] as Map).values.any((m) {
-          final s = m.toString().toUpperCase();
-          return s == 'SANDBOX' || s == 'SEPAY';
-        }));
+    final allWalletPaid = orders.isNotEmpty &&
+        orders.every((o) =>
+            o['wallet_paid'] == true ||
+            (o['wallet_paid'] != false &&
+                o['payment_method']?.toString().toUpperCase() == 'WALLET'));
+    final walletFailureOrders =
+        orders.where((o) => o['wallet_paid'] == false).toList();
+    final hasUnpaidSepayOrder = !_pollingPaid &&
+        (orders.isNotEmpty
+            ? orders.any((o) {
+                final raw = o['payment_method']?.toString().toUpperCase() ?? '';
+                final isPaid = o['wallet_paid'] == true ||
+                    o['status']?.toString().toUpperCase() == 'PREPARING' ||
+                    o['payment_status']?.toString().toUpperCase() == 'SUCCEEDED';
+                return !isPaid && (raw == 'SANDBOX' || raw == 'SEPAY');
+              })
+            : (orderBatch['payment_method']?.toString().toUpperCase() == 'SANDBOX' ||
+                orderBatch['payment_method']?.toString().toUpperCase() == 'SEPAY' ||
+                (orderBatch['payment_methods'] is Map &&
+                    (orderBatch['payment_methods'] as Map).values.any((m) {
+                      final s = m.toString().toUpperCase();
+                      return s == 'SANDBOX' || s == 'SEPAY';
+                    }))));
+    final hasSepay = hasUnpaidSepayOrder;
 
     final rawRef = purchaseGroupId != 'N/A' && purchaseGroupId.isNotEmpty
         ? purchaseGroupId.replaceAll('-', '').toUpperCase()
@@ -136,6 +243,102 @@ class OrderSuccessPage extends StatelessWidget {
                 ),
               ),
             ),
+
+            if (walletFailureOrders.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Container(
+                key: const Key('wallet_pay_error_section'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.warning_amber_rounded,
+                      color: Color(0xFFB45309),
+                      size: 22,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Chưa hoàn tất trừ tiền từ Ví số dư',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF92400E),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            walletFailureOrders.first['wallet_pay_error']?.toString() ??
+                                'Vui lòng mở Chi tiết đơn hàng để thanh toán lại bằng Ví hoặc SePay QR.',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF92400E),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
+            if (allWalletPaid) ...[
+              const SizedBox(height: 16),
+              Container(
+                key: const Key('wallet_paid_section'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECFDF5),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFA7F3D0)),
+                ),
+                child: Row(
+                  children: const [
+                    Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Color(0xFF047857),
+                      size: 22,
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Đã thanh toán thành công bằng Ví số dư',
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF065F46),
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Đơn hàng đã được trừ tiền ví và chuyển sang trạng thái đang chuẩn bị hàng.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF047857),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             if (hasSepay) ...[
               const SizedBox(height: 16),
@@ -589,7 +792,7 @@ class OrderSuccessPage extends StatelessWidget {
                 onPressed: () {
                   Navigator.pushNamedAndRemoveUntil(
                     context,
-                    '/cart',
+                    '/',
                     (route) => false,
                   );
                 },

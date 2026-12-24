@@ -1,0 +1,3776 @@
+{
+  "byProductId": {
+    "4c9e3908-01a9-4bf4-845b-0c57b7d10cd0": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-close-up-view-of-a-geometric-teapot.webp",
+      "title": "Ấm trà kim loại hình học",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "961ec90a-2648-4e44-b6ef-407f22400bec": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "26d45e7d-4663-43d6-840f-e31b7d6192aa": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "36329e07-03a4-42e0-a1a4-260fd5c4202f": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "d8f22c8c-15cb-4343-9674-eeaa998a7e13": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "d1afb306-c5e2-4b59-80d2-55af67d0ad7d": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "1367cbaf-40bb-46d1-b95e-9d1f97645e4a": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "9f880818-3eb4-4ecd-81de-cc3d162302a7": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "448e2756-6be3-409a-a8fa-3120c07c274e": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "f16bc5ca-7aac-4e10-8384-132e6ed2f420": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "e466c6b5-151d-425a-bf92-7d6f905eefd3": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "4227588f-76a4-4923-a9d9-1c05fb43e7df": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "e23cab0c-9a5b-46a2-91e5-349358f2e95d": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "5b18b82b-c5c4-4e63-b694-daf5e811a56a": {
+      "image_url": "https://demo.congnguyen.me/catalog/casual-black-backpack.webp",
+      "title": "Balo Casual đi học đi làm",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "9fa1e092-453b-4b92-b200-88e1413aea5b": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-fashion-backpack.webp",
+      "title": "Balo City khóa kéo ánh kim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "1d98ac31-df5e-4969-b7a0-4acae0838c45": {
+      "image_url": "https://demo.congnguyen.me/catalog/teak-headboard-table.webp",
+      "title": "Bàn đầu giường gỗ tròn",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "d58eedfd-d526-4630-8bb9-d6b6b9bd7a9f": {
+      "image_url": "https://demo.congnguyen.me/catalog/photo-of-a-desk-and-white-corner-seating-area.webp",
+      "title": "Bàn làm việc góc sáng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "bb559afd-d482-4574-92ff-3e1dda690d1a": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-pump-bottle-sits-on-a-white-porcelain-sink.webp",
+      "title": "Bình nh��n đựng xà phòng trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "68b2d14e-8698-4b25-86e0-8c2d403d321b": {
+      "image_url": "https://demo.congnguyen.me/catalog/mug-of-coffee-and-a-french-press-on-a-window-sill.webp",
+      "title": "Bình pha cà phê French press",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "d2321e8e-0645-47c5-8ff7-3c1b61b36e0c": {
+      "image_url": "https://demo.congnguyen.me/catalog/flower-buds-on-a-branch-sit-in-a-jug-of-water.webp",
+      "title": "Bình thủy tinh cắm cành dáng cao",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "2994c375-f0a3-4d04-822c-11416f9189dd": {
+      "image_url": "https://demo.congnguyen.me/catalog/wooden-toothbrushes-lined-on-bright-pink-background.webp",
+      "title": "Bộ bàn chải cán tre",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "29830341-ecaa-48b2-8228-5ff9655c8bf8": {
+      "image_url": "https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp",
+      "title": "Bộ cọ trang điểm cán gọn",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "cc4272a7-a92b-4e26-905f-c79e25f88bc3": {
+      "image_url": "https://demo.congnguyen.me/catalog/beautiful-kitchen-utensils-in-bright-wooden-kitchen.webp",
+      "title": "Bộ dụng cụ bếp kiểu gỗ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "5958486e-803f-497f-b652-58f08b35110c": {
+      "image_url": "https://demo.congnguyen.me/catalog/elephant-earrings.webp",
+      "title": "Bông tai họa tiết voi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "1aa0afec-a410-460a-873f-f4e4bde53b37": {
+      "image_url": "https://demo.congnguyen.me/catalog/hand-holding-black-pencil-on-red-background.webp",
+      "title": "Bút chì thân đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "be2fa20f-9968-4d19-9bf2-a47ccab214cf": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-braided-iphone-cable.webp",
+      "title": "Cáp sạc Lightning bọc dù trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "12990ec5-abf2-4883-93c5-1752179ebcb3": {
+      "image_url": "https://demo.congnguyen.me/catalog/in-home-camera-set-up.webp",
+      "title": "Chân máy cho góc quay tại nhà",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "745e48d2-154b-4255-a53e-438359a3d1a6": {
+      "image_url": "https://demo.congnguyen.me/catalog/house-plant-in-white-pot.webp",
+      "title": "Chậu cây xanh để bàn Pure",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "4b91b979-2478-48af-9410-06c2fd7cdf73": {
+      "image_url": "https://demo.congnguyen.me/catalog/mint-green-mug-full-of-black-coffee-on-top-of-books.webp",
+      "title": "Cốc gốm xanh mint Morning",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "c881e5d5-7987-45eb-bb4d-268c74ec6b03": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-phone-charger-on-yellow.webp",
+      "title": "Củ sạc USB trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "097543cc-2190-4944-b666-76b3c7b38c45": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "40c55f63-327d-4b65-8650-45c2a44d9116": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "845a6e60-a10a-4b47-bae8-f5b5430f522b": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "ddc66f4a-98c4-4873-bdee-efde656ee388": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "5ce59f92-7f51-4b04-be26-6505f81f5efa": {
+      "image_url": "https://demo.congnguyen.me/catalog/beard-oil-product-photo.webp",
+      "title": "Dầu dưỡng râu lọ nhỏ giọt",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "ff58d4d8-c480-4b0d-9ff1-ea6cce691f3f": {
+      "image_url": "https://demo.congnguyen.me/catalog/origami-crane-necklace.webp",
+      "title": "Dây chuyền mặt hạc origami",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "862c2370-d511-49bc-9e4a-15e88e89cd4a": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "[DEMO] Khăn quàng nhẹ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "78e01870-4db3-4e7d-b6d8-5eeb11114575": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "[DEMO] Ví vải nhỏ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "4b17b456-0068-4799-848d-dc574e5713c7": {
+      "image_url": "https://demo.congnguyen.me/catalog/silver-lamp-on-a-white-table-next-to-books.webp",
+      "title": "Đèn bàn kim loại Nordic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "1d020591-c114-4a6e-bb31-e1b977a8e87d": {
+      "image_url": "https://demo.congnguyen.me/catalog/copper-light-in-bedroom.webp",
+      "title": "Đèn bàn tông đồng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "0a298a7b-f4d3-4cd3-a6e2-80e4372f0926": {
+      "image_url": "https://demo.congnguyen.me/catalog/stone-finish-analogue-watch.webp",
+      "title": "Đồng hồ analog vân đá",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "0a2a673b-bec6-4829-9d2d-3caafc4855a2": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-bamboo-wristwatch.webp",
+      "title": "Đồng hồ mặt tre dây da",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "8763d800-6585-461d-8195-bf6b8fc82ba2": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-pocket-watch-laying-on-a-black-and-orange-background.webp",
+      "title": "Đồng hồ quả quýt bỏ túi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "b6fef3e2-b27d-4b38-9295-23e4c44ffabd": {
+      "image_url": "https://demo.congnguyen.me/catalog/handmade-baby-nursery-mobile.webp",
+      "title": "Đồ treo trang trí phòng em bé",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "fd70e9a7-2f38-48e8-ae8a-f04eb499542d": {
+      "image_url": "https://demo.congnguyen.me/catalog/garlic-grater-kitchen-tool.webp",
+      "title": "Dụng cụ bào tỏi cầm tay",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "453110e9-ebfc-40a2-a201-594428f1b643": {
+      "image_url": "https://demo.congnguyen.me/catalog/watermelon-scooper.webp",
+      "title": "Dụng cụ cắt dưa hấu inox",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "26e9ec2f-0015-4b94-8720-b443835c97a3": {
+      "image_url": "https://demo.congnguyen.me/catalog/patio-chair-on-balcony.webp",
+      "title": "Ghế ban công tựa thoải mái",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "40540880-737d-4252-869f-7e5c0abc4df6": {
+      "image_url": "https://demo.congnguyen.me/catalog/blush-coloured-couch-with-blankets.webp",
+      "title": "Ghế bành hồng phấn phòng khách",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "fd259078-d303-44f7-9a93-fcaf5fe837c2": {
+      "image_url": "https://demo.congnguyen.me/catalog/bare-stony-room-with-two-wooden-benches-and-coffee-tables.webp",
+      "title": "Ghế tựa gỗ tối giản",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "4d4678b6-9dd5-42c6-8cfd-41923a3f5277": {
+      "image_url": "https://demo.congnguyen.me/catalog/punk-enamel-pin.webp",
+      "title": "Ghim cài áo phong cách punk",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "aee742bc-f8bf-49a9-806c-35cd2a8bca59": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "7d77106f-696e-49d5-bf69-d0612c7c60e5": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "4e101c34-c2dd-4c1c-997b-075e87678b52": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "9840f8dc-7bb2-4a03-8a58-a1ac302e4171": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "6ffd26ce-842f-4dc5-86c6-021cf8a78021": {
+      "image_url": "https://demo.congnguyen.me/catalog/wicker-picnic-basket-with-stemless-wine-glasses.webp",
+      "title": "Giỏ picnic đan có quai",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "5cea7c1b-bbca-4010-84ed-20a8489ef73b": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-pillow-bedside-table.webp",
+      "title": "Gối tựa vàng mustard",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "94eea942-dd19-4fb9-9004-9e10a152394f": {
+      "image_url": "https://demo.congnguyen.me/catalog/vegetable-slicer-in-kitchen.webp",
+      "title": "Kẹp giữ cà chua khi thái",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "83d5e1ce-2546-4b62-9bbb-a0c9e25e33fe": {
+      "image_url": "https://demo.congnguyen.me/catalog/ladder-plant-shelf.webp",
+      "title": "Kệ trang trí dáng thang",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "e292fe32-3b83-4dd1-8b9c-5a3f512ac4e7": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "Khăn choàng phối xám cam đào",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "4b86e585-7706-4659-a8c3-a25f9a4ba844": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-laptop-with-potted-plants-and-wooden-tray.webp",
+      "title": "Khay gỗ sắp xếp bàn làm việc",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "c67ad778-d2ec-4bad-8b78-d822e2ec4f10": {
+      "image_url": "https://demo.congnguyen.me/catalog/bold-white-framed-sunglasses-on-white-background.webp",
+      "title": "Kính mát gọng hồng phấn",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "2b213b52-06e6-43c1-a24d-76e2269a582c": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-silver-framed-sunglasses-on-a-stone-surface.webp",
+      "title": "Kính mát gọng kim loại bạc",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "1b9fad4f-b301-4890-b441-f377ceea3cd6": {
+      "image_url": "https://demo.congnguyen.me/catalog/macbook-air-on-desk.webp",
+      "title": "Laptop mỏng cho bàn làm việc",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "77fa8da1-9d86-4923-9abc-e0b28b1ea87a": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-portable-speaker.webp",
+      "title": "Loa di động vàng nhỏ gọn",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "846bcc6f-59f7-4637-94a4-b9a2484889cf": {
+      "image_url": "https://demo.congnguyen.me/catalog/jar-of-activated-charcoal-facemask.webp",
+      "title": "Mặt nạ than hoạt tính dạng hũ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "7009d1b3-d637-44ae-ab74-f48ed6a7ac06": {
+      "image_url": "https://demo.congnguyen.me/catalog/product-photography-camera.webp",
+      "title": "Máy ảnh DSLR cho góc sáng tạo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "93f36b58-7638-4959-b152-ef02e1b7804b": {
+      "image_url": "https://demo.congnguyen.me/catalog/vintage-film-camera-on-grey-background.webp",
+      "title": "Máy ảnh mirrorless màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "01b00000-b740-46a6-98c0-8aab9300a202": {
+      "image_url": "https://demo.congnguyen.me/catalog/tablet-coffee.webp",
+      "title": "Máy tính bảng xám tiện mang theo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "2531a917-c2a8-4e68-b064-b1f8c90a0fe6": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-microphone-against-orange-photo.webp",
+      "title": "Micro thu âm để bàn màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "79395411-d0f1-4095-a8c1-4330b3d3c248": {
+      "image_url": "https://demo.congnguyen.me/catalog/tan-colored-hat-on-monochrome-background.webp",
+      "title": "Mũ lưỡi trai vàng mustard",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "01c3d4c2-76d4-46d2-bdb1-d263d084faf6": {
+      "image_url": "https://demo.congnguyen.me/catalog/mini-soy-candle.webp",
+      "title": "Nến đậu nành hũ nhỏ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "eee77611-4ed3-4166-9f27-12ba8016158e": {
+      "image_url": "https://demo.congnguyen.me/catalog/diy-organic-candle.webp",
+      "title": "Nến hũ thủ công Calm",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "191dddfe-ea2f-465c-84d8-12588ef8d49f": {
+      "image_url": "https://demo.congnguyen.me/catalog/lenses-lattes.webp",
+      "title": "Ống kính rời cho máy ảnh",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "9ea15d60-83f4-4105-94d7-c61a68f0ee17": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-iphone-cases.webp",
+      "title": "Ốp điện thoại họa tiết hoa",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d"
+    },
+    "953b75d6-f6d6-4b66-871e-4d218c1b9ac3": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "fa2fabda-5ea5-495e-9ed4-b812f512792a": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "96303a08-ae2c-440b-85e6-9624e97dbf02": {
+      "image_url": "https://demo.congnguyen.me/catalog/large-grey-sofa-by-brick-wall.webp",
+      "title": "Sofa xám ba chỗ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171"
+    },
+    "170633be-66eb-4038-94af-6cf4f13bd713": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "1ed4d2ac-1661-4e00-94c3-b4caf766a3b5": {
+      "image_url": "https://demo.congnguyen.me/catalog/tube-of-lip-balm.webp",
+      "title": "Son dưỡng dạng thỏi",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "137bc125-5bd4-46dc-8a73-3e390a11dcee": {
+      "image_url": "https://demo.congnguyen.me/catalog/notebook-and-coffee.webp",
+      "title": "Sổ tay ghi chép Daily Notes",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "2f5fac3d-7f56-4fde-82f8-b4654db03661": {
+      "image_url": "https://demo.congnguyen.me/catalog/flatlay-of-a-notebook-with-pen-and-cellphone.webp",
+      "title": "Sổ tay góc làm việc Focus",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "036bbd08-0cb6-4f3e-82e8-d594e8b1fb1f": {
+      "image_url": "https://demo.congnguyen.me/catalog/headphones-over-ear.webp",
+      "title": "Tai nghe chụp tai Studio",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "1817b874-0091-4cde-9061-0afbdf5feb53": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-headphones.webp",
+      "title": "Tai nghe có dây Classic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "aa5de638-7b45-43e4-bbe5-dd16f2cd733f": {
+      "image_url": "https://demo.congnguyen.me/catalog/wireless-headphones.webp",
+      "title": "Tai nghe không dây Daily",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "d6f943fb-44d1-47c6-b1c5-264300e858d3": {
+      "image_url": "https://demo.congnguyen.me/catalog/sport-headphones.webp",
+      "title": "Tai nghe thể thao Active",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "aca61b79-c91a-4cf6-b7c7-fb0fe75eadfd": {
+      "image_url": "https://demo.congnguyen.me/catalog/cutting-board-with-veg.webp",
+      "title": "Thớt gỗ bếp Daily Prep",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "67c51582-8ca3-4814-b896-3af5bfb9cb55": {
+      "image_url": "https://demo.congnguyen.me/catalog/knife-scraped-kale-into-wooden-bowl.webp",
+      "title": "Tô gỗ trộn rau",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "41aec5fd-b551-4441-9fa5-119d128d7b64": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-bowl-surrounded-by-herbs-chilis-and-lime-slices.webp",
+      "title": "Tô sứ trắng Everyday",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "4d7572bf-63c2-4f1a-81d3-d2e3ec677456": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "Túi đeo vai hồng Pastel",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "c2eb3485-12ee-4012-a708-ba3e9db59c15": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-shoulder-strap.webp",
+      "title": "Túi đeo vai nâu Daily",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "a5ab53d5-c40f-4a72-a443-ff0a79bb3c64": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-purse-with-gold-chain.webp",
+      "title": "Túi đỏ quai xích Evening",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "c1230419-e959-4920-9e84-fc4a05982241": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-black-detail.webp",
+      "title": "Túi nâu phối chi tiết đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "40017949-5781-4bf3-97e0-b8199870f030": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-over-the-shoulder-bag.webp",
+      "title": "Túi xách đen Minimal",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "88237083-a757-47bb-bab8-a95f88bcdb14": {
+      "image_url": "https://demo.congnguyen.me/catalog/leather-handbag-on-bed.webp",
+      "title": "Túi xách nâu Classic",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "15b70a6d-28e8-44ca-95b2-eb148bc21154": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-blue-handbag.webp",
+      "title": "Túi xách xanh Everyday",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a"
+    },
+    "3797973d-60e0-4d39-a6e9-a3c7c22ec190": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "2c5540a9-e711-45b6-a92e-4064971d7642": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "cce499d8-6d79-47fe-8a33-8a070ca0dd6e": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff"
+    },
+    "48d9318f-1f97-451b-a35d-a08d3917dba8": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-and-white-bath-bombs.webp",
+      "title": "Viên tạo bọt bồn tắm xanh trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d"
+    },
+    "f0571733-8ad2-42fa-9803-f017b1ead24a": {
+      "image_url": "https://demo.congnguyen.me/catalog/lemon-purse.webp",
+      "title": "Ví nhỏ hình quả chanh",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "64167c14-0599-4f8c-9cd8-5841efb5193f": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-mi-band-smartwatch.webp",
+      "title": "Vòng đeo tay theo dõi vận động đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    },
+    "528de6ee-6bbd-4dca-8fc9-f8686775853d": {
+      "image_url": "https://demo.congnguyen.me/catalog/boho-bangle-bracelet.webp",
+      "title": "Vòng tay boho dạng bangle",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940"
+    }
+  },
+  "byVariantId": {
+    "a1c7dce0-937c-4a05-9af2-5d6e5dde0109": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-close-up-view-of-a-geometric-teapot.webp",
+      "title": "Ấm trà kim loại hình học",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-TP01-001",
+      "product_id": "4c9e3908-01a9-4bf4-845b-0c57b7d10cd0"
+    },
+    "056958cc-60a8-4ab8-b580-45430c97e922": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-04-001",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "b912f2d2-63f9-4f1d-98a1-4e9be6efa5f4": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-04-002",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "aefd6bc3-4674-4448-b035-8c3b6c191749": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-04-003",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "047e7c86-a263-4fc7-b350-2e55daaeacde": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-04-004",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "4b9fa8ec-886a-462c-a94a-36fc95f69601": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HD01-002",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "e608647a-ae7b-4fbe-ac68-2cc0cd1d4456": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HD01-004",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "5ce2483e-b012-4167-aff3-1c865d43b780": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HD01-003",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "48af6e58-a7e3-4f82-aaae-4e2b62d29a4f": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HD01-001",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "784a7b7f-e04a-47e0-a5b0-c43fd5c8b3a5": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-11-001",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "60f1b58c-1dc7-4332-850c-3abaaedd1f5a": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-11-002",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "2e666fb9-78bd-451e-9d6e-2bc99a14f4e2": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-11-003",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "87662f07-e310-4076-b796-ac3ace6f5af5": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-02-001",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "f84e4542-ae20-4bfe-909d-9d9736e93562": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-02-002",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "e475fa26-7858-47ee-becd-2527b7d6a312": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-02-003",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "41837df2-98a6-4b64-855b-d5825f342a2a": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-02-004",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "49ccaa90-d39e-4e97-9ddc-86edfbdf401b": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-05-001",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "9e5dbc9a-58d4-48be-bd7c-ed6eba05e34d": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-05-002",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "0d5aa413-ebd3-45f3-a322-36e8b9a28713": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-05-003",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "7f77e4a9-f1ce-436d-84b5-820d761ec27f": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-05-004",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "fd784c27-b8e3-4972-83c2-ad7b54753c3a": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-06-001",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "55e043b9-1733-4987-ab6e-c74afe64c662": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-06-002",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "07e64136-eba9-485c-abf5-634327e78b16": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-06-003",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "1dc01761-fd56-4f50-8fe3-8c0af0c02906": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-06-004",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "2916ab49-026c-4298-a28a-ef3a4895f9b8": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-009",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "72809e0f-047b-4c46-bf62-46977c3cd96b": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-010",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "4bb36350-5e6f-4f5b-8406-89e4fe78ea76": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-002",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "2d42709e-255f-4783-bbba-2b413d03df48": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-003",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "87720c21-1ab2-41f4-96d8-b5adfd965a4a": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-004",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "ecedda0d-2159-45f3-9364-197f824649eb": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-005",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "3f49db03-daab-45f1-9488-e45b6e2c2124": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-001",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "c8c008dc-8bb8-446d-a1a0-c457d3298d36": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-006",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "119bb7a3-0b02-45d1-9b0e-a00a6b2e7c23": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-008",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "14b917bd-c96a-4754-a237-4510e9ac85a7": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-007",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "2723ed58-b0cc-462e-ba39-d9163197065d": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-011",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "65bdb937-c2b6-454b-b0d5-70e12f4100cd": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS01-012",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "83a0e24b-7a54-4fd4-b4ad-bd208943fa0b": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-SH01-003",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "8740e0a7-d8b9-4b45-a9f0-c0a6c8b6cdbe": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-SH01-004",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "ad5dc8aa-12d7-4321-83ae-85b3fdf40add": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-SH01-001",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "246ffde2-9231-4309-aa7f-ed742785b6bd": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-SH01-002",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "696fcb69-2164-48cc-966b-806f42bb6abf": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS05-002",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "a467fc4a-05ea-4262-a51f-f11e41f1a134": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS05-004",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "ae37f396-d588-4801-aec0-461f58dc8e76": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS05-001",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "61c08d51-2615-4c58-b983-e4da4b14e80a": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS05-003",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "2710f6b4-2b66-48ac-8508-d1ba5f1a69db": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS04-001",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "16a8a22f-5cab-46a6-b7a1-846a4f3908ec": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS04-002",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "b1a3f9af-aea4-4f5a-94ad-81fdc0a9f4a9": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS04-004",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "086610ed-9576-4764-9815-0ecc9dfba93b": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS04-003",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "6d380e5e-ddc6-4e6a-835f-bb7a126a0d1b": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS06-002",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "e2511bf3-0c85-4469-997a-e4cb73312b47": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS06-003",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "5cb09d02-fefd-47b9-96f4-920f029baca0": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS06-004",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "6ae0e091-8991-4caf-8b93-76df363b0572": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS06-001",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "875ea77c-8847-473c-94a3-f9294dd16397": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS02-002",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "618253e0-eba6-48df-981c-0108cf14841b": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS02-003",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "326fdc14-ccce-42e2-8122-34894365d993": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS02-004",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "b8de817e-2eb3-4100-8193-9199e777d4e2": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS02-001",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "3ac8ae80-f7a1-4ab4-9c3b-b7fff67c6880": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS03-001",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "3195217a-f6ec-4b48-849b-1ad8444b21fd": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS03-002",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "64f14401-6267-438e-81a3-73eaaa2a7281": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS03-003",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "e09f3b35-5bf5-44eb-9dcc-dba8d83927e0": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-TS03-004",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "c212761f-7c62-4d1c-a554-5a2f26a2a093": {
+      "image_url": "https://demo.congnguyen.me/catalog/casual-black-backpack.webp",
+      "title": "Balo Casual đi học đi làm",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-BP02-001",
+      "product_id": "5b18b82b-c5c4-4e63-b694-daf5e811a56a"
+    },
+    "ca8abafd-7b48-43f5-9409-29d12801f5c9": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-fashion-backpack.webp",
+      "title": "Balo City khóa kéo ánh kim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-BP01-001",
+      "product_id": "9fa1e092-453b-4b92-b200-88e1413aea5b"
+    },
+    "74de5f75-e410-48a7-8851-e95ebc0446d7": {
+      "image_url": "https://demo.congnguyen.me/catalog/teak-headboard-table.webp",
+      "title": "Bàn đầu giường gỗ tròn",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-05-001",
+      "product_id": "1d98ac31-df5e-4969-b7a0-4acae0838c45"
+    },
+    "db84e5ef-d5ee-459c-a5d9-350457ad36f8": {
+      "image_url": "https://demo.congnguyen.me/catalog/photo-of-a-desk-and-white-corner-seating-area.webp",
+      "title": "Bàn làm việc góc sáng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-11-001",
+      "product_id": "d58eedfd-d526-4630-8bb9-d6b6b9bd7a9f"
+    },
+    "f39405fc-09cf-4163-a837-09a31d290fed": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-pump-bottle-sits-on-a-white-porcelain-sink.webp",
+      "title": "Bình nh��n đựng xà phòng trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-07-001",
+      "product_id": "bb559afd-d482-4574-92ff-3e1dda690d1a"
+    },
+    "71626293-cd2e-49d4-b104-4001ac044c25": {
+      "image_url": "https://demo.congnguyen.me/catalog/mug-of-coffee-and-a-french-press-on-a-window-sill.webp",
+      "title": "Bình pha cà phê French press",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-10-001",
+      "product_id": "68b2d14e-8698-4b25-86e0-8c2d403d321b"
+    },
+    "5de70232-9463-45b1-a727-d869d1e6996d": {
+      "image_url": "https://demo.congnguyen.me/catalog/flower-buds-on-a-branch-sit-in-a-jug-of-water.webp",
+      "title": "Bình thủy tinh cắm cành dáng cao",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-02-001",
+      "product_id": "d2321e8e-0645-47c5-8ff7-3c1b61b36e0c"
+    },
+    "57dd0693-188f-42e2-85e5-f5b2a2f16c17": {
+      "image_url": "https://demo.congnguyen.me/catalog/wooden-toothbrushes-lined-on-bright-pink-background.webp",
+      "title": "Bộ bàn chải cán tre",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-02-001",
+      "product_id": "2994c375-f0a3-4d04-822c-11416f9189dd"
+    },
+    "a2a7bdac-f594-4978-8225-958990315ab6": {
+      "image_url": "https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp",
+      "title": "Bộ cọ trang điểm cán gọn",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-01-001",
+      "product_id": "29830341-ecaa-48b2-8228-5ff9655c8bf8"
+    },
+    "38cc321b-ae76-4ac1-9a03-eeeb43cd3e8a": {
+      "image_url": "https://demo.congnguyen.me/catalog/beautiful-kitchen-utensils-in-bright-wooden-kitchen.webp",
+      "title": "Bộ dụng cụ bếp kiểu gỗ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-KT01-001",
+      "product_id": "cc4272a7-a92b-4e26-905f-c79e25f88bc3"
+    },
+    "f18d214b-6a6e-43be-8a23-8e07ffe26012": {
+      "image_url": "https://demo.congnguyen.me/catalog/elephant-earrings.webp",
+      "title": "Bông tai họa tiết voi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-07-001",
+      "product_id": "5958486e-803f-497f-b652-58f08b35110c"
+    },
+    "b4ea995e-96a5-451a-a9eb-4c4052ab59cf": {
+      "image_url": "https://demo.congnguyen.me/catalog/hand-holding-black-pencil-on-red-background.webp",
+      "title": "Bút chì thân đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-12-001",
+      "product_id": "1aa0afec-a410-460a-873f-f4e4bde53b37"
+    },
+    "45e859dd-bac5-4715-9088-ef2dbe35de08": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-braided-iphone-cable.webp",
+      "title": "Cáp sạc Lightning bọc dù trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-08-001",
+      "product_id": "be2fa20f-9968-4d19-9bf2-a47ccab214cf"
+    },
+    "b6263f51-21ae-451a-a27d-21a0869ee494": {
+      "image_url": "https://demo.congnguyen.me/catalog/in-home-camera-set-up.webp",
+      "title": "Chân máy cho góc quay tại nhà",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-11-001",
+      "product_id": "12990ec5-abf2-4883-93c5-1752179ebcb3"
+    },
+    "38439dce-c7bc-4eeb-a45c-7de12eb3d8d3": {
+      "image_url": "https://demo.congnguyen.me/catalog/house-plant-in-white-pot.webp",
+      "title": "Chậu cây xanh để bàn Pure",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-PL01-001",
+      "product_id": "745e48d2-154b-4255-a53e-438359a3d1a6"
+    },
+    "438c46b8-b7c4-44c2-873c-8ac2147c8d13": {
+      "image_url": "https://demo.congnguyen.me/catalog/mint-green-mug-full-of-black-coffee-on-top-of-books.webp",
+      "title": "Cốc gốm xanh mint Morning",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-MG01-001",
+      "product_id": "4b91b979-2478-48af-9410-06c2fd7cdf73"
+    },
+    "dd8cfe62-1775-41da-980f-827c22306f85": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-phone-charger-on-yellow.webp",
+      "title": "Củ sạc USB trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-09-001",
+      "product_id": "c881e5d5-7987-45eb-bb4d-268c74ec6b03"
+    },
+    "f06b506c-66a9-4d2f-87a3-66f525cb94a4": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-02-001",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "6c899b6e-774f-49a4-be42-eb8499358684": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-02-002",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "6ffb4d73-e02c-4dc3-8cbf-1a1e4676b168": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-02-003",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "401dd5b7-0b31-425d-ba46-4a8343471bb8": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-01-001",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "5bd02880-b2f7-4e61-bfa1-64bdec93b7c8": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-01-002",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "3108654d-9471-4f13-b108-d906733d9fe2": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-01-003",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "2a71e679-772b-4a4d-8b10-cdad9d26da8c": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-04-001",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "eec16ed5-769c-4657-b4bf-79cf264d1b67": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-04-002",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "97beaa00-cf95-42e2-b668-4967610e0e3f": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-04-003",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "008e54fb-65dc-4b76-8555-cafb19a5318e": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-09-001",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "78b37df7-470c-4bb2-a145-9d2c6209d939": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-09-002",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "440c355e-2b03-4b93-8db4-a3f252ac1c42": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-09-003",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "3c53a0e2-fb3e-42c2-9618-0c4e55a6956d": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-05-001",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "60d3d944-008a-443c-98b2-93baffe25770": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-05-002",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "a54435fa-62c1-4eab-a211-73b33e9f5375": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-05-003",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "1e9bc348-b7e8-48b9-b222-f51224374752": {
+      "image_url": "https://demo.congnguyen.me/catalog/beard-oil-product-photo.webp",
+      "title": "Dầu dưỡng râu lọ nhỏ giọt",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-05-001",
+      "product_id": "5ce59f92-7f51-4b04-be26-6505f81f5efa"
+    },
+    "6426d9db-fd83-4e7f-846f-c220f5078f1a": {
+      "image_url": "https://demo.congnguyen.me/catalog/origami-crane-necklace.webp",
+      "title": "Dây chuyền mặt hạc origami",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-06-001",
+      "product_id": "ff58d4d8-c480-4b0d-9ff1-ea6cce691f3f"
+    },
+    "a6c934b2-4420-4aa9-995e-08af003d5834": {
+      "image_url": "https://demo.congnguyen.me/demo/accessory.svg",
+      "title": "[DEMO] Khăn quàng nhẹ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DEMO-A-06-001",
+      "product_id": "862c2370-d511-49bc-9e4a-15e88e89cd4a"
+    },
+    "55ac1d94-6644-4545-99b0-2f7937d3601a": {
+      "image_url": "https://demo.congnguyen.me/demo/accessory.svg",
+      "title": "[DEMO] Ví vải nhỏ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DEMO-A-05-001",
+      "product_id": "78e01870-4db3-4e7d-b6d8-5eeb11114575"
+    },
+    "0d9be771-ddf6-48f4-928d-f62d2b9df6be": {
+      "image_url": "https://demo.congnguyen.me/catalog/silver-lamp-on-a-white-table-next-to-books.webp",
+      "title": "Đèn bàn kim loại Nordic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-LM01-001",
+      "product_id": "4b17b456-0068-4799-848d-dc574e5713c7"
+    },
+    "17b7c784-c55f-441a-a09a-9ca6b4ab6114": {
+      "image_url": "https://demo.congnguyen.me/catalog/copper-light-in-bedroom.webp",
+      "title": "Đèn bàn tông đồng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-04-001",
+      "product_id": "1d020591-c114-4a6e-bb31-e1b977a8e87d"
+    },
+    "1dc62692-50d3-4191-b392-543025fa3e19": {
+      "image_url": "https://demo.congnguyen.me/catalog/stone-finish-analogue-watch.webp",
+      "title": "Đồng hồ analog vân đá",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-02-001",
+      "product_id": "0a298a7b-f4d3-4cd3-a6e2-80e4372f0926"
+    },
+    "fefbf57e-e9d3-45d4-9737-dfea7b2d0492": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-bamboo-wristwatch.webp",
+      "title": "Đồng hồ mặt tre dây da",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-01-001",
+      "product_id": "0a2a673b-bec6-4829-9d2d-3caafc4855a2"
+    },
+    "50327cde-a288-47cb-9283-a334237b4b08": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-pocket-watch-laying-on-a-black-and-orange-background.webp",
+      "title": "Đồng hồ quả quýt bỏ túi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-12-001",
+      "product_id": "8763d800-6585-461d-8195-bf6b8fc82ba2"
+    },
+    "7dda97ff-0595-4433-961e-7c09a33a2557": {
+      "image_url": "https://demo.congnguyen.me/catalog/handmade-baby-nursery-mobile.webp",
+      "title": "Đồ treo trang trí phòng em bé",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-03-001",
+      "product_id": "b6fef3e2-b27d-4b38-9295-23e4c44ffabd"
+    },
+    "2334a056-b965-4a74-a6ef-0556a06f400a": {
+      "image_url": "https://demo.congnguyen.me/catalog/garlic-grater-kitchen-tool.webp",
+      "title": "Dụng cụ bào tỏi cầm tay",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-12-001",
+      "product_id": "fd70e9a7-2f38-48e8-ae8a-f04eb499542d"
+    },
+    "7010c817-4b4e-4ca9-adf8-566bd16d2806": {
+      "image_url": "https://demo.congnguyen.me/catalog/watermelon-scooper.webp",
+      "title": "Dụng cụ cắt dưa hấu inox",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-09-001",
+      "product_id": "453110e9-ebfc-40a2-a201-594428f1b643"
+    },
+    "f6bb0640-4374-428e-8bf9-1ceb3fcce9a7": {
+      "image_url": "https://demo.congnguyen.me/catalog/patio-chair-on-balcony.webp",
+      "title": "Ghế ban công tựa thoải mái",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-06-001",
+      "product_id": "26e9ec2f-0015-4b94-8720-b443835c97a3"
+    },
+    "8f594ba3-114d-4609-b788-6c1c66e06eae": {
+      "image_url": "https://demo.congnguyen.me/catalog/blush-coloured-couch-with-blankets.webp",
+      "title": "Ghế bành hồng phấn phòng khách",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-09-001",
+      "product_id": "40540880-737d-4252-869f-7e5c0abc4df6"
+    },
+    "09fb785a-5608-4780-aa5d-40ab4fe2d51b": {
+      "image_url": "https://demo.congnguyen.me/catalog/bare-stony-room-with-two-wooden-benches-and-coffee-tables.webp",
+      "title": "Ghế tựa gỗ tối giản",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-07-001",
+      "product_id": "fd259078-d303-44f7-9a93-fcaf5fe837c2"
+    },
+    "baeb0a8a-9151-42b6-9384-1e677b16a08e": {
+      "image_url": "https://demo.congnguyen.me/catalog/punk-enamel-pin.webp",
+      "title": "Ghim cài áo phong cách punk",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-09-001",
+      "product_id": "4d4678b6-9dd5-42c6-8cfd-41923a3f5277"
+    },
+    "0b32c9d5-d0d5-42e5-b832-ed188c3cb3cc": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-001",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "5d13a765-fb31-42c2-8ab0-21c9271a31c5": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-002",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "8327707e-d826-4009-bf0b-2c401c139d65": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-003",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "43c71c52-5291-462c-a440-afca6df0804c": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-004",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "f96c44ea-b7fb-40df-a213-baab79265641": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-005",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "ad275df6-0fdb-4fdd-8a4d-8c0c932244c2": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-12-006",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "3f477526-dd1e-433a-97c6-5d370c0d211c": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-12-001",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "12952b78-cf6d-4ada-96b3-09728a5f1f07": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-12-002",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "45c5802c-03a7-4a69-92eb-6e90bff18199": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-12-003",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "ca6a0974-6604-4d91-bef2-c469408aa7e9": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-001",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "b08dc5f0-23ea-418b-8271-be422ee7c958": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-002",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "1b6c91df-55d2-4698-9431-476167ad8f13": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-003",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "99a2ed07-2d2d-41a0-b09e-a0961d3ba83f": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-004",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "8bc0877e-1c25-42c8-b4b2-64ee368d4af4": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-005",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "beebd824-0429-4bf6-8032-e9deccde5032": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-10-006",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "d45772a0-e30c-48da-95f1-6159f4661c09": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-001",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "74e53eb1-5ad7-417d-982c-ade361296aae": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-002",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "52332266-6c2c-48e6-a1ee-928fa0e302ad": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-003",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "7ff37979-eecb-4dc6-83be-ef7b81b644e9": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-004",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "94f4a8ff-378d-4d68-8981-1422add5138e": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-005",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "23a472b7-ef42-4107-a058-00ce48b91780": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-09-006",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "91c93b9a-5873-4351-a458-a896b90c1157": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-001",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "9fe60932-a750-4303-87cb-2643a26320da": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-002",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "96ebc098-ff56-4869-9ae5-89e977f97db3": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-003",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "01a28d95-50aa-44c2-b15c-0b4c92e5c3a2": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-004",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "d0358b05-4e4d-4868-9c2d-2cca7756980e": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-005",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "e6ddd27b-43dd-418a-ac0f-41aaeb0028f7": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-11-006",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "d736acad-ddd5-4ea7-8bd7-8b27d9da0d97": {
+      "image_url": "https://demo.congnguyen.me/catalog/wicker-picnic-basket-with-stemless-wine-glasses.webp",
+      "title": "Giỏ picnic đan có quai",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-12-001",
+      "product_id": "6ffd26ce-842f-4dc5-86c6-021cf8a78021"
+    },
+    "ff5d5184-f697-42db-be89-de364ff6a7a4": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-pillow-bedside-table.webp",
+      "title": "Gối tựa vàng mustard",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-10-001",
+      "product_id": "5cea7c1b-bbca-4010-84ed-20a8489ef73b"
+    },
+    "fe122628-58d0-433d-a793-f00c8523c994": {
+      "image_url": "https://demo.congnguyen.me/catalog/vegetable-slicer-in-kitchen.webp",
+      "title": "Kẹp giữ cà chua khi thái",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-08-001",
+      "product_id": "94eea942-dd19-4fb9-9004-9e10a152394f"
+    },
+    "e97e2a51-4ad0-4ba1-936f-558435149927": {
+      "image_url": "https://demo.congnguyen.me/catalog/ladder-plant-shelf.webp",
+      "title": "Kệ trang trí dáng thang",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-SH01-001",
+      "product_id": "83d5e1ce-2546-4b62-9bbb-a0c9e25e33fe"
+    },
+    "c5cf29cf-d130-4482-97ce-35031cfb94aa": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "Khăn choàng phối xám cam đào",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-07-001",
+      "product_id": "e292fe32-3b83-4dd1-8b9c-5a3f512ac4e7"
+    },
+    "14805ecd-9c1a-4fa3-b9ba-46dbfa3f9f7b": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-laptop-with-potted-plants-and-wooden-tray.webp",
+      "title": "Khay gỗ sắp xếp bàn làm việc",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-TR01-001",
+      "product_id": "4b86e585-7706-4659-a8c3-a25f9a4ba844"
+    },
+    "05b1cbf0-5942-4b62-8a06-dd531f8e75b7": {
+      "image_url": "https://demo.congnguyen.me/catalog/bold-white-framed-sunglasses-on-white-background.webp",
+      "title": "Kính mát gọng hồng phấn",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-05-001",
+      "product_id": "c67ad778-d2ec-4bad-8b78-d822e2ec4f10"
+    },
+    "34e357ab-6e83-4edb-a4ef-0fcdce18697b": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-silver-framed-sunglasses-on-a-stone-surface.webp",
+      "title": "Kính mát gọng kim loại bạc",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-04-001",
+      "product_id": "2b213b52-06e6-43c1-a24d-76e2269a582c"
+    },
+    "c9d99f36-8f45-4419-8649-8ec8f325d08f": {
+      "image_url": "https://demo.congnguyen.me/catalog/macbook-air-on-desk.webp",
+      "title": "Laptop mỏng cho bàn làm việc",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-04-001",
+      "product_id": "1b9fad4f-b301-4890-b441-f377ceea3cd6"
+    },
+    "883378ed-10e8-464e-b2d0-732318393532": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-portable-speaker.webp",
+      "title": "Loa di động vàng nhỏ gọn",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-07-001",
+      "product_id": "77fa8da1-9d86-4923-9abc-e0b28b1ea87a"
+    },
+    "d9f27600-d8a9-4f44-ac4d-dd712aa61344": {
+      "image_url": "https://demo.congnguyen.me/catalog/jar-of-activated-charcoal-facemask.webp",
+      "title": "Mặt nạ than hoạt tính dạng hũ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-04-001",
+      "product_id": "846bcc6f-59f7-4637-94a4-b9a2484889cf"
+    },
+    "b5cdfe90-bab6-40dc-a626-8d693a2ef56b": {
+      "image_url": "https://demo.congnguyen.me/catalog/product-photography-camera.webp",
+      "title": "Máy ảnh DSLR cho góc sáng tạo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-02-001",
+      "product_id": "7009d1b3-d637-44ae-ab74-f48ed6a7ac06"
+    },
+    "acb329c2-ef88-40f0-bcb6-d6b055af1eb6": {
+      "image_url": "https://demo.congnguyen.me/catalog/vintage-film-camera-on-grey-background.webp",
+      "title": "Máy ảnh mirrorless màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-03-001",
+      "product_id": "93f36b58-7638-4959-b152-ef02e1b7804b"
+    },
+    "97321462-ad52-4102-8055-ddce913159db": {
+      "image_url": "https://demo.congnguyen.me/catalog/tablet-coffee.webp",
+      "title": "Máy tính bảng xám tiện mang theo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-05-001",
+      "product_id": "01b00000-b740-46a6-98c0-8aab9300a202"
+    },
+    "028a404c-9604-4027-a460-1f58000fa04c": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-microphone-against-orange-photo.webp",
+      "title": "Micro thu âm để bàn màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-01-001",
+      "product_id": "2531a917-c2a8-4e68-b064-b1f8c90a0fe6"
+    },
+    "a2224974-6406-403a-a645-a6132904d44f": {
+      "image_url": "https://demo.congnguyen.me/catalog/tan-colored-hat-on-monochrome-background.webp",
+      "title": "Mũ lưỡi trai vàng mustard",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-08-001",
+      "product_id": "79395411-d0f1-4095-a8c1-4330b3d3c248"
+    },
+    "d6992e7c-77a1-43e7-862d-bfbef5149f46": {
+      "image_url": "https://demo.congnguyen.me/catalog/mini-soy-candle.webp",
+      "title": "Nến đậu nành hũ nhỏ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-01-001",
+      "product_id": "01c3d4c2-76d4-46d2-bdb1-d263d084faf6"
+    },
+    "08bde74d-cc3c-495b-ad4d-53f9fa3df38b": {
+      "image_url": "https://demo.congnguyen.me/catalog/diy-organic-candle.webp",
+      "title": "Nến hũ thủ công Calm",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-CD01-001",
+      "product_id": "eee77611-4ed3-4166-9f27-12ba8016158e"
+    },
+    "395ec4b8-afff-4998-87a8-fc70ada96caf": {
+      "image_url": "https://demo.congnguyen.me/catalog/lenses-lattes.webp",
+      "title": "Ống kính rời cho máy ảnh",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-06-001",
+      "product_id": "191dddfe-ea2f-465c-84d8-12588ef8d49f"
+    },
+    "7a56338b-ade8-4de0-af55-42c4d76ea25d": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-iphone-cases.webp",
+      "title": "Ốp điện thoại họa tiết hoa",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "sku": "DR26-MOC-10-001",
+      "product_id": "9ea15d60-83f4-4105-94d7-c61a68f0ee17"
+    },
+    "a10b48dd-c4b5-4f6c-8505-950e0f1898bb": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-01-001",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "228e6ee3-3aae-48b6-a844-5afbbb7abbdf": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-01-002",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "68d6ef09-b4ab-4678-85fb-56d58d3f407b": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-01-003",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "ac00a5dc-37a6-4dad-a437-dd1576d5e3f0": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-07-001",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "e767f4c2-4d29-4eec-a2de-2d45bb1298a6": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-07-002",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "5a741e3a-1b73-44d9-9658-5e2cfcd2f93c": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-07-003",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "67f56541-7654-41df-b65d-3fcbf8f2cbad": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-07-004",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "71faeabf-22d4-491f-bd32-50ccf43eac74": {
+      "image_url": "https://demo.congnguyen.me/catalog/large-grey-sofa-by-brick-wall.webp",
+      "title": "Sofa xám ba chỗ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "sku": "DR26-GOC-08-001",
+      "product_id": "96303a08-ae2c-440b-85e6-9624e97dbf02"
+    },
+    "d7703b0e-90e5-43ab-a13c-f671057e5fe4": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-03-001",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "84b4e7b8-7d19-4659-946c-d40f0ba3a8a1": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-03-002",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "888acb89-dedd-415b-85da-6d40a64214e1": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-03-003",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "a5f25377-8fec-4bb5-bfa2-ddffa919e088": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "DR26-AN-03-004",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "57099082-910d-4bb1-b2cf-528dc867826e": {
+      "image_url": "https://demo.congnguyen.me/catalog/tube-of-lip-balm.webp",
+      "title": "Son dưỡng dạng thỏi",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-03-001",
+      "product_id": "1ed4d2ac-1661-4e00-94c3-b4caf766a3b5"
+    },
+    "8bfa3aaa-12bc-4e8c-a33e-ac9fa09b8e13": {
+      "image_url": "https://demo.congnguyen.me/catalog/notebook-and-coffee.webp",
+      "title": "Sổ tay ghi chép Daily Notes",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-NB01-001",
+      "product_id": "137bc125-5bd4-46dc-8a73-3e390a11dcee"
+    },
+    "b45c1f67-4118-4369-bf93-6d3ac8ab2aa3": {
+      "image_url": "https://demo.congnguyen.me/catalog/flatlay-of-a-notebook-with-pen-and-cellphone.webp",
+      "title": "Sổ tay góc làm việc Focus",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-NB02-001",
+      "product_id": "2f5fac3d-7f56-4fde-82f8-b4654db03661"
+    },
+    "c1cdaf28-1a47-4a51-a61e-e3946be19642": {
+      "image_url": "https://demo.congnguyen.me/catalog/headphones-over-ear.webp",
+      "title": "Tai nghe chụp tai Studio",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-HP01-001",
+      "product_id": "036bbd08-0cb6-4f3e-82e8-d594e8b1fb1f"
+    },
+    "0f6a7ffb-5a96-4ef6-a5f1-67a581775001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-headphones.webp",
+      "title": "Tai nghe có dây Classic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-HP03-001",
+      "product_id": "1817b874-0091-4cde-9061-0afbdf5feb53"
+    },
+    "b71695f9-a5bb-417c-8d72-b1368b199851": {
+      "image_url": "https://demo.congnguyen.me/catalog/wireless-headphones.webp",
+      "title": "Tai nghe không dây Daily",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-HP02-001",
+      "product_id": "aa5de638-7b45-43e4-bbe5-dd16f2cd733f"
+    },
+    "40aad26b-3c1d-4d68-b298-896af625b7b8": {
+      "image_url": "https://demo.congnguyen.me/catalog/sport-headphones.webp",
+      "title": "Tai nghe thể thao Active",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-HP04-001",
+      "product_id": "d6f943fb-44d1-47c6-b1c5-264300e858d3"
+    },
+    "0dde057c-9538-4109-8588-baf6a848c900": {
+      "image_url": "https://demo.congnguyen.me/catalog/cutting-board-with-veg.webp",
+      "title": "Thớt gỗ bếp Daily Prep",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-CB01-001",
+      "product_id": "aca61b79-c91a-4cf6-b7c7-fb0fe75eadfd"
+    },
+    "acf4810a-de19-4c7f-a551-d972b37bea65": {
+      "image_url": "https://demo.congnguyen.me/catalog/knife-scraped-kale-into-wooden-bowl.webp",
+      "title": "Tô gỗ trộn rau",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-11-001",
+      "product_id": "67c51582-8ca3-4814-b896-3af5bfb9cb55"
+    },
+    "ef56754b-2fb2-429d-9822-6f741aa04ccd": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-bowl-surrounded-by-herbs-chilis-and-lime-slices.webp",
+      "title": "Tô sứ trắng Everyday",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "MX-BW01-001",
+      "product_id": "41aec5fd-b551-4441-9fa5-119d128d7b64"
+    },
+    "eb838607-4f1e-445d-8bde-5319625689ed": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "Túi đeo vai hồng Pastel",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB02-001",
+      "product_id": "4d7572bf-63c2-4f1a-81d3-d2e3ec677456"
+    },
+    "1c7c7dee-9c32-4c62-86da-faff2ab59641": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-shoulder-strap.webp",
+      "title": "Túi đeo vai nâu Daily",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB04-001",
+      "product_id": "c2eb3485-12ee-4012-a708-ba3e9db59c15"
+    },
+    "ec1579bf-6a97-48e9-9bc1-97bf1ed37e37": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-purse-with-gold-chain.webp",
+      "title": "Túi đỏ quai xích Evening",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB03-001",
+      "product_id": "a5ab53d5-c40f-4a72-a443-ff0a79bb3c64"
+    },
+    "705261d0-fe07-41a5-8fc7-21bf4543a15c": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-black-detail.webp",
+      "title": "Túi nâu phối chi tiết đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-10-001",
+      "product_id": "c1230419-e959-4920-9e84-fc4a05982241"
+    },
+    "3278b492-165f-4c1a-8f5a-e22a5a05b656": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-over-the-shoulder-bag.webp",
+      "title": "Túi xách đen Minimal",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB05-001",
+      "product_id": "40017949-5781-4bf3-97e0-b8199870f030"
+    },
+    "fd8b76c3-e6ed-4dae-99bc-8f3970a931a0": {
+      "image_url": "https://demo.congnguyen.me/catalog/leather-handbag-on-bed.webp",
+      "title": "Túi xách nâu Classic",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB06-001",
+      "product_id": "88237083-a757-47bb-bab8-a95f88bcdb14"
+    },
+    "30a3a20c-d03b-4106-b282-30a64795d611": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-blue-handbag.webp",
+      "title": "Túi xách xanh Everyday",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "sku": "AN-HB01-001",
+      "product_id": "15b70a6d-28e8-44ca-95b2-eb148bc21154"
+    },
+    "43a84a79-0baa-4637-8fb2-dea51e2a2031": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-08-001",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "4f2ac987-ce0c-4dc1-9937-05634f4a5d0a": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-08-002",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "550cd319-d7d4-4567-acae-d933bc3cdea8": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-08-003",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "142da440-389a-4086-9baa-d8ae17973fb1": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-06-001",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "14dcaa53-60fc-49fc-8f25-2bc0fc281a93": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-06-002",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "91c34f62-a2f8-4deb-9b5e-874deb6096e7": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-06-003",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "d2ee2c42-a275-4b65-90be-261e79abc78d": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-03-001",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "35b6e29d-9c04-4e50-8d29-77ceb30767a6": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-03-002",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "5d09ddc8-ea4a-413d-9bb5-2544dc3b5115": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-03-003",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "8035fb4d-dd68-4de3-9d93-5b3cc7ac3cf9": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-10-001",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "a9ae95c2-2d5b-4ad8-80cc-e8e8f72dc8b6": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-10-002",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "a5cfb52b-355a-47f0-9c02-4e632234ea9d": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "sku": "DR26-NEP-10-003",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "ebe14ee7-1c06-47b1-8126-b052f34d3f8f": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-and-white-bath-bombs.webp",
+      "title": "Viên tạo bọt bồn tắm xanh trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "sku": "DR26-MX-06-001",
+      "product_id": "48d9318f-1f97-451b-a35d-a08d3917dba8"
+    },
+    "5680785f-ea42-4b7d-82c3-c2ee1502a34c": {
+      "image_url": "https://demo.congnguyen.me/catalog/lemon-purse.webp",
+      "title": "Ví nhỏ hình quả chanh",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-11-001",
+      "product_id": "f0571733-8ad2-42fa-9803-f017b1ead24a"
+    },
+    "99f5f445-9b7a-48ea-89b9-4982a51ed43e": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-mi-band-smartwatch.webp",
+      "title": "Vòng đeo tay theo dõi vận động đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-03-001",
+      "product_id": "64167c14-0599-4f8c-9cd8-5841efb5193f"
+    },
+    "3c8077c3-ef61-4b03-8904-15ed32011a75": {
+      "image_url": "https://demo.congnguyen.me/catalog/boho-bangle-bracelet.webp",
+      "title": "Vòng tay boho dạng bangle",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "sku": "DR26-NHE-08-001",
+      "product_id": "528de6ee-6bbd-4dca-8fc9-f8686775853d"
+    }
+  },
+  "bySku": {
+    "mx-tp01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-close-up-view-of-a-geometric-teapot.webp",
+      "title": "Ấm trà kim loại hình học",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4c9e3908-01a9-4bf4-845b-0c57b7d10cd0"
+    },
+    "dr26-an-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "dr26-an-04-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "dr26-an-04-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "dr26-an-04-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "an-hd01-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "an-hd01-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "an-hd01-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "an-hd01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "dr26-nep-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "dr26-nep-11-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "dr26-nep-11-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "dr26-an-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "dr26-an-02-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "dr26-an-02-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "dr26-an-02-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "dr26-an-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "dr26-an-05-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "dr26-an-05-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "dr26-an-05-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "dr26-an-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "dr26-an-06-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "dr26-an-06-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "dr26-an-06-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "an-ts01-009": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-010": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-005": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-006": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-008": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-007": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-011": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-ts01-012": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "an-sh01-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "an-sh01-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "an-sh01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "an-sh01-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "an-ts05-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "an-ts05-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "an-ts05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "an-ts05-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "an-ts04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "an-ts04-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "an-ts04-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "an-ts04-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "an-ts06-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "an-ts06-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "an-ts06-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "an-ts06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "an-ts02-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "an-ts02-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "an-ts02-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "an-ts02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "an-ts03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "an-ts03-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "an-ts03-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "an-ts03-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "an-bp02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/casual-black-backpack.webp",
+      "title": "Balo Casual đi học đi làm",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "5b18b82b-c5c4-4e63-b694-daf5e811a56a"
+    },
+    "an-bp01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-fashion-backpack.webp",
+      "title": "Balo City khóa kéo ánh kim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9fa1e092-453b-4b92-b200-88e1413aea5b"
+    },
+    "dr26-goc-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/teak-headboard-table.webp",
+      "title": "Bàn đầu giường gỗ tròn",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "1d98ac31-df5e-4969-b7a0-4acae0838c45"
+    },
+    "dr26-goc-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/photo-of-a-desk-and-white-corner-seating-area.webp",
+      "title": "Bàn làm việc góc sáng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "d58eedfd-d526-4630-8bb9-d6b6b9bd7a9f"
+    },
+    "dr26-mx-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-pump-bottle-sits-on-a-white-porcelain-sink.webp",
+      "title": "Bình nh��n đựng xà phòng trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "bb559afd-d482-4574-92ff-3e1dda690d1a"
+    },
+    "dr26-mx-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/mug-of-coffee-and-a-french-press-on-a-window-sill.webp",
+      "title": "Bình pha cà phê French press",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "68b2d14e-8698-4b25-86e0-8c2d403d321b"
+    },
+    "dr26-goc-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/flower-buds-on-a-branch-sit-in-a-jug-of-water.webp",
+      "title": "Bình thủy tinh cắm cành dáng cao",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "d2321e8e-0645-47c5-8ff7-3c1b61b36e0c"
+    },
+    "dr26-mx-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/wooden-toothbrushes-lined-on-bright-pink-background.webp",
+      "title": "Bộ bàn chải cán tre",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "2994c375-f0a3-4d04-822c-11416f9189dd"
+    },
+    "dr26-mx-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp",
+      "title": "Bộ cọ trang điểm cán gọn",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "29830341-ecaa-48b2-8228-5ff9655c8bf8"
+    },
+    "mx-kt01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/beautiful-kitchen-utensils-in-bright-wooden-kitchen.webp",
+      "title": "Bộ dụng cụ bếp kiểu gỗ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "cc4272a7-a92b-4e26-905f-c79e25f88bc3"
+    },
+    "dr26-nhe-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/elephant-earrings.webp",
+      "title": "Bông tai họa tiết voi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "5958486e-803f-497f-b652-58f08b35110c"
+    },
+    "dr26-moc-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/hand-holding-black-pencil-on-red-background.webp",
+      "title": "Bút chì thân đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "1aa0afec-a410-460a-873f-f4e4bde53b37"
+    },
+    "dr26-moc-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-braided-iphone-cable.webp",
+      "title": "Cáp sạc Lightning bọc dù trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "be2fa20f-9968-4d19-9bf2-a47ccab214cf"
+    },
+    "dr26-moc-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/in-home-camera-set-up.webp",
+      "title": "Chân máy cho góc quay tại nhà",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "12990ec5-abf2-4883-93c5-1752179ebcb3"
+    },
+    "mx-pl01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/house-plant-in-white-pot.webp",
+      "title": "Chậu cây xanh để bàn Pure",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "745e48d2-154b-4255-a53e-438359a3d1a6"
+    },
+    "mx-mg01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/mint-green-mug-full-of-black-coffee-on-top-of-books.webp",
+      "title": "Cốc gốm xanh mint Morning",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b91b979-2478-48af-9410-06c2fd7cdf73"
+    },
+    "dr26-moc-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-phone-charger-on-yellow.webp",
+      "title": "Củ sạc USB trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "c881e5d5-7987-45eb-bb4d-268c74ec6b03"
+    },
+    "dr26-nep-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "dr26-nep-02-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "dr26-nep-02-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "dr26-nep-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "dr26-nep-01-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "dr26-nep-01-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "dr26-nep-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "dr26-nep-04-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "dr26-nep-04-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "dr26-nep-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "dr26-nep-09-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "dr26-nep-09-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "dr26-nep-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "dr26-nep-05-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "dr26-nep-05-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "dr26-mx-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/beard-oil-product-photo.webp",
+      "title": "Dầu dưỡng râu lọ nhỏ giọt",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "5ce59f92-7f51-4b04-be26-6505f81f5efa"
+    },
+    "dr26-nhe-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/origami-crane-necklace.webp",
+      "title": "Dây chuyền mặt hạc origami",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "ff58d4d8-c480-4b0d-9ff1-ea6cce691f3f"
+    },
+    "demo-a-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "[DEMO] Khăn quàng nhẹ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "862c2370-d511-49bc-9e4a-15e88e89cd4a"
+    },
+    "demo-a-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "[DEMO] Ví vải nhỏ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "78e01870-4db3-4e7d-b6d8-5eeb11114575"
+    },
+    "mx-lm01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/silver-lamp-on-a-white-table-next-to-books.webp",
+      "title": "Đèn bàn kim loại Nordic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b17b456-0068-4799-848d-dc574e5713c7"
+    },
+    "dr26-goc-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/copper-light-in-bedroom.webp",
+      "title": "Đèn bàn tông đồng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "1d020591-c114-4a6e-bb31-e1b977a8e87d"
+    },
+    "dr26-nhe-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/stone-finish-analogue-watch.webp",
+      "title": "Đồng hồ analog vân đá",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "0a298a7b-f4d3-4cd3-a6e2-80e4372f0926"
+    },
+    "dr26-nhe-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-bamboo-wristwatch.webp",
+      "title": "Đồng hồ mặt tre dây da",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "0a2a673b-bec6-4829-9d2d-3caafc4855a2"
+    },
+    "dr26-nhe-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-pocket-watch-laying-on-a-black-and-orange-background.webp",
+      "title": "Đồng hồ quả quýt bỏ túi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "8763d800-6585-461d-8195-bf6b8fc82ba2"
+    },
+    "dr26-goc-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/handmade-baby-nursery-mobile.webp",
+      "title": "Đồ treo trang trí phòng em bé",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "b6fef3e2-b27d-4b38-9295-23e4c44ffabd"
+    },
+    "dr26-mx-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/garlic-grater-kitchen-tool.webp",
+      "title": "Dụng cụ bào tỏi cầm tay",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "fd70e9a7-2f38-48e8-ae8a-f04eb499542d"
+    },
+    "dr26-mx-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/watermelon-scooper.webp",
+      "title": "Dụng cụ cắt dưa hấu inox",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "453110e9-ebfc-40a2-a201-594428f1b643"
+    },
+    "dr26-goc-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/patio-chair-on-balcony.webp",
+      "title": "Ghế ban công tựa thoải mái",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "26e9ec2f-0015-4b94-8720-b443835c97a3"
+    },
+    "dr26-goc-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/blush-coloured-couch-with-blankets.webp",
+      "title": "Ghế bành hồng phấn phòng khách",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "40540880-737d-4252-869f-7e5c0abc4df6"
+    },
+    "dr26-goc-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/bare-stony-room-with-two-wooden-benches-and-coffee-tables.webp",
+      "title": "Ghế tựa gỗ tối giản",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "fd259078-d303-44f7-9a93-fcaf5fe837c2"
+    },
+    "dr26-nhe-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/punk-enamel-pin.webp",
+      "title": "Ghim cài áo phong cách punk",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "4d4678b6-9dd5-42c6-8cfd-41923a3f5277"
+    },
+    "dr26-an-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-an-12-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-an-12-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-an-12-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-an-12-005": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-an-12-006": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "dr26-nep-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "dr26-nep-12-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "dr26-nep-12-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "dr26-an-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-10-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-10-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-10-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-10-005": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-10-006": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "dr26-an-09-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-09-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-09-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-09-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-09-005": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-09-006": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "dr26-an-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-an-11-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-an-11-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-an-11-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-an-11-005": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-an-11-006": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "dr26-goc-12-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/wicker-picnic-basket-with-stemless-wine-glasses.webp",
+      "title": "Giỏ picnic đan có quai",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "6ffd26ce-842f-4dc5-86c6-021cf8a78021"
+    },
+    "dr26-goc-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-pillow-bedside-table.webp",
+      "title": "Gối tựa vàng mustard",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "5cea7c1b-bbca-4010-84ed-20a8489ef73b"
+    },
+    "dr26-mx-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/vegetable-slicer-in-kitchen.webp",
+      "title": "Kẹp giữ cà chua khi thái",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "94eea942-dd19-4fb9-9004-9e10a152394f"
+    },
+    "mx-sh01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/ladder-plant-shelf.webp",
+      "title": "Kệ trang trí dáng thang",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "83d5e1ce-2546-4b62-9bbb-a0c9e25e33fe"
+    },
+    "dr26-nep-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "Khăn choàng phối xám cam đào",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "e292fe32-3b83-4dd1-8b9c-5a3f512ac4e7"
+    },
+    "mx-tr01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-laptop-with-potted-plants-and-wooden-tray.webp",
+      "title": "Khay gỗ sắp xếp bàn làm việc",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b86e585-7706-4659-a8c3-a25f9a4ba844"
+    },
+    "dr26-nhe-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/bold-white-framed-sunglasses-on-white-background.webp",
+      "title": "Kính mát gọng hồng phấn",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "c67ad778-d2ec-4bad-8b78-d822e2ec4f10"
+    },
+    "dr26-nhe-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-silver-framed-sunglasses-on-a-stone-surface.webp",
+      "title": "Kính mát gọng kim loại bạc",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "2b213b52-06e6-43c1-a24d-76e2269a582c"
+    },
+    "dr26-moc-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/macbook-air-on-desk.webp",
+      "title": "Laptop mỏng cho bàn làm việc",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "1b9fad4f-b301-4890-b441-f377ceea3cd6"
+    },
+    "dr26-moc-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-portable-speaker.webp",
+      "title": "Loa di động vàng nhỏ gọn",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "77fa8da1-9d86-4923-9abc-e0b28b1ea87a"
+    },
+    "dr26-mx-04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/jar-of-activated-charcoal-facemask.webp",
+      "title": "Mặt nạ than hoạt tính dạng hũ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "846bcc6f-59f7-4637-94a4-b9a2484889cf"
+    },
+    "dr26-moc-02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/product-photography-camera.webp",
+      "title": "Máy ảnh DSLR cho góc sáng tạo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "7009d1b3-d637-44ae-ab74-f48ed6a7ac06"
+    },
+    "dr26-moc-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/vintage-film-camera-on-grey-background.webp",
+      "title": "Máy ảnh mirrorless màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "93f36b58-7638-4959-b152-ef02e1b7804b"
+    },
+    "dr26-moc-05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/tablet-coffee.webp",
+      "title": "Máy tính bảng xám tiện mang theo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "01b00000-b740-46a6-98c0-8aab9300a202"
+    },
+    "dr26-moc-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-microphone-against-orange-photo.webp",
+      "title": "Micro thu âm để bàn màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "2531a917-c2a8-4e68-b064-b1f8c90a0fe6"
+    },
+    "dr26-an-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/tan-colored-hat-on-monochrome-background.webp",
+      "title": "Mũ lưỡi trai vàng mustard",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "79395411-d0f1-4095-a8c1-4330b3d3c248"
+    },
+    "dr26-goc-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/mini-soy-candle.webp",
+      "title": "Nến đậu nành hũ nhỏ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "01c3d4c2-76d4-46d2-bdb1-d263d084faf6"
+    },
+    "mx-cd01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/diy-organic-candle.webp",
+      "title": "Nến hũ thủ công Calm",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "eee77611-4ed3-4166-9f27-12ba8016158e"
+    },
+    "dr26-moc-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/lenses-lattes.webp",
+      "title": "Ống kính rời cho máy ảnh",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "191dddfe-ea2f-465c-84d8-12588ef8d49f"
+    },
+    "dr26-moc-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-iphone-cases.webp",
+      "title": "Ốp điện thoại họa tiết hoa",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "9ea15d60-83f4-4105-94d7-c61a68f0ee17"
+    },
+    "dr26-an-01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "dr26-an-01-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "dr26-an-01-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "dr26-an-07-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "dr26-an-07-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "dr26-an-07-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "dr26-an-07-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "dr26-goc-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/large-grey-sofa-by-brick-wall.webp",
+      "title": "Sofa xám ba chỗ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "96303a08-ae2c-440b-85e6-9624e97dbf02"
+    },
+    "dr26-an-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "dr26-an-03-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "dr26-an-03-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "dr26-an-03-004": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "dr26-mx-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/tube-of-lip-balm.webp",
+      "title": "Son dưỡng dạng thỏi",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "1ed4d2ac-1661-4e00-94c3-b4caf766a3b5"
+    },
+    "mx-nb01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/notebook-and-coffee.webp",
+      "title": "Sổ tay ghi chép Daily Notes",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "137bc125-5bd4-46dc-8a73-3e390a11dcee"
+    },
+    "mx-nb02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/flatlay-of-a-notebook-with-pen-and-cellphone.webp",
+      "title": "Sổ tay góc làm việc Focus",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "2f5fac3d-7f56-4fde-82f8-b4654db03661"
+    },
+    "mx-hp01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/headphones-over-ear.webp",
+      "title": "Tai nghe chụp tai Studio",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "036bbd08-0cb6-4f3e-82e8-d594e8b1fb1f"
+    },
+    "mx-hp03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-headphones.webp",
+      "title": "Tai nghe có dây Classic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "1817b874-0091-4cde-9061-0afbdf5feb53"
+    },
+    "mx-hp02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/wireless-headphones.webp",
+      "title": "Tai nghe không dây Daily",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "aa5de638-7b45-43e4-bbe5-dd16f2cd733f"
+    },
+    "mx-hp04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/sport-headphones.webp",
+      "title": "Tai nghe thể thao Active",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "d6f943fb-44d1-47c6-b1c5-264300e858d3"
+    },
+    "mx-cb01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/cutting-board-with-veg.webp",
+      "title": "Thớt gỗ bếp Daily Prep",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "aca61b79-c91a-4cf6-b7c7-fb0fe75eadfd"
+    },
+    "dr26-mx-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/knife-scraped-kale-into-wooden-bowl.webp",
+      "title": "Tô gỗ trộn rau",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "67c51582-8ca3-4814-b896-3af5bfb9cb55"
+    },
+    "mx-bw01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-bowl-surrounded-by-herbs-chilis-and-lime-slices.webp",
+      "title": "Tô sứ trắng Everyday",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "41aec5fd-b551-4441-9fa5-119d128d7b64"
+    },
+    "an-hb02-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "Túi đeo vai hồng Pastel",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4d7572bf-63c2-4f1a-81d3-d2e3ec677456"
+    },
+    "an-hb04-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-shoulder-strap.webp",
+      "title": "Túi đeo vai nâu Daily",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "c2eb3485-12ee-4012-a708-ba3e9db59c15"
+    },
+    "an-hb03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-purse-with-gold-chain.webp",
+      "title": "Túi đỏ quai xích Evening",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "a5ab53d5-c40f-4a72-a443-ff0a79bb3c64"
+    },
+    "dr26-nhe-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-black-detail.webp",
+      "title": "Túi nâu phối chi tiết đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "c1230419-e959-4920-9e84-fc4a05982241"
+    },
+    "an-hb05-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-over-the-shoulder-bag.webp",
+      "title": "Túi xách đen Minimal",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "40017949-5781-4bf3-97e0-b8199870f030"
+    },
+    "an-hb06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/leather-handbag-on-bed.webp",
+      "title": "Túi xách nâu Classic",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "88237083-a757-47bb-bab8-a95f88bcdb14"
+    },
+    "an-hb01-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-blue-handbag.webp",
+      "title": "Túi xách xanh Everyday",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "15b70a6d-28e8-44ca-95b2-eb148bc21154"
+    },
+    "dr26-nep-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "dr26-nep-08-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "dr26-nep-08-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "dr26-nep-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "dr26-nep-06-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "dr26-nep-06-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "dr26-nep-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "dr26-nep-03-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "dr26-nep-03-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "dr26-nep-10-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "dr26-nep-10-002": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "dr26-nep-10-003": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "dr26-mx-06-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-and-white-bath-bombs.webp",
+      "title": "Viên tạo bọt bồn tắm xanh trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "48d9318f-1f97-451b-a35d-a08d3917dba8"
+    },
+    "dr26-nhe-11-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/lemon-purse.webp",
+      "title": "Ví nhỏ hình quả chanh",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "f0571733-8ad2-42fa-9803-f017b1ead24a"
+    },
+    "dr26-nhe-03-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-mi-band-smartwatch.webp",
+      "title": "Vòng đeo tay theo dõi vận động đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "64167c14-0599-4f8c-9cd8-5841efb5193f"
+    },
+    "dr26-nhe-08-001": {
+      "image_url": "https://demo.congnguyen.me/catalog/boho-bangle-bracelet.webp",
+      "title": "Vòng tay boho dạng bangle",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "528de6ee-6bbd-4dca-8fc9-f8686775853d"
+    }
+  },
+  "byTitle": {
+    "ấm trà kim loại hình học": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-close-up-view-of-a-geometric-teapot.webp",
+      "title": "Ấm trà kim loại hình học",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4c9e3908-01a9-4bf4-845b-0c57b7d10cd0"
+    },
+    "áo dài tay đen cổ tròn": {
+      "image_url": "https://demo.congnguyen.me/catalog/long-sleeved-back-shirt.webp",
+      "title": "Áo dài tay đen cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "961ec90a-2648-4e44-b6ef-407f22400bec"
+    },
+    "áo hoodie xám weekend loại 1": {
+      "image_url": "https://demo.congnguyen.me/catalog/close-up-grey-marl-hoodie.webp",
+      "title": "Áo hoodie xám Weekend loại 1",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "26d45e7d-4663-43d6-840f-e31b7d6192aa"
+    },
+    "áo khoác da cho bé": {
+      "image_url": "https://demo.congnguyen.me/catalog/kids-leather-jacket.webp",
+      "title": "Áo khoác da cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "36329e07-03a4-42e0-a1a4-260fd5c4202f"
+    },
+    "áo khoác denim cổ bẻ": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-unbuttoning-jean-jacket.webp",
+      "title": "Áo khoác denim cổ bẻ",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d8f22c8c-15cb-4343-9674-eeaa998a7e13"
+    },
+    "áo khoác gió navy khóa kéo": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-blue-zip-up-jacket.webp",
+      "title": "Áo khoác gió navy khóa kéo",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7cbf03e9-ba9d-4b6c-a9e8-8c3af7446e81"
+    },
+    "áo măng tô be dáng dài": {
+      "image_url": "https://demo.congnguyen.me/catalog/man-poses-in-light-colored-overcoat.webp",
+      "title": "Áo măng tô be dáng dài",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "d1afb306-c5e2-4b59-80d2-55af67d0ad7d"
+    },
+    "áo thun everyday cổ tròn": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-t-shirt.webp",
+      "title": "Áo thun Everyday cổ tròn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "1367cbaf-40bb-46d1-b95e-9d1f97645e4a"
+    },
+    "áo thun màu be sand": {
+      "image_url": "https://demo.congnguyen.me/catalog/simple-beige-mens-shirt.webp",
+      "title": "Áo thun màu be Sand",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9f880818-3eb4-4ecd-81de-cc3d162302a7"
+    },
+    "áo thun sọc ngang coast": {
+      "image_url": "https://demo.congnguyen.me/catalog/striped-t-shirt.webp",
+      "title": "Áo thun sọc ngang Coast",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "448e2756-6be3-409a-a8fa-3120c07c274e"
+    },
+    "áo thun trắng cổ tim airy": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tshirt-template.webp",
+      "title": "Áo thun trắng cổ tim Airy",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f16bc5ca-7aac-4e10-8384-132e6ed2f420"
+    },
+    "áo thun trắng viền màu play": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-tee-with-pocket.webp",
+      "title": "Áo thun trắng viền màu Play",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e466c6b5-151d-425a-bf92-7d6f905eefd3"
+    },
+    "áo thun xám basic essential": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-t-shirt.webp",
+      "title": "Áo thun xám Basic Essential",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4227588f-76a4-4923-a9d9-1c05fb43e7df"
+    },
+    "áo thun xanh teal city": {
+      "image_url": "https://demo.congnguyen.me/catalog/teal-t-shirt.webp",
+      "title": "Áo thun xanh teal City",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "e23cab0c-9a5b-46a2-91e5-349358f2e95d"
+    },
+    "balo casual đi học đi làm": {
+      "image_url": "https://demo.congnguyen.me/catalog/casual-black-backpack.webp",
+      "title": "Balo Casual đi học đi làm",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "5b18b82b-c5c4-4e63-b694-daf5e811a56a"
+    },
+    "balo city khóa kéo ánh kim": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-fashion-backpack.webp",
+      "title": "Balo City khóa kéo ánh kim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9fa1e092-453b-4b92-b200-88e1413aea5b"
+    },
+    "bàn đầu giường gỗ tròn": {
+      "image_url": "https://demo.congnguyen.me/catalog/teak-headboard-table.webp",
+      "title": "Bàn đầu giường gỗ tròn",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "1d98ac31-df5e-4969-b7a0-4acae0838c45"
+    },
+    "bàn làm việc góc sáng": {
+      "image_url": "https://demo.congnguyen.me/catalog/photo-of-a-desk-and-white-corner-seating-area.webp",
+      "title": "Bàn làm việc góc sáng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "d58eedfd-d526-4630-8bb9-d6b6b9bd7a9f"
+    },
+    "bình nh��n đựng xà phòng trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-pump-bottle-sits-on-a-white-porcelain-sink.webp",
+      "title": "Bình nh��n đựng xà phòng trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "bb559afd-d482-4574-92ff-3e1dda690d1a"
+    },
+    "bình pha cà phê french press": {
+      "image_url": "https://demo.congnguyen.me/catalog/mug-of-coffee-and-a-french-press-on-a-window-sill.webp",
+      "title": "Bình pha cà phê French press",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "68b2d14e-8698-4b25-86e0-8c2d403d321b"
+    },
+    "bình thủy tinh cắm cành dáng cao": {
+      "image_url": "https://demo.congnguyen.me/catalog/flower-buds-on-a-branch-sit-in-a-jug-of-water.webp",
+      "title": "Bình thủy tinh cắm cành dáng cao",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "d2321e8e-0645-47c5-8ff7-3c1b61b36e0c"
+    },
+    "bộ bàn chải cán tre": {
+      "image_url": "https://demo.congnguyen.me/catalog/wooden-toothbrushes-lined-on-bright-pink-background.webp",
+      "title": "Bộ bàn chải cán tre",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "2994c375-f0a3-4d04-822c-11416f9189dd"
+    },
+    "bộ cọ trang điểm cán gọn": {
+      "image_url": "https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp",
+      "title": "Bộ cọ trang điểm cán gọn",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "29830341-ecaa-48b2-8228-5ff9655c8bf8"
+    },
+    "bộ dụng cụ bếp kiểu gỗ": {
+      "image_url": "https://demo.congnguyen.me/catalog/beautiful-kitchen-utensils-in-bright-wooden-kitchen.webp",
+      "title": "Bộ dụng cụ bếp kiểu gỗ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "cc4272a7-a92b-4e26-905f-c79e25f88bc3"
+    },
+    "bông tai họa tiết voi": {
+      "image_url": "https://demo.congnguyen.me/catalog/elephant-earrings.webp",
+      "title": "Bông tai họa tiết voi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "5958486e-803f-497f-b652-58f08b35110c"
+    },
+    "bút chì thân đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/hand-holding-black-pencil-on-red-background.webp",
+      "title": "Bút chì thân đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "1aa0afec-a410-460a-873f-f4e4bde53b37"
+    },
+    "cáp sạc lightning bọc dù trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-braided-iphone-cable.webp",
+      "title": "Cáp sạc Lightning bọc dù trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "be2fa20f-9968-4d19-9bf2-a47ccab214cf"
+    },
+    "chân máy cho góc quay tại nhà": {
+      "image_url": "https://demo.congnguyen.me/catalog/in-home-camera-set-up.webp",
+      "title": "Chân máy cho góc quay tại nhà",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "12990ec5-abf2-4883-93c5-1752179ebcb3"
+    },
+    "chậu cây xanh để bàn pure": {
+      "image_url": "https://demo.congnguyen.me/catalog/house-plant-in-white-pot.webp",
+      "title": "Chậu cây xanh để bàn Pure",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "745e48d2-154b-4255-a53e-438359a3d1a6"
+    },
+    "cốc gốm xanh mint morning": {
+      "image_url": "https://demo.congnguyen.me/catalog/mint-green-mug-full-of-black-coffee-on-top-of-books.webp",
+      "title": "Cốc gốm xanh mint Morning",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b91b979-2478-48af-9410-06c2fd7cdf73"
+    },
+    "củ sạc usb trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-phone-charger-on-yellow.webp",
+      "title": "Củ sạc USB trắng",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "c881e5d5-7987-45eb-bb4d-268c74ec6b03"
+    },
+    "đầm chấm bi dáng xòe": {
+      "image_url": "https://demo.congnguyen.me/catalog/polka-dot-summer-dress.webp",
+      "title": "Đầm chấm bi dáng xòe",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "dcd2c928-bf0e-4dd4-94dd-4169ae5d9bfd"
+    },
+    "đầm đen ánh kim dự tiệc": {
+      "image_url": "https://demo.congnguyen.me/catalog/shiny-black-cocktail-dress.webp",
+      "title": "Đầm đen ánh kim dự tiệc",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "097543cc-2190-4944-b666-76b3c7b38c45"
+    },
+    "đầm đỏ trễ vai": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-red-cocktail-dress.webp",
+      "title": "Đầm đỏ trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "40c55f63-327d-4b65-8650-45c2a44d9116"
+    },
+    "đầm hoa đi dạo": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-sun-dress.webp",
+      "title": "Đầm hoa đi dạo",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "845a6e60-a10a-4b47-bae8-f5b5430f522b"
+    },
+    "đầm xanh trễ vai": {
+      "image_url": "https://demo.congnguyen.me/catalog/off-shoulder-green-dress.webp",
+      "title": "Đầm xanh trễ vai",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "ddc66f4a-98c4-4873-bdee-efde656ee388"
+    },
+    "dầu dưỡng râu lọ nhỏ giọt": {
+      "image_url": "https://demo.congnguyen.me/catalog/beard-oil-product-photo.webp",
+      "title": "Dầu dưỡng râu lọ nhỏ giọt",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "5ce59f92-7f51-4b04-be26-6505f81f5efa"
+    },
+    "dây chuyền mặt hạc origami": {
+      "image_url": "https://demo.congnguyen.me/catalog/origami-crane-necklace.webp",
+      "title": "Dây chuyền mặt hạc origami",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "ff58d4d8-c480-4b0d-9ff1-ea6cce691f3f"
+    },
+    "[demo] khăn quàng nhẹ · a": {
+      "image_url": "https://demo.congnguyen.me/demo/accessory.svg",
+      "title": "[DEMO] Khăn quàng nhẹ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "862c2370-d511-49bc-9e4a-15e88e89cd4a"
+    },
+    "[demo] ví vải nhỏ · a": {
+      "image_url": "https://demo.congnguyen.me/demo/accessory.svg",
+      "title": "[DEMO] Ví vải nhỏ · A",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "78e01870-4db3-4e7d-b6d8-5eeb11114575"
+    },
+    "đèn bàn kim loại nordic": {
+      "image_url": "https://demo.congnguyen.me/catalog/silver-lamp-on-a-white-table-next-to-books.webp",
+      "title": "Đèn bàn kim loại Nordic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b17b456-0068-4799-848d-dc574e5713c7"
+    },
+    "đèn bàn tông đồng": {
+      "image_url": "https://demo.congnguyen.me/catalog/copper-light-in-bedroom.webp",
+      "title": "Đèn bàn tông đồng",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "1d020591-c114-4a6e-bb31-e1b977a8e87d"
+    },
+    "đồng hồ analog vân đá": {
+      "image_url": "https://demo.congnguyen.me/catalog/stone-finish-analogue-watch.webp",
+      "title": "Đồng hồ analog vân đá",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "0a298a7b-f4d3-4cd3-a6e2-80e4372f0926"
+    },
+    "đồng hồ mặt tre dây da": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-bamboo-wristwatch.webp",
+      "title": "Đồng hồ mặt tre dây da",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "0a2a673b-bec6-4829-9d2d-3caafc4855a2"
+    },
+    "đồng hồ quả quýt bỏ túi": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-pocket-watch-laying-on-a-black-and-orange-background.webp",
+      "title": "Đồng hồ quả quýt bỏ túi",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "8763d800-6585-461d-8195-bf6b8fc82ba2"
+    },
+    "đồ treo trang trí phòng em bé": {
+      "image_url": "https://demo.congnguyen.me/catalog/handmade-baby-nursery-mobile.webp",
+      "title": "Đồ treo trang trí phòng em bé",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "b6fef3e2-b27d-4b38-9295-23e4c44ffabd"
+    },
+    "dụng cụ bào tỏi cầm tay": {
+      "image_url": "https://demo.congnguyen.me/catalog/garlic-grater-kitchen-tool.webp",
+      "title": "Dụng cụ bào tỏi cầm tay",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "fd70e9a7-2f38-48e8-ae8a-f04eb499542d"
+    },
+    "dụng cụ cắt dưa hấu inox": {
+      "image_url": "https://demo.congnguyen.me/catalog/watermelon-scooper.webp",
+      "title": "Dụng cụ cắt dưa hấu inox",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "453110e9-ebfc-40a2-a201-594428f1b643"
+    },
+    "ghế ban công tựa thoải mái": {
+      "image_url": "https://demo.congnguyen.me/catalog/patio-chair-on-balcony.webp",
+      "title": "Ghế ban công tựa thoải mái",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "26e9ec2f-0015-4b94-8720-b443835c97a3"
+    },
+    "ghế bành hồng phấn phòng khách": {
+      "image_url": "https://demo.congnguyen.me/catalog/blush-coloured-couch-with-blankets.webp",
+      "title": "Ghế bành hồng phấn phòng khách",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "40540880-737d-4252-869f-7e5c0abc4df6"
+    },
+    "ghế tựa gỗ tối giản": {
+      "image_url": "https://demo.congnguyen.me/catalog/bare-stony-room-with-two-wooden-benches-and-coffee-tables.webp",
+      "title": "Ghế tựa gỗ tối giản",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "fd259078-d303-44f7-9a93-fcaf5fe837c2"
+    },
+    "ghim cài áo phong cách punk": {
+      "image_url": "https://demo.congnguyen.me/catalog/punk-enamel-pin.webp",
+      "title": "Ghim cài áo phong cách punk",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "4d4678b6-9dd5-42c6-8cfd-41923a3f5277"
+    },
+    "giày cao cổ đỏ có đèn": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-led-high-top-sneakers.webp",
+      "title": "Giày cao cổ đỏ có đèn",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "f7d6f7f9-ab8a-4098-be0f-4555c0c5cbd9"
+    },
+    "giày mềm hình tim cho bé": {
+      "image_url": "https://demo.congnguyen.me/catalog/baby-shoes.webp",
+      "title": "Giày mềm hình tim cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "aee742bc-f8bf-49a9-806c-35cd2a8bca59"
+    },
+    "giày skate xanh navy đế bằng": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-navy-blue-skate-shoes.webp",
+      "title": "Giày skate xanh navy đế bằng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "7d77106f-696e-49d5-bf69-d0612c7c60e5"
+    },
+    "giày thể thao đen viền trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-black-and-white-sneakers.webp",
+      "title": "Giày thể thao đen viền trắng",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4e101c34-c2dd-4c1c-997b-075e87678b52"
+    },
+    "giày trekking cổ cao nâu": {
+      "image_url": "https://demo.congnguyen.me/catalog/rugged-hiking-boots-stood-on-rocks.webp",
+      "title": "Giày trekking cổ cao nâu",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "9840f8dc-7bb2-4a03-8a58-a1ac302e4171"
+    },
+    "giỏ picnic đan có quai": {
+      "image_url": "https://demo.congnguyen.me/catalog/wicker-picnic-basket-with-stemless-wine-glasses.webp",
+      "title": "Giỏ picnic đan có quai",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "6ffd26ce-842f-4dc5-86c6-021cf8a78021"
+    },
+    "gối tựa vàng mustard": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-pillow-bedside-table.webp",
+      "title": "Gối tựa vàng mustard",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "5cea7c1b-bbca-4010-84ed-20a8489ef73b"
+    },
+    "kẹp giữ cà chua khi thái": {
+      "image_url": "https://demo.congnguyen.me/catalog/vegetable-slicer-in-kitchen.webp",
+      "title": "Kẹp giữ cà chua khi thái",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "94eea942-dd19-4fb9-9004-9e10a152394f"
+    },
+    "kệ trang trí dáng thang": {
+      "image_url": "https://demo.congnguyen.me/catalog/ladder-plant-shelf.webp",
+      "title": "Kệ trang trí dáng thang",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "83d5e1ce-2546-4b62-9bbb-a0c9e25e33fe"
+    },
+    "khăn choàng phối xám cam đào": {
+      "image_url": "https://demo.congnguyen.me/catalog/grey-and-peach-scarf-product.webp",
+      "title": "Khăn choàng phối xám cam đào",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "e292fe32-3b83-4dd1-8b9c-5a3f512ac4e7"
+    },
+    "khay gỗ sắp xếp bàn làm việc": {
+      "image_url": "https://demo.congnguyen.me/catalog/a-laptop-with-potted-plants-and-wooden-tray.webp",
+      "title": "Khay gỗ sắp xếp bàn làm việc",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "4b86e585-7706-4659-a8c3-a25f9a4ba844"
+    },
+    "kính mát gọng hồng phấn": {
+      "image_url": "https://demo.congnguyen.me/catalog/bold-white-framed-sunglasses-on-white-background.webp",
+      "title": "Kính mát gọng hồng phấn",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "c67ad778-d2ec-4bad-8b78-d822e2ec4f10"
+    },
+    "kính mát gọng kim loại bạc": {
+      "image_url": "https://demo.congnguyen.me/catalog/pair-of-silver-framed-sunglasses-on-a-stone-surface.webp",
+      "title": "Kính mát gọng kim loại bạc",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "2b213b52-06e6-43c1-a24d-76e2269a582c"
+    },
+    "laptop mỏng cho bàn làm việc": {
+      "image_url": "https://demo.congnguyen.me/catalog/macbook-air-on-desk.webp",
+      "title": "Laptop mỏng cho bàn làm việc",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "1b9fad4f-b301-4890-b441-f377ceea3cd6"
+    },
+    "loa di động vàng nhỏ gọn": {
+      "image_url": "https://demo.congnguyen.me/catalog/yellow-portable-speaker.webp",
+      "title": "Loa di động vàng nhỏ gọn",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "77fa8da1-9d86-4923-9abc-e0b28b1ea87a"
+    },
+    "mặt nạ than hoạt tính dạng hũ": {
+      "image_url": "https://demo.congnguyen.me/catalog/jar-of-activated-charcoal-facemask.webp",
+      "title": "Mặt nạ than hoạt tính dạng hũ",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "846bcc6f-59f7-4637-94a4-b9a2484889cf"
+    },
+    "máy ảnh dslr cho góc sáng tạo": {
+      "image_url": "https://demo.congnguyen.me/catalog/product-photography-camera.webp",
+      "title": "Máy ảnh DSLR cho góc sáng tạo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "7009d1b3-d637-44ae-ab74-f48ed6a7ac06"
+    },
+    "máy ảnh mirrorless màu đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/vintage-film-camera-on-grey-background.webp",
+      "title": "Máy ảnh mirrorless màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "93f36b58-7638-4959-b152-ef02e1b7804b"
+    },
+    "máy tính bảng xám tiện mang theo": {
+      "image_url": "https://demo.congnguyen.me/catalog/tablet-coffee.webp",
+      "title": "Máy tính bảng xám tiện mang theo",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "01b00000-b740-46a6-98c0-8aab9300a202"
+    },
+    "micro thu âm để bàn màu đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-microphone-against-orange-photo.webp",
+      "title": "Micro thu âm để bàn màu đen",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "2531a917-c2a8-4e68-b064-b1f8c90a0fe6"
+    },
+    "mũ lưỡi trai vàng mustard": {
+      "image_url": "https://demo.congnguyen.me/catalog/tan-colored-hat-on-monochrome-background.webp",
+      "title": "Mũ lưỡi trai vàng mustard",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "79395411-d0f1-4095-a8c1-4330b3d3c248"
+    },
+    "nến đậu nành hũ nhỏ": {
+      "image_url": "https://demo.congnguyen.me/catalog/mini-soy-candle.webp",
+      "title": "Nến đậu nành hũ nhỏ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "01c3d4c2-76d4-46d2-bdb1-d263d084faf6"
+    },
+    "nến hũ thủ công calm": {
+      "image_url": "https://demo.congnguyen.me/catalog/diy-organic-candle.webp",
+      "title": "Nến hũ thủ công Calm",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "eee77611-4ed3-4166-9f27-12ba8016158e"
+    },
+    "ống kính rời cho máy ảnh": {
+      "image_url": "https://demo.congnguyen.me/catalog/lenses-lattes.webp",
+      "title": "Ống kính rời cho máy ảnh",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "191dddfe-ea2f-465c-84d8-12588ef8d49f"
+    },
+    "ốp điện thoại họa tiết hoa": {
+      "image_url": "https://demo.congnguyen.me/catalog/floral-iphone-cases.webp",
+      "title": "Ốp điện thoại họa tiết hoa",
+      "store_id": "06e12e04-dde9-4e87-a7a6-48697a21c70d",
+      "product_id": "9ea15d60-83f4-4105-94d7-c61a68f0ee17"
+    },
+    "quần jeans trẻ em xanh denim": {
+      "image_url": "https://demo.congnguyen.me/catalog/childrens-fashion-jeans.webp",
+      "title": "Quần jeans trẻ em xanh denim",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "953b75d6-f6d6-4b66-871e-4d218c1b9ac3"
+    },
+    "quần short đi biển xanh ngọc": {
+      "image_url": "https://demo.congnguyen.me/catalog/swim-shorts.webp",
+      "title": "Quần short đi biển xanh ngọc",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "fa2fabda-5ea5-495e-9ed4-b812f512792a"
+    },
+    "sofa xám ba chỗ": {
+      "image_url": "https://demo.congnguyen.me/catalog/large-grey-sofa-by-brick-wall.webp",
+      "title": "Sofa xám ba chỗ",
+      "store_id": "f4c4f0d7-ff1c-450c-83b8-19f28f2e3171",
+      "product_id": "96303a08-ae2c-440b-85e6-9624e97dbf02"
+    },
+    "sơ mi caro đỏ đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-plaid-shirt.webp",
+      "title": "Sơ mi caro đỏ đen",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "170633be-66eb-4038-94af-6cf4f13bd713"
+    },
+    "son dưỡng dạng thỏi": {
+      "image_url": "https://demo.congnguyen.me/catalog/tube-of-lip-balm.webp",
+      "title": "Son dưỡng dạng thỏi",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "1ed4d2ac-1661-4e00-94c3-b4caf766a3b5"
+    },
+    "sổ tay ghi chép daily notes": {
+      "image_url": "https://demo.congnguyen.me/catalog/notebook-and-coffee.webp",
+      "title": "Sổ tay ghi chép Daily Notes",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "137bc125-5bd4-46dc-8a73-3e390a11dcee"
+    },
+    "sổ tay góc làm việc focus": {
+      "image_url": "https://demo.congnguyen.me/catalog/flatlay-of-a-notebook-with-pen-and-cellphone.webp",
+      "title": "Sổ tay góc làm việc Focus",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "2f5fac3d-7f56-4fde-82f8-b4654db03661"
+    },
+    "tai nghe chụp tai studio": {
+      "image_url": "https://demo.congnguyen.me/catalog/headphones-over-ear.webp",
+      "title": "Tai nghe chụp tai Studio",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "036bbd08-0cb6-4f3e-82e8-d594e8b1fb1f"
+    },
+    "tai nghe có dây classic": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-headphones.webp",
+      "title": "Tai nghe có dây Classic",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "1817b874-0091-4cde-9061-0afbdf5feb53"
+    },
+    "tai nghe không dây daily": {
+      "image_url": "https://demo.congnguyen.me/catalog/wireless-headphones.webp",
+      "title": "Tai nghe không dây Daily",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "aa5de638-7b45-43e4-bbe5-dd16f2cd733f"
+    },
+    "tai nghe thể thao active": {
+      "image_url": "https://demo.congnguyen.me/catalog/sport-headphones.webp",
+      "title": "Tai nghe thể thao Active",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "d6f943fb-44d1-47c6-b1c5-264300e858d3"
+    },
+    "thớt gỗ bếp daily prep": {
+      "image_url": "https://demo.congnguyen.me/catalog/cutting-board-with-veg.webp",
+      "title": "Thớt gỗ bếp Daily Prep",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "aca61b79-c91a-4cf6-b7c7-fb0fe75eadfd"
+    },
+    "tô gỗ trộn rau": {
+      "image_url": "https://demo.congnguyen.me/catalog/knife-scraped-kale-into-wooden-bowl.webp",
+      "title": "Tô gỗ trộn rau",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "67c51582-8ca3-4814-b896-3af5bfb9cb55"
+    },
+    "tô sứ trắng everyday": {
+      "image_url": "https://demo.congnguyen.me/catalog/white-bowl-surrounded-by-herbs-chilis-and-lime-slices.webp",
+      "title": "Tô sứ trắng Everyday",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "41aec5fd-b551-4441-9fa5-119d128d7b64"
+    },
+    "túi đeo vai hồng pastel": {
+      "image_url": "https://demo.congnguyen.me/catalog/light-pink-purse.webp",
+      "title": "Túi đeo vai hồng Pastel",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "4d7572bf-63c2-4f1a-81d3-d2e3ec677456"
+    },
+    "túi đeo vai nâu daily": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-shoulder-strap.webp",
+      "title": "Túi đeo vai nâu Daily",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "c2eb3485-12ee-4012-a708-ba3e9db59c15"
+    },
+    "túi đỏ quai xích evening": {
+      "image_url": "https://demo.congnguyen.me/catalog/red-purse-with-gold-chain.webp",
+      "title": "Túi đỏ quai xích Evening",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "a5ab53d5-c40f-4a72-a443-ff0a79bb3c64"
+    },
+    "túi nâu phối chi tiết đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/brown-purse-with-black-detail.webp",
+      "title": "Túi nâu phối chi tiết đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "c1230419-e959-4920-9e84-fc4a05982241"
+    },
+    "túi xách đen minimal": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-over-the-shoulder-bag.webp",
+      "title": "Túi xách đen Minimal",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "40017949-5781-4bf3-97e0-b8199870f030"
+    },
+    "túi xách nâu classic": {
+      "image_url": "https://demo.congnguyen.me/catalog/leather-handbag-on-bed.webp",
+      "title": "Túi xách nâu Classic",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "88237083-a757-47bb-bab8-a95f88bcdb14"
+    },
+    "túi xách xanh everyday": {
+      "image_url": "https://demo.congnguyen.me/catalog/modern-blue-handbag.webp",
+      "title": "Túi xách xanh Everyday",
+      "store_id": "d01b0f73-9130-4d8e-ba65-631ff9c6cd6a",
+      "product_id": "15b70a6d-28e8-44ca-95b2-eb148bc21154"
+    },
+    "váy boho dáng thoải mái": {
+      "image_url": "https://demo.congnguyen.me/catalog/womens-boho-dress.webp",
+      "title": "Váy boho dáng thoải mái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "3797973d-60e0-4d39-a6e9-a3c7c22ec190"
+    },
+    "váy navy chấm bi trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/navy-and-white-dress.webp",
+      "title": "Váy navy chấm bi trắng",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "2c5540a9-e711-45b6-a92e-4064971d7642"
+    },
+    "váy quả cherry cho bé": {
+      "image_url": "https://demo.congnguyen.me/catalog/toddler-cherry-dress.webp",
+      "title": "Váy quả cherry cho bé",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "cce499d8-6d79-47fe-8a33-8a070ca0dd6e"
+    },
+    "váy sọc cho bé gái": {
+      "image_url": "https://demo.congnguyen.me/catalog/girls-striped-dress.webp",
+      "title": "Váy sọc cho bé gái",
+      "store_id": "cb6bab94-e472-40d4-846a-37944a8091ff",
+      "product_id": "de4e2b7c-0d89-4264-9ddc-0556b1ee6d89"
+    },
+    "viên tạo bọt bồn tắm xanh trắng": {
+      "image_url": "https://demo.congnguyen.me/catalog/blue-and-white-bath-bombs.webp",
+      "title": "Viên tạo bọt bồn tắm xanh trắng",
+      "store_id": "3400e0a9-fc99-452c-bd4b-80dc472c025d",
+      "product_id": "48d9318f-1f97-451b-a35d-a08d3917dba8"
+    },
+    "ví nhỏ hình quả chanh": {
+      "image_url": "https://demo.congnguyen.me/catalog/lemon-purse.webp",
+      "title": "Ví nhỏ hình quả chanh",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "f0571733-8ad2-42fa-9803-f017b1ead24a"
+    },
+    "vòng đeo tay theo dõi vận động đen": {
+      "image_url": "https://demo.congnguyen.me/catalog/black-mi-band-smartwatch.webp",
+      "title": "Vòng đeo tay theo dõi vận động đen",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "64167c14-0599-4f8c-9cd8-5841efb5193f"
+    },
+    "vòng tay boho dạng bangle": {
+      "image_url": "https://demo.congnguyen.me/catalog/boho-bangle-bracelet.webp",
+      "title": "Vòng tay boho dạng bangle",
+      "store_id": "38371eb1-aa05-4b48-9671-cf7940357940",
+      "product_id": "528de6ee-6bbd-4dca-8fc9-f8686775853d"
+    }
+  }
+}
