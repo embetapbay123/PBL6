@@ -38,7 +38,7 @@ test('shop cancellation requires a reason and shows the shop as the actor',async
 });
 test('packing sheet shows original variant and full recipient, and leaves cash collection to the carrier',async({page})=>{
  const s=await model(page);await page.goto('/seller/orders');await page.getByRole('button',{name:'Xem chi tiết',exact:true}).click();const dialog=page.getByRole('region',{name:'Xử lý đơn Store',exact:true});await expect(dialog).toContainText('Xanh / L');await expect(dialog).toContainText('OPAQUE-12');await expect(dialog).toContainText('Số lượng: 2');await expect(dialog.locator('address')).toContainText('sau cổng B');await expect(dialog).toContainText('10:00:00');
- await expect(dialog.locator('.seller-order-payment-summary')).toContainText('COD 220.000 ₫ · Đơn vị giao thu hộ khi giao hàng');
+ await expect(dialog.locator('.seller-order-payment-summary')).toContainText('COD 220.000₫ · Đơn vị giao thu hộ khi giao hàng');
  await expect(dialog.getByRole('button',{name:'Hoàn tất đơn'})).toHaveCount(0);
  await expect(dialog.getByRole('button',{name:'Xác nhận COD'})).toHaveCount(0);
  expect(s.posts).toEqual([]);
@@ -53,7 +53,7 @@ for(const state of ['CANCELLED','REFUNDED','UNKNOWN'])test('packing sheet does n
 test('COD refund after inspection belongs to the wallet and cannot be paid manually a second time',async({page})=>{
  const s=await model(page,{refund:true,lost:true});await page.goto('/seller/returns');
  await page.getByRole('link',{name:'Xem chi tiết',exact:true}).click();
- await expect(page.getByRole('status').filter({hasText:'Hệ thống tự hoàn'})).toContainText('220.000 ₫ vào ví khách sau khi đối chiếu kho');
+ await expect(page.getByRole('status').filter({hasText:'Hệ thống tự hoàn'})).toContainText('220.000₫ vào ví khách sau khi đối chiếu kho');
  await expect(page.getByRole('button',{name:'Xác nhận đã hoàn đủ COD'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu'})).toBeDisabled();
  await page.getByRole('button',{name:'Làm mới',exact:true}).click();

@@ -20,7 +20,7 @@ export function LoadingState({
       </span>
       {variant !== "inline" && (
         <div className="ui-skeleton-grid" aria-hidden="true">
-          {Array.from({ length: variant === "cards" ? 4 : 3 }, (_, i) => (
+          {Array.from({ length: variant === "cards" ? 6 : 3 }, (_, i) => (
             <div key={i} className="ui-skeleton-item">
               {variant === "cards" && <div className="ui-skeleton-picture" />}
               <div className="ui-skeleton-line" />

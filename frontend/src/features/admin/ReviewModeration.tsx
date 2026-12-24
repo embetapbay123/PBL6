@@ -1,4 +1,5 @@
-import {Button as UiButton} from '../../components/ui/Button';
+import { Modal } from "../../components/Modal";
+import { SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
 import { StarRating } from "../../components/StarRating";
 import { useAdminParties, AdminStoreIdentity } from "./AdminParties";
 import { useConfirm } from "../../components/ConfirmDialog";
@@ -19,7 +20,8 @@ type Review = OperationOutputs["listAdminReviews"]["items"][number];
 export function ReviewModeration() {
   const [status, setStatus] = useState<"" | "VISIBLE" | "HIDDEN">(""),
     [page, setPage] = useState(1),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    [selectedId, setSelectedId] = useState("");
   const cache = useQueryClient();
   const query = useQuery({
     queryKey: ["admin-reviews", status, page],
@@ -45,79 +47,129 @@ export function ReviewModeration() {
     if (result.error) throw result.error;
     setRevision((n) => n + 1);
   }
+  const selected = query.error ? undefined : query.data?.items.find((review) => review.id === selectedId);
+  const draftKey = selected ? selected.id + ":" + selected.version : "";
   return (
     <section
       id="moderation-reviews"
-      className="admin-moderation"
+      className="seller-panel admin-panel"
       aria-label="Kiểm duyệt đánh giá"
     >
-      <h3>Kiểm duyệt đánh giá</h3>
-      {query.data?.items.length ? <p>Tên và trạng thái Shop hiển thị theo dữ liệu hiện tại.</p> : null}
-      <label>
-        Trạng thái đánh giá
-        <select
-          disabled={pending} value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as typeof status);
+      <div className="admin-panel-title">
+        <SellerTabs
+          variant="chips"
+          label="Trạng thái đánh giá"
+          value={status}
+          onChange={(value) => {
+            if (pending) return;
+            setStatus(value);
             setPage(1);
           }}
-        >
-          <option value="">Tất cả</option>
-          <option value="VISIBLE">Đang hiển thị</option>
-          <option value="HIDDEN">Đã ẩn</option>
-        </select>
-      </label>
+          items={[
+            { value: "", label: "Tất cả" },
+            { value: "VISIBLE", label: "Đang hiển thị" },
+            { value: "HIDDEN", label: "Đã ẩn" },
+          ]}
+        />
+        <SellerRefreshButton busy={query.isFetching} onClick={() => void reload().catch(() => {})} />
+      </div>
       {query.isLoading && <Loading />}
       {query.error && (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />
       )}
       {query.data && !query.error && (
         <>
-          {!query.data.items.length && (
+          {!query.data.items.length ? (
             <Empty>Không có đánh giá trong bộ lọc này.</Empty>
+          ) : (
+            <>
+              <h2 className="admin-count">{query.data.total.toLocaleString("vi-VN")} đánh giá</h2>
+              <div className="market-table-scroll" role="region" aria-label="Danh sách đánh giá, cuộn ngang để xem đủ cột" tabIndex={0}>
+                <table className="admin-moderation-table">
+                  <thead>
+                    <tr>
+                      <th>Đánh giá</th>
+                      <th>Sản phẩm</th>
+                      <th>Shop</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {query.data.items.map((review) => (
+                      <tr key={review.id}>
+                        <td>
+                          <StarRating rating={review.rating} />
+                          <p>{review.body || "Không có nội dung chữ."}</p>
+                          <small className="admin-muted">{review.created_at && new Date(review.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + " · "}Mã #{review.id.slice(-8).toUpperCase()}</small>
+                        </td>
+                        <td>
+                          <Link to={"/products/" + review.product_id} target="_blank" rel="noopener noreferrer">
+                            {review.product_title ?? "Xem sản phẩm"} <span className="sr-only">(mở tab mới)</span>
+                          </Link>
+                        </td>
+                        <td><AdminStoreIdentity compact id={review.store_id} parties={parties}/></td>
+                        <td>
+                          <span className={"market-badge " + (review.status === "HIDDEN" ? "is-warning" : "is-success")}>{review.status === "HIDDEN" ? "Đã ẩn" : "Đang hiển thị"}</span>
+                          {review.status === "HIDDEN" && <p>Lý do: {review.hidden_reason ?? "chưa có trong lịch sử"}</p>}
+                        </td>
+                        <td>
+                          <button type="button" className="ui-button ui-button-secondary" disabled={pending}
+                            aria-label={(review.status === "HIDDEN" ? "Hiện lại" : "Ẩn") + " đánh giá #" + review.id.slice(-8).toUpperCase()}
+                            onClick={() => setSelectedId(review.id)}>
+                            {review.status === "HIDDEN" ? "Hiện lại" : "Ẩn"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
-          {query.data.items.map((review) => (
-            <Moderate
-              key={review.id + ":" + review.version + ":" + revision}
-              review={review} parties={parties}
-              reason={drafts[review.id+":"+review.version] ?? ""}
-              setReason={value=>setDrafts(all=>({...all,[review.id+":"+review.version]:value}))}
-              onPending={setPending}
-              reload={reload}
-            />
-          ))}
           <Pagination
             page={page}
             size={query.data.size}
             total={query.data.total}
+            showTotal={false}
             onPage={next=>{if(!pending)setPage(next);}}
           />
         </>
+      )}
+      {selected && (
+        <Moderate
+          key={draftKey + ":" + revision}
+          review={selected}
+          reason={drafts[draftKey] ?? ""}
+          setReason={value=>setDrafts(all=>({...all,[draftKey]:value}))}
+          onPending={setPending}
+          onClose={() => setSelectedId("")}
+          reload={reload}
+        />
       )}
     </section>
   );
 }
 function Moderate({
-  review, parties, reason, setReason, onPending,
+  review, reason, setReason, onPending, onClose,
   reload,
 }: {
   review: Review;
-  parties: ReturnType<typeof useAdminParties>;
+  onClose: () => void;
   reason:string;
   setReason:(value:string)=>void;
   onPending:(value:boolean)=>void;
   reload: () => Promise<void>;
 }) {
-  const [decisionOpen, setDecisionOpen] = useState(!!reason);
   const { confirm, dialog } = useConfirm();
   const [busy, setBusy] = useState(false),
     [blocked, setBlocked] = useState(false),
     [error, setError] = useState<unknown>();
 
   async function closeDecision() {
-    if (busy || blocked) return;
+    if (busy) return;
     if (
-      reason.trim() &&
+      !blocked && reason.trim() &&
       !(await confirm({
         title: "Bỏ lý do chưa gửi?",
         description:
@@ -127,8 +179,9 @@ function Moderate({
     )
       return;
     setReason("");
-    setError(undefined);
-    setDecisionOpen(false);
+    onClose();
+    // The result was unclear: show the current state before anyone decides again.
+    if (blocked) void reload().catch(() => {});
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -145,8 +198,7 @@ function Moderate({
         await callOperation("restoreReview", input);
       else await callOperation("hideReview", input);
       setReason("");
-      setDecisionOpen(false);
-      setBlocked(true);
+      onClose();
       await reload();
     } catch (e) {
       setError(e);
@@ -157,59 +209,44 @@ function Moderate({
       onPending(false);
     }
   }
+  const hidden = review.status === "HIDDEN", action = hidden ? "Hiện lại đánh giá" : "Ẩn đánh giá";
   return (
-    <article className="boot-card">
-      <p>
-        <StarRating rating={review.rating} /> ·{" "}
-        {review.status === "HIDDEN" ? "Đã ẩn" : "Đang hiển thị"}
-      </p>
-      <p>{review.body || "Không có nội dung chữ."}</p>
-      <Link
-        to={"/products/" + review.product_id}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        {review.product_title ?? "Xem sản phẩm"} <span className="sr-only">(mở tab mới)</span>
-      </Link>
-      <AdminStoreIdentity compact id={review.store_id} parties={parties}/>
-      <p>Đánh giá #{review.id.slice(-8).toUpperCase()} {review.created_at && " · "+new Date(review.created_at).toLocaleString("vi-VN")}</p>
-      {review.status==="HIDDEN" && <p>Quyết định gần nhất · Đã ẩn · {review.hidden_reason ?? "Chưa có lý do trong lịch sử."}</p>}
+    <>
       {dialog}
-      {!decisionOpen ? <UiButton type="button" onClick={()=>setDecisionOpen(true)}>
-        {review.status==="HIDDEN" ? "Hiện lại đánh giá" : "Ẩn đánh giá"}
-      </UiButton> : <form onSubmit={submit} className="review-moderation-form" style={{ marginTop: '10px' }}>
-        <label>
-          Lý do kiểm duyệt
-          <textarea
-            autoFocus aria-label="Lý do kiểm duyệt"
-            required
-            maxLength={200}
-            disabled={busy || blocked}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-        </label>
-        <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }}>
-          {!blocked && <button type="button" disabled={busy} onClick={()=>void closeDecision()}>Hủy</button>}
-          <button disabled={busy || blocked || !reason.trim()}>
-            {busy
-              ? "Đang lưu…"
-              : review.status === "HIDDEN"
-                ? "Hiện lại đánh giá"
-                : "Ẩn đánh giá"}
-          </button>
-          {blocked && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void reload().catch(setError)}
-            >
-              Đọc lại phiên bản mới nhất
-            </button>
-          )}
-        </div>
-      </form>}
-      {error !== undefined && <ErrorView error={error} />}
-    </article>
+      <Modal label={action} busy={busy} onClose={() => void closeDecision()}>
+        <form className="shop-dialog seller-dialog" onSubmit={submit}>
+          <h2>{action}</h2>
+          <div className="shop-dialog-body">
+            <StarRating rating={review.rating} />
+            <p>{review.body || "Không có nội dung chữ."}</p>
+            <label>
+              Lý do kiểm duyệt
+              <textarea
+                autoFocus
+                required
+                rows={3}
+                maxLength={200}
+                disabled={busy || blocked}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            </label>
+            {error !== undefined && <ErrorView error={error} />}
+          </div>
+          <footer>
+            <button type="button" className="ui-button ui-button-secondary" disabled={busy} onClick={() => void closeDecision()}>Hủy</button>
+            {blocked ? (
+              <button type="button" className="ui-button ui-button-primary" disabled={busy} onClick={() => void reload().catch(setError)}>
+                Làm mới
+              </button>
+            ) : (
+              <button className={"ui-button " + (hidden ? "ui-button-primary" : "ui-button-danger")} disabled={busy || !reason.trim()}>
+                {busy ? "Đang lưu…" : action}
+              </button>
+            )}
+          </footer>
+        </form>
+      </Modal>
+    </>
   );
 }

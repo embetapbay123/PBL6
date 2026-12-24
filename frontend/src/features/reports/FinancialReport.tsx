@@ -36,7 +36,7 @@ type Summary = Pick<
       | "revenue_series"
     >
   >;
-const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
+const money = (value: number) => value.toLocaleString("vi-VN") + "₫";
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const time = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -53,6 +53,14 @@ function day(value: Date) {
   );
   return parts.year + "-" + parts.month + "-" + parts.day;
 }
+/** The API period ends before "to"; people read and pick the last day that is included. */
+function shiftDay(value: string, days: number) {
+  if (!dateValid(value)) return value;
+  const date = new Date(value + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+const viDay = (value: string) => value.split("-").reverse().join("/");
 function dateValid(value: string) {
   return (
     /^\d{4}-\d\d-\d\d$/.test(value) &&
@@ -238,9 +246,10 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
         các số này không phải lợi nhuận hoặc tiền chi trả Owner.
       </p></details>
 
+      <div className="report-toolbar">
       <div className="shopee-quick-dates" role="group" aria-label="Chọn nhanh kỳ báo cáo">
         <span style={{ fontSize: '13px', fontWeight: 600, color: '#475569', display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <Calendar size={14} /> Kỳ nhanh:
+          Khoảng thời gian
         </span>
         <button
           type="button"
@@ -299,23 +308,23 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
         }}
       >
         <label>
-          Từ ngày (bao gồm)
+          Từ ngày
           <input
             required
             type="date"
             value={draftFrom}
-            max={draftTo || undefined}
+            max={shiftDay(draftTo, -1) || undefined}
             onChange={(event) => setFrom(event.target.value)}
           />
         </label>
         <label>
-          Đến trước ngày (không bao gồm)
+          Đến hết ngày
           <input
             required
             type="date"
-            value={draftTo}
+            value={shiftDay(draftTo, -1)}
             min={draftFrom || undefined}
-            onChange={(event) => setTo(event.target.value)}
+            onChange={(event) => setTo(shiftDay(event.target.value, 1))}
           />
         </label>
         <label>
@@ -330,7 +339,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
         </label>
         {scope === "ADMIN" && (
           <label>
-            Mã Store (để trống xem toàn sàn)
+            Mã Shop (để trống xem toàn sàn)
             <input
               value={draftStore}
               maxLength={36}
@@ -345,10 +354,11 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
           Xem báo cáo
         </Button>
       </form>
+      </div>
       {!valid ? (
         <p role="alert">
           Cần khoảng ngày hợp lệ với ngày bắt đầu trước ngày kết thúc và mã
-          Store đúng định dạng.
+          Shop đúng định dạng.
         </p>
       ) : storeMissing ? (
         <p role="alert">Không tìm thấy cửa hàng có mã {store}. Kiểm tra lại mã trong mục Gian hàng; chưa xem hay xuất báo cáo.</p>
@@ -365,20 +375,15 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
       ) : (
         query.data && (
           <>
-            <SellerTabs label="Nội dung báo cáo" value={reportView} onChange={(value) => setReportView(value)} items={[{value:'summary',label:'Tổng hợp'},{value:'cash',label:'Thu / hoàn theo kỳ'},{value:'entries',label:'Giao dịch'},{value:'gaps',label:'Khoản chưa rõ ngày'}]} />
-            <div className="report-current-period">
-              <p role="status">
-                <strong>Kỳ đang xem:</strong> <time dateTime={from}>{from}</time> đến trước <time dateTime={to}>{to}</time> (giờ Việt Nam)
-                {scope === "ADMIN" && ` · ${scopeName}`}{storeFound && <CopyButton compact label="Chép mã Shop" value={storeFound.id} />}
-              </p>
-              <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
-            </div>
-            <div hidden={reportView!=='summary'}>
-              {query.data.low_stock_variant_ids && <p>
-                <Link to="/seller/inventory?stock=LOW">{query.data.low_stock_variant_ids.length} phân loại sắp hết (còn 1–4)</Link>
-                {" · "}<Link to="/seller/inventory?stock=OUT">Xem hàng đã hết</Link> · Kho hiện tại
-              </p>}
-
+            <section className="report-panel" aria-label="Tổng quan">
+              <header className="report-panel-head">
+                <h2>Tổng Quan</h2>
+                <p role="status">
+                  <time dateTime={from}>{viDay(from)}</time> - <time dateTime={shiftDay(to, -1)}>{viDay(shiftDay(to, -1))}</time> (giờ Việt Nam)
+                  {scope === "ADMIN" && ` · ${scopeName}`}{storeFound && <CopyButton compact label="Chép mã Shop" value={storeFound.id} />}
+                </p>
+                <small>Cập nhật lúc {time(new Date(query.dataUpdatedAt).toISOString())}</small>
+              </header>
               <div className="shopee-settlement-grid">
                 <div className="shopee-settlement-card is-settled">
                   <div className="shopee-settlement-card-header">
@@ -429,6 +434,15 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                   </div>
                 </div>
               </div>
+              {query.data.low_stock_variant_ids && <p>
+                <Link to="/seller/inventory?stock=LOW">{query.data.low_stock_variant_ids.length} phân loại sắp hết (còn 1–4)</Link>
+                {" · "}<Link to="/seller/inventory?stock=OUT">Xem hàng đã hết</Link> · Kho hiện tại
+              </p>}
+            </section>
+            <section className="report-panel" aria-label="Chi tiết">
+            <h2>Chi Tiết</h2>
+            <SellerTabs label="Nội dung báo cáo" value={reportView} onChange={(value) => setReportView(value)} items={[{value:'summary',label:'Tổng hợp'},{value:'cash',label:'Thu / hoàn theo kỳ'},{value:'entries',label:'Giao dịch'},{value:'gaps',label:'Khoản chưa rõ ngày'}]} />
+            <div hidden={reportView!=='summary'}>
               <div className="market-table-scroll financial-summary-table" role="region" aria-label="Bảng tổng hợp chỉ tiêu tài chính">
                 <table>
                   <thead>
@@ -498,7 +512,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
                 </Button>
                 <p className="form-hint" style={{ margin: 0 }}>
                   {draftChanged ? "Bộ lọc đã thay đổi. Cập nhật báo cáo trước khi xuất." :
-                    <>CSV · {scope === "ADMIN" ? scopeName : "Shop #" + context!.store_membership!.store_id?.slice(-8).toUpperCase()} · Từ {from} đến trước {to} · {granularity === "DAY" ? "Theo ngày" : "Theo tháng"}</>}
+                    <>CSV · {scope === "ADMIN" ? scopeName : "Shop #" + context!.store_membership!.store_id?.slice(-8).toUpperCase()} · {viDay(from)} - {viDay(shiftDay(to, -1))} · {granularity === "DAY" ? "Theo ngày" : "Theo tháng"}</>}
                 </p>
               </div>
             </div><div hidden={reportView!=='cash'}>{!!query.data.cash_series?.length && (
@@ -572,6 +586,7 @@ export function FinancialReport({ scope = "STORE" }: { scope?: Scope }) {
               />
             )}
             </div>
+            </section>
           </>
         )
       )}

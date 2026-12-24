@@ -21,6 +21,8 @@ import {
   reviewMatches,
 } from "./owned-review";
 import { CustomerSubNav } from "./CustomerSubNav";
+import { useProductBatch } from "./useProductBatch";
+import { ProductImage } from "../../components/ProductImage";
 import { StarPicker, StarRating } from "../../components/StarRating";
 import { Star, MessageSquare } from "lucide-react";
 
@@ -42,6 +44,7 @@ export function OwnReviewsPage() {
       }),
   });
 
+  const products = useProductBatch((query.data?.items ?? []).map(review => review.product_id));
   const [pendingPage,setPendingPage]=useState(1);
   const {session}=useAuth();
   const pendingOrdersQuery=useQuery({
@@ -79,7 +82,7 @@ export function OwnReviewsPage() {
           type="button"
           className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-all ${
             tab === "REVIEWED"
-              ? "border-[#ee4d2d] text-[#ee4d2d]"
+              ? "border-brand-600 text-brand-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
           onClick={() => setTab("REVIEWED")}
@@ -90,7 +93,7 @@ export function OwnReviewsPage() {
           type="button"
           className={`pb-2.5 px-4 text-sm font-semibold border-b-2 transition-all ${
             tab === "PENDING"
-              ? "border-[#ee4d2d] text-[#ee4d2d]"
+              ? "border-brand-600 text-brand-600"
               : "border-transparent text-slate-600 hover:text-slate-900"
           }`}
           onClick={() => setTab("PENDING")}
@@ -103,7 +106,7 @@ export function OwnReviewsPage() {
         <>
           {product && (
             <div className="mb-3">
-              <Link to="/customer/reviews" className="text-xs text-indigo-600 hover:underline">
+              <Link to="/customer/reviews" className="text-xs text-brand-600 hover:underline">
                 ← Xem tất cả đánh giá của tôi
               </Link>
             </div>
@@ -120,13 +123,12 @@ export function OwnReviewsPage() {
               <div className="space-y-4">
                 {query.data?.items.map((review) => (
                   <article className="boot-card p-4 sm:p-5 bg-white border border-slate-200 rounded-lg shadow-sm" key={review.id}>
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 mb-3">
-                      <h2 className="text-sm font-semibold text-slate-900 m-0">
-                        {review.product_title ?? "Đánh giá mục hàng đã mua"}{review.order_item_id && " · #" + review.order_item_id.slice(-8).toUpperCase()}
-                      </h2>
-                      <span className="text-xs text-slate-400">
-                        {review.status === "HIDDEN" ? "Đang bị ẩn" : "Công khai"}
-                      </span>
+                    <div className="own-review-head">
+                      <Link to={"/products/" + review.product_id} tabIndex={-1} aria-hidden="true">
+                        <ProductImage src={products.data?.find(row => row.id === review.product_id)?.images?.[0]?.image_url} name={review.product_title ?? "Sản phẩm"} alt="" />
+                      </Link>
+                      <h2><Link to={"/products/" + review.product_id}>{review.product_title ?? "Đánh giá mục hàng đã mua"}</Link></h2>
+                      {review.status === "HIDDEN" && <span>Đang bị ẩn</span>}
                     </div>
 
                     <div className="flex items-center gap-2 mb-2">
@@ -138,12 +140,10 @@ export function OwnReviewsPage() {
                     </p>
 
                     <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
-                      <Link to={"/products/" + review.product_id} className="text-indigo-600 hover:underline">
-                        Xem sản phẩm hiện tại
-                      </Link>
+                      <span>{review.created_at && new Date(review.created_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}</span>
                       <button
                         type="button"
-                        className="text-xs text-[#ee4d2d] hover:underline font-medium"
+                        className="text-xs text-brand-600 hover:underline font-medium"
                         disabled={!review.id}
                         onClick={() => setEditing(review)}
                       >
@@ -288,7 +288,7 @@ function Editor({
   return (
     <Modal label="Sửa đánh giá" busy={busy} onClose={dismiss}>
       <form
-        className="boot-card"
+        className="review-edit-form"
         onSubmit={submit}
         aria-label="Sửa đánh giá sở hữu"
       >
@@ -315,12 +315,14 @@ function Editor({
             onChange={(e) => setBody(e.target.value)}
           />
         </label>
-        <button disabled={busy || blocked || unchanged || version === undefined}>
-          {review.status === "HIDDEN" && current.status !== "HIDDEN" ? "Lưu công khai" : "Lưu đánh giá"}
-        </button>{" "}
-        <button type="button" disabled={busy} onClick={dismiss}>
+        <div className="ui-actions">
+        <button type="button" className="ui-button ui-button-secondary" disabled={busy} onClick={dismiss}>
           Hủy sửa
         </button>
+        <button className="ui-button ui-button-primary" disabled={busy || blocked || unchanged || version === undefined}>
+          {review.status === "HIDDEN" && current.status !== "HIDDEN" ? "Lưu công khai" : "Lưu đánh giá"}
+        </button>
+        </div>
         {error != null && <ErrorView error={error} />}{" "}
         {blocked && (
           <>

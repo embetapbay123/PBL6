@@ -3,7 +3,7 @@ type CashBucket = {
   collected_vnd: number;
   refunded_vnd: number;
 };
-const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
+const money = (value: number) => value.toLocaleString("vi-VN") + "₫";
 const date = (value: string) =>
   new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const month = (value: string) =>

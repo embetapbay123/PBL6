@@ -4,7 +4,7 @@ import { useChat } from "../chat/ChatProvider";
 import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
+import { ChevronRight,
   Bell,
   ChevronDown,
   Heart,
@@ -43,7 +43,9 @@ function publishLogoutNotice(failed: boolean) {
   }
   window.dispatchEvent(new CustomEvent(logoutNoticeEvent, { detail: failed }));
 }
-export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
+// Real catalogue terms, shown under the desktop search box.
+const searchTerms = ["Áo thun", "Áo khoác", "Áo hoodie", "Đầm", "Balo", "Giày boot", "Ấm trà", "Tai nghe"];
+export function MarketplaceHeader({children, crumb, crumbParent}: {children?: React.ReactNode; crumbParent?: {to: string; label: string}; /** Name of the open Shop page, shown after "Trang chủ" beside the logo. */ crumb?: string}) {
   const chat = useChat();
   const { session, logout, restoring } = useAuth(),
     location = useLocation(),
@@ -98,7 +100,13 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
     merchant = roles.some((role) => ["STORE_OWNER", "SELLER"].includes(role)),
     admin = roles.includes("ADMIN"),
     portal = /^\/(seller|admin)(\/|$)/.test(location.pathname),
-    sellerPortal = merchant && /^\/seller(\/|$)/.test(location.pathname);
+    // Cart and checkout use the short white header with the step name beside the logo.
+    step = location.pathname === "/cart" ? "Giỏ hàng" : /^\/checkout(\/|$)/.test(location.pathname) ? "Thanh toán" : "",
+    sellerPortal = merchant && /^\/seller(\/|$)/.test(location.pathname),
+    adminPortal = admin && /^\/admin(\/|$)/.test(location.pathname),
+    // Shop and admin pages share one white header: logo, page trail, account.
+    workspace = sellerPortal || adminPortal,
+    home = adminPortal ? "/admin" : "/seller";
   const ownStore = useQuery({
     queryKey: ["own-store"],
     enabled: sellerPortal,
@@ -179,10 +187,10 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
       <header
         ref={headerRef}
         className={
-          "commerce-header" + (portal ? " commerce-workspace-header" : "") + (sellerPortal ? " seller-header" : "")
+          "commerce-header" + (portal ? " commerce-workspace-header" : "") + (step ? " commerce-step-header" : "") + (workspace ? " seller-header" : "")
         }
       >
-        {!sellerPortal && <div className="commerce-utility">
+        {!workspace && <div className="commerce-utility">
           <div className="market-width">
             <span>
               {import.meta.env.VITE_DEMO_LOGIN_ENABLED === "1"
@@ -209,11 +217,21 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
               PBL6<span> Market</span>
             </strong>
           </Link>
+          {step && <span className="commerce-step-name" aria-hidden="true">{step}</span>}
           {sellerPortal && (
             <div className="seller-header-context">
               <span>Kênh người bán</span>
               <strong>{ownStore.data?.name ?? "Gian hàng của bạn"}</strong>
             </div>
+          )}
+          {workspace && crumb && (
+            <nav className="seller-header-crumbs" aria-label="Vị trí trang">
+              {(adminPortal ? crumb === "Tổng quan" : /^\/seller\/?$/.test(location.pathname)) ? <span aria-current="page">Trang chủ</span> : <>
+              <Link to={home}>Trang chủ</Link>
+              <ChevronRight size={14} aria-hidden="true" />
+              {crumbParent && <><Link to={crumbParent.to}>{crumbParent.label}</Link><ChevronRight size={14} aria-hidden="true" /></>}
+              <span aria-current="page">{crumb}</span></>}
+            </nav>
           )}
           {!portal && (
             <form
@@ -237,12 +255,19 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
                 }}
               />
               <button aria-label="Tìm toàn sàn" type="submit">
-                Tìm kiếm
+                <Search size={18} aria-hidden="true" />
               </button>
             </form>
           )}
+          {!portal && !step && (
+            <nav className="commerce-search-terms" aria-label="Gợi ý tìm kiếm">
+              {searchTerms.map((term) => (
+                <Link key={term} to={"/?q=" + encodeURIComponent(term)}>{term}</Link>
+              ))}
+            </nav>
+          )}
           <div className="commerce-header-actions">
-            {sellerPortal && (
+            {workspace && (
               <Link className="seller-header-link" to="/">
                 Về trang mua sắm
               </Link>
@@ -259,6 +284,7 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
                   }
                 >
                   <Bell size={22} />
+                  <span className="header-icon-label" aria-hidden="true">Thông báo</span>
                   {!!notifications.data?.unread && (
                     <b className="header-notification-badge" aria-hidden="true">
                       {notifications.data.unread > 99
@@ -296,12 +322,15 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
                     onClick={() => chat.openChat()}
                   >
                     <MessageSquare size={22} />
+                    <span className="header-icon-label" aria-hidden="true">Tin nhắn</span>
                     {chatUnread > 0 && <b aria-label={chatUnread + " tin nhắn chưa đọc"}>{chatUnread > 99 ? "99+" : chatUnread}</b>}
                   </button>
                 )}
               </>
             )}
             {children}
+            {sellerPortal && <span className="seller-header-shop"><Store size={16} aria-hidden="true" />{ownStore.data?.name ?? "Gian hàng của bạn"}</span>}
+            {adminPortal && <span className="seller-header-shop"><ShieldCheck size={16} aria-hidden="true" />Quản trị sàn</span>}
             <div ref={root} className="account-menu">
               <button
                 ref={trigger}
@@ -394,18 +423,20 @@ export function MarketplaceHeader({children}: {children?: React.ReactNode}) {
                   Quản trị
                 </Link>
               )}
-              <Link
-                state={{ marketNavigation: true }}
-                className="navigation-sell"
-                to={merchant ? "/seller" : "/customer/store-applications"}
-              >
-                <Store size={17} />
-                {merchant ? "Kênh người bán" : "Đăng ký bán hàng"}
-              </Link>
+              {merchant && (
+                <Link
+                  state={{ marketNavigation: true }}
+                  className="navigation-sell"
+                  to="/seller"
+                >
+                  <Store size={17} />
+                  Kênh người bán
+                </Link>
+              )}
             </div>
           </nav>
         )}
-        {portal && !sellerPortal && (
+        {portal && !workspace && (
           <div className="market-width commerce-back">
             <Link to="/">← Về trang mua sắm</Link>
             <span>

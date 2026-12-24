@@ -42,7 +42,7 @@ export function describePaymentError(e: unknown): string {
 const formatVnd = (v: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
     v,
-  );
+  ).replace(/\s(?=₫)/u, "");
 
 const formatClock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -491,14 +491,14 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
               type="button"
               className={`flex items-center gap-2 py-3 px-4 text-xs sm:text-sm font-semibold border-b-2 transition cursor-pointer ${
                 paymentTab === "WALLET"
-                  ? "border-purple-600 text-purple-700 bg-purple-50/50"
+                  ? "border-brand-600 text-brand-700 bg-brand-50/50"
                   : "border-transparent text-slate-500 hover:text-slate-800 bg-transparent"
               }`}
               onClick={() => setPaymentTab("WALLET")}
             >
               <Wallet size={16} />
               <span>Ví Số Dư PBL6</span>
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 font-bold">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-brand-100 text-brand-700 font-bold">
                 {walletLoaded ? formatVnd(balance_vnd) : "Chưa tải được"}
               </span>
             </button>
@@ -519,15 +519,15 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
 
           {/* TAB 1: WALLET PAYMENT */}
           {paymentTab === "WALLET" && order && (
-            <div className="p-5 rounded-2xl border border-purple-200 bg-gradient-to-br from-purple-50/60 to-white space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-purple-100">
+            <div className="p-5 rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50/60 to-white space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-brand-100">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-lg bg-brand-600 text-white flex items-center justify-center font-bold">
                     <Wallet size={18} />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-purple-950 m-0">Ví Điện Tử PBL6</h3>
-                    <p className="text-xs text-purple-700 m-0">Thanh toán từ số dư ví.</p>
+                    <h3 className="text-sm font-bold text-brand-700 m-0">Ví Điện Tử PBL6</h3>
+                    <p className="text-xs text-brand-700 m-0">Thanh toán từ số dư ví.</p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -567,7 +567,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                     type="button"
                     disabled={walletPaying}
                     onClick={handlePayWithWallet}
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold py-2.5 rounded-xl border-0 cursor-pointer flex items-center justify-center gap-2"
+                    className="w-full bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold py-2.5 rounded-xl border-0 cursor-pointer flex items-center justify-center gap-2"
                   >
                     {walletPaying ? (
                       "Đang trừ tiền ví & xác nhận đơn..."
@@ -591,7 +591,7 @@ export function PaymentPanel({ orderId }: { orderId: string }) {
                   <div className="flex gap-2">
                     {WALLET_TOPUP_ENABLED && <Link
                       to="/customer/wallet"
-                      className="flex-1 text-center bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold py-2 px-3 rounded-lg no-underline"
+                      className="flex-1 text-center bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold py-2 px-3 rounded-lg no-underline"
                     >
                       Nạp tiền vào ví qua SePay →
                     </Link>}

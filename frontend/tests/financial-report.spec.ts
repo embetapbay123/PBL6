@@ -162,7 +162,7 @@ test("D-242 Owner sees event cash separately from zero orders created in period 
   await expect(page.locator(".financial-summary-table")).toContainText(
     "Tiền xác nhận thu trong kỳ",
   );
-  await expect(page.locator(".financial-summary-table")).toContainText("120.000 ₫");
+  await expect(page.locator(".financial-summary-table")).toContainText("120.000₫");
   await expect(
     page
       .locator('.financial-summary-table th[scope="row"]')
@@ -227,7 +227,7 @@ test("cash chart and CSV use the selected event period rather than order creatio
     }),
   ).toBeVisible();
   await expect(page.locator(".cash-chart title")).toContainText(
-    "đã thu 120.000 ₫, đã hoàn 120.000 ₫",
+    "đã thu 120.000₫, đã hoàn 120.000₫",
   );
   await page.getByRole("button", {name:"Tổng hợp",exact:true}).click();
   const download = page.waitForEvent("download");
@@ -251,7 +251,7 @@ test("D-353 historical unknown dates load on tab selection, outside selected per
   await page.goto("/seller/reports?from=2026-11-01&to=2026-11-02");
   await page.getByRole("button", {name:"Khoản chưa rõ ngày",exact:true}).click();
   await expect(
-    page.getByText("Đã thu chưa rõ ngày: 25.000 ₫", { exact: false }),
+    page.getByText("Đã thu chưa rõ ngày: 25.000₫", { exact: false }),
   ).toBeVisible();
   await expect.poll(()=>m.reads.some((path) => path.includes("unresolved-money"))).toBe(true);
   const gaps = page.getByRole("region", {
@@ -332,7 +332,7 @@ test("GET journal failure remains an error while the actual summary stays availa
 }) => {
   await model(page, "STORE", { entriesFail: true });
   await page.goto("/seller/reports?from=2026-11-01&to=2026-11-02");
-  await expect(page.locator(".financial-summary-table")).toContainText("120.000 ₫");
+  await expect(page.locator(".financial-summary-table")).toContainText("120.000₫");
   await page.getByRole("button", {name:"Giao dịch",exact:true}).click();
   await expect(
     page
@@ -415,7 +415,7 @@ test("submitting unchanged report filters reloads the summary and source pages a
 }) => {
   const m = await model(page);
   await page.goto("/seller/reports?from=2026-11-01&to=2026-11-02");
-  await expect(page.locator(".financial-summary-table")).toContainText("120.000 ₫");
+  await expect(page.locator(".financial-summary-table")).toContainText("120.000₫");
   const previous = m.requests.filter((r) => r.path === "/store/reports").length;
   m.summary.collected_vnd = 240000;
   m.summary.cash_series[0].collected_vnd = 240000;
@@ -429,7 +429,7 @@ test("submitting unchanged report filters reloads the summary and source pages a
       .locator('.financial-summary-table th[scope="row"]')
       .filter({ hasText: "Tiền xác nhận thu trong kỳ" })
       .locator(".."),
-  ).toContainText("240.000 ₫");
+  ).toContainText("240.000₫");
   await page.getByRole("button", {name:"Giao dịch",exact:true}).click();
   await expect(
     page.getByRole("region", { name: "Sự kiện tiền đã xác nhận", exact: true }),

@@ -1,5 +1,5 @@
 import { useProductBatch } from "./useProductBatch";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useFavorites } from "./favorite-state";
@@ -47,8 +47,10 @@ export function FavoritesPage() {
   return (
     <section>
       <CustomerSubNav />
-      <Link to="/">← Tiếp tục khám phá</Link>
-      <h1>Sản phẩm yêu thích</h1>
+      <div className="seller-products-toolbar">
+        <h1>Sản phẩm yêu thích</h1>
+        <Link className="ui-button ui-button-secondary" to="/">Mua tiếp</Link>
+      </div>
       {query.isLoading && <Loading />}
       {!query.isLoading && query.isFetching && (
         <p role="status">Đang đọc lại danh sách yêu thích…</p>
@@ -76,7 +78,7 @@ export function FavoritesPage() {
             {query.data.items.map((id) => {
               const product = products.data?.find((p) => p.id === id);
               return (
-                <div key={id}>
+                <Fragment key={id}>
                   {product ? (
                     <CatalogCard product={product} />
                   ) : products.isPending ? (
@@ -101,7 +103,7 @@ export function FavoritesPage() {
                       </button>
                     </div>
                   )}
-                </div>
+                </Fragment>
               );
             })}
           </div>

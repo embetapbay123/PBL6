@@ -8,6 +8,7 @@ import { callOperation } from "../../api/operations";
 import { CustomerSubNav } from "./CustomerSubNav";
 import { useAuth } from "../../api/auth-context";
 import { checkoutAddressState, ownsCheckoutState } from "./checkout-intent";
+import { Modal } from "../../components/Modal";
 import { useUnsavedChanges } from "../../components/useUnsavedChanges";
 import { readAddressBook } from "./address-book";
 import { Plus } from "lucide-react";
@@ -89,10 +90,11 @@ export const AddressPage: React.FC = () => {
   const [newCity, setNewCity] = useState("");
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  const [newDefault, setNewDefault] = useState(false);
   const original = addresses.find((a) => a.id === editing)?.source;
   const values = [newName, newPhone, newLine1, newWard, newDistrict, newCity];
   const dirty = editing
-    ? JSON.stringify(values) !==
+    ? (newDefault && !original?.is_default) || JSON.stringify(values) !==
       JSON.stringify(
         original
           ? [
@@ -105,7 +107,7 @@ export const AddressPage: React.FC = () => {
             ]
           : [],
       )
-    : values.some(Boolean);
+    : values.some(Boolean) || newDefault;
   const releaseUnsaved = useUnsavedChanges(
     dirty || uncertain || adding || busyId !== null,
   );
@@ -224,10 +226,10 @@ export const AddressPage: React.FC = () => {
     let newAddressId: string | undefined;
     const resumeCheckout = addingForCheckout && !editing;
     const ok = await runMutation(async () => {
-      if (editing) await callOperation("updateAddress", { path: { id: editing }, body });
+      if (editing) await callOperation("updateAddress", { path: { id: editing }, body: newDefault && !original?.is_default ? { ...body, is_default: true } : body });
       else {
         const result = await callOperation("createAddress", {
-          body: { ...body, is_default: addresses.length === 0 },
+          body: { ...body, is_default: addresses.length === 0 || newDefault },
         });
         newAddressId = result.id;
       }
@@ -249,6 +251,7 @@ export const AddressPage: React.FC = () => {
         setNewWard("");
         setNewDistrict("");
         setNewCity("");
+        setNewDefault(false);
       }
     }
   };
@@ -266,9 +269,8 @@ export const AddressPage: React.FC = () => {
     setNewWard(addr.source.ward);
     setNewDistrict(addr.source.district ?? "");
     setNewCity(addr.source.city);
+    setNewDefault(addr.isDefault);
     setActionError(null);
-    form.current?.scrollIntoView({ block: "start" });
-    form.current?.querySelector("input")?.focus();
   };
   const cancelEdit = () => {
     setEditorOpen(false);
@@ -279,6 +281,14 @@ export const AddressPage: React.FC = () => {
     setNewWard("");
     setNewDistrict("");
     setNewCity("");
+    setNewDefault(false);
+  };
+  const closeEditor = async () => {
+    if (locked) return;
+    if (dirty && !await confirm({
+      title: "Bỏ thay đổi địa chỉ?", description: "Nội dung chưa lưu sẽ bị xóa.", confirmLabel: "Bỏ thay đổi", danger: true,
+    })) return;
+    cancelEdit();
   };
 
   const handleSetDefault = async (id: string) => {
@@ -348,7 +358,7 @@ export const AddressPage: React.FC = () => {
         <button
           type="button"
           onClick={() => void load()}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 transition"
+          className="bg-brand-600 text-white px-4 py-2 rounded-md hover:bg-brand-700 transition"
         >
           Thử lại
         </button>
@@ -356,38 +366,9 @@ export const AddressPage: React.FC = () => {
     );
   }
 
-  return (
-    <div className="container mx-auto px-4 py-8 max-w-3xl">
-      <CustomerSubNav />
-      {dialog}
-
-      <div className="address-page-header flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 m-0">Địa chỉ của tôi</h1>
-          <p className="text-xs text-slate-500 mt-1">Quản lý địa chỉ nhận hàng để trải nghiệm mua sắm nhanh chóng</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {backToOrder && <Link to={backToOrder}>Quay lại đơn hàng</Link>}
-          {returnTo && (
-            <Link className="ui-button ui-button-secondary text-xs" to={returnTo} state={returnState()}>
-              Quay lại thanh toán
-            </Link>
-          )}
-          {!editorOpen && (
-            <button
-              className="ui-button ui-button-primary order-btn-highlight text-xs flex items-center gap-1.5"
-              type="button"
-              onClick={() => {
-                cancelEdit();
-                setEditorOpen(true);
-              }}
-            >
-              <Plus size={15} />
-              <span>Thêm địa chỉ mới</span>
-            </button>
-          )}
-        </div>
-      </div>
+  // Shown in the dialog while it is open, otherwise above the list.
+  const alerts = (
+    <>
       {actionError && (
         <p role="alert" className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">
           {actionError}
@@ -429,44 +410,61 @@ export const AddressPage: React.FC = () => {
           </div>
         </section>
       )}
+    </>
+  );
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-3xl">
+      <CustomerSubNav />
+      {dialog}
+
+      <div className="address-page-header flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b border-slate-200">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900 m-0">Địa chỉ của tôi</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          {backToOrder && <Link to={backToOrder}>Quay lại đơn hàng</Link>}
+          {returnTo && (
+            <Link className="ui-button ui-button-secondary text-xs" to={returnTo} state={returnState()}>
+              Quay lại thanh toán
+            </Link>
+          )}
+            <button
+              className="ui-button ui-button-primary address-add"
+              type="button"
+              disabled={locked}
+              onClick={() => {
+                cancelEdit();
+                setActionError(null);
+                setEditorOpen(true);
+              }}
+            >
+              <Plus size={16} />
+              <span>Thêm địa chỉ</span>
+            </button>
+        </div>
+      </div>
+      {!editorOpen && alerts}
       {editorOpen && (
-        <>
-          {/* Form thêm địa chỉ mới */}
-          <form
-            ref={form}
-            onSubmit={handleAddAddress}
-            className="bg-white shadow rounded-lg p-6 mb-8 space-y-4"
-          >
-            <fieldset disabled={locked} className="space-y-4">
-              <h2 className="text-lg font-semibold mb-2">
-                {editing ? "Sửa địa chỉ" : "Thêm địa chỉ mới"}
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label
-                    htmlFor="addr-name"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Tên người nhận
-                  </label>
+        <Modal label={editing ? "Cập nhật địa chỉ" : "Địa chỉ mới"} busy={adding} onClose={() => void closeEditor()}>
+          <form ref={form} onSubmit={handleAddAddress} className="shop-dialog address-dialog">
+            <h2>{editing ? "Cập nhật địa chỉ" : "Địa chỉ mới"}</h2>
+            <div className="shop-dialog-body">
+              {alerts}
+              <fieldset disabled={locked}>
+                <div className="shop-field">
+                  <label htmlFor="addr-name">Họ và tên</label>
                   <input
                     id="addr-name"
                     type="text"
+                    autoComplete="name"
                     maxLength={200}
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
-                    className="w-full border rounded-md p-2"
-                    placeholder="Nguyễn Văn A"
                     required
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="addr-phone"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Số điện thoại
-                  </label>
+                <div className="shop-field">
+                  <label htmlFor="addr-phone">Số điện thoại</label>
                   <input
                     id="addr-phone"
                     type="tel"
@@ -474,71 +472,53 @@ export const AddressPage: React.FC = () => {
                     inputMode="numeric"
                     maxLength={10}
                     pattern="[0-9]{10}"
+                    title="Nhập đủ 10 chữ số"
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value.replace(/^\+84(?=\d)/, "0").replace(/\D/g, "").slice(0, 10))}
-                    className="w-full border rounded-md p-2"
-                    placeholder="090XXXXXXX"
                     required
                   />
                 </div>
-              </div>
-              <div>
-                <label
-                  htmlFor="addr-line1"
-                  className="block text-sm font-medium text-gray-700 mb-1"
-                >
-                  Số nhà, tên đường
-                </label>
-                <input
-                  id="addr-line1"
-                  type="text"
-                  maxLength={200}
-                  value={newLine1}
-                  onChange={(e) => setNewLine1(e.target.value)}
-                  className="w-full border rounded-md p-2"
-                  placeholder="123 Đường ABC"
-                  required
+                <AddressSuggestions
+                  city={newCity}
+                  ward={newWard}
+                  onCity={setNewCity}
+                  onWard={setNewWard}
                 />
-              </div>
-              <AddressSuggestions
-                city={newCity}
-                ward={newWard}
-                onCity={setNewCity}
-                onWard={setNewWard}
-              />
-              <div className="ui-actions flex items-center gap-2 mt-4">
-                <UiButton
-                  type="submit"
-                  disabled={adding}
-                  loading={adding}
-                >
-                  {adding
-                    ? "Đang lưu..."
-                    : editing
-                      ? "Lưu địa chỉ"
-                      : "Thêm địa chỉ"}
-                </UiButton>
-                {editorOpen && (
-                  <UiButton
-                    type="button"
-                    variant="secondary"
-                    disabled={adding}
-                    onClick={cancelEdit}
-                  >
-                    {editing ? "Hủy" : "Hủy"}
-                  </UiButton>
-                )}
-              </div>
-            </fieldset>
+                <div className="shop-field is-wide">
+                  <label htmlFor="addr-line1">Địa chỉ cụ thể</label>
+                  <input
+                    id="addr-line1"
+                    type="text"
+                    autoComplete="address-line1"
+                    maxLength={200}
+                    value={newLine1}
+                    onChange={(e) => setNewLine1(e.target.value)}
+                    placeholder="Số nhà, tên đường"
+                    required
+                  />
+                </div>
+                <label className="address-default">
+                  <input type="checkbox" checked={newDefault || (!editing && addresses.length === 0)}
+                    disabled={!!original?.is_default || (!editing && addresses.length === 0)}
+                    onChange={(e) => setNewDefault(e.target.checked)} />
+                  Đặt làm địa chỉ mặc định
+                </label>
+              </fieldset>
+            </div>
+            <footer>
+              <UiButton type="button" variant="secondary" className="is-text" disabled={adding} onClick={() => void closeEditor()}>Trở lại</UiButton>
+              <UiButton type="submit" disabled={locked} loading={adding}>{adding ? "Đang lưu..." : "Hoàn thành"}</UiButton>
+            </footer>
           </form>
-        </>
+        </Modal>
       )}
       {/* Danh sách địa chỉ chuẩn Shopee */}
+      <h2 className="address-list-title">Địa chỉ</h2>
       <div className="shopee-address-list space-y-3">
         {addresses.length === 0 && (
           <div className="text-center py-12 bg-white rounded-lg border border-slate-200">
             <p className="text-sm text-slate-500">
-              Bạn chưa có địa chỉ nhận hàng nào. Bấm &quot;Thêm địa chỉ mới&quot; để thiết lập.
+              Bạn chưa có địa chỉ nhận hàng nào. Bấm &quot;Thêm địa chỉ&quot; để thiết lập.
             </p>
           </div>
         )}
@@ -557,10 +537,10 @@ export const AddressPage: React.FC = () => {
                   <span className="shopee-address-name">{addr.name}</span>
                   <span className="shopee-address-phone">{addr.phone}</span>
                 </div>
-                <p className="shopee-address-detail">{addr.detail}</p>
+                <p className="shopee-address-detail">{addr.source.line1}<br />{[addr.source.ward, addr.source.district, addr.source.city].filter(Boolean).join(", ")}</p>
+                {addr.isDefault && <span className="shopee-default-badge">Mặc định</span>}
               </div>
               <div className="shopee-address-side-actions">
-                {addr.isDefault && <span className="shopee-default-badge">Mặc định</span>}
                 <div className="shopee-address-text-actions">
                   <button
                     type="button"
@@ -588,7 +568,7 @@ export const AddressPage: React.FC = () => {
                       state={returnState(addr.id)}
                       className="ui-button ui-button-primary order-btn-highlight text-xs"
                     >
-                      Giao đến địa chỉ này
+                      Giao đến đây
                     </Link>
                   )}
                   {!addr.isDefault ? (

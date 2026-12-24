@@ -4,6 +4,7 @@ import { CheckCircle2, ChevronRight, Sparkles } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { formatMoney, useStoreAccess } from "../useLiveData";
+import { useToShip } from "../../features/seller/orders/toShip";
 import { StoreSetupGuide, StoreWorkGuide } from "../../features/seller/StoreWorkGuide";
 
 export function SellerOverview() {
@@ -24,14 +25,8 @@ export function SellerOverview() {
     queryFn: () =>
       callOperation("listStoreInventory", { query: { page: 1, size: 1 } }),
   });
-  const pendingOrders = useQuery({queryKey:['seller-overview','pending-orders'],enabled:access.can('order.store.read_status_cancel'),queryFn:()=>callOperation('listStoreOrders',{query:{page:1,size:1,status:'PENDING'}})});
+  const toShip = useToShip(access.can('order.store.read_status_cancel'));
   const pendingReturns = useQuery({queryKey:['seller-overview','pending-returns'],enabled:access.can('order.store.read_status_cancel'),queryFn:()=>callOperation('listStoreReturnRequests',{query:{page:1,size:1,status:'REQUESTED'}})});
-  const confirmedOrders = useQuery({
-    queryKey: ['seller-overview', 'confirmed-orders'],
-    enabled: access.can('order.store.read_status_cancel'),
-    // Confirming moves an order straight to preparation (D-41), so preparation is the pickup queue.
-    queryFn: () => callOperation('listStoreOrders', { query: { page: 1, size: 1, status: 'PROCESSING' } }),
-  });
   const outOfStock = useQuery({
     queryKey: ['seller-overview', 'out-of-stock'],
     enabled: access.can('inventory.store.read_adjust'),
@@ -65,9 +60,11 @@ export function SellerOverview() {
   });
   const count = (query: { data?: { total: number }; error: unknown; isPending: boolean }) =>
     query.error ? undefined : query.isPending ? null : (query.data?.total ?? 0);
+  const toShipCount = (processed: boolean) =>
+    toShip.error ? undefined : toShip.isPending ? null : toShip.data?.filter((item) => item.processed === processed).length ?? 0;
   const todo = [
-    { label: "Chờ xác nhận", value: count(pendingOrders), href: "/seller/orders?status=PENDING", enabled: access.can("order.store.read_status_cancel") },
-    { label: "Đang chuẩn bị", value: count(confirmedOrders), href: "/seller/orders?status=PROCESSING", enabled: access.can("order.store.read_status_cancel") },
+    { label: "Đơn chưa xử lý", value: toShipCount(false), href: "/seller/orders?status=TO_SHIP&state=todo", enabled: access.can("order.store.read_status_cancel") },
+    { label: "Đơn đã xử lý", value: toShipCount(true), href: "/seller/orders?status=TO_SHIP&state=done", enabled: access.can("order.store.read_status_cancel") },
     { label: "Trả hàng chờ duyệt", value: count(pendingReturns), href: "/seller/returns?status=REQUESTED", enabled: access.can("order.store.read_status_cancel") },
     { label: "Giao thất bại", value: count(deliveryReturns), href: "/seller/delivery-returns", enabled: access.can("order.store.read_status_cancel") },
     { label: "Tin chưa đọc", value: unreadMessages.error ? undefined : unreadMessages.isPending ? null : (unreadMessages.data?.unread_total ?? 0), href: "/seller/messages", enabled: access.can("order.store.read_status_cancel") },
@@ -111,8 +108,8 @@ export function SellerOverview() {
             {todo.length > 0 && (
               <section className="seller-panel" aria-labelledby="seller-todo-title">
                 <header className="seller-panel-head">
-                  <h2 id="seller-todo-title">Việc cần làm</h2>
-                  <span>Những việc cần xử lý</span>
+                  <h2 id="seller-todo-title">Danh sách cần làm</h2>
+                  <span>Những việc bạn sẽ phải làm</span>
                 </header>
                 <div className="seller-todo-grid">
                   {todo.map((cell) => (
@@ -127,9 +124,9 @@ export function SellerOverview() {
             {access.owner && (
               <section className="seller-panel" aria-labelledby="seller-sales-title">
                 <header className="seller-panel-head">
-                  <h2 id="seller-sales-title">Phân tích bán hàng</h2>
+                  <h2 id="seller-sales-title">Phân Tích Bán Hàng</h2>
                   <span>7 ngày gần nhất</span>
-                  <Link to={"/seller/reports?from="+from+"&to="+to+"&granularity=DAY"}>Xem báo cáo</Link>
+                  <Link to={"/seller/reports?from="+from+"&to="+to+"&granularity=DAY"}>Xem thêm ›</Link>
                 </header>
                 {sales.error ? (
                   <ErrorView error={sales.error} onRetry={() => void sales.refetch()} />
@@ -229,7 +226,7 @@ export function SellerOverview() {
                     </div>
                     <div className="shopee-onboarding-progress-badge">
                       <span className="text-xs font-bold text-slate-600">Tiến độ mở bán:</span>
-                      <strong className="text-sm font-extrabold text-orange-600 ml-1">{completedCount}/{onboardingSteps.length} bước ({progressPercent}%)</strong>
+                      <strong className="text-sm font-extrabold text-brand-600 ml-1">{completedCount}/{onboardingSteps.length} bước ({progressPercent}%)</strong>
                     </div>
                   </div>
 
@@ -274,7 +271,7 @@ export function SellerOverview() {
           </div>
           <aside className="seller-dash-side seller-overview-guides">
             <StoreSetupGuide store={store.data} />
-            <details className="seller-guide"><summary>Quyền thao tác</summary><StoreWorkGuide /></details>
+            {!access.owner && <details className="seller-guide"><summary>Quyền thao tác</summary><StoreWorkGuide /></details>}
           </aside>
         </div>
       )}

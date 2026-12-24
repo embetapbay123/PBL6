@@ -19,8 +19,8 @@ test('notifications use real event states, mark read through the API and link to
   await expect(page.getByRole('heading',{name:'Đang vận chuyển',exact:true})).toBeVisible();
   await expect(page.getByText('Đơn #'+order.slice(-8).toUpperCase(),{exact:true}).first()).toBeVisible();
   await expect(page.getByText('Đã thanh toán thành công',{exact:true})).toHaveCount(0);
-  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
-  await expect(page.getByRole('link',{name:'Xem đơn hàng'}).first()).toHaveAttribute('href','/customer/orders/'+order);
+  await page.getByRole('button',{name:'Đánh dấu đã đọc',exact:true}).click();await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toHaveCount(0);await expect(page.getByText('0 thông báo chưa đọc')).toHaveCount(0);expect(writes).toHaveLength(1);
+  await expect(page.getByRole('link',{name:'Xem đơn'}).first()).toHaveAttribute('href','/customer/orders/'+order);
 });
 test('notification failures remain errors and do not become an empty successful feed',async({page})=>{
   await setup(page,{failure:true});await page.goto('/customer/notifications');await expect(page.getByRole('alert')).toContainText('Không tải được thông báo');await expect(page.getByText('Chưa có thông báo.',{exact:true})).toHaveCount(0);
@@ -33,7 +33,7 @@ test('the bell and the old settings URL both lead directly to the empty notifica
   await expect(page).toHaveURL(/\/customer\/notifications$/);
   await expect(page.getByText('Chưa có thông báo.',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toHaveCount(0);
   await expect(page.getByText(/0 thông báo chưa đọc/)).toHaveCount(0);
   await page.goto('/customer/settings?section=notifications');
   await expect(page).toHaveURL(/\/customer\/notifications$/);
@@ -108,7 +108,7 @@ test('grouped notifications expand history and mark group read bounded by up_to'
   await expect(page.getByRole('heading', {name: 'Đã đăng nhập'})).toBeVisible();
 
   await page.getByRole('banner').getByRole('link', {name: /^Thông báo/}).click();
-  await expect(page.getByRole('button',{name:'Đánh dấu tất cả đã đọc',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Đọc tất cả',exact:true})).toBeVisible();
 
   const summary = page.locator('summary', { hasText: 'Xem 2 cập nhật trước của đơn' });
   await expect(summary).toBeVisible();
@@ -137,7 +137,7 @@ test('D-199 D-306 D-360 a category starts at page one and payment links restore 
  await page.getByRole('button',{name:/Cập nhật ví/}).click();
  await expect(page).toHaveURL(/notifications\?kind=PAYMENT_EVENT$/);
  await page.getByText(/Xem 1 cập nhật trước/).click();
- await page.getByRole('link',{name:'Xem đơn hàng'}).click();
+ await page.getByRole('link',{name:'Xem đơn'}).click();
  await expect(page.locator('#payment')).toBeInViewport();
  await page.getByRole('link',{name:'Quay lại thông báo'}).click();
  await expect(page.locator('details.notification-history-details')).toHaveAttribute('open','');

@@ -16,6 +16,7 @@ import {
 } from "../../components/OrderListTools";
 import {
   orderClosureReason,
+  orderStatusLabel,
   orderStatusWithCancellation,
   OrderNextStep,
 } from "../../components/OrderPresentation";
@@ -23,6 +24,13 @@ import { canCancelOrder, canStartOrderPayment, returnWindowOpen } from "../../co
 import { CustomerOrderCard } from "./CustomerOrderCard";
 import { useProductBatch } from "./useProductBatch";
 import { ContactStoreButton } from "./ContactStoreButton";
+
+/** The card repeats the tab wording, so an order reads the same in both places. */
+function customerStatus(order: Parameters<typeof orderStatusWithCancellation>[0]) {
+  const label = orderStatusWithCancellation(order);
+  if (label !== orderStatusLabel(order.status)) return label;
+  return order.status === "SHIPPED" ? "Chờ giao hàng" : order.status === "COMPLETED" ? "Hoàn thành" : label;
+}
 
 export function OrderHistoryPage() {
   const filters = useOutletContext<ReturnType<typeof useOrderListFilters>>(),
@@ -93,6 +101,7 @@ export function OrderHistoryPage() {
 
   return (
     <>
+      <div className="order-search-row">
       {group?<Link className="ui-button ui-button-secondary" to="/customer/orders">Tất cả đơn hàng</Link>:<form
         className="order-inline-search-bar"
         onSubmit={(e) => {
@@ -106,7 +115,7 @@ export function OrderHistoryPage() {
             type="search"
             aria-label="Tìm đơn hàng"
             maxLength={200}
-            placeholder="Tìm theo tên Shop, mã đơn hoặc tên sản phẩm"
+            placeholder="Bạn có thể tìm kiếm theo tên Shop, mã đơn hàng hoặc tên sản phẩm"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -125,14 +134,15 @@ export function OrderHistoryPage() {
           )}
         </div>
         <button type="submit" className="ui-button ui-button-primary order-search-submit-btn">
-          Tìm đơn hàng
+          Tìm đơn
         </button>
       </form>}
 
       {!group&&<details className="order-advanced-filters" open={!!(payment_status||refund_status)}>
-        <summary>Lọc thanh toán và hoàn tiền</summary>
+        <summary>Bộ lọc</summary>
         <OrderListFilters filters={filters} fieldsOnly/>
       </details>}
+      </div>
       {repurchaseNotice && (
         <div role="status" className="bg-amber-50 border border-amber-200 text-amber-800 text-xs px-3 py-2 rounded-lg my-2">
           {repurchaseNotice}
@@ -144,7 +154,7 @@ export function OrderHistoryPage() {
           <span>Đang lọc: {q ? `Từ khóa "${q}"` : ""} {payment_status ? `Thanh toán: ${paymentStatusLabel(payment_status)}` : ""} {refund_status ? `Hoàn tiền: ${refundStatusLabel(refund_status)}` : ""}</span>
           <button
             type="button"
-            className="text-xs text-indigo-600 hover:underline font-medium ml-auto"
+            className="text-xs text-brand-600 hover:underline font-medium ml-auto"
             onClick={filters.reset}
           >
             Bỏ lọc
@@ -168,16 +178,14 @@ export function OrderHistoryPage() {
               </Empty>
             )}
             {query.data.items.map((order) => {
-              const quantities = (order.items ?? []).map(item => item.quantity);
-              const totalQuantity = quantities.length && quantities.every(quantity => typeof quantity === 'number' && Number.isSafeInteger(quantity) && quantity > 0)
-                ? quantities.reduce<number>((total, quantity) => total + (quantity as number), 0) : undefined;
               return (
                 <CustomerOrderCard
                   key={order.id}
-                  status={orderStatusWithCancellation(order).toUpperCase()}
+                  status={customerStatus(order).toUpperCase()}
                   statusCode={order.status}
+                  shipping={["SHIPPED","COMPLETED"].includes(order.status) ? order.shipping_delivered_at ? "Giao hàng thành công" : order.status === "COMPLETED" ? undefined : order.awaiting_return_inspection ? "Đã trả kiện về Shop" : "Đang giao đến bạn" : undefined}
                   amount={order.amounts.payable_vnd}
-                  amountLabel={order.carrier_cod_exception_vnd ? "Giá trị đơn ban đầu" : totalQuantity === undefined ? "Tổng thanh toán" : `Tổng thanh toán (${totalQuantity} sản phẩm)`}
+                  amountLabel={order.carrier_cod_exception_vnd ? "Giá trị đơn ban đầu" : "Thành tiền"}
                   heading={<>
                       <OrderStoreLabel id={order.store_id} compact />
                       <ContactStoreButton storeId={order.store_id} orderId={order.id} compact />
@@ -193,11 +201,7 @@ export function OrderHistoryPage() {
                           Thanh toán: {orderPaymentLabel(order)}
                         </p>
                       )}
-                      {order.status === "SHIPPED" ? (
-                        <p className="order-microcopy-hint">
-                          {order.awaiting_return_inspection?'Hãng đã trả kiện về Shop.':'Đơn đang được giao đến bạn.'}
-                        </p>
-                      ) : order.status === "CANCELLED" ? (
+                      {order.status === "CANCELLED" ? (
                         <>
                           <p className="order-microcopy-hint break-words">Lý do: {orderClosureReason(order)}</p>
                           {order.refund_status && <p className="order-microcopy-refund">Hoàn tiền: {refundStatusLabel(order.refund_status)}</p>}
@@ -216,11 +220,11 @@ export function OrderHistoryPage() {
                             to={`/customer/orders/${order.id}`}
                             className="ui-button ui-button-primary order-btn-highlight"
                           >
-                            Theo dõi đơn
+                            Theo dõi
                           </Link>
                           {returnWindowOpen(order) && (
                             <Link state={state} to={`/customer/orders/${order.id}#returns`} className="ui-button ui-button-secondary">
-                              Yêu cầu đổi trả
+                              Đổi trả
                             </Link>
                           )}
                         </>
@@ -251,7 +255,7 @@ export function OrderHistoryPage() {
                               to={`/customer/orders/${order.id}#returns`}
                               className="ui-button ui-button-secondary"
                             >
-                              Yêu cầu đổi trả
+                              Đổi trả
                             </Link>
                           )}
                         </>
@@ -271,8 +275,9 @@ export function OrderHistoryPage() {
                             state={state}
                             to={`/customer/orders/${order.id}`}
                             className="ui-button ui-button-secondary"
+                            aria-label="Xem chi tiết hủy đơn"
                           >
-                            Xem chi tiết hủy đơn
+                            Chi tiết
                           </Link>
                         </>
                       )}
@@ -284,7 +289,7 @@ export function OrderHistoryPage() {
                             to={`/orders/${order.id}/pay`}
                             className="ui-button ui-button-primary order-btn-highlight"
                           >
-                            Thanh toán ngay →
+                            Thanh toán
                           </Link>
                         </>
                       )}
@@ -303,8 +308,9 @@ export function OrderHistoryPage() {
                         className="ui-button ui-button-secondary"
                         state={state}
                         to={"/customer/orders/" + order.id}
+                        aria-label="Xem chi tiết"
                       >
-                        Xem chi tiết
+                        Chi tiết
                       </Link>}
                   </>}
                 >

@@ -7,6 +7,7 @@ import { callOperation } from "../../api/operations";
 import { ErrorView } from "../../bootstrap/components";
 import { MessageCircle } from "lucide-react";
 import { useChat } from "../../chat/ChatProvider";
+import { productMessage } from "../../chat/chat-mention";
 
 export function ContactStoreButton({
   storeId,
@@ -30,8 +31,9 @@ export function ContactStoreButton({
       <Link
         className={compact ? "order-header-chat-btn" : "ui-button ui-button-secondary"}
         to="/login"
+        aria-label="Đăng nhập để nhắn tin"
       >
-        Đăng nhập
+        Chat ngay
       </Link>
     );
   if (!session.context?.roles.includes("CUSTOMER")) return null;
@@ -73,9 +75,8 @@ export function ContactStoreButton({
           entry = chat.entries[key];
         if (!entry?.draft.trim() && !entry?.busy && !entry?.pending && !entry?.order)
           chat.patch(key, {
-            draft: `Sản phẩm: ${product.title}\n${window.location.origin}/products/${encodeURIComponent(product.id)}\n\n`,
-            notice:
-              "Đã thêm thông tin sản phẩm vào bản nháp. Bạn có thể sửa trước khi gửi.",
+            draft: productMessage(product.title, product.id),
+            notice: undefined,
           });
         else
           chat.patch(key, {
@@ -104,9 +105,9 @@ export function ContactStoreButton({
         disabled={busy}
         onClick={() => void start()}
         title="Chat với gian hàng"
-        aria-label={busy ? 'Đang mở tin nhắn' : 'Nhắn tin'}
+        aria-label={busy ? 'Đang mở tin nhắn' : 'Chat ngay'}
       >
-        <MessageCircle size={13} className="text-[#ee4d2d]" />
+        <MessageCircle size={13} className="text-brand-600" />
         <span>{busy ? "..." : "Chat"}</span>
       </button>
       {error !== undefined && <ErrorView error={error} />}
@@ -122,7 +123,7 @@ export function ContactStoreButton({
         disabled={busy}
         onClick={() => void start()}
       >
-        {busy ? "Đang mở…" : "Nhắn tin"}
+        {busy ? "Đang mở…" : "Chat ngay"}
       </UiButton>
       {error !== undefined && <ErrorView error={error} />}
     </div>

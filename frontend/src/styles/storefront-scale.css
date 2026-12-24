@@ -1,0 +1,122 @@
+/* Buyer desktop: one type, colour and shape scale, taken from measured marketplace pages.
+   Regular weight almost everywhere; size and three greys carry the hierarchy.
+   Square corners (2px), hairline borders and a 1px shadow. Loaded last; ≥1024px only. */
+@media (min-width: 1024px) {
+  .live-market.storefront-shell, .market-native-dialog {
+    --t-1: rgb(0 0 0 / .87); --t-2: rgb(0 0 0 / .65); --t-3: rgb(0 0 0 / .6);
+    --line: rgb(0 0 0 / .09); --panel: 0 1px 1px rgb(0 0 0 / .05);
+  }
+
+  /* ---------- Type: regular by default, 500 for headings ---------- */
+  .live-market.storefront-shell .live-content :is(p, span, strong, b, a, button, label, legend, summary, dt, dd, th, td, div, small, h1, h2, h3, h4, h5, h6),
+  .market-native-dialog :is(p, span, strong, b, a, button, label, legend, summary, dt, dd, th, td, div, small, h3, h4, h5, h6) { font-weight: 400; }
+  .live-market.storefront-shell .live-content :is(h1, h2, h3),
+  .market-native-dialog :is(h1, h2) { font-weight: 500; }
+  .live-market.storefront-shell .live-content h1 { font-size: 18px; line-height: 24px; }
+  .live-market.storefront-shell .live-content .product-page h1, .live-market.storefront-shell .live-content .product-buy-panel h1 { font-size: 20px; }
+  .live-market.storefront-shell .live-content :is(h2, h3) { font-size: 16px; line-height: 20px; }
+  .live-market.storefront-shell .live-content :is(.order-store-label-compact a, .cart-store-label, .shopee-address-name, .checkout-store strong, .notification-emphasis),
+  .live-market.storefront-shell .live-content .cart-store-group a.inline-flex { font-weight: 500; }
+  .live-market.storefront-shell .live-content .cart-store-group a.inline-flex { font-size: 14px; }
+  .live-market.storefront-shell .account-sidebar h2 { font-weight: 600; font-size: 14px; }
+  .live-market.storefront-shell .market-footer-column > strong { font-weight: 500; }
+  .live-market.storefront-shell .live-content :is(.catalog-filters h2) { font-weight: 700; }
+
+  .live-market.storefront-shell .live-content .discovery-copy h1 { font-size: 32px; line-height: 40px; }
+  .live-market.storefront-shell .live-content .catalog-filters h3 { font-size: 14px; }
+  .live-market.storefront-shell .live-content .catalog-heading h1, .live-market.storefront-shell .live-content .catalog-heading h1 :is(span, em) { font-size: 16px; font-weight: 400; }
+  .live-market.storefront-shell .live-content :is(.checkout-page, .checkout-layout) h2 { font-size: 18px; font-weight: 400; }
+  .live-market.storefront-shell .live-content :is(.order-detail-info-card, .order-closure-details) h3 { font-size: 20px; font-weight: 400; line-height: 24px; }
+  .live-market.storefront-shell .live-content .own-review-stars, .live-market.storefront-shell .live-content article.boot-card .star-rating { color: var(--ui-accent); }
+
+  .live-market.storefront-shell .live-content .order-detail-page .order-closure-details h3, .live-market.storefront-shell .live-content .order-history-card .order-card-item-price .text-slate-800 { color: var(--ui-accent); }
+
+  /* The older utility classes lean blue; neutral black tints read cleaner next to orange. */
+  .live-market.storefront-shell .live-content :is(.text-slate-900, .text-slate-800, .text-indigo-700):not(.market-price, .cart-line-total, .order-item-price, .checkout-total-amount) { color: var(--t-1); }
+  .live-market.storefront-shell .live-content :is(.text-slate-700) { color: var(--t-2); }
+  .live-market.storefront-shell .live-content :is(.text-slate-600, .text-slate-500, .text-slate-400, .read-only-fields dt) { color: var(--t-3); }
+  .live-market.storefront-shell .live-content :is(.border-slate-100, .border-slate-200, .border-slate-300) { border-color: var(--line); }
+  .live-market.storefront-shell .live-content :is(.bg-slate-50, .bg-slate-100) { background-color: #fafafa; }
+
+  /* ---------- Shape ---------- */
+  .live-market.storefront-shell .live-content :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .boot-card, .shopee-noti-thumb, .shopee-noti-action-btn, .market-badge, .product-stock-badge, .storefront-hero-photo, .shopee-default-badge, .store-related-card, .demo-login-accounts > button, .cart-table-head, .order-status-tabs > *, fieldset > button),
+  .market-native-dialog :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .boot-card) { border-radius: 2px; }
+  .market-native-dialog { border-radius: 3px; }
+
+  /* ---------- Buttons: 40px, regular weight, first letters capitalised ---------- */
+  .live-market.storefront-shell .live-content .ui-button, .market-native-dialog .ui-button { border-radius: 2px; font-weight: 400; text-transform: capitalize; }
+  .live-market.storefront-shell .live-content .ui-button span, .market-native-dialog .ui-button span { font-weight: inherit; }
+  .live-market.storefront-shell .live-content .ui-button-primary, .market-native-dialog .ui-button-primary { box-shadow: 0 1px 1px rgb(0 0 0 / .09); }
+  .live-market.storefront-shell .live-content .ui-button-secondary:not(.product-add-button, .contact-store-button), .market-native-dialog .ui-button-secondary { border-color: var(--line); color: #555; box-shadow: 0 1px 1px rgb(0 0 0 / .03); }
+  .live-market.storefront-shell .live-content .purchase-actions .ui-button-secondary { border-color: var(--ui-accent); color: var(--ui-accent-hover); }
+  .live-market.storefront-shell .live-content .ui-button-size-md { padding-inline: 20px; }
+  .live-market.storefront-shell .live-content :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not([aria-invalid="true"], :focus, :hover) { border-color: rgb(0 0 0 / .14); box-shadow: inset 0 2px 0 rgb(0 0 0 / .02); }
+  .live-market.storefront-shell .account-sidebar > a, .live-market.storefront-shell .account-sidebar-head a { text-transform: capitalize; }
+  .live-market.storefront-shell .live-content :is(.cart-table-head, .checkout-line-head, .product-policy-summary dt) { text-transform: capitalize; }
+  .live-market.storefront-shell .live-content .cart-remove-line { border: 0; font-size: 14px; color: var(--t-1); }
+  .live-market.storefront-shell .shopee-cart-sticky-bar { box-shadow: 0 -10px 20px -12px rgb(0 0 0 / .12); }
+
+  /* Shop cover: outline buttons on the photo stay white */
+  .live-market.storefront-shell .live-content .storefront-hero.has-cover .storefront-hero-actions .ui-button { border-color: #fff; background: transparent; color: #fff; }
+  .live-market.storefront-shell .live-content .storefront-hero.has-cover .storefront-hero-actions .ui-button:hover { background: rgb(255 255 255 / .15); }
+
+  /* ---------- Account pages: one white panel, 18px title, hairline, then the content ---------- */
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) { align-self: start; min-height: 500px; padding: 18px 30px 30px; border-radius: 2px; background: #fff; box-shadow: var(--panel); }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) :is(.container, .wallet-page) { width: 100%; max-width: none; margin: 0; padding: 0; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) h1 { margin: 0; padding: 0 0 18px; border-bottom: 1px solid #efefef; text-transform: capitalize; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) h1:has(+ p) { padding-bottom: 3px; border: 0; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) h1 + p { margin: 0; font-size: 14px; line-height: 17px; color: #555; }
+  .live-market.storefront-shell .live-content .account-page-note { padding-bottom: 18px; border-bottom: 1px solid #efefef; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) :is(.address-page-header, div:has(> div > h1 + p)) { margin: 0; padding-bottom: 18px; border-bottom: 1px solid #efefef; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) .wallet-page > div:first-child { margin: 0 0 20px; padding-bottom: 18px; border-bottom: 1px solid #efefef; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) :is(.wallet-page, .address-page-header) h1 { padding: 0; border: 0; }
+  .live-market.storefront-shell .account-layout > main:not(:has(.order-status-tabs, .order-detail-back-link, .chat-shell)) .boot-card { margin: 0; padding: 24px 0; border: 0; box-shadow: none; }
+
+  /* Profile: right-aligned grey labels, blue "Thay đổi" beside the value */
+  .live-market.storefront-shell .account-read-view .read-only-fields > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 40px; margin: 0; padding: 0; border: 0; }
+  .live-market.storefront-shell .account-read-view .read-only-fields dt { flex: 0 0 152px; text-align: right; font-size: 14px; }
+  .live-market.storefront-shell .account-read-view .read-only-fields dd { flex: 0 1 auto; margin: 0; }
+  .live-market.storefront-shell .account-read-view .read-only-fields small { flex: none; margin: 0; color: var(--t-3); }
+  .live-market.storefront-shell .live-content .account-read-view .read-only-fields .ui-button { width: auto; min-width: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #05a; text-decoration: underline; }
+  .live-market.storefront-shell .account-read-view > .ui-actions { margin: 20px 0 0 172px; }
+
+  /* Addresses: rows split by a hairline, name | phone, actions on the right */
+  .live-market.storefront-shell .shopee-address-list > * { margin: 0; }
+  .live-market.storefront-shell .shopee-address-card { padding: 16px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: #fff; }
+  .live-market.storefront-shell .shopee-address-name { font-size: 16px; }
+  .live-market.storefront-shell .shopee-address-user-line { gap: 8px; }
+  .live-market.storefront-shell .shopee-address-phone { padding-left: 8px; border-left: 1px solid rgb(0 0 0 / .26); font-size: 14px; color: var(--t-3); }
+  .live-market.storefront-shell .shopee-address-detail { font-size: 14px; color: var(--t-3); }
+  .live-market.storefront-shell .live-content .shopee-text-action-btn:not(.ui-button-primary) { padding: 4px; border: 0; background: none; color: #05a; font-size: 14px; }
+
+  /* Notifications: unread rows tinted, no coloured bars */
+  .live-market.storefront-shell .shopee-noti-container { margin: 0 -30px -30px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .live-market.storefront-shell .shopee-noti-row { padding: 20px 30px; border: 0; box-shadow: none !important; }
+  .live-market.storefront-shell .shopee-noti-row + .shopee-noti-row { border-top: 1px solid rgb(0 0 0 / .05); }
+  .live-market.storefront-shell .shopee-noti-thumb { width: 80px; height: 80px; border-color: var(--line); }
+  .live-market.storefront-shell .live-content .shopee-noti-row h3 { font-weight: 400; }
+  .live-market.storefront-shell .live-content .shopee-noti-row strong.font-mono { font-family: inherit; font-size: 14px; color: var(--t-3); }
+  .live-market.storefront-shell .live-content .shopee-noti-action-btn { min-width: 85px; height: 30px; padding: 0 8px; border: 1px solid var(--line); background: #fff; color: rgb(0 0 0 / .8); font-size: 12px; text-transform: capitalize; }
+  .live-market.storefront-shell .notification-category-tabs { gap: 0; }
+  .live-market.storefront-shell .live-content .notification-category-tabs button { min-height: 44px; padding: 0 16px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--t-1); font-size: 14px; }
+  .live-market.storefront-shell .live-content .notification-category-tabs button[aria-pressed="true"] { border-bottom-color: var(--ui-accent); color: var(--ui-accent-hover); }
+  .live-market.storefront-shell .shopee-noti-header-bar { margin: 0; padding: 0; border: 0; }
+  .live-market.storefront-shell .live-content .shopee-noti-header-bar > button { font-size: 14px; color: #05a; }
+
+  /* Reviews and the wallet: rows in the same panel */
+  .live-market.storefront-shell .live-content article.boot-card.p-4 { padding: 20px 0 !important; border-bottom: 1px solid var(--line); }
+  .live-market.storefront-shell .live-content article.boot-card.p-4 h2 { font-size: 14px; font-weight: 400; }
+  .live-market.storefront-shell .wallet-page .wallet-balance-card { border: 0; border-radius: 2px; background: #fff5f1; color: var(--t-1); }
+  .live-market.storefront-shell .wallet-page .wallet-balance-card :is(span, button, .wallet-balance-note) { color: var(--t-3); }
+  .live-market.storefront-shell .live-content .wallet-page .wallet-balance-amount { color: var(--ui-accent-hover); font-size: 30px; font-weight: 500; }
+  .live-market.storefront-shell .live-content .wallet-page .bg-white.p-5 { padding: 20px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+
+  /* ---------- Seller centre and admin: the same type scale, 4px corners ---------- */
+  .live-market.workspace-shell .live-content :is(p, span, strong, b, a, button, label, legend, summary, dt, dd, th, td, div, small, code, h4, h5, h6) { font-weight: 400; }
+  .live-market.workspace-shell .live-content :is(h1, h2, h3) { font-weight: 500; }
+  .live-market.workspace-shell .live-content :is(h2, h3) { font-size: 16px; line-height: 24px; }
+  .live-market.workspace-shell .live-content td :is(strong, b), .live-market.workspace-shell .live-content .ui-button-primary, .live-market.workspace-shell .live-content .ui-button-primary span { font-weight: 500; }
+  .live-market.workspace-shell .live-content :is(.text-slate-900, .text-slate-800) { color: #333; }
+  .live-market.workspace-shell .live-content :is(.text-slate-700, .text-slate-600, .text-slate-500, .text-slate-400) { color: #666; }
+  .live-market.workspace-shell .live-content :is(.rounded-lg, .rounded-xl, .rounded-2xl) { border-radius: 4px; }
+}

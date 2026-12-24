@@ -32,7 +32,7 @@ export function RegisterForm() {
         });
       }}
     >
-      <h2>Đăng ký tài khoản</h2>
+      <h2>Đăng ký</h2>
       <fieldset disabled={command.busy}>
         <label>
           Email
@@ -65,14 +65,11 @@ export function RegisterForm() {
             aria-label="Độ dài mật khẩu"
           />
           <p>
-            {password.length < 8
-              ? "Cần ít nhất 8 ký tự."
-              : "Đã đủ độ dài tối thiểu."}{" "}
-            Nên dùng từ 12 ký tự, tránh thông tin dễ đoán.
+            {password.length < 8 ? "Cần ít nhất 8 ký tự, nên dùng từ 12." : password.length < 12 ? "Đã đủ độ dài, nên dùng từ 12 ký tự." : "Độ dài tốt."}
           </p>
         </div>
         <label>
-          Tên hiển thị
+          Tên hiển thị (không bắt buộc)
           <input
             maxLength={200}
             value={name}
@@ -85,7 +82,8 @@ export function RegisterForm() {
       </fieldset>
       {command.error != null && <ErrorView error={command.error} />}{" "}
       {command.notice && <p role="status">{command.notice}</p>}
-      <Link to="/verify-email">Xác thực bằng mã trong email</Link>
+      <p className="auth-form-help"><Link to="/verify-email">Xác thực bằng mã trong email</Link></p>
+      <p className="auth-form-switch">Bạn đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
     </form>
   );
 }

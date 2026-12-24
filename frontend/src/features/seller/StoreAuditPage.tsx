@@ -7,6 +7,8 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import {
   auditFieldLabels as labels,
+  storeAuditActions as actions,
+  storeAuditTargets as targets,
   auditValueText as text,
 } from "./store-audit-presentation";
 import {
@@ -37,34 +39,6 @@ const shiftDay = (value: string, delta: number) => {
   date.setUTCDate(date.getUTCDate() + delta);
   return date.toISOString().slice(0, 10);
 };
-const actions: Record<string, string> = {
-  UPDATE: "Cập nhật",
-  CREATE: "Tạo mới",
-  ADJUST: "Điều chỉnh kho",
-  VARIANT_ADD: "Thêm phân loại",
-  STAFF_MEMBERSHIP_UPDATED: "Thay quyền / trạng thái nhân viên",
-  STAFF_INVITATION_CREATED: "Mời nhân viên",
-  STAFF_INVITATION_ACCEPTED: "Chấp nhận",
-  STAFF_INVITATION_REVOKED: "Thu hồi lời mời",
-  STAFF_INVITATION_EXPIRED: "Lời mời hết hạn",
-  STAFF_INVITATION_DELIVERY_FAILED: "Gửi lời mời thất bại, đã thu hồi",
-  TRANSITION_ORDER: "Đổi trạng thái đơn",
-  CANCEL_ORDER: "Hủy đơn",
-  DELIVERY_RETURN_CLOSED: "Đóng đơn sau hoàn về",
-  COD_COLLECT: "Xác nhận thu COD",
-  COD_REFUND_MANUALLY_CONFIRMED: "Owner xác nhận hoàn COD",
-  INVENTORY_CONSUMED: "Hệ thống xác nhận trừ tồn",
-  INVENTORY_RELEASED: "Hệ thống nhả giữ hàng",
-  INVENTORY_RESTOCKED: "Hệ thống hoàn tồn",
-  CALLBACK: "Hệ thống nhận kết quả thanh toán",
-  REQUEST: "Hệ thống tạo lệnh hoàn tiền",
-  PROVIDER_RESULT: "Hệ thống nhận kết quả hoàn tiền",
-  LEASE_EXPIRED: "Chưa rõ kết quả sau gián đoạn",
-  STATE_CHANGED: "Hệ thống cập nhật trạng thái",
-  LOOKUP_STARTED: "Hệ thống bắt đầu đối soát",
-  COMMAND_STARTED: "Hệ thống gửi lệnh hoàn tiền",
-  RETRY_REQUEUED: "Hệ thống xếp lại lệnh hoàn tiền",
-};
 type Entry = OperationOutputs["listStoreCatalogAudit"]["items"][number];
 function EntryActor({
   entry,
@@ -80,6 +54,8 @@ function EntryActor({
   return entry.actor_kind === "UNKNOWN" ||
     (!entry.actor_user_id && entry.actor_kind !== "SYSTEM") ? (
     <span>Chưa có thông tin người thao tác trong lịch sử</span>
+  ) : entry.actor_user_id && labels.get(entry.actor_user_id) ? (
+    <span title={entry.actor_user_id}>{labels.get(entry.actor_user_id)}</span>
   ) : (
     <AuditActor
       id={entry.actor_user_id}
@@ -94,7 +70,7 @@ function EntryDestination({ entry }: { entry: Entry }) {
     return (
       <p>
         <Link to={"/seller/products/" + entry.target_id + "/edit"}>
-          Xem sản phẩm Store
+          Xem sản phẩm
         </Link>
       </p>
     );
@@ -102,7 +78,7 @@ function EntryDestination({ entry }: { entry: Entry }) {
     return (
       <p>
         <Link to={"/seller/orders?q=" + encodeURIComponent(entry.target_id)}>
-          Tìm đơn trong Store
+          Xem đơn hàng
         </Link>
       </p>
     );
@@ -142,7 +118,7 @@ function Changes({entry}:{entry:Entry}) {
   }
   return <>
     {business.length ? values(business) : <p>Không có trường nghiệp vụ trong bản đọc này.</p>}
-    <details><summary>Mã kỹ thuật</summary>{entry.target_type} · {entry.target_id} · Mã truy vết {entry.request_id}
+    <details><summary>Mã kỹ thuật</summary>{entry.target_type} · {entry.target_id} · Mã truy vết {entry.request_id}{entry.actor_user_id && <> · Tài khoản {entry.actor_user_id}</>}
       {!!technical.length && values(technical)}
     </details>
   </>;
@@ -297,34 +273,22 @@ export function StoreAuditPage() {
       >
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '13px', fontWeight: 600, color: '#475569' }}>
           Hành động
-          <input
-            list="audit-action-options"
-            maxLength={200}
-            placeholder="Ví dụ: UPDATE, ADJUST"
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-            style={{ height: 38, borderRadius: 6, border: '1px solid #cbd5e1', padding: '0 10px', background: '#fff' }}
-          />
-          <datalist id="audit-action-options">
-            {Object.entries(actions).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label} ({code})
-              </option>
-            ))}
-          </datalist>
+          <select value={action} onChange={(e) => setAction(e.target.value)}>
+            <option value="">Tất cả</option>
+            {Object.entries(actions).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            {action && !actions[action] && <option value={action}>{action}</option>}
+          </select>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-          Loại đối tượng
-          <input
-            maxLength={200}
-            placeholder="Ví dụ: Product, Order"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-            style={{ height: 38, borderRadius: 6, border: '1px solid #cbd5e1', padding: '0 10px', background: '#fff' }}
-          />
+          Đối tượng
+          <select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">Tất cả</option>
+            {Object.entries(targets).map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+            {target && !targets[target] && <option value={target}>{target}</option>}
+          </select>
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-          Từ ngày (giờ Việt Nam)
+          Từ ngày
           <input
             type="date"
             max={toDate || undefined}
@@ -334,7 +298,7 @@ export function StoreAuditPage() {
           />
         </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '13px', fontWeight: 600, color: '#475569' }}>
-          Đến hết ngày (giờ Việt Nam)
+          Đến hết ngày
           <input
             type="date"
             min={fromDate || undefined}
@@ -344,9 +308,9 @@ export function StoreAuditPage() {
           />
         </label>
         <div style={{ display: 'flex', gap: '8px' }}>
-          <button style={{ height: 38, padding: '0 14px', borderRadius: 6, background: '#ea580c', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}>Áp dụng bộ lọc</button>
+          <button style={{ height: 38, padding: '0 14px', borderRadius: 6, background: 'var(--ui-accent)', color: '#fff', border: 'none', fontWeight: 600, cursor: 'pointer' }}>Áp dụng</button>
           <button type="button" onClick={() => setParams({ source })} style={{ height: 38, padding: '0 12px', borderRadius: 6, background: '#fff', color: '#475569', border: '1px solid #cbd5e1', fontWeight: 500, cursor: 'pointer' }}>
-            Xóa tất cả bộ lọc
+            Xóa lọc
           </button>
         </div>
       </form>
@@ -396,9 +360,6 @@ export function StoreAuditPage() {
                             timeZone: "Asia/Ho_Chi_Minh",
                           })}
                         </time>
-                        <small style={{ color: '#94a3b8', fontSize: '13px', display: 'block', marginTop: 2 }} title={entry.request_id}>
-                          Mã vết: {entry.request_id.slice(0, 8)}…
-                        </small>
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -413,7 +374,6 @@ export function StoreAuditPage() {
                               <button
                                 type="button"
                                 className="audit-sub-btn"
-                                style={{ alignSelf: 'flex-start', fontSize: '13px', fontWeight: 600, padding: '4px 10px', borderRadius: 6, background: '#ffffff', color: '#0f172a', border: '1px solid #94a3b8', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                                 onClick={() =>
                                   patch("actor_user_id", entry.actor_user_id!)
                                 }
@@ -424,27 +384,10 @@ export function StoreAuditPage() {
                         </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                          <div>
-                            <span className="market-badge" style={{ marginRight: 6, display: 'inline-block' }}>
-                              {actions[entry.action] ?? entry.action}
-                            </span>
-                            <strong style={{ color: '#0f172a' }}>{entry.target_label}<QuantityChange entry={entry}/></strong>
-                          </div>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', marginTop: 2 }}>
-                            <EntryDestination entry={entry} />
-                            {filters.action !== entry.action && <button
-                              type="button"
-                              className="audit-sub-btn"
-                              style={{ fontSize: '13px', fontWeight: 600, padding: '4px 10px', borderRadius: 6, background: '#ffffff', color: '#0f172a', border: '1px solid #94a3b8', cursor: 'pointer', boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
-                              onClick={() => patch("action", entry.action)}
-                            >
-                              Lọc thao tác
-                            </button>}
-                          </div>
-                          <small style={{ color: '#64748b', fontSize: '13px', marginTop: 2 }}>
-                            {entry.target_type} · {entry.target_id}
-                          </small>
+                        <div className="audit-subject">
+                          <strong>{actions[entry.action] ?? entry.action}</strong>
+                          <span>{entry.target_label || targets[entry.target_type] || entry.target_type}<QuantityChange entry={entry}/></span>
+                          <EntryDestination entry={entry} />
                         </div>
                       </td>
                       <td>
@@ -452,7 +395,7 @@ export function StoreAuditPage() {
                           className="audit-change-details"
                           style={{ maxWidth: 360, overflowWrap: "anywhere", background: '#f8fafc', padding: '6px 10px', borderRadius: 6, border: '1px solid #e2e8f0' }}
                         >
-                          <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#0369a1', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 6, padding: '4px 10px', display: 'inline-block' }}>🔍 Xem thay đổi</summary>
+                          <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#0369a1', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: 6, padding: '4px 10px', display: 'inline-block' }}>Xem thay đổi</summary>
                           <Changes entry={entry} />
                         </details>
                       </td>
@@ -490,16 +433,6 @@ export function StoreAuditPage() {
                       loading={actors.isFetching}
                       error={actors.error}
                     />
-                  </p>
-                  {filters.action !== entry.action && <button type="button" className="audit-sub-btn" onClick={() => patch("action", entry.action)}>
-                    Lọc thao tác
-                  </button>}
-                  <p>
-                    <small>
-                      {entry.target_type} · {entry.target_id}
-                      <br />
-                      Mã truy vết: {entry.request_id}
-                    </small>
                   </p>
                   {entry.actor_kind === "ACCOUNT" && entry.actor_user_id && entry.actor_user_id !== filters.actor_user_id && (
                     <button

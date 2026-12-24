@@ -1,9 +1,10 @@
-import { useId, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
-  ArrowUp,
+  Bot,
   LoaderCircle,
-  MessageSquare,
+  SendHorizontal,
+  Smile,
+  UserRound,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -30,9 +31,9 @@ export function ChatAvatar({
       aria-hidden="true"
     >
       {ai ? (
-        <MessageSquare size={18} />
+        <Bot size={20} />
       ) : (
-        initials || <MessageSquare size={18} />
+        initials || <UserRound size={20} />
       )}
     </span>
   );
@@ -132,12 +133,6 @@ export function ChatPages({
 export function ChatMessageContent({content,markdown=false}:{content:string;markdown?:boolean}) {
   if(!content)return null;
   if(!markdown){
-    // D-70: "Sản phẩm: <title>\n<link>" from the product page shows as a product card, not a raw link.
-    const product=/^Sản phẩm: ([^\n]{1,300})\n(?:https?:\/\/[^\s/]+)?\/products\/([A-Za-z0-9_-]{1,80})[^\S\n]*(?:\n+([\s\S]*))?$/.exec(content);
-    if(product)return <div className="chat-message-content">
-      <Link className="chat-product-mention" to={"/products/"+product[2]}><span>Sản phẩm</span><strong>{product[1]}</strong><small>Xem sản phẩm</small></Link>
-      {product[3]?.trim()&&<p className="chat-text-line whitespace-pre-wrap">{product[3].trim()}</p>}
-    </div>;
     return <div className="chat-message-content"><p className="chat-text-line whitespace-pre-wrap">{content}</p></div>;
   }
   return <div className="chat-message-content chat-markdown">{markdownBlocks(content)}</div>;
@@ -164,39 +159,73 @@ function markdownBlocks(content:string):ReactNode[] {
   return blocks;
 }
 
+const emojis = "😀 😄 😊 😍 😘 😂 🤣 😉 😎 🤔 😅 😢 😭 😡 😴 🤗 👍 👎 👌 🙏 👏 💪 🤝 ✌️ ❤️ 💕 🎉 🎁 🔥 ⭐ ✅ 📦".split(" ");
+/** A composer icon that opens a small panel above it; Escape or a press outside closes the panel, not the chat. */
+export function ToolPopover({ label, icon, disabled, children }: { label: string; icon: ReactNode; disabled?: boolean; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false), root = useRef<HTMLDivElement>(null);
+  const close = () => { setOpen(false); root.current?.querySelector("button")?.focus(); };
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  return <div ref={root} className="chat-popover" onKeyDown={event => {
+    if (event.key !== "Escape" || !open) return;
+    event.stopPropagation(); event.preventDefault(); close();
+  }}>
+    <button type="button" className="chat-tool" aria-label={label} title={label} aria-expanded={open} disabled={disabled} onClick={() => setOpen(value => !value)}>{icon}</button>
+    {open && <div className="chat-popover-panel" role="group" aria-label={label}>{children(close)}</div>}
+  </div>;
+}
+function EmojiButton({ disabled, onPick }: { disabled: boolean; onPick: (emoji: string) => void }) {
+  return <ToolPopover label="Biểu tượng cảm xúc" icon={<Smile size={18} aria-hidden="true" />} disabled={disabled}>
+    {close => <div className="chat-emoji">{emojis.map(emoji =>
+      <button key={emoji} type="button" aria-label={"Chèn " + emoji} onClick={() => { close(); onPick(emoji); }}>{emoji}</button>)}</div>}
+  </ToolPopover>;
+}
+
 export function ChatComposer({
-  label, draft, onChange, onSubmit, busy, locked = false, retry = false, disabled = false, hasAttachments = false, mediaSlot, buttonText, placeholder,
+  label, draft, onChange, onSubmit, busy, locked = false, retry = false, disabled = false, hasAttachments = false, mediaSlot, tools, buttonText, placeholder, limit = 2000,
 }: {
   label: string; draft: string; onChange: (value: string) => void;
   onSubmit: (event: FormEvent) => void; busy: boolean; locked?: boolean; retry?: boolean; disabled?: boolean;
-  buttonText: string; placeholder: string; hasAttachments?: boolean; mediaSlot?: import("react").ReactNode;
+  buttonText: string; placeholder: string; hasAttachments?: boolean; mediaSlot?: ReactNode; tools?: ReactNode; limit?: number;
 }) {
-  const inputId = useId(), limitId = useId();
-  const tooLong = draft.length > 2000;
+  const inputId = useId(), limitId = useId(), input = useRef<HTMLTextAreaElement>(null);
+  const tooLong = draft.length > limit;
   const cannotSend = busy || (locked && !retry) || disabled || tooLong || (!draft.trim() && !hasAttachments);
+  function insert(emoji: string) {
+    const element = input.current, start = element?.selectionStart ?? draft.length, end = element?.selectionEnd ?? start;
+    const next = draft.slice(0, start) + emoji + draft.slice(end);
+    if (next.length > limit) return;
+    onChange(next);
+    requestAnimationFrame(() => { element?.focus(); element?.setSelectionRange(start + emoji.length, start + emoji.length); });
+  }
   return (
     <form className="chat-composer" onSubmit={event => {
       if (cannotSend) { event.preventDefault(); return; }
       onSubmit(event);
     }}>
-      {mediaSlot}
-      <div className="chat-composer-box">
-        <label className="chat-sr-only" htmlFor={inputId}>{label}</label>
-        <textarea id={inputId} rows={2} maxLength={2000} value={draft} placeholder={placeholder}
-          disabled={busy || locked} aria-invalid={tooLong || undefined} aria-describedby={tooLong ? limitId : undefined}
-          onChange={event => onChange(event.target.value)}
-          onKeyDown={event => {
-            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              if (!cannotSend) event.currentTarget.form?.requestSubmit();
-            }
-          }} />
-        <button type="submit" aria-label={buttonText} title={buttonText} disabled={cannotSend}>
-          {busy ? <LoaderCircle size={18} className="chat-spinner" /> : <ArrowUp size={19} />}
+      {mediaSlot && <div className="chat-composer-media">{mediaSlot}</div>}
+      <label className="chat-sr-only" htmlFor={inputId}>{label}</label>
+      <textarea ref={input} id={inputId} rows={2} maxLength={limit} value={draft} placeholder={placeholder}
+        disabled={busy || locked} aria-invalid={tooLong || undefined} aria-describedby={tooLong ? limitId : undefined}
+        onChange={event => onChange(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            if (!cannotSend) event.currentTarget.form?.requestSubmit();
+          }
+        }} />
+      <div className="chat-tools"><EmojiButton disabled={busy || locked} onPick={insert} />{tools}</div>
+      {tooLong && <p id={limitId} role="alert">Tin nhắn tối đa {limit.toLocaleString("vi-VN")} ký tự.</p>}
+      <div className="chat-composer-end">
+        <small>{draft.length > limit - 200 ? draft.length.toLocaleString("vi-VN") + "/" + limit.toLocaleString("vi-VN") : "Shift + Enter để xuống dòng"}</small>
+        <button type="submit" className="chat-send" aria-label={buttonText} title={buttonText} disabled={cannotSend}>
+          {busy ? <LoaderCircle size={20} className="chat-spinner" /> : <SendHorizontal size={22} aria-hidden="true" />}
         </button>
       </div>
-      {tooLong && <p id={limitId} role="alert">Tin nhắn tối đa 2.000 ký tự.</p>}
-      <div className="chat-composer-toolbar">{!mediaSlot && <small>Chỉ hỗ trợ tin nhắn văn bản.</small>}<span>{draft.length}/2000</span></div>
     </form>
   );
 }

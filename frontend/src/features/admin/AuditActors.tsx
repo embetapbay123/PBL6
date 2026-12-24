@@ -15,7 +15,8 @@ export function AuditActor({id,labels,loading,error,admin=false,accounts,compact
  if(id===system)return <span>Hệ thống</span>;
  const label=labels.get(id),account=admin?accounts?.get(id):undefined;
  const identifier = <small style={{overflowWrap:'anywhere'}}>{id}</small>;
- if (compact && label && !admin) return <>
+ if (compact && label && admin) return <><Link to={'/admin?tab=users&q='+encodeURIComponent(id)}>{label}</Link>{account?.email&&account.email!==label&&<p>{account.email}</p>}{account?.status==='LOCKED'&&<p>Đã khóa</p>}</>;
+ if (compact && label) return <>
    <span>{label}</span>
    <details className="technical-id"><summary>Mã tài khoản</summary>{identifier}</details>
  </>;

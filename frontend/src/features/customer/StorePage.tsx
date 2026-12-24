@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowDown, ArrowLeft, Package, Search, Store, Truck } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { StorePausedNotice } from "../../components/StorePausedNotice";
 import { callOperation } from "../../api/operations";
 import type { OperationInputs } from "../../api/operations.generated";
 import { Empty, ErrorView, Loading, Pagination } from "../../bootstrap/components";
@@ -10,6 +11,8 @@ import { ProductImage } from "../../components/ProductImage";
 import { formatMoney } from "../../live/useLiveData";
 import { ContactStoreButton } from "./ContactStoreButton";
 import { StorefrontSections } from "./StorefrontSections";
+import { useStoreVouchers } from "./useStoreVouchers";
+import { voucherDate, voucherMoney, voucherTitle } from "../../components/VoucherTicket";
 import "./store-page.css";
 
 type Sort = NonNullable<OperationInputs["listStoreProducts"]["query"]["sort"]>;
@@ -86,6 +89,12 @@ export function StorePage() {
       path: { id }, query: { page: 1, size: 4, sort: "rating", include_categories: true },
     }, { signal }),
   });
+  const storeVouchers = useStoreVouchers(id, !!profile.data);
+  const [copiedCode, setCopiedCode] = useState("");
+  const copyVoucher = async (code: string) => {
+    // The code stays visible on the ticket when the browser blocks copying.
+    try { await navigator.clipboard.writeText(code); setCopiedCode(code); } catch { setCopiedCode(""); }
+  };
   const publishedStorefront = storefront.data?.content?.enabled ? storefront.data : undefined;
   const categories = overview.data?.categories ?? [];
   const coverProduct = overview.data?.items.find(product => product.images?.[0]?.image_url);
@@ -103,11 +112,12 @@ export function StorePage() {
 
   return (
     <section className="new-store-page storefront-page">
-      <Link to="/" className="storefront-back"><ArrowLeft size={16} aria-hidden="true" /> Tiếp tục khám phá</Link>
+      <Link to="/" className="storefront-back"><ArrowLeft size={16} aria-hidden="true" /> Mua tiếp</Link>
       {profile.isLoading && <Loading />}
       {profile.error && <ErrorView error={profile.error} onRetry={() => void profile.refetch()} />}
       {profile.data && (
         <section className={cover ? "storefront-hero has-cover" : "storefront-hero"} aria-label="Thông tin gian hàng">
+          <StorePausedNotice storeId={profile.data.id} />
           <div className="storefront-hero-identity">
             <div className="storefront-shop-heading">
               <div className="storefront-shop-logo">
@@ -158,6 +168,23 @@ export function StorePage() {
                 </nav>
               )}
             </section>
+          )}
+          {storeVouchers.length > 0 && (
+            <ul className="storefront-vouchers" aria-label="Mã giảm giá của Shop">
+              {storeVouchers.slice(0, 3).map(voucher => (
+                <li key={voucher.id ?? voucher.code}>
+                  <div>
+                    <strong>{voucherTitle({ ...voucher, max_discount_vnd: undefined })}</strong>
+                    <span>Đơn tối thiểu {voucherMoney(voucher.min_goods_vnd ?? 0)}
+                      {voucher.discount_type === "PERCENT" && voucher.max_discount_vnd != null && " Giảm tối đa " + voucherMoney(voucher.max_discount_vnd)}</span>
+                    <small>HSD: {voucherDate(voucher.ends_at)} · Mã {voucher.code}</small>
+                  </div>
+                  <button type="button" aria-label={"Sao chép mã " + voucher.code} onClick={() => void copyVoucher(voucher.code)}>
+                    {copiedCode === voucher.code ? "Đã chép" : "Sao chép"}
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
           <section className="store-catalog" id="store-products">
             <div className="store-section-heading">

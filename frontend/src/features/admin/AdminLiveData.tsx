@@ -1,19 +1,19 @@
 import {Button as UiButton} from '../../components/ui/Button';
-import {OrderQueue} from '../../components/OrderQueue';
+import {StoreOrderQueue} from '../../live/seller/StoreOrderQueue';
+import {SellerPageHeader,SellerRefreshButton,SellerTopPager} from '../../components/seller/SellerPage';
 import { useCallback, useEffect, useState } from 'react';
 import {Link,useLocation,useNavigate} from 'react-router-dom';
-import {useQuery} from '@tanstack/react-query';
+import {useQuery,useQueryClient} from '@tanstack/react-query';
 import type {OperationOutputs} from '../../api/operations.generated';
-import {OrderListFilters,OrderStoreLabel,useOrderListFilters,refundStatusLabel,paymentMethodLabel,orderPaymentLabel} from '../../components/OrderListTools';
+import {OrderListFilters,OrderStatusTabs,OrderStoreLabel,useOrderListFilters,refundStatusLabel,paymentMethodLabel,orderPaymentLabel} from '../../components/OrderListTools';
 import {OrderClosureDetails,OrderPackingSheet,orderStatusLabel,ReturnPolicyNotice,OrderTimeline} from '../../components/OrderPresentation';
-import {RefreshCw} from 'lucide-react';
 import {Modal} from '../../components/Modal';
 import { callOperation } from '../../api/operations';
 import { isOpenDispute } from '../returns/dispute';
 import { ErrorView, Loading, Pagination } from '../../bootstrap/components';
 
 type AdminOrder=OperationOutputs['listAllOrders']['items'][number];
-const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value);
+const money = (value: number) => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value).replace(/\s(?=₫)/u, '');
 
 /** D-181: show the refunded amount next to the payable amount; never hide a partial refund behind a status. */
 function refundSummary(order:AdminOrder){
@@ -39,25 +39,27 @@ function OrderDialog({order,close,stale}:{order:AdminOrder;close:()=>void;stale:
     ...(order.collected_vnd!=null||noCharge?[[order.carrier_cod_exception_vnd?'Sàn đã hạch toán':'Đã thu',money(order.collected_vnd??0)]]:[]),
   ];
   return <Modal label={'Chi tiết đơn '+order.id} onClose={close}>
+    <div className="admin-order-dialog">
     <header className="admin-order-sticky">
       <h2 tabIndex={-1} autoFocus>Đơn {code}</h2>
       <UiButton variant="secondary" type="button" onClick={close}>Đóng</UiButton>
     </header>
     {stale && <p role="alert">Chưa cập nhật được đơn này. Tải lại trước khi tư vấn thanh toán.</p>}
-    <OrderStoreLabel id={order.store_id} compact/> · {order.awaiting_return_inspection?'Đã về Shop, chờ kiểm hàng':orderStatusLabel(order.status)}
+    <p className="admin-order-state">Shop: <OrderStoreLabel id={order.store_id} compact/> · {order.awaiting_return_inspection?'Đã về Shop, chờ kiểm hàng':orderStatusLabel(order.status)}</p>
     <OrderClosureDetails order={order}/>
-    <dl className="admin-order-details">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <dl className="admin-facts admin-order-details">{rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <div className="ui-actions">
       <Link className="ui-button ui-button-secondary" to={"/admin?tab=audit&source=commerce&target_type=Order&target_id="+order.id}>Nhật ký đơn</Link>
       {order.has_delivery_return&&<Link className="ui-button ui-button-primary" to={'/admin?tab=delivery-returns&order_id='+order.id}>Xem biên bản chuyển hoàn</Link>}
       {(order.has_return_request||order.has_return_request==null&&!closed)&&<Link className="ui-button ui-button-secondary" to={'/admin?tab=returns&order_id='+order.id}>Xem yêu cầu đổi trả</Link>}
     </div>
-    <details className="admin-order-codes"><summary>Đối soát mã</summary>{numbers.map(([label,value])=><p key={label}>{label} <code style={{overflowWrap:'anywhere'}}>{value}</code>{' '}
+    <details className="admin-order-codes"><summary>Mã kỹ thuật</summary>{numbers.map(([label,value])=><p key={label}>{label} <code style={{overflowWrap:'anywhere'}}>{value}</code>{' '}
       <UiButton variant="secondary" onClick={async()=>{try{await navigator.clipboard.writeText(value);setCopied(label);}catch{setCopied('');}}}>{copied===label?'Đã sao chép':'Sao chép '+label.toLowerCase()}</UiButton>
     </p>)}</details>
-    <OrderPackingSheet order={order}/>
+    <OrderPackingSheet order={order} admin showPayment={!closed}/>
     <details><summary>Chính sách đổi trả khi đặt đơn</summary><ReturnPolicyNotice policy={order.return_policy_snapshot}/></details>
     <OrderTimeline order={order}/>
+    </div>
   </Modal>;
 }
 export function AdminOrders() {
@@ -72,30 +74,38 @@ export function AdminOrders() {
   useEffect(()=>setSelected(undefined),[JSON.stringify(filters.query)]);
   useEffect(()=>{if (linkedOrder) setSelected(linkedOrder);},[linkedOrder?.id]);
   useEffect(()=>{if(query.data&&!query.isFetching&&!query.error&&filters.page>Math.max(1,Math.ceil(query.data.total/query.data.size)))filters.set('page',String(Math.max(1,Math.ceil(query.data.total/query.data.size))),{replace:true});},[query.data,query.isFetching,query.error,filters.page]);
-  return <section className="boot-card"><div className="seller-products-toolbar"><h1>Đơn hàng toàn sàn</h1><UiButton variant="secondary" type="submit" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw size={15}/>Tải lại</UiButton></div>
-    <OrderListFilters filters={filters} admin/>
-    {query.error?<ErrorView error={query.error} onRetry={()=>void query.refetch()}/>:query.isPending?<Loading/>:query.data&&<>
-      <p role="status">{query.data.total.toLocaleString('vi-VN')} đơn phù hợp · trang {filters.page}.</p>
-      <OrderQueue admin orders={query.data.items} onOpen={id=>setSelected(query.data.items.find(order=>order.id===id))}/><Pagination page={filters.page} size={query.data.size} total={query.data.total} onPage={page=>filters.set('page',String(page))}/>
-    </>}
+  return <section>
+    <SellerPageHeader title="Đơn hàng" actions={<SellerRefreshButton busy={query.isFetching} onClick={()=>void query.refetch()}/>}/>
+    <div className="seller-panel seller-orders-panel">
+      <OrderStatusTabs filters={filters} admin/>
+      <OrderListFilters filters={filters} admin/>
+      {query.error?<ErrorView error={query.error} onRetry={()=>void query.refetch()}/>:query.isPending?<Loading/>:query.data&&<>
+        <div className="seller-result-row">
+          <p className="table-result-note" role="status">{query.data.total.toLocaleString('vi-VN')} đơn hàng</p>
+          <SellerTopPager page={filters.page} size={query.data.size} total={query.data.total} onPage={page=>filters.set('page',String(page))}/>
+        </div>
+        <StoreOrderQueue admin orders={query.data.items} onOpen={id=>setSelected(query.data.items.find(order=>order.id===id))}/>
+        <Pagination page={filters.page} size={query.data.size} total={query.data.total} showTotal={false} onPage={page=>filters.set('page',String(page))}/>
+      </>}
+    </div>
     {selected&&<OrderDialog key={selected.id} order={current ?? selected} stale={!!query.error || !current} close={()=>location.state?.fromReport && selected.id===linkedOrderId ? navigate(-1) : setSelected(undefined)}/>}
   </section>;
 }
 
 /** Work waiting on an Administrator, counted from the existing list endpoints (one row each). */
 const adminTodos = [
-  { key: 'applications', label: 'Đơn mở gian hàng chờ duyệt', to: '/admin/store-applications',
+  { key: 'applications', label: 'Hồ sơ mở Shop chờ duyệt', to: '/admin/store-applications',
     count: (signal: AbortSignal) => callOperation('listStoreApplications', { query: { page: 1, size: 1, status: 'PENDING' } }, { signal }) },
   { key: 'refund-failed', label: 'Hoàn tiền thất bại', to: '/admin?tab=orders&refund_status=FAILED',
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, refund_status: 'FAILED' } }, { signal }) },
-  { key: 'refund-unknown', label: 'Hoàn tiền chưa rõ kết quả', to: '/admin?tab=orders&refund_status=UNKNOWN',
+  { key: 'refund-unknown', label: 'Hoàn tiền chưa rõ', to: '/admin?tab=orders&refund_status=UNKNOWN',
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, refund_status: 'UNKNOWN' } }, { signal }) },
-  { key: 'payment-unknown', label: 'Thanh toán chưa rõ kết quả', to: '/admin?tab=orders&payment_status=UNKNOWN',
+  { key: 'payment-unknown', label: 'Thanh toán chưa rõ', to: '/admin?tab=orders&payment_status=UNKNOWN',
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, payment_status: 'UNKNOWN' } }, { signal }) },
-  { key: 'recovering', label: 'Đơn đang đối soát', to: '/admin?tab=orders&status=RECOVERING',
+  { key: 'recovering', label: 'Đơn đang khôi phục', to: '/admin?tab=orders&status=RECOVERING',
     count: (signal: AbortSignal) => callOperation('listAllOrders', { query: { page: 1, size: 1, status: 'RECOVERING' } }, { signal }) },
   // D-249: customers waiting on an Admin ruling, counted with the same rule as the dispute tab.
-  { key: 'disputes', label: 'Tranh chấp đổi trả chờ phán quyết', to: '/admin?tab=returns&dispute=1',
+  { key: 'disputes', label: 'Tranh chấp chờ phán quyết', to: '/admin?tab=returns&dispute=1',
     count: async (signal: AbortSignal) => {
       let total = 0;
       for (let page = 1; ; page++) {
@@ -115,32 +125,41 @@ function AdminTodoList() {
       catch { return { ...todo, total: undefined }; }
     })),
   });
-  const open = query.data?.filter(todo => todo.total !== 0) ?? [];
-  return <section className="boot-card admin-todo" aria-labelledby="admin-todo-title">
-    <h3 id="admin-todo-title">Việc cần xử lý</h3>
-    {query.isPending ? <Loading /> : open.length === 0 ? <p role="status">Không có việc tồn đọng.</p> :
-      <ul className="admin-todo-list">{open.map(todo => <li key={todo.key}>
-        <Link to={todo.to}><span>{todo.label}</span><strong>{todo.total === undefined ? 'Không tải được' : todo.total.toLocaleString('vi-VN')}</strong></Link>
-      </li>)}</ul>}
+  const cells = query.data ?? adminTodos.map(todo => ({ ...todo, total: null }));
+  return <section className="seller-panel" aria-labelledby="admin-todo-title">
+    <header className="seller-panel-head"><h2 id="admin-todo-title">Danh sách cần làm</h2><span>Những việc đang chờ quản trị viên</span></header>
+    <div className="seller-todo-grid">{cells.map(todo => <Link key={todo.key} to={todo.to} className={'seller-todo-cell' + (todo.total ? ' has-work' : '')}>
+      <strong>{todo.total === undefined ? '!' : todo.total === null ? '…' : todo.total.toLocaleString('vi-VN')}</strong>
+      <span>{todo.label}{todo.total === undefined && ' (không tải được)'}</span>
+    </Link>)}</div>
   </section>;
 }
 
 export function AdminDashboardSummary() {
+  const cache = useQueryClient();
   const [data, setData] = useState<Record<string, number | null>>(); const [error, setError] = useState<unknown>(); const [loading, setLoading] = useState(true);
   const load = useCallback(async () => { setLoading(true); setError(undefined); try { setData(await callOperation('getPlatformDashboard', {}) as Record<string, number | null>); } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
   useEffect(() => { void load(); }, [load]);
   const metricLabels: Record<string, string> = {
-    order_value_vnd: "Tổng giá trị đơn đặt",
-    completed_goods_revenue_vnd: "Doanh thu hàng đã hoàn tất",
-    collected_vnd: "Thực thu (COD & thanh toán)",
-    refunded_vnd: "Đã hoàn trả",
-    store_count: "Gian hàng",
-    user_count: "Người dùng",
+    order_value_vnd: "Giá trị đơn đặt",
+    completed_goods_revenue_vnd: "Tiền hàng hoàn tất",
+    collected_vnd: "Đã thu (COD và online)",
+    refunded_vnd: "Đã hoàn tiền",
+    store_count: "Shop",
+    user_count: "Tài khoản",
   };
-  return <><AdminTodoList /><section className="boot-card"><h3>Tổng quan nền tảng</h3>{error !== undefined && <ErrorView error={error} />}{loading ? <Loading /> : data && <>
-    <dl className="admin-metric-grid">{Object.entries(data).map(([key, value]) => <div key={key}><dt>{metricLabels[key] ?? key}</dt><dd>{value == null ? 'Chưa có dữ liệu' : key.endsWith('_vnd') ? money(value) : value.toLocaleString('vi-VN')}</dd></div>)}</dl>
-    <div className="ui-actions"><UiButton variant="secondary" type="submit" onClick={() => void load()}>Tải lại</UiButton><Link className="ui-button ui-button-primary" to="/admin?tab=orders">Quản lý đơn hàng</Link></div>
-  </>}</section></>;
+  return <section className="seller-overview">
+    <SellerPageHeader title="Tổng quan" actions={<SellerRefreshButton busy={loading} onClick={() => { void load(); void cache.invalidateQueries({ queryKey: ['admin-todos'] }); }} />} />
+    <div className="admin-stack">
+      <AdminTodoList />
+      <section className="seller-panel" aria-labelledby="admin-figures-title">
+        <header className="seller-panel-head"><h2 id="admin-figures-title">Số liệu toàn sàn</h2><span>Từ khi mở sàn</span><Link to="/admin?tab=reports">Xem thêm ›</Link></header>
+        {error !== undefined && <ErrorView error={error} onRetry={() => void load()} />}
+        {loading && !data ? <Loading /> : data && <dl className="seller-sales-kpis admin-kpis">{Object.entries(data).map(([key, value]) =>
+          <div key={key}><dt>{metricLabels[key] ?? key}</dt><dd>{value == null ? 'Chưa có dữ liệu' : key.endsWith('_vnd') ? money(value) : value.toLocaleString('vi-VN')}</dd></div>)}</dl>}
+      </section>
+    </div>
+  </section>;
 }
 
 type MetricsResponse = {
@@ -150,11 +169,11 @@ type MetricsResponse = {
 };
 const AI_FIELD_LABELS: Record<string, string> = {
   requests: 'Tổng lượt yêu cầu',
-  latency_ms: 'Độ trễ trung bình (ms)',
-  latency_p95_ms: 'Độ trễ P95 (ms)',
+  latency_ms: 'Độ trễ trung bình',
+  latency_p95_ms: 'Độ trễ P95',
   fallback_rate: 'Tỷ lệ dùng dự phòng',
   actual_tokens: 'Số token thực tế',
-  cost_usd: 'Chi phí ước tính (USD)',
+  cost_usd: 'Chi phí ước tính',
   token_samples: 'Số mẫu thống kê token',
   cost_samples: 'Số mẫu thống kê chi phí',
   sample_window: 'Phạm vi mẫu thống kê',
@@ -209,14 +228,29 @@ export function AdminAiMetrics() {
   const load = useCallback(async () => { setLoading(true); setError(undefined); try { setData(await callOperation('getAiMetrics', {}) as MetricsResponse); } catch (cause) { setError(cause); } finally { setLoading(false); } }, []);
   useEffect(() => { void load(); }, [load]);
   const metrics = data?.metrics ?? undefined;
-  return <section className="boot-card"><h3>Chỉ số & trạng thái vận hành AI</h3>{error !== undefined && <><p>Chưa tải được chỉ số AI.</p><ErrorView error={error} onRetry={()=>void load()} retryBusy={loading}/></>}{loading ? <Loading /> : data && <>
-    <dl>{[['Chế độ vận hành', data.mode], ['Trạng thái chỉ mục', data.index_status], ['Phiên bản mô hình', data.model_version], ['Phiên bản bộ dữ liệu', data.dataset_version], ['Đánh giá mô hình', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]].map(([key, value]) =>
-      <div key={String(key)} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{key}</dt><dd style={{ margin: 0 }}>{metricValue(value, String(key))}</dd></div>)}</dl>
-    {data.mode === 'mock' && <p role="note">Chế độ giả lập: đây không phải số liệu vận hành thật.</p>}
-    {data.evaluation_status === 'NOT_RUN' && <p role="status">Chưa có lượt đánh giá. Không có kết quả để báo cáo.</p>}
-    {data.evaluation_status === 'RUNNING' && <p role="status">Lượt đánh giá đang chạy.</p>}
-    {data.evaluation_status === 'FAILED' && <p role="alert">Lượt đánh giá gần nhất thất bại.</p>}
-    {data && <><h4>{data.evaluation_status === 'COMPLETED' ? 'Chỉ số đánh giá' : 'Thống kê vận hành'}</h4>{metrics && Object.keys(metrics).length ? <dl>{Object.entries(metrics).map(([key, value]) => <div key={key} style={{ display: 'flex', gap: '1rem', padding: '6px 0', borderBottom: '1px solid #f1f5f9' }}><dt style={{ minWidth: '210px', color: '#64748b' }}>{AI_FIELD_LABELS[key] ?? key}</dt><dd style={{ margin: 0 }}>{metricValue(value, String(key))}</dd></div>)}</dl> : <p>Chưa có dữ liệu thống kê.</p>}</>}
-    <button onClick={() => void load()}>Tải lại</button>
-  </>}</section>;
+  const facts = (rows: [string, unknown, string?][]) => <dl className="admin-facts">{rows.map(([label, value, key]) =>
+    <div key={label}><dt>{label}</dt><dd>{metricValue(value, key)}</dd></div>)}</dl>;
+  // Raw settings and version maps are for engineers; the rest reads as figures.
+  const entries = Object.entries(metrics ?? {});
+  const raw = entries.filter(([key, value]) => ['versions', 'token_samples', 'cost_samples', 'sample_window', 'sample_limitations'].includes(key) || (typeof value === 'object' && value !== null));
+  const figures = entries.filter(entry => !raw.includes(entry));
+  return <section>
+    <SellerPageHeader title="Vận hành AI" actions={<SellerRefreshButton busy={loading} onClick={() => void load()} />} />
+    {error !== undefined && <ErrorView error={error} onRetry={()=>void load()} retryBusy={loading}/>}
+    {loading && !data ? <Loading /> : data && <div className="admin-stack">
+      <section className="seller-panel" aria-labelledby="ai-figures-title">
+        <header className="seller-panel-head"><h2 id="ai-figures-title">Chỉ số</h2><span>{data.evaluation_status === 'COMPLETED' ? 'Kết quả đánh giá gần nhất' : 'Thống kê từ các lượt chat đã lưu'}</span></header>
+        {data.mode === 'mock' && <p role="note">Chế độ giả lập: đây không phải số liệu vận hành thật.</p>}
+        {figures.length ? <dl className="seller-sales-kpis admin-kpis">{figures.map(([key, value]) =>
+          <div key={key}><dt>{AI_FIELD_LABELS[key] ?? key}</dt><dd>{metricValue(value, key)}</dd></div>)}</dl> : <p>Chưa có dữ liệu thống kê.</p>}
+        {!!raw.length && <details className="technical-id"><summary>Phạm vi mẫu và phiên bản</summary>{facts(raw.map(([key, value]) => [AI_FIELD_LABELS[key] ?? key, value, key]))}</details>}
+      </section>
+      <section className="seller-panel" aria-labelledby="ai-config-title">
+        <header className="seller-panel-head"><h2 id="ai-config-title">Cấu hình</h2></header>
+        {facts([['Chế độ vận hành', data.mode], ['Trạng thái chỉ mục', data.index_status], ['Đánh giá mô hình', data.evaluation_status], ['Lần huấn luyện cuối', data.last_training_at]])}
+        {data.evaluation_status === 'FAILED' && <p role="alert">Lượt đánh giá gần nhất thất bại.</p>}
+        <details className="technical-id"><summary>Phiên bản kỹ thuật</summary>{facts([['Mô hình', data.model_version], ['Bộ dữ liệu', data.dataset_version]])}</details>
+      </section>
+    </div>}
+  </section>;
 }

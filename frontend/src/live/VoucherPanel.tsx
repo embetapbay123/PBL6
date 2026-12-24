@@ -13,8 +13,9 @@ import type {
 } from "../api/operations.generated";
 import { ErrorView, Loading, Pagination } from "../bootstrap/components";
 import { formatMoney, useCommand } from "./useLiveData";
-import { Ticket } from "lucide-react";
-import { SellerPageHeader, SellerTabs } from "../components/seller/SellerPage";
+import { ChevronRight, Search, Ticket } from "lucide-react";
+import { SellerTabs } from "../components/seller/SellerPage";
+import { VoucherTicketPreview } from "../components/VoucherTicket";
 
 const shortDateTime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -83,6 +84,18 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
   // A ref, not state: Escape can arrive before a re-render would deliver the new value.
   const formDirty = useRef(false);
   const setFormDirty = useCallback((dirty: boolean) => { formDirty.current = dirty; }, []);
+  const [codeSearch, setCodeSearch] = useState("");
+  const pageTitle = scope === "STORE" ? "Mã giảm giá của Shop" : "Mã giảm giá toàn sàn";
+  const kind = scope === "STORE" ? "Voucher toàn Shop" : "Voucher toàn sàn";
+  const [template, setTemplate] = useState<Voucher>();
+  const openForm = async (next: { editing?: Voucher; template?: Voucher }) => {
+    if (!(await discardDraft())) return;
+    formCommand.setError(undefined);
+    formCommand.setNotice("");
+    setEditing(next.editing);
+    setTemplate(next.template);
+    setShowForm(true);
+  };
   const [voucherFilter, setVoucherFilter] = useState<'ALL' | 'ONGOING' | 'UPCOMING' | 'EXPIRED'>('ALL');
   const discardDraft = async () =>
     !formDirty.current ||
@@ -198,47 +211,54 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
   return (
     <section>
       {dialog}
-      <SellerPageHeader
-        title={scope === "STORE" ? "Voucher của Shop" : "Voucher toàn sàn"}
-        description="Theo dõi ưu đãi, giới hạn sử dụng và số lượt đã áp dụng."
-        actions={
-          <button
-            className="ui-button ui-button-primary"
-            disabled={controlsLocked || !!statusReview}
-            onClick={async () => {
-              if (!(await discardDraft())) return;
-              formCommand.setError(undefined);
-              formCommand.setNotice("");
-              setEditing(undefined);
-              setShowForm((v) => !v);
-            }}
-          >
-            {showForm ? (editing ? "Đóng form sửa" : "Đóng form tạo") : "Tạo voucher mới"}
-          </button>
-        }
-      />
+      <h1 className="sr-only">{pageTitle}</h1>
+      <div className="vc-panel">
+        <h2>Tạo Voucher</h2>
+        <p className="vc-panel-note">
+          {scope === "STORE" ? "Tạo Mã giảm giá toàn Shop ngay bây giờ để thu hút người mua." : "Tạo Mã giảm giá áp dụng cho mọi Shop trên sàn."}
+        </p>
+        <div className="vc-kinds">
+          <div className="vc-kind">
+            <span className="vc-kind-icon"><Ticket size={20} aria-hidden="true" /></span>
+            <div>
+              <h3>{kind}</h3>
+              <p>{scope === "STORE" ? "Áp dụng cho tất cả sản phẩm trong Shop của bạn" : "Áp dụng cho tất cả sản phẩm trên PBL6"}</p>
+            </div>
+            <button type="button" className="ui-button ui-button-primary" aria-label={"Tạo " + kind}
+              disabled={controlsLocked || !!statusReview} onClick={() => void openForm({})}>
+              Tạo
+            </button>
+          </div>
+        </div>
+        <details className="vc-tip">
+          <summary>Tìm hiểu thêm</summary>
+          <p>Nên chạy song song hai mã: giảm nhẹ cho đơn nhỏ để chốt đơn nhanh, giảm sâu cho đơn giá trị cao để tăng giá trị mỗi đơn.</p>
+        </details>
+      </div>
       {showForm && (
         <Modal
           variant="dialog"
-          label={editing ? "Sửa voucher" : "Tạo voucher mới"}
+          label={editing ? "Sửa mã giảm giá" : "Tạo mã giảm giá mới"}
           busy={controlsLocked}
           onClose={() => void closeForm()}
         >
-          <div className="voucher-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 18 }}>{editing ? "Sửa voucher" : "Tạo voucher mới"}</h2>
-            <button
-              type="button"
-              className="ui-button ui-button-secondary"
-              disabled={controlsLocked}
-              onClick={() => void closeForm()}
-            >
-              Đóng
-            </button>
-          </div>
+          <div className="vf-page">
+          <header className="vf-top">
+            <span className="vf-mark" aria-hidden="true">P6</span>
+            <nav aria-label="Vị trí trang">
+              <span>{scope === "STORE" ? "Kênh Marketing" : "Quản trị"}</span>
+              <ChevronRight size={14} aria-hidden="true" />
+              <button type="button" disabled={controlsLocked} onClick={() => void closeForm()}>{pageTitle}</button>
+              <ChevronRight size={14} aria-hidden="true" />
+              <h2 aria-current="page">{editing ? "Sửa mã giảm giá" : "Tạo mã giảm giá mới"}</h2>
+            </nav>
+          </header>
           <CreateVoucher
             key={editing?.id ?? "create"}
             scope={scope}
             initial={editing}
+            template={template}
+            onCancel={() => void closeForm()}
             command={formCommand}
             onReview={setFormReview}
             onDirty={setFormDirty}
@@ -252,6 +272,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
               void list.refetch();
             }}
           />
+          </div>
         </Modal>
       )}
       {command.error != null && <ErrorView error={command.error} />}
@@ -278,14 +299,14 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
         <ErrorView error={list.error} onRetry={() => void list.refetch()} />
       ) : !list.data ? (
         <Loading />
-      ) : !list.data.length ? (
-        <p>Chưa có voucher.</p>
       ) : (
         <>
           {(() => {
 
             const allVouchers = list.data;
+            const wanted = codeSearch.trim().toUpperCase();
             const filteredVouchers = allVouchers.filter((v) => {
+              if (wanted && !v.code.toUpperCase().includes(wanted)) return false;
               if (voucherFilter === "ALL") return true;
               const start = new Date(v.starts_at).getTime();
               const end = new Date(v.ends_at).getTime();
@@ -303,43 +324,45 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
             const size = 20;
             const current = Math.min(page, Math.max(1, Math.ceil(filteredVouchers.length / size)));
             return (
-              <>
-                <details className="seller-hint">
-                  <summary>Gợi ý thiết lập voucher</summary>
-                  <p>
-                    Chạy song song hai nhóm: <strong>giảm nhẹ</strong> cho đơn nhỏ để chốt đơn nhanh, và <strong>giảm sâu</strong> cho đơn giá trị cao để tăng giá trị trung bình mỗi đơn.
-                  </p>
-                </details>
-
+              <div className="vc-panel vc-list">
+                <h2>Danh sách mã giảm giá</h2>
+                <p className="vc-panel-note">Theo dõi mức giảm, thời gian và số lượt đã dùng của từng mã.</p>
                 <SellerTabs
                   label="Lọc voucher theo thời hạn"
                   value={voucherFilter}
                   onChange={(value) => { setPage(1); setVoucherFilter(value); }}
                   items={[
-                    { value: "ALL" as const, label: "Tất cả", count: allVouchers.length },
-                    { value: "ONGOING" as const, label: "Đang diễn ra", count: allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() <= now && new Date(v.ends_at).getTime() >= now).length },
-                    { value: "UPCOMING" as const, label: "Sắp diễn ra", count: allVouchers.filter(v => v.status === 'ACTIVE' && new Date(v.starts_at).getTime() > now).length },
-                    { value: "EXPIRED" as const, label: "Đã kết thúc / Đã dừng", count: allVouchers.filter(v => v.status === 'STOPPED' || new Date(v.ends_at).getTime() < now).length },
+                    { value: "ALL" as const, label: "Tất cả" },
+                    { value: "ONGOING" as const, label: "Đang diễn ra" },
+                    { value: "UPCOMING" as const, label: "Sắp diễn ra" },
+                    { value: "EXPIRED" as const, label: "Đã kết thúc" },
                   ]}
                 />
 
-                <div className="boot-card market-table-scroll voucher-list-table">
+                <label className="vc-search">
+                  <span>Mã Voucher</span>
+                  <input type="search" value={codeSearch} maxLength={50}
+                    onChange={(e) => { setPage(1); setCodeSearch(e.target.value); }} />
+                  <Search size={16} aria-hidden="true" />
+                </label>
+                <div className="vc-table">
                   <table>
                     <thead>
                       <tr>
-                        <th>Mã voucher</th>
-                        <th>Ưu đãi</th>
-                        <th>Điều kiện</th>
-                        <th>Thời hạn</th>
-                        <th>Trạng thái</th>
+                        <th>Loại mã | Mã voucher</th>
+                        <th>Giảm giá</th>
+                        <th>Đơn tối thiểu</th>
+                        <th>Tổng lượt sử dụng tối đa</th>
+                        <th>Đã dùng</th>
+                        <th>Trạng thái | Thời gian sử dụng mã</th>
                         <th>Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
                       {!filteredVouchers.length ? (
                         <tr>
-                          <td colSpan={6} style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
-                            Không có voucher nào trong mục này.
+                          <td colSpan={7} className="vc-empty">
+                            {!allVouchers.length ? "Chưa có mã giảm giá nào." : wanted ? "Không tìm thấy mã phù hợp." : "Không có mã nào trong mục này."}
                           </td>
                         </tr>
                       ) : (
@@ -352,72 +375,50 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                           return (
                             <tr key={v.id ?? v.code}>
                               <td>
-                                <div className="flex items-center gap-1.5">
-                                  <Ticket size={15} className="text-orange-600 flex-shrink-0" />
-                                  <strong className="font-mono text-sm whitespace-nowrap">{v.code}</strong>
+                                <div className="vc-name">
+                                  <span className={"vc-icon" + (v.discount_type === "PERCENT" ? " is-percent" : "")} aria-hidden="true">{v.discount_type === "PERCENT" ? "%" : "₫"}</span>
+                                  <div><strong>{kind}</strong><small>Mã voucher: <span>{v.code}</span></small></div>
                                 </div>
                               </td>
                               <td>
-                                <strong className="text-orange-600">
-                                  {v.discount_type === "PERCENT"
-                                    ? v.discount_value + "%"
-                                    : formatMoney(v.discount_value)}
-                                </strong>
-                                {v.discount_type === "PERCENT" &&
-                                  v.max_discount_vnd != null && (
-                                    <p className="text-xs text-slate-500 m-0">Tối đa {formatMoney(v.max_discount_vnd)}</p>
-                                  )}
+                                {v.discount_type === "PERCENT" ? v.discount_value + "%" : formatMoney(v.discount_value)}
+                                {v.discount_type === "PERCENT" && v.max_discount_vnd != null && <small>Tối đa {formatMoney(v.max_discount_vnd)}</small>}
                               </td>
-                              <td className="voucher-conditions">
-                                <strong>Đơn từ {formatMoney(v.min_goods_vnd ?? 0)}</strong>
-                                <span>{v.usage_limit} lượt · {v.per_customer_limit}/khách</span>
-                                {v.usage_summary && <small role="status">
-                                  <span className="sr-only">Lượt dùng {v.code} · </span>
-                                  <span className="voucher-remaining whitespace-nowrap">Còn {v.usage_summary.remaining_count} lượt</span><span className="voucher-usage-separator"> · </span><span className="whitespace-nowrap">Đã dùng: {v.usage_summary.redeemed_count}</span> · <span className="whitespace-nowrap">Đang giữ: {v.usage_summary.reserved_count}</span>
-                                  <br />Cập nhật lúc {new Date(v.readAt).toLocaleTimeString("vi-VN")}
-                                </small>}
-                                {usageError && usageError === v.id && <small role="alert">Chưa cập nhật được lượt dùng. Hãy thử lại.</small>}
-                                <button type="button" className="voucher-action-btn ui-button ui-button-secondary ui-button-size-sm"
+                              <td>{formatMoney(v.min_goods_vnd ?? 0)}</td>
+                              <td>{v.usage_limit}<small>{v.per_customer_limit} lượt/Người mua</small></td>
+                              <td>
+                                <button type="button" className="vc-link is-small" aria-label={"Làm mới lượt dùng " + v.code}
+                                  title={"Cập nhật lúc " + new Date(v.readAt).toLocaleTimeString("vi-VN")}
                                   disabled={controlsLocked || list.isFetching || !v.id}
-                                  onClick={() => refreshUsage(v)}>Làm mới lượt dùng</button>
+                                  onClick={() => refreshUsage(v)}>Làm mới</button>
+                                {v.usage_summary ? <div role="status">
+                                  <span className="sr-only">Lượt dùng {v.code}: </span><span className="vc-used">{v.usage_summary.redeemed_count}</span>
+                                  <small>Còn {v.usage_summary.remaining_count} · Đang giữ {v.usage_summary.reserved_count}</small>
+                                </div> : "—"}
+                                {usageError && usageError === v.id && <small role="alert">Chưa cập nhật được lượt dùng. Hãy thử lại.</small>}
                               </td>
                               <td>
-                                <span className="text-xs">{shortDateTime(v.starts_at)}</span>
-                                <p className="text-xs text-slate-500 m-0">đến {shortDateTime(v.ends_at)}</p>
+                                {isStopped ? <span className="vc-tag">Đã dừng</span>
+                                  : isExpired ? <span className="vc-tag">Đã kết thúc</span>
+                                    : isUpcoming ? <span className="vc-tag is-upcoming">Sắp diễn ra</span>
+                                      : <span className="vc-tag is-ongoing">Đang diễn ra</span>}
+                                <span className="vc-time"><span>{shortDateTime(v.starts_at)} -</span> <span>{shortDateTime(v.ends_at)}</span></span>
                               </td>
                               <td>
-                                {isStopped ? (
-                                  <span className="market-badge" style={{ background: '#f1f5f9', color: '#64748b' }}>Đã dừng</span>
-                                ) : isExpired ? (
-                                  <span className="market-badge" style={{ background: '#fee2e2', color: '#dc2626' }}>Hết hạn</span>
-                                ) : isUpcoming ? (
-                                  <span className="market-badge" style={{ background: '#fef3c7', color: '#d97706' }}>Sắp diễn ra</span>
-                                ) : (
-                                  <span className="market-badge" style={{ background: '#ecfdf5', color: '#047857' }}>Đang diễn ra</span>
-                                )}
-                              </td>
-                              <td>
-                                <div className="voucher-table-actions">
-
+                                <div className="vc-actions">
                                   <button
                                     type="button"
-                                    className="voucher-action-btn"
+                                    className="vc-link"
+                                    aria-label={"Chỉnh sửa " + v.code}
                                     disabled={controlsLocked || !v.id || !!statusReview}
-                                    onClick={async () => {
-                                      if (showForm && editing?.id === v.id) return;
-                                      if (!(await discardDraft())) return;
-                                      formCommand.setError(undefined);
-                                      formCommand.setNotice("");
-                                      setEditing(v);
-                                      setShowForm(true);
-                                    }}
+                                    onClick={() => void openForm({ editing: v })}
                                   >
-                                    Sửa voucher
+                                    Chỉnh sửa
                                   </button>
                                   {v.status === "STOPPED" && (
                                     <button
                                       type="button"
-                                      className="voucher-action-btn voucher-btn-activate"
+                                      className="vc-link" aria-label={"Bật lại " + v.code}
                                       disabled={
                                         controlsLocked ||
                                         list.isFetching ||
@@ -434,7 +435,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                                   {v.status === "ACTIVE" && (
                                     <button
                                       type="button"
-                                      className="voucher-action-btn voucher-btn-stop"
+                                      className="vc-link" aria-label={"Dừng " + v.code}
                                       disabled={
                                         controlsLocked ||
                                         list.isFetching ||
@@ -445,9 +446,13 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                                       }
                                       onClick={() => void changeStatus(v, "STOPPED")}
                                     >
-                                      Dừng voucher
+                                      Dừng
                                     </button>
                                   )}
+                                  <button type="button" className="vc-link" aria-label={"Sao chép " + v.code}
+                                    disabled={controlsLocked || !!statusReview} onClick={() => void openForm({ template: v })}>
+                                    Sao chép
+                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -463,7 +468,7 @@ export function VoucherPanel({ scope }: { scope: "STORE" | "PLATFORM" }) {
                     <Pagination page={current} size={size} total={filteredVouchers.length} onPage={setPage} />
                   </fieldset>
                 )}
-              </>
+              </div>
             );
           })()}
         </>
@@ -476,12 +481,17 @@ function CreateVoucher({
   scope,
   done,
   initial,
+  template,
+  onCancel,
   reloadInitial,
   command,
   onReview,
   onDirty,
 }: {
   initial?: Voucher;
+  /** Saved voucher whose settings fill a new one; the code and dates start fresh. */
+  template?: Voucher;
+  onCancel: () => void;
   reloadInitial: () => Promise<Voucher | undefined>;
   scope: "STORE" | "PLATFORM";
   done: (notice: string) => void;
@@ -493,24 +503,25 @@ function CreateVoucher({
     OperationInputs["createStoreVoucher"]["body"] | undefined
   >(undefined);
   const serverRef = useRef(initial);
+  const source = initial ?? template;
   const [code, setCode] = useState(initial?.code ?? ""),
     [type, setType] = useState<"FIXED" | "PERCENT">(
-      initial?.discount_type ?? "FIXED",
+      source?.discount_type ?? "FIXED",
     );
   const [discounts, setDiscounts] = useState({
-    FIXED: initial?.discount_type === "FIXED" ? initial.discount_value : 10000,
-    PERCENT: initial?.discount_type === "PERCENT" ? initial.discount_value : 10,
+    FIXED: source?.discount_type === "FIXED" ? source.discount_value : 10000,
+    PERCENT: source?.discount_type === "PERCENT" ? source.discount_value : 10,
   });
   const value = discounts[type];
-  const [minimum, setMinimum] = useState(initial?.min_goods_vnd ?? 50000),
-    [capInput, setCapInput] = useState(String(initial?.max_discount_vnd ?? 50000));
+  const [minimum, setMinimum] = useState(source?.min_goods_vnd ?? 50000),
+    [capInput, setCapInput] = useState(String(source?.max_discount_vnd ?? 50000));
   const cap = Number(capInput);
   const [capped, setCapped] = useState(
-      initial ? initial.max_discount_vnd != null : true,
+      source ? source.max_discount_vnd != null : true,
     ),
     [notFound, setNotFound] = useState(false);
-  const [limit, setLimit] = useState(initial?.usage_limit ?? 100),
-    [perCustomer, setPerCustomer] = useState(initial?.per_customer_limit ?? 1);
+  const [limit, setLimit] = useState(source?.usage_limit ?? 100),
+    [perCustomer, setPerCustomer] = useState(source?.per_customer_limit ?? 1);
   const [start, setStart] = useState(() =>
     localDateTime(initial ? new Date(initial.starts_at) : new Date()),
   );
@@ -611,149 +622,92 @@ function CreateVoucher({
     });
   };
   return (
-    <>
-    <form className="boot-card voucher-modal-form" onSubmit={submit}>
-      <fieldset disabled={command.busy || blocked} className="market-form-grid">
-        <label className="voucher-field-wide">
-          Mã voucher
-          <input
-            required
-            readOnly={!!initial}
-            maxLength={50}
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-          />
-        </label>
-        <label className="voucher-field-wide">
-          Loại giảm
-          <select
-            value={type}
-            onChange={(e) => {
-              const v = e.target.value as typeof type;
-              setType(v);
-            }}
-          >
-            <option value="FIXED">Số tiền (VND)</option>
-            <option value="PERCENT">Phần trăm (%)</option>
-          </select>
-        </label>
-        <label>
-          Mức giảm
-          <input
-            required
-            type="number"
-            min={1}
-            max={type === "PERCENT" ? 100 : Number.MAX_SAFE_INTEGER}
-            step={1}
-            value={value}
-            onChange={(e) => setDiscounts({...discounts, [type]: Number(e.target.value)})}
-          />
-        </label>
-        <label>
-          Đơn tối thiểu (VND)
-          <input
-            required
-            type="number"
-            min={0}
-            max={Number.MAX_SAFE_INTEGER}
-            step={1}
-            value={minimum}
-            onChange={(e) => setMinimum(Number(e.target.value))}
-          />
-        </label>
-        {type === "PERCENT" && (
-          <label className="voucher-field-wide flex items-center gap-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={capped}
-              onChange={(e) => setCapped(e.target.checked)}
-            />
-            <span>Giới hạn số tiền giảm tối đa</span>
-          </label>
-        )}
-        {type === "PERCENT" && capped && (
-          <label className="voucher-field-wide">
-            Giảm tối đa (VND)
-            <input
-              required
-              type="number"
-              min={1}
-              max={Number.MAX_SAFE_INTEGER}
-              step={1}
-              aria-invalid={capInvalid}
-              aria-describedby={capInvalid ? "cap-error" : undefined}
-              value={capInput}
-              onChange={(e) => setCapInput(e.target.value)}
-            />
-          </label>
-        )}
-        {capInvalid && <p id="cap-error" role="alert">Nhập mức giảm tối đa lớn hơn 0 ₫ hoặc bỏ giới hạn.</p>}
-        <label>
-          Tổng lượt dùng
-          <input
-            required
-            type="number"
-            min={1}
-            max={2147483647}
-            step={1}
-            value={limit}
-            onChange={(e) => setLimit(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Lượt dùng mỗi khách
-          <input
-            required
-            type="number"
-            min={1}
-            max={limit}
-            step={1}
-            value={perCustomer}
-            onChange={(e) => setPerCustomer(Number(e.target.value))}
-          />
-        </label>
-        <label className="voucher-field-wide">
-          Bắt đầu (giờ Việt Nam)
-          <input
-            required
-            type="datetime-local"
-            step={1}
-            value={start}
-            onChange={(e) => setStart(e.target.value)}
-          />
-        </label>
-        <label className="voucher-field-wide">
-          Kết thúc (giờ Việt Nam)
-          <input
-            required
-            type="datetime-local"
-            step={1}
-            min={start}
-            aria-invalid={timeInvalid}
-            aria-describedby={timeInvalid ? "time-error" : undefined}
-            value={end}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </label>
-        {timeInvalid && <p id="time-error" role="alert">Chọn giờ kết thúc sau giờ bắt đầu.</p>}
+    <div className="vf-layout">
+    <form className="vf-form" onSubmit={submit}>
+      <fieldset disabled={command.busy || blocked}>
+        <section className="vf-card" aria-labelledby="vf-basic">
+          <h3 id="vf-basic">Thông tin cơ bản</h3>
+          <div className="vf-row">
+            <span className="vf-label">Loại mã</span>
+            <div className="vf-field"><span className="vf-kind"><Ticket size={20} aria-hidden="true" />{scope === "STORE" ? "Voucher toàn Shop" : "Voucher toàn sàn"}</span></div>
+          </div>
+          <div className="vf-row">
+            <label className="vf-label" htmlFor="vf-code">Mã voucher</label>
+            <div className="vf-field">
+              <span className="vf-input"><input id="vf-code" required readOnly={!!initial} maxLength={50} value={code} aria-describedby="vf-code-hint"
+                onChange={(e) => setCode(e.target.value.toUpperCase())} /><small aria-hidden="true">{code.length}/50</small></span>
+              <small id="vf-code-hint">{initial ? "Không đổi được mã sau khi tạo." : "Người mua nhập mã này để được giảm giá."}</small>
+            </div>
+          </div>
+          <div className="vf-row" role="group" aria-label="Thời gian sử dụng mã">
+            <span className="vf-label">Thời gian sử dụng mã</span>
+            <div className="vf-field">
+              <div className="vf-dates">
+                <input required type="datetime-local" step={1} aria-label="Bắt đầu (giờ Việt Nam)" value={start} onChange={(e) => setStart(e.target.value)} />
+                <span aria-hidden="true">–</span>
+                <input required type="datetime-local" step={1} min={start} aria-label="Kết thúc (giờ Việt Nam)" aria-invalid={timeInvalid}
+                  aria-describedby={timeInvalid ? "time-error" : undefined} value={end} onChange={(e) => setEnd(e.target.value)} />
+              </div>
+              {timeInvalid ? <p id="time-error" role="alert">Chọn giờ kết thúc sau giờ bắt đầu.</p> : <small>Tính theo giờ Việt Nam.</small>}
+            </div>
+          </div>
+        </section>
+        <section className="vf-card" aria-labelledby="vf-setup">
+          <h3 id="vf-setup">Thiết lập mã giảm giá</h3>
+          <div className="vf-row">
+            <span className="vf-label">Loại giảm giá | Mức giảm</span>
+            <div className="vf-field">
+              <span className="vf-input">
+                <select aria-label="Loại giảm giá" value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+                  <option value="FIXED">Theo số tiền</option>
+                  <option value="PERCENT">Theo phần trăm</option>
+                </select>
+                {type === "FIXED" && <i aria-hidden="true">₫</i>}
+                <input required type="number" aria-label={type === "PERCENT" ? "Mức giảm (%)" : "Mức giảm (₫)"} min={1} max={type === "PERCENT" ? 100 : Number.MAX_SAFE_INTEGER} step={1}
+                  value={value} onChange={(e) => setDiscounts({ ...discounts, [type]: Number(e.target.value) })} />
+                {type === "PERCENT" && <i aria-hidden="true">%GIẢM</i>}
+              </span>
+            </div>
+          </div>
+          {type === "PERCENT" && (
+            <div className="vf-row" role="radiogroup" aria-label="Mức giảm tối đa">
+              <span className="vf-label">Mức giảm tối đa</span>
+              <div className="vf-field">
+                <div className="vf-choices">
+                  <label><input type="radio" name="vf-cap" checked={capped} onChange={() => setCapped(true)} />Giới hạn</label>
+                  <label><input type="radio" name="vf-cap" checked={!capped} onChange={() => setCapped(false)} />Không giới hạn</label>
+                </div>
+                {capped && <span className="vf-input"><i aria-hidden="true">₫</i><input required type="number" aria-label="Giảm tối đa (₫)" min={1} max={Number.MAX_SAFE_INTEGER} step={1}
+                  aria-invalid={capInvalid} aria-describedby={capInvalid ? "cap-error" : undefined} value={capInput} onChange={(e) => setCapInput(e.target.value)} /></span>}
+                {capInvalid && <p id="cap-error" role="alert">Nhập mức giảm tối đa lớn hơn 0₫ hoặc chọn Không giới hạn.</p>}
+              </div>
+            </div>
+          )}
+          <div className="vf-row">
+            <label className="vf-label" htmlFor="vf-min">Giá trị đơn hàng tối thiểu</label>
+            <div className="vf-field"><span className="vf-input"><i aria-hidden="true">₫</i><input id="vf-min" required type="number" min={0} max={Number.MAX_SAFE_INTEGER} step={1}
+              value={minimum} onChange={(e) => setMinimum(Number(e.target.value))} /></span></div>
+          </div>
+          <div className="vf-row">
+            <label className="vf-label" htmlFor="vf-limit">Tổng lượt sử dụng tối đa</label>
+            <div className="vf-field">
+              <span className="vf-input"><input id="vf-limit" required type="number" min={1} max={2147483647} step={1} value={limit} aria-describedby="vf-limit-hint" onChange={(e) => setLimit(Number(e.target.value))} /></span>
+              <small id="vf-limit-hint">Tổng số Mã giảm giá có thể sử dụng. Lượt dùng được trả lại khi mọi đơn trong lần đặt đó bị hủy hoặc hết hạn trước khi giao.</small>
+            </div>
+          </div>
+          <div className="vf-row">
+            <label className="vf-label" htmlFor="vf-per">Lượt sử dụng tối đa/Người mua</label>
+            <div className="vf-field"><span className="vf-input"><input id="vf-per" required type="number" min={1} max={limit} step={1} value={perCustomer} onChange={(e) => setPerCustomer(Number(e.target.value))} /></span></div>
+          </div>
+        </section>
+        <section className="vf-card" aria-labelledby="vf-apply">
+          <h3 id="vf-apply">Hiển thị mã giảm giá và các sản phẩm áp dụng</h3>
+          <div className="vf-row"><span className="vf-label">Thiết lập hiển thị</span><p className="vf-field">{scope === "STORE" ? "Trang Shop, trang sản phẩm và bước chọn voucher" : "Bước chọn voucher ở giỏ hàng và thanh toán"}</p></div>
+          <div className="vf-row"><span className="vf-label">Sản phẩm được áp dụng</span><p className="vf-field">{scope === "STORE" ? "Tất cả sản phẩm trong Shop" : "Tất cả sản phẩm trên sàn"}</p></div>
+        </section>
       </fieldset>
-      {discountValid && (
-        <p className="voucher-discount-summary">
-          Giảm {type === "PERCENT" ? `${value}%` : formatMoney(value)}
-          {minimum > 0 ? ` cho đơn từ ${formatMoney(minimum)}` : " · Không yêu cầu đơn tối thiểu"}
-          {percentCap !== undefined && ` · Tối đa ${formatMoney(percentCap)}`}
-        </p>
-      )}
-      <p className="voucher-usage-note">Lượt dùng được trả lại khi tất cả đơn dùng mã trong cùng lần đặt đều bị hủy hoặc hết hạn trước khi giao.</p>
+      <div className="vf-messages">
       {command.error != null && <ErrorView error={command.error} />}
-      <div className="voucher-form-submit-row">
-        <UiButton
-          type="submit"
-          disabled={command.busy || blocked || timeInvalid || !discountValid || !code.trim()}
-        >
-          {initial ? "Lưu voucher" : "Tạo voucher"}
-        </UiButton>
-      </div>
       {blocked && initial && (
         <button
           type="button"
@@ -887,9 +841,21 @@ function CreateVoucher({
           rõ.
         </p>
       )}
+      </div>
+      <div className="vf-save">
+        <UiButton type="button" variant="secondary" disabled={command.busy || blocked} onClick={onCancel}>Hủy</UiButton>
+        <UiButton type="submit" disabled={command.busy || blocked || timeInvalid || !discountValid || !code.trim()}>Xác nhận</UiButton>
+      </div>
     </form>
+    <aside className="vf-preview" aria-label="Xem trước">
+      <h3>Xem trước</h3>
+      {discountValid && !timeInvalid
+        ? <VoucherTicketPreview shop={scope === "STORE"} voucher={{ code, discount_type: type, discount_value: value, max_discount_vnd: percentCap, min_goods_vnd: minimum, ends_at: new Date(end + "+07:00").toISOString() }} />
+        : <p>Nhập đủ mức giảm và thời gian để xem trước.</p>}
+      <p>{scope === "STORE" ? "Người mua dùng được mã này cho tất cả sản phẩm trong Shop của bạn." : "Người mua dùng được mã này cho tất cả sản phẩm trên sàn."}</p>
     <VoucherDiscountExample type={type} value={value} minimum={minimum} cap={percentCap} discountValid={discountValid} />
-    </>
+    </aside>
+    </div>
   );
 }
 

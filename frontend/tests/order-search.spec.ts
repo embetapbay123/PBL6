@@ -200,7 +200,7 @@ async function search(page: Page, value: string) {
   const input=page.getByRole("searchbox",{name:customer?"Tìm đơn hàng":"Tìm đơn theo mã, món, SKU hoặc người nhận",exact:true});
   await input.fill(value);
   await page
-    .getByRole("button", { name: customer?"Tìm đơn hàng":"Tìm đơn", exact: true })
+    .getByRole("button", { name: "Tìm đơn", exact: true })
     .click();
   if(customer){
     const details=page.locator(".order-advanced-filters");
@@ -216,7 +216,7 @@ for (const [role, path] of [
     const form = page.locator(role === "CUSTOMER" ? ".order-inline-search-bar" : ".order-filter-panel form.admin-moderation-search");
     const field = form.locator(role === "CUSTOMER" ? ".order-search-input-wrap" : "input[type=search]");
     const submit = form.getByRole("button", {name:/^Tìm đơn/});
-    const details = page.locator("main .ui-button:visible").filter({hasText:"Xem chi tiết"}).first();
+    const details = page.locator("main .ui-button:visible").filter({hasText:/chi tiết/i}).first();
     await expect(details).toBeVisible();
     for (const [width, height] of [[1024, 768], [1201, 800], [1280, 720], [1440, 900]]) {
       await page.setViewportSize({width, height});
@@ -616,7 +616,7 @@ for(const role of ['ADMIN','SELLER'] as const){
     await page.locator('tbody').getByRole('button',{name:'Chi tiết đơn '+order.id,exact:true}).click();
   }else await page.goto('/seller/orders/'+order.id);
   const details=page.locator(role==='ADMIN'?'dialog[open]':'.seller-order-layout');
-  await expect(details).toContainText('Hãng báo đã thu 120.000 ₫');
+  await expect(details).toContainText('Hãng báo đã thu 120.000₫');
   await expect(details).toContainText('đang đối soát');
   await expect(details).toContainText(/Sàn đã hạch toán\s*0/);
   await expect(details).not.toContainText(/không thu tiền/i);
@@ -660,6 +660,6 @@ test('D-391 existing admin dialog refreshes carrier COD separately from posted m
  Object.assign(order,{carrier_cod_exception_vnd:220000});
  await page.evaluate(()=>{window.dispatchEvent(new Event('offline'));});
  await page.evaluate(()=>{window.dispatchEvent(new Event('online'));});
- await expect(details).toContainText('Hãng báo đã thu 220.000 ₫');
+ await expect(details).toContainText('Hãng báo đã thu 220.000₫');
  await expect(details).not.toContainText(/không thu tiền/i);
 });

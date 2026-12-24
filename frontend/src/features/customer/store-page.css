@@ -1,7 +1,7 @@
 .storefront-page {
-  --store-paper: #f8f4ed;
-  --store-ink: #231b15;
-  --store-rule: #e4dbce;
+  --store-paper: #ffffff;
+  --store-ink: #1d1d1d;
+  --store-rule: #dbdbdb;
 }
 .live-market .storefront-back {
   display: inline-flex;
@@ -41,7 +41,7 @@
   overflow: hidden;
   border: 1px solid var(--store-rule);
   border-radius: 14px;
-  background: #fffdf9;
+  background: #fbfdfc;
   color: var(--ui-accent);
 }
 .storefront-shop-logo img { width: 100%; height: 100%; object-fit: contain; }
@@ -52,7 +52,7 @@
   letter-spacing: -.032em;
   overflow-wrap: anywhere;
 }
-.live-market .storefront-shop-description { margin: 0; color: #574c43; max-width: 58ch; overflow-wrap: anywhere; }
+.live-market .storefront-shop-description { margin: 0; color: #4f4f4f; max-width: 58ch; overflow-wrap: anywhere; }
 .storefront-shop-facts {
   display: flex;
   align-items: center;
@@ -75,7 +75,7 @@
 .storefront-shop-facts dd { margin: 1px 0 0; font-weight: 700; }
 .storefront-hero-actions { display: flex; flex-wrap: wrap; align-items: start; gap: 9px; }
 .storefront-hero-actions .ui-button { min-height: 42px; }
-.storefront-hero-photo { min-width: 0; min-height: 235px; position: relative; background: #e9e2d8; }
+.storefront-hero-photo { min-width: 0; min-height: 235px; position: relative; background: #e2e2e2; }
 .storefront-hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .storefront-shop-logo .product-image-empty { height: 100%; min-height: 0; }
 .storefront-shop-logo .product-image-empty span { display: none; }
@@ -104,7 +104,7 @@
 .live-market .storefront-categories nav a:is(:hover, [aria-current]) {
   border-color: var(--ui-accent);
   color: var(--ui-accent);
-  background: #fff7f0;
+  background: #fff5f1;
 }
 .storefront-categories nav span { color: var(--ui-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .store-section-heading {

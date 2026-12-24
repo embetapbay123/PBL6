@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -6,6 +7,20 @@ type ReturnRequest = OperationOutputs["listOwnReturnRequests"]["items"][number];
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
 const operation = { CUSTOMER: "getOwnReturnEvidence", STORE: "getStoreReturnEvidence", ADMIN: "getAdminReturnEvidence" } as const;
 
+/** Browsers refuse to open a data: URL in a new tab, so the photo is served from a blob: URL. */
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+function usePhotoUrl(photo?: { content_type: string; data_base64: string }) {
+  const [url, setUrl] = useState<string>();
+  useEffect(() => {
+    if (!photo || !PHOTO_TYPES.includes(photo.content_type)) return;
+    const bytes = Uint8Array.from(atob(photo.data_base64), (char) => char.charCodeAt(0));
+    const next = URL.createObjectURL(new Blob([bytes], { type: photo.content_type }));
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [photo]);
+  return url;
+}
+
 function Photo({ requestId, evidenceId, scope, index }: { requestId: string; evidenceId: string; scope: Scope; index: number }) {
   const photo = useQuery({
     queryKey: ["return-evidence", scope, requestId, evidenceId],
@@ -13,9 +28,9 @@ function Photo({ requestId, evidenceId, scope, index }: { requestId: string; evi
     queryFn: ({ signal }) =>
       callOperation(operation[scope], { path: { id: requestId, evidence_id: evidenceId } }, { signal }),
   });
-  if (photo.error) return <li>Không tải được ảnh {index + 1}.</li>;
-  if (!photo.data) return <li aria-busy="true">Đang tải ảnh {index + 1}…</li>;
-  const src = `data:${photo.data.content_type};base64,${photo.data.data_base64}`;
+  const src = usePhotoUrl(photo.data);
+  if (photo.error || (photo.data && !PHOTO_TYPES.includes(photo.data.content_type))) return <li>Không tải được ảnh {index + 1}.</li>;
+  if (!src) return <li aria-busy="true">Đang tải ảnh {index + 1}…</li>;
   return (
     <li>
       <a href={src} target="_blank" rel="noopener noreferrer">

@@ -46,7 +46,7 @@ export function ChangeOrderAddress({ order, onChanged }: { order: Order; onChang
       setError(new Error("Chưa kiểm tra được kết quả. Tải lại đơn trước khi đổi lại địa chỉ."));
     } finally { setBusy(false); }
   }
-  const add = <Link to={"/customer/addresses?add=1&returnTo="+encodeURIComponent("/customer/orders/"+order.id)}>Thêm địa chỉ mới</Link>;
+  const add = <Link to={"/customer/addresses?add=1&returnTo="+encodeURIComponent("/customer/orders/"+order.id)}>Thêm địa chỉ</Link>;
   if (!busy && addresses.isSuccess && !addresses.isFetching && !items.length)
     return <p>{add} · Chỉ đổi được khi phí giao không đổi.</p>;
   if (!open)

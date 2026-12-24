@@ -133,8 +133,8 @@ function CustomerHistoryList({items}:{items:CustomerHistoryItem[]}){
       <p><strong>{eventLabel(event)}</strong></p>
       <p><time dateTime={event.occurred_at}>{time(event.occurred_at)}</time></p>
       {event.note && customerNotes.has(event.action) && <p>{event.note}</p>}
-      {event.fault_party && <p>{event.fault_party==='DISPUTED'?'Đang chờ Admin kết luận':event.fault_party==='STORE'?'Kết luận lỗi Store':'Kết luận khách đổi ý / chọn sai'}{event.fault_party!=='DISPUTED'&&event.fee_payer?event.fee_payer==='STORE'?' · Store chịu phí':' · Khách chịu phí':''}</p>}
-      {event.amount_vnd!==undefined&&<p>Khoản hoàn: {event.amount_vnd.toLocaleString('vi-VN')} ₫.</p>}
+      {event.fault_party && <p>{event.fault_party==='DISPUTED'?'Đang chờ Admin kết luận':event.fault_party==='STORE'?'Kết luận lỗi Shop':'Kết luận khách đổi ý / chọn sai'}{event.fault_party!=='DISPUTED'&&event.fee_payer?event.fee_payer==='STORE'?' · Store chịu phí':' · Khách chịu phí':''}</p>}
+      {event.amount_vnd!==undefined&&<p>Khoản hoàn: {event.amount_vnd.toLocaleString('vi-VN')}₫.</p>}
       {previousSaves && previousSaves.length > 0 && (
         <details style={{ marginTop: '0.35rem', fontSize: '0.875rem', color: '#6b7280' }}>
           <summary style={{ cursor: 'pointer' }}>Xem các lần lưu trước ({previousSaves.length})</summary>
@@ -160,9 +160,9 @@ function HistoryEvents({events,scope,reveal,items}:{events:Event[];scope:Scope;r
   {reveal&&event.actor_user_id&&<AuditActor id={event.actor_user_id} labels={actors.labels} loading={actors.isPending} error={actors.error} admin={scope==='ADMIN'} accounts={actors.accounts}/>}
   {!customer&&event.recorded_at!==event.occurred_at&&<p><small>Hệ thống ghi nhận: <time dateTime={event.recorded_at}>{time(event.recorded_at)}</time></small></p>}
   {event.note&&(!customer||customerNotes.has(event.action))&&<p>{event.note}</p>}
-  {event.fault_party&&<p>{event.fault_party==='DISPUTED'?'Đang chờ Admin kết luận':event.fault_party==='STORE'?'Kết luận lỗi Store':'Kết luận khách đổi ý / chọn sai'}{event.fault_party!=='DISPUTED'&&event.fee_payer?event.fee_payer==='STORE'?' · Store chịu phí':' · Khách chịu phí':''}</p>}
+  {event.fault_party&&<p>{event.fault_party==='DISPUTED'?'Đang chờ Admin kết luận':event.fault_party==='STORE'?'Kết luận lỗi Shop':'Kết luận khách đổi ý / chọn sai'}{event.fault_party!=='DISPUTED'&&event.fee_payer?event.fee_payer==='STORE'?' · Store chịu phí':' · Khách chịu phí':''}</p>}
   {!customer&&event.reference&&<p>Tham chiếu bàn giao hàng đổi: {event.reference}</p>}
   {!customer&&<InspectionSummary lines={event.inspection??[]} items={items} heading="Kiểm hàng tại bước này" headingLevel={4}/>}
-  {event.amount_vnd!==undefined&&<p>Khoản hoàn: {event.amount_vnd.toLocaleString('vi-VN')} ₫. {!customer&&(event.time_source==='OWNER_ATTESTED'?'Xác nhận thủ công của Owner; chưa phải ngân hàng kiểm chứng.':event.time_source==='SYSTEM_RECEIVED'?'Thời điểm hệ thống tiếp nhận xác nhận, không suy ngày giao dịch ngân hàng.':'Thời điểm xác nhận được hệ thống ghi nhận.')}</p>}
+  {event.amount_vnd!==undefined&&<p>Khoản hoàn: {event.amount_vnd.toLocaleString('vi-VN')}₫. {!customer&&(event.time_source==='OWNER_ATTESTED'?'Xác nhận thủ công của Owner; chưa phải ngân hàng kiểm chứng.':event.time_source==='SYSTEM_RECEIVED'?'Thời điểm hệ thống tiếp nhận xác nhận, không suy ngày giao dịch ngân hàng.':'Thời điểm xác nhận được hệ thống ghi nhận.')}</p>}
  </li>)}</>;
 }

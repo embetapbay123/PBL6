@@ -5,7 +5,7 @@
 .shipping-admin .pickup-actions button[type=button]{background:#fff;color:#344555;border:1px solid #bac7d3}
 .shipping-admin .shipping-title,.shipping-booking{overflow-wrap:anywhere}
 .shipping-title{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
-.shipping-status{font-size:.82rem;font-weight:600;background:#edf5f4;color:#155e55;padding:.3rem .65rem;border-radius:6px}
+.shipping-status{font-size:.82rem;font-weight:600;background:#fff5f1;color:#d73211;padding:.3rem .65rem;border-radius:6px}
 .shipping-muted,.shipping-timeline time{color:#526475;font-size:.85rem}
 .shipping-timeline{padding-left:1.2rem;display:grid;gap:.6rem}.shipping-timeline li span,.shipping-timeline time{display:block}
 .shipping-controls{padding:.6rem 0}.shipping-controls button,.shipping-booking button,.shipping-admin button{min-height:40px}
@@ -17,8 +17,8 @@
 .shipping-parcel-sizes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
 .shipping-booking .shipping-parcel-options label{display:flex;align-items:center;gap:.45rem;min-height:44px;margin:0;cursor:pointer}
 .shipping-parcel-sizes label{padding:.45rem .6rem;border:1px solid #bac7d3;border-radius:7px}
-.shipping-parcel-sizes label:has(input:checked){border-color:#155e55;background:#edf5f4}
-.shipping-panel .shipping-parcel-options input{width:1rem;height:1rem;margin:0;flex:none;accent-color:#155e55}
+.shipping-parcel-sizes label:has(input:checked){border-color:#d73211;background:#fff5f1}
+.shipping-panel .shipping-parcel-options input{width:1rem;height:1rem;margin:0;flex:none;accent-color:#d73211}
 .shipping-admin{display:grid;min-width:0;gap:1rem}.shipping-admin>*{min-width:0}.shipping-admin form{display:grid;gap:.8rem;max-width:720px}.shipping-admin .shipping-fields{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
 .shipping-table-scroll{overflow:auto;max-width:100%;min-width:0}.shipping-table{width:100%;border-collapse:collapse}.shipping-table th,.shipping-table td{text-align:left;padding:.75rem;border-bottom:1px solid #e5eaf0;vertical-align:top}.shipping-table th{white-space:nowrap;background:#f5f7f9}
 .shipping-panel summary,.shipping-admin summary{cursor:pointer;padding:.45rem 0}.shipping-admin input[type=checkbox]{width:auto}

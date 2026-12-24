@@ -4,10 +4,18 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
   LayoutGrid,
+  Lightbulb,
   List,
+  MapPin,
+  Package,
   SlidersHorizontal,
+  Store,
   Tag,
+  Wallet,
   X,
 } from "lucide-react";
 import { callOperation } from "../../api/operations";
@@ -25,11 +33,25 @@ import { CatalogPriceFilter } from "./CatalogPriceFilter";
 
 const collectionPhotos: Record<string, string> = {
   "Thời trang": "rack-of-blank-tshirts",
+  "Thời trang nam": "rack-of-blank-tshirts",
+  "Thời trang nữ": "floral-sun-dress",
+  "Mẹ & Bé": "girls-striped-dress",
+  "Giày dép": "pair-of-navy-blue-skate-shoes",
+  "Đồng hồ & trang sức": "stone-finish-analogue-watch",
+  "Thiết bị điện tử": "wireless-headphones",
+  "Nhà bếp": "beautiful-kitchen-utensils-in-bright-wooden-kitchen",
   "Túi & phụ kiện": "black-fashion-backpack",
   "Nhà cửa & đời sống": "plants-and-table-decorations",
   "Góc làm việc": "a-minimal-yet-cosy-workspace",
   "Chăm sóc cá nhân": "makeup-brushes-on-marble",
 };
+const shortcuts = [
+  ["/customer/orders", "Đơn mua", Package],
+  ["/customer/favorites", "Yêu thích", Heart],
+  ["/customer/wallet", "Ví số dư", Wallet],
+  ["/customer/addresses", "Sổ địa chỉ", MapPin],
+  ["/customer/store-applications", "Mở shop", Store],
+] as const;
 const mobileCatalog = "(max-width: 1023px)";
 const priceValue = (value: string | null) =>
   value !== null &&
@@ -67,7 +89,8 @@ export function MarketplaceHome() {
   const min = priceValue(params.get("min")),
     max = priceValue(params.get("max")),
     filtered = !!query || !!category || min !== undefined || max !== undefined;
-  const landing = !filtered && page === 1,
+  // The home page shows suggestions only; "Xem thêm" opens the full list with filters and sorting.
+  const landing = !filtered && page === 1 && !params.has("sort") && !params.has("view") && !params.has("all"),
     Heading = landing ? "h2" : "h1";
   const update = (values: Record<string, string>) =>
     setParams((current) => {
@@ -134,23 +157,23 @@ export function MarketplaceHome() {
       }
     },
   });
-  const types = useQuery({
-    queryKey: ["catalog-types"],
-    queryFn: () =>
-      callOperation("listProductTypes", { query: { page: 1, size: 100 } }),
-  });
   const leaves =
     categories.data?.filter(
       (item) => !categories.data?.some((child) => child.parent_id === item.id),
     ) ?? [];
-  const categoryFor = (type: string) =>
-    categories.data?.find(
-      (c) => c.id === types.data?.items.find((t) => t.id === type)?.category_id,
-    )?.name;
   const selectedCategory = leaves.find((item) => item.id === category)?.name;
   const collection = (name: string) => leaves.find((c) => c.name === name);
-  const categoryLink = (name: string) =>
-    collection(name) ? "/?category=" + collection(name)!.id : "/#san-pham";
+  const categoryLink = (...names: string[]) => {
+    const found = names.map(collection).find(Boolean);
+    return found ? "/?category=" + found.id : "/#san-pham";
+  };
+  const pageCount = products.data ? Math.ceil(products.data.total / products.data.size) : 0;
+  const goToPage = (value: number) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("page", String(value));
+      return next;
+    });
   const revealPrices = useRef(false);
   function applyPrices(values: Record<string, string>) {
     revealPrices.current = true;
@@ -188,8 +211,8 @@ export function MarketplaceHome() {
             <div className="discovery-main">
               <div className="discovery-copy">
                 <h1>Áo thun nhiều màu</h1>
-                <Link to={categoryLink("Thời trang")}>
-                  Khám phá thời trang <ArrowRight size={17} />
+                <Link to={categoryLink("Thời trang nam", "Thời trang")}>
+                  Xem ngay <ArrowRight size={17} />
                 </Link>
               </div>
               <img
@@ -198,13 +221,24 @@ export function MarketplaceHome() {
                 fetchPriority="high"
               />
             </div>
+            {!usesFilterDrawer && ["Góc làm việc", "Túi & phụ kiện"].map((name) => (
+              <Link key={name} className="discovery-side" to={categoryLink(name)}>
+                <img src={"/catalog/" + collectionPhotos[name] + ".webp"} alt="" />
+                <strong>{name}</strong>
+              </Link>
+            ))}
           </section>
-          {usesFilterDrawer && <section
+          {!usesFilterDrawer && <nav className="home-shortcuts" aria-label="Lối tắt">
+            {shortcuts.map(([to, label, Icon]) => (
+              <Link key={to} to={to}><span><Icon size={24} aria-hidden="true" /></span>{label}</Link>
+            ))}
+          </nav>}
+          {leaves.length > 0 && <section
             className="discovery-categories"
             aria-label="Khám phá danh mục"
           >
             <div className="section-heading">
-              <h2>Danh mục sản phẩm</h2>
+              <h2>Danh mục</h2>
               <a href="#san-pham">
                 Xem tất cả <ArrowRight size={15} />
               </a>
@@ -241,15 +275,16 @@ export function MarketplaceHome() {
       {!landing && <header className="catalog-heading">
         <div>
           <Heading>
-            {query
-              ? "Kết quả cho “" + query + "”"
-              : (selectedCategory ?? "Khám phá sản phẩm")}
+            {query ? <>
+              <Lightbulb size={20} aria-hidden="true" />
+              <span>Kết quả cho “<em>{query}</em>”</span>
+            </> : (selectedCategory ?? "Khám phá sản phẩm")}
           </Heading>
         </div>
 
       </header>}
       <div className="catalog-layout">
-        <aside
+        {(!landing || usesFilterDrawer) && <aside
           id="danh-muc"
           className="catalog-filters"
           aria-label="Bộ lọc sản phẩm"
@@ -281,7 +316,7 @@ export function MarketplaceHome() {
             />
           )}
           <div className="catalog-price-area">{priceFilter}</div>
-        </aside>
+        </aside>}
         <section
           id="san-pham"
           className="new-catalog"
@@ -304,15 +339,26 @@ export function MarketplaceHome() {
                 Bộ lọc
               </UiButton>
             )}
+            {(!landing || usesFilterDrawer) && <>
+            <span className="catalog-sort-title" aria-hidden="true">Sắp xếp theo</span>
+            <button
+              type="button"
+              className="catalog-sort-default"
+              aria-pressed={sort === "title"}
+              onClick={() => update({ sort: "title" })}
+            >
+              {query ? "Liên quan" : "Mặc định"}
+            </button>
             <label>
-              Sắp xếp
+              <span className="catalog-sort-label">Sắp xếp</span>
               <select
                 value={sort}
+                className={sort === "title" ? undefined : "is-active"}
                 onChange={(event) => update({ sort: event.target.value })}
               >
-                <option value="title">{query ? "Liên quan nhất" : "Mặc định"}</option>
-                <option value="price_asc">Giá tăng dần</option>
-                <option value="price_desc">Giá giảm dần</option>
+                <option value="title">Giá</option>
+                <option value="price_asc">Giá: Thấp đến cao</option>
+                <option value="price_desc">Giá: Cao đến thấp</option>
               </select>
             </label>
             <div
@@ -336,8 +382,14 @@ export function MarketplaceHome() {
                 <List size={17} />
               </button>
             </div>
+            {pageCount > 1 && <div className="catalog-quick-pages">
+              <span aria-hidden="true"><b>{page}</b>/{pageCount}</span>
+              <button type="button" aria-label="Trang trước đó" disabled={page <= 1} onClick={() => goToPage(page - 1)}><ChevronLeft size={16} /></button>
+              <button type="button" aria-label="Trang kế tiếp" disabled={page >= pageCount} onClick={() => goToPage(page + 1)}><ChevronRight size={16} /></button>
+            </div>}
+            </>}
           </div>
-          {filtered && (
+          {(category || min !== undefined || max !== undefined) && (
             <div className="catalog-active-filters">
               {query && (
                 <button onClick={() => update({ q: "" })}>
@@ -354,7 +406,7 @@ export function MarketplaceHome() {
               {(min !== undefined || max !== undefined) && (
                 <button onClick={() => update({ min: "", max: "" })}>
                   {min?.toLocaleString("vi-VN") ?? "0"} –{" "}
-                  {max?.toLocaleString("vi-VN") ?? "không giới hạn"} ₫
+                  {max?.toLocaleString("vi-VN") ?? "không giới hạn"}₫
                   <X size={13} />
                 </button>
               )}
@@ -392,38 +444,31 @@ export function MarketplaceHome() {
                   (products.isPlaceholderData ? " catalog-stale" : "")
                 }
               >
-                {products.data.items.map((product) => (
-                  <CatalogCard
-                    key={product.id}
-                    product={product}
-                    category={categoryFor(product.product_type_id)}
-                  />
+                {(landing && !usesFilterDrawer ? products.data.items.slice(0, 18) : products.data.items).map((product) => (
+                  <CatalogCard key={product.id} product={product} />
                 ))}
               </div>
               {products.data.items.length === 0 && (
                 <Empty>
                   <h2>Chưa tìm thấy món phù hợp</h2>
                   <p>Thử từ khóa ngắn hơn hoặc mở rộng khoảng giá.</p>
-                  <button onClick={() => setParams({})}>
-                    Xem tất cả sản phẩm
+                  <button onClick={() => setParams({ all: "1" })}>
+                    Xem tất cả
                   </button>
                 </Empty>
               )}
             </>
           )}
-          {products.data && !products.error && (page > 1 || products.data.total > products.data.size) && (
+          {landing && !usesFilterDrawer && !products.error && (products.data?.total ?? 0) > 18 && (
+            <Link className="ui-button ui-button-secondary home-more" to="/?all=1">Xem thêm</Link>
+          )}
+          {(!landing || usesFilterDrawer) && products.data && !products.error && (page > 1 || products.data.total > products.data.size) && (
             <Pagination
               page={page}
               size={products.data.size}
               total={products.data.total}
               showTotal={false}
-              onPage={(value) =>
-                setParams((current) => {
-                  const next = new URLSearchParams(current);
-                  next.set("page", String(value));
-                  return next;
-                })
-              }
+              onPage={goToPage}
             />
           )}
         </section>

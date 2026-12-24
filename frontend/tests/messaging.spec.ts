@@ -32,7 +32,7 @@ async function setup(page:Page,{failure=false,seller=false,missing=false}={}){
 }
 test('customer opens a persisted conversation from a public Store and sends a message',async({page})=>{
   const state=await setup(page);await page.goto(`/stores/${store}`);
-  await page.getByRole('button',{name:'Nhắn tin'}).click();await expect(page.getByRole('dialog',{name:'Trung tâm chat'})).toBeVisible();
+  await page.getByRole('button',{name:'Chat ngay'}).click();await expect(page.getByRole('dialog',{name:'Trung tâm chat'})).toBeVisible();
   await expect(page.getByRole('log')).toContainText('Gian hàng sẵn sàng hỗ trợ');
   await page.getByLabel('Nội dung tin nhắn').fill('Tôi cần tư vấn');await page.getByRole('button',{name:'Gửi',exact:true}).click();
   await expect(page.getByRole('log')).toContainText('Tôi cần tư vấn');expect(state.writes).toHaveLength(1);expect(state.writes[0].content).toBe('Tôi cần tư vấn');expect(state.writes[0].client_message_id).toMatch(/^[0-9a-f-]{36}$/);
@@ -55,10 +55,10 @@ test('foreign conversation errors disable sending and remain readable',async({pa
 });
 
 test('widget and full Messages workspace share the Store draft and hide duplicate chat',async({page})=>{
- await setup(page);await page.goto('/stores/'+store);await page.getByRole('button',{name:'Nhắn tin',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});await expect(dialog).toBeVisible();await dialog.getByLabel('Nội dung tin nhắn').fill('Bản nháp qua các giao diện');
+ await setup(page);await page.goto('/stores/'+store);await page.getByRole('button',{name:'Chat ngay',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});await expect(dialog).toBeVisible();await dialog.getByLabel('Nội dung tin nhắn').fill('Bản nháp qua các giao diện');
  await dialog.getByRole('button',{name:'Thu nhỏ chat'}).click();await page.getByRole('button',{name:'Khôi phục chat'}).click();await expect(dialog.getByLabel('Nội dung tin nhắn')).toHaveValue('Bản nháp qua các giao diện');await dialog.getByRole('link',{name:'Mở hộp thư gian hàng'}).click();await expect(page).toHaveURL(new RegExp('/customer/messages/'+thread));await expect(page.getByRole('button',{name:'Mở chat',exact:true})).toHaveCount(0);await expect(page.getByRole('main').getByRole('textbox',{name:'Nội dung tin nhắn'})).toHaveValue('Bản nháp qua các giao diện');
 });
 
 test('closing Store chat during send preserves its confirmed message on reopen',async({page})=>{
- await setup(page);let waiting:any;await page.route('**/api/v1/me/conversations/*/messages',route=>route.request().method()==='POST'?(waiting=route):route.fallback());await page.goto('/stores/'+store);await page.getByRole('button',{name:'Nhắn tin',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});await dialog.getByLabel('Nội dung tin nhắn').fill('Tin đang gửi');await dialog.getByRole('button',{name:'Gửi'}).click();await expect.poll(()=>!!waiting).toBe(true);await dialog.getByRole('button',{name:'Đóng chat'}).click();await waiting.fulfill({json:{id:thread,content:'Tin đang gửi'}});await page.getByRole('button',{name:'Mở chat',exact:true}).click();await expect(dialog.getByLabel('Nội dung tin nhắn')).toHaveValue('');await expect(dialog.getByRole('status')).toContainText('Đã gửi tin nhắn.');
+ await setup(page);let waiting:any;await page.route('**/api/v1/me/conversations/*/messages',route=>route.request().method()==='POST'?(waiting=route):route.fallback());await page.goto('/stores/'+store);await page.getByRole('button',{name:'Chat ngay',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Trung tâm chat'});await dialog.getByLabel('Nội dung tin nhắn').fill('Tin đang gửi');await dialog.getByRole('button',{name:'Gửi'}).click();await expect.poll(()=>!!waiting).toBe(true);await dialog.getByRole('button',{name:'Đóng chat'}).click();await waiting.fulfill({json:{id:thread,content:'Tin đang gửi'}});await page.getByRole('button',{name:'Mở chat',exact:true}).click();await expect(dialog.getByLabel('Nội dung tin nhắn')).toHaveValue('');await expect(dialog.getByRole('status')).toContainText('Đã gửi tin nhắn.');
 });

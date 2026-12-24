@@ -57,11 +57,11 @@ async function model(page:Page,options:{lostDelete?:boolean;metadataDown?:boolea
 
 for(const width of [320,390,768,1366])test(`purchase CTA remains visible and clickable at ${width}px`,async({page},info)=>{
  await page.setViewportSize({width,height:844});const state=await model(page);await page.goto('/cart');
- const pay=page.getByRole('button',{name:'Thanh toán',exact:true});await expect(pay).toBeEnabled();
+ const pay=page.getByRole('button',{name:'Mua hàng',exact:true});await expect(pay).toBeEnabled();
  await pay.scrollIntoViewIfNeeded();
  expect(await pay.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&!!hit&&el.contains(hit)})).toBe(true);
  await expect(page.getByText('Miễn phí vận chuyển cho đơn hàng',{exact:true})).toHaveCount(0);
- await expect(page.getByText(/Tạm tính trước giảm \(4 sản phẩm\)/)).toBeVisible();
+ await expect(page.getByText(/Tổng cộng \(4 sản phẩm\)/)).toBeVisible();
  await expect(page.getByText('Phí giao hàng và ưu đãi được xác nhận khi thanh toán.',{exact:true})).toHaveCount(0);
  await expect(page.locator('main').getByText(/INTERNAL/)).toHaveCount(0);
  await page.screenshot({path:info.outputPath('cart-'+width+'.png'),fullPage:true});
@@ -70,15 +70,15 @@ for(const width of [320,390,768,1366])test(`purchase CTA remains visible and cli
 
 test('stock max blocks increment and invalid direct quantities, including stale overstock selection',async({page})=>{
  const state=await model(page,{overstock:true});await page.goto('/cart');
- await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeDisabled();
  await expect(page.getByRole('button',{name:'Tăng số lượng',exact:true}).first()).toBeDisabled();
  await page.getByRole('button',{name:'Giảm số lượng',exact:true}).first().click();
  await expect(page.getByRole('spinbutton',{name:'Số lượng sản phẩm',exact:true}).first()).toHaveValue('2');
- await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeEnabled();
  const input=page.getByRole('spinbutton',{name:'Số lượng sản phẩm',exact:true}).first();
- await input.fill('5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
- await input.fill('1.5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
- await expect(page.getByText('Nhập từ 1 đến 2. Giỏ vẫn giữ 2.')).toBeVisible();await input.fill('2');await input.blur();await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeEnabled();expect(state.updates).toEqual([2]);
+ await input.fill('5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeDisabled();
+ await input.fill('1.5');await input.blur();await expect(input).toHaveAttribute('aria-invalid','true');await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeDisabled();
+ await expect(page.getByText('Nhập từ 1 đến 2. Giỏ vẫn giữ 2.')).toBeVisible();await input.fill('2');await input.blur();await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeEnabled();expect(state.updates).toEqual([2]);
 });
 
 test('bulk removal deletes every selected row sequentially and only once',async({page})=>{
@@ -92,19 +92,19 @@ test('bulk removal deletes every selected row sequentially and only once',async(
 test('uncertain bulk removal stops, reads back, then removes only the remaining row',async({page})=>{
  const state=await model(page,{lostDelete:true});await page.goto('/cart');await page.getByRole('button',{name:'Xóa (3)',exact:true}).click();await page.getByRole('button',{name:'Xóa khỏi giỏ',exact:true}).click();
  await expect(page.getByRole('button',{name:'Làm mới',exact:true})).toBeVisible();expect(state.deletes).toHaveLength(2);
- await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('button',{name:'Xóa (1)',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Xóa (1)',exact:true}).click();await expect(page.getByText('Giỏ hàng của bạn đang trống.',{exact:true})).toBeVisible();expect(new Set(state.deletes).size).toBe(3);
 });
 
 test('unavailable product metadata never becomes a zero payable checkout',async({page})=>{
- await model(page,{metadataDown:true});await page.goto('/cart');await expect(page.getByText('Chưa có giá',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Thanh toán',exact:true})).toBeDisabled();
+ await model(page,{metadataDown:true});await page.goto('/cart');await expect(page.getByText('Chưa có giá',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Mua hàng',exact:true})).toBeDisabled();
 });
 
 test('voucher opens, selects, applies and restores focus using only keyboard',async({page})=>{
- await model(page);await page.goto('/cart');const opener=page.getByRole('button',{name:/Mã giảm giá/});await opener.focus();await page.keyboard.press('Enter');
- const dialog=page.getByRole('dialog',{name:'Chọn mã giảm giá',exact:true});await expect(dialog).toBeVisible();const voucher=dialog.getByRole('button',{name:'Mã SAVE30',exact:true});await expect(voucher).toHaveAttribute('aria-pressed','true');
- await dialog.getByRole('button',{name:'Áp dụng',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();await expect(opener).toContainText('SAVE30');
+ await model(page);await page.goto('/cart');const opener=page.getByRole('button',{name:/PBL6 Voucher/});await opener.focus();await page.keyboard.press('Enter');
+ const dialog=page.getByRole('dialog',{name:'Chọn PBL6 Voucher',exact:true});await expect(dialog).toBeVisible();const voucher=dialog.getByRole('button',{name:'Mã SAVE30',exact:true});await expect(voucher).toHaveAttribute('aria-pressed','true');
+ await dialog.getByRole('button',{name:'OK',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(opener).toBeFocused();await expect(opener).toContainText('SAVE30');
 });
 
 test('password uses account navigation and Customer views hide SKU',async({page})=>{

@@ -92,7 +92,7 @@ async function prepareCheckout(page: Page) {
   }
 
   // click() auto-waits until the button is visible AND enabled.
-  await page.getByRole('button', { name: 'Thanh toán' }).click({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Mua hàng' }).click({ timeout: 10_000 });
 }
 
 // ---------------------------------------------------------------------------
@@ -311,7 +311,7 @@ test('account isolation prevents session leakage and direct checkout entry works
   for (const box of await checkboxes.all()) {
     await box.check({ force: true }).catch(() => {});
   }
-  await page.getByRole('button', { name: 'Thanh toán' }).click();
+  await page.getByRole('button', { name: 'Mua hàng' }).click();
   await expect(page).toHaveURL(/\/checkout/);
 
   // Direct entry test: reloading or entering /checkout directly should retain selection via namespaced key

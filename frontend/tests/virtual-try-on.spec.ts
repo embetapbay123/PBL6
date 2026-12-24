@@ -112,7 +112,7 @@ test('photo stays local until explicit consent; one request preserves product/va
   state.jobs[0] = { ...state.jobs[0], status: 'SUCCEEDED', result_url: '/catalog/simple-beige-mens-shirt.webp', expires_at: new Date(Date.now() + 86400000).toISOString() };
   await dialog.getByRole('button', { name: 'Kiểm tra kết quả', exact: true }).click();
   await expect(dialog.getByAltText('Ảnh AI thử Áo sơ mi linen cổ đứng')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Thêm vào giỏ', exact: true })).toBeEnabled();
+  await expect(dialog.getByRole('button', { name: 'Thêm giỏ', exact: true })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Ảnh gốc', exact: true }).click(); await expect(dialog.getByAltText('Ảnh cá nhân đã chọn')).toBeVisible();
   await dialog.getByRole('button', { name: 'Kết quả', exact: true }).click();
   await page.screenshot({ path: info.outputPath('try-on-result.png') });

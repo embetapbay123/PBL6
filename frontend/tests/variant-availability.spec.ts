@@ -25,17 +25,17 @@ test('refresh failure does not leave stale stock actionable and retry is read-on
  const state=await model(page);await page.clock.install();await page.goto('/products/'+id(1));await expect(page.getByRole('button',{name:'Mua ngay',exact:true})).toBeEnabled();await page.clock.fastForward(60_001);await expect(page.getByRole('button',{name:'Kiểm tra lại giá và tồn',exact:true})).toBeEnabled();state.fail=true;await page.getByRole('button',{name:'Kiểm tra lại giá và tồn',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Không đọc được tồn mới');await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeDisabled();state.fail=false;await page.getByRole('button',{name:'Kiểm tra lại giá và tồn',exact:true}).click();await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeEnabled();expect(state.writes).toEqual([]);
 });
 test('catalog chooser labels sold-out variants and never submits one; legacy absence is explicitly unknown',async({page})=>{
- const state=await model(page);await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Chọn phân loại',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Chọn phân loại Áo kiểm tồn',exact:true}),choice=dialog.getByRole('button',{name:'Kích cỡ M',exact:true});
+ const state=await model(page);await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Chọn loại',exact:true}).click();const dialog=page.getByRole('dialog',{name:'Chọn loại Áo kiểm tồn',exact:true}),choice=dialog.getByRole('button',{name:'Kích cỡ M',exact:true});
  await expect(dialog.getByRole('button',{name:'Kích cỡ S · Hết hàng'})).toBeDisabled();
  await expect(choice).toHaveAttribute('aria-pressed','true');
- await dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();expect(state.writes).toEqual([{product_id:id(1),variant_id:id(4),quantity:1}]);
+ await dialog.getByRole('button',{name:'Thêm giỏ',exact:true}).click();expect(state.writes).toEqual([{product_id:id(1),variant_id:id(4),quantity:1}]);
  for(const v of state.product.variants)delete (v as {available_quantity?:number}).available_quantity;
  await page.goto('/products/'+id(1));await expect(page.getByText('Đang kiểm tra tồn kho',{exact:false})).toBeVisible();await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeEnabled();
 });
 
 test('all known-zero variants disable catalog and detail purchase, with no cart mutation',async({page})=>{
  const state=await model(page);for(const v of state.product.variants)v.available_quantity=0;
- await page.goto('/');await expect(page.locator('.product-card').getByRole('button',{name:'Chọn phân loại',exact:true})).toBeDisabled();
+ await page.goto('/');await expect(page.locator('.product-card').getByRole('button',{name:'Chọn loại',exact:true})).toBeDisabled();
  await page.locator('.product-card .market-product-link').click();await expect(page.getByRole('button',{name:'Mua ngay',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeDisabled();await expect(page.locator('.product-stock-bar').filter({hasText:'Hết hàng'})).toBeVisible();expect(state.writes).toEqual([]);
 });
 

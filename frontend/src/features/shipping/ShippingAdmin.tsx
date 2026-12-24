@@ -13,7 +13,7 @@ import {PlatformPickupEditor} from './PlatformPickupEditor';
 import {StorePicker} from './StorePicker';
 import {usePickupRevision} from './PickupRevision';
 import {useUnsavedChanges} from '../../components/useUnsavedChanges';
-import {useAdminParties} from '../admin/AdminParties';
+import {AdminStoreIdentity,useAdminParties} from '../admin/AdminParties';
 import './shipping.css';
 import {SellerPageHeader,SellerRefreshButton,SellerTabs} from '../../components/seller/SellerPage';
 
@@ -41,7 +41,7 @@ function PickupEditor({location,environment,configured,done,cancel}:{cancel:()=>
     <p>{(location?.environment??environment)==='staging'?'Môi trường thử nghiệm':'Môi trường thật'}</p>
     <label><span><input type="checkbox" checked={address.new_address??false} disabled={busy||revision.blocked} onChange={e=>setAddress({...address,new_address:e.target.checked})}/> Địa chỉ mới có tỉnh/thành và phường/xã</span></label>
     {fields.filter(([key])=>key!=='district'||!address.new_address).map(([key,label])=><label key={key}>{label}<input required={key!=='district'} maxLength={key==='line1'?500:key==='phone'?20:200} value={address[key]??''} disabled={busy||revision.blocked} onChange={e=>setAddress({...address,[key]:e.target.value})}/></label>)}</div>
-    <label><span><input type="checkbox" checked={enabled} disabled={busy||revision.blocked||!configured&&!enabled} onChange={e=>setEnabled(e.target.checked)}/> Áp dụng GHN cho đơn mới của cửa hàng</span></label>
+    <label><span><input type="checkbox" checked={enabled} disabled={busy||revision.blocked||!configured&&!enabled} onChange={e=>setEnabled(e.target.checked)}/> Áp dụng GHN cho đơn mới của Shop</span></label>
     {!configured&&<p>Có thể lưu kho trước. Bật nhận đơn GHN sau khi cấu hình kết nối trên server.</p>}
     {location?.enabled&&!enabled&&<p role="alert">Tắt kho sẽ ngừng nhận đơn mới cho đến khi bật kho khác.</p>}
     {revision.error!=null&&<ErrorView error={revision.error}/>}
@@ -80,7 +80,7 @@ function CodStatus({shipment:s}:{shipment:Shipment}) {
   if(!s.cod_vnd)return null;
   const status=s.cod_remitted_at?'Đã nộp':s.cod_collected_at?'Đã thu chờ nộp':
     ['RETURNED','CANCELLED'].includes(s.status)?'Không thu':'Chờ thu';
-  return <div><span className="shipping-cod-amount whitespace-nowrap">COD {s.cod_vnd.toLocaleString('vi-VN')} ₫</span> <span className="whitespace-nowrap">{status}</span>
+  return <div><span className="shipping-cod-amount whitespace-nowrap">COD {s.cod_vnd.toLocaleString('vi-VN')}₫</span> <span className="whitespace-nowrap">{status}</span>
     {s.cod_collected_at&&(!s.cod_remitted_at||Date.parse(s.cod_collected_at)<=Date.parse(s.cod_remitted_at))&&<div><small>Thu {new Date(s.cod_collected_at).toLocaleString('vi-VN')}</small></div>}
     {s.cod_remitted_at&&<div><small>Nộp {new Date(s.cod_remitted_at).toLocaleString('vi-VN')}</small></div>}
   </div>;
@@ -163,16 +163,17 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
   }, [page, query.data, query.isFetching, query.error, params, setParams]);
   const rows = needsScan ? query.data?.items.slice((page - 1) * shipmentPageSize, page * shipmentPageSize) : query.data?.items;
   return (<>
-    {!admin && <SellerPageHeader title="Vận chuyển" actions={<SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />} />}
-    <section className={'shipping-panel shipping-queue' + (admin ? '' : ' seller-panel')} aria-label="Danh sách vận đơn">
-      {admin ? <h2>Vận đơn</h2> : <>
+    {admin ? <SellerPageHeader title="Vận chuyển" actions={<>
+      <a className="ui-button ui-button-secondary" href="/delivery/ops" target="_blank" rel="noopener noreferrer">Trang giao hàng ↗</a>
+      <SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />
+    </>} /> : <SellerPageHeader title="Tất cả vận đơn" back={{to:"/seller/handover",label:"Bàn Giao Đơn Hàng"}} actions={<SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />} />}
+    <section className="shipping-panel shipping-queue seller-panel" aria-label="Danh sách vận đơn">
         <SellerTabs
           label="Nhóm trạng thái vận đơn"
           value={group?.key ?? ''}
           onChange={value => update({shipment_status: value})}
           items={[{value: '', label: 'Tất cả'}, ...shipmentGroups.map(item => ({value: item.key, label: item.label}))]}
         />
-      </>}
       <form className="shipping-queue-filters" onSubmit={event => {
         event.preventDefault();
         const value = draft.trim().replace(/^#\s*/, '');
@@ -180,16 +181,11 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
         if (value === code && page === 1 && latestParams.current === params) void query.refetch();
         else update({shipment_q: value});
       }}>
-        <label>Mã đơn hoặc mã vận đơn
-          <input type="search" value={draft} maxLength={100} onChange={event => setDraft(event.target.value)} />
+        <label className="inset-field"><span>Mã đơn hoặc mã vận đơn</span>
+          <input type="search" placeholder="Nhập mã đơn hàng hoặc mã vận đơn" value={draft} maxLength={100} onChange={event => setDraft(event.target.value)} />
         </label>
-        <Button type="submit">Tìm</Button>
-        {admin && <label>Nhóm trạng thái
-          <select value={group?.key ?? ''} onChange={event => update({shipment_status: event.target.value})}>
-            <option value="">Tất cả</option>
-            {shipmentGroups.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-          </select>
-        </label>}
+        <Button type="submit" variant="secondary">Tìm kiếm</Button>
+        <Button type="button" variant="secondary" disabled={!code && !draft} onClick={() => { setDraft(""); update({shipment_q: ""}); }}>Đặt lại</Button>
         {group?.key==='stale'&&<label>Thời gian chưa cập nhật
           <select value={days} onChange={event=>update({shipment_days:event.target.value})}>
             {[3,7,14,30].map(n=><option key={n} value={n}>Từ {n} ngày</option>)}
@@ -197,7 +193,7 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
         </label>}
       </form>
       {query.error ? <ErrorView error={query.error} onRetry={() => void query.refetch()} retryBusy={query.isFetching} /> : !query.data ? <Loading /> : <>
-        {!!query.data.total && <p className="shipping-muted" role="status">{query.data.total.toLocaleString('vi-VN')} vận đơn</p>}
+        {!!query.data.total && <p className="shipping-count" role="status">{query.data.total.toLocaleString('vi-VN')} vận đơn</p>}
         {!rows?.length ? (
           <p>{code || group ? 'Không tìm thấy vận đơn phù hợp.' : 'Chưa có vận đơn.'}</p>
         ) : (
@@ -230,19 +226,17 @@ export function ShippingQueue({admin = false}: {admin?: boolean}) {
 function PickupRows({rows,hasGhn,edit}:{rows:Pickup[];hasGhn:boolean;edit:(location:Pickup)=>void}){
   const parties=useAdminParties(rows.map(row=>row.store_id));
   return <>
-    {parties.error&&<ErrorView error={parties.error} onRetry={()=>void parties.refetch()}/>}
+    {parties.error&&<tr><td colSpan={5}><ErrorView error={parties.error} onRetry={()=>void parties.refetch()}/></td></tr>}
     {rows.map(location=>{
-      const store=parties.stores.get(location.store_id);
       const {line1,ward,city}=location.address;
       const platform=location.provider==='PLATFORM';
-      return <article key={location.id} className="shipping-card"><div className="shipping-title">
-        <div><strong>{location.name}</strong>
-          <div>{store?.name??(parties.isFetching?'Đang tra cửa hàng…':'Chưa rõ cửa hàng')} · #{location.store_id.slice(-8).toUpperCase()}</div>
-          <small>{[line1,ward,city].filter(Boolean).join(', ')}</small>
-        </div>
-        <span>{platform?'PBL6':'GHN · ShopId '+location.shop_id} · {location.enabled?'Đang hoạt động':'Đã tắt'}</span>
-        <Button variant="secondary" size="sm" disabled={!platform&&!hasGhn} onClick={()=>edit(location)}>Sửa kho</Button>
-      </div></article>;
+      return <tr key={location.id}>
+        <td>{location.name}<small className="admin-muted">{[line1,ward,city].filter(Boolean).join(', ')}</small></td>
+        <td><AdminStoreIdentity compact id={location.store_id} parties={parties}/></td>
+        <td>{platform?'PBL6':'GHN'}{!platform&&<small className="admin-muted">ShopId {location.shop_id}</small>}</td>
+        <td><span className={'market-badge '+(location.enabled?'is-success':'is-warning')}>{location.enabled?'Đang hoạt động':'Đã tắt'}</span></td>
+        <td><Button variant="secondary" size="sm" disabled={!platform&&!hasGhn} aria-label={'Chỉnh sửa kho '+location.name} onClick={()=>edit(location)}>Chỉnh sửa</Button></td>
+      </tr>;
     })}
   </>;
 }
@@ -254,26 +248,29 @@ export function ShippingAdmin(){
   const close=()=>setEditor(undefined);
   const done=async()=>{await locations.refetch();close();};
   const ghn=connection.data;
-  return <section className="shipping-admin"><h1>Giao nhận hàng</h1>
-    <p><a href="/delivery/ops" target="_blank" rel="noopener noreferrer">Delivery ↗</a></p>
-    <details onToggle={event=>setExpanded(event.currentTarget.open)}><summary>Kho lấy hàng</summary>
+  return <div className="shipping-admin">
+    <ShippingQueue admin/>
+    <details className="seller-panel admin-panel admin-pickups" onToggle={event=>setExpanded(event.currentTarget.open)}>
+      <summary>Kho lấy hàng{locations.data?` (${locations.data.items.length})`:''}</summary>
       {connection.error?<ErrorView error={connection.error} onRetry={()=>void connection.refetch()}/>:!ghn?<Loading/>:
-        <p>GHN · {ghn.environment==='staging'?'Môi trường thử nghiệm':'Môi trường thật'} · {ghn.booking_enabled?'Đã bật đặt lịch':'Chưa bật đặt lịch'}</p>}
-      {editor?<article className="shipping-card">
-        <h3>{editor.location?'Sửa kho '+editor.location.name:'Thêm kho'} · {editor.platform?'PBL6':'GHN'}</h3>
+        <p>Giao Hàng Nhanh: {ghn.environment==='staging'?'môi trường thử nghiệm':'môi trường thật'}, {ghn.booking_enabled?'đã bật đặt lịch':'chưa bật đặt lịch'}.</p>}
+      {editor?<div className="admin-panel-body">
+        <h3>{editor.location?'Chỉnh sửa kho '+editor.location.name:'Thêm kho'} · {editor.platform?'PBL6':'GHN'}</h3>
         {editor.platform?<PlatformPickupEditor location={editor.location} done={done} cancel={close}/>:
           ghn&&<PickupEditor location={editor.location} environment={ghn.environment} configured={ghn.booking_enabled} done={done} cancel={close}/>}
-      </article>:<>
-        <div className="ui-actions">
+      </div>:<>
+        <div className="admin-filters">
           <Button onClick={()=>setEditor({platform:true})}>Thêm kho PBL6</Button>
           <Button variant="secondary" disabled={!ghn} onClick={()=>setEditor({platform:false})}>Thêm kho GHN</Button>
         </div>
-        {locations.error?<ErrorView error={locations.error} onRetry={()=>void locations.refetch()}/>:expanded&&locations.data&&
-          Array.from({length:Math.ceil(locations.data.items.length/100)},(_,index)=>
-            <PickupRows key={index} rows={locations.data.items.slice(index*100,index*100+100)} hasGhn={!!ghn}
-              edit={location=>setEditor({location,platform:location.provider==='PLATFORM'})}/>)}
+        {locations.error?<ErrorView error={locations.error} onRetry={()=>void locations.refetch()}/>:expanded&&locations.data&&(locations.data.items.length?
+          <div className="market-table-scroll" role="region" aria-label="Danh sách kho lấy hàng" tabIndex={0}><table>
+            <thead><tr><th>Kho</th><th>Shop</th><th>Đơn vị giao</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>{Array.from({length:Math.ceil(locations.data.items.length/100)},(_,index)=>
+              <PickupRows key={index} rows={locations.data.items.slice(index*100,index*100+100)} hasGhn={!!ghn}
+                edit={location=>setEditor({location,platform:location.provider==='PLATFORM'})}/>)}</tbody>
+          </table></div>:<p>Chưa có kho lấy hàng.</p>)}
       </>}
     </details>
-    <ShippingQueue admin/>
-  </section>;
+  </div>;
 }

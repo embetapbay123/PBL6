@@ -14,8 +14,10 @@ import { clearBuyNow, checkoutState, MAX_PURCHASE_QUANTITY, variantLabel } from 
 import { formatMoney } from "../../live/useLiveData";
 import { ContactStoreButton } from "./ContactStoreButton";
 import { VoucherPicker, type SelectedVouchers } from "./VoucherPicker";
+import { useStoreVouchers } from "./useStoreVouchers";
+import { bestOffer } from "../../components/VoucherTicket";
 import { Modal } from "../../components/Modal";
-import { Ticket } from "lucide-react";
+import { ChevronUp, Ticket } from "lucide-react";
 
 interface CartItem {
   id: string;
@@ -119,7 +121,7 @@ function CartVariantPicker({ item, variants, label, disabled, onChange, onDraft 
           ref={toggle}
           aria-expanded={open}
           aria-label={"Đổi phân loại (" + label + ")"}
-          className="text-xs text-blue-600 hover:underline cursor-pointer bg-transparent border-0 p-0 inline-flex items-center gap-1"
+          className="text-xs text-brand-600 hover:underline cursor-pointer bg-transparent border-0 p-0 inline-flex items-center gap-1"
           disabled={disabled}
           onClick={() => setOpen(true)}
         >
@@ -148,7 +150,7 @@ function CartVariantPicker({ item, variants, label, disabled, onChange, onDraft 
           <option value="">Chọn phân loại khác</option>
           {alternatives.map((variant) => (
             <option value={variant.id} key={variant.id}>
-              {variantLabel(variant.variant_values)} · {variant.price_vnd.toLocaleString("vi-VN")} ₫
+              {variantLabel(variant.variant_values)} · {variant.price_vnd.toLocaleString("vi-VN")}₫
             </option>
           ))}
         </select>
@@ -297,9 +299,28 @@ function StoreGroupHeader({
       <StoreLabel
         id={storeId}
         iconSize={15}
-        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 hover:text-[#ee4d2d] no-underline"
+        className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 hover:text-brand-600 no-underline"
       />
       <ContactStoreButton storeId={storeId} compact />
+    </div>
+  );
+}
+
+/** Shop voucher line under the Shop's products: what is applied or on offer, and the way to choose. */
+function StoreVoucherRow({ storeId, code, saving, ready, disabled, onOpen }: {
+  storeId: string; code?: string; saving?: number; ready: boolean; disabled: boolean; onOpen: () => void;
+}) {
+  const offers = useStoreVouchers(storeId), offer = bestOffer(offers);
+  return (
+    <div className="shopee-cart-store-footer">
+      <Ticket size={18} aria-hidden="true" />
+      {!ready ? <span>Chọn sản phẩm để dùng voucher của Shop</span> : <>
+        {code ? <span className="is-applied">{saving ? "Đã giảm " + formatMoney(saving) : "Đã chọn mã " + code}</span>
+          : offer && <span>Voucher giảm đến {offer}</span>}
+        <button type="button" className="cart-link" aria-haspopup="dialog" disabled={disabled} onClick={onOpen}>
+          {code || offer ? "Xem thêm voucher" : "Thêm Shop Voucher"}
+        </button>
+      </>}
     </div>
   );
 }
@@ -346,7 +367,9 @@ export const CartPage: React.FC = () => {
   const [needsReconcile, setNeedsReconcile] = useState(false);
   const message=useLocation().state?.repurchaseMessage;
   const [notice, setNotice] = useState(typeof message==='string'?message:'');
-  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  /** A Shop id opens the vouchers of that Shop. */
+  const [voucherModalOpen, setVoucherModalOpen] = useState<boolean | string>(false);
+  const [savingsOpen, setSavingsOpen] = useState(false);
   const [manualVouchers, setManualVouchers] = useState(() => {
     try { return !!userId && sessionStorage.getItem("pbl6_cart_vouchers_none_" + userId) === "1"; }
     catch { return false; }
@@ -707,7 +730,8 @@ export const CartPage: React.FC = () => {
         (sum, value, index) => sum + value! * selectedRows[index].quantity,
         0,
       );
-  const hasVoucher = !!pickedVouchers.platform_voucher_code || Object.keys(pickedVouchers.store_vouchers ?? {}).length > 0;
+  const voucherCount = (pickedVouchers.platform_voucher_code ? 1 : 0) + Object.values(pickedVouchers.store_vouchers ?? {}).filter(Boolean).length;
+  const hasVoucher = voucherCount > 0;
   const voucherKey = (codes: SelectedVouchers) => ["cart-savings", userId, codes, selectedRows.map(
     (row, index) => [row.id, row.variant_id, row.quantity, values[index]],
   )];
@@ -767,9 +791,9 @@ export const CartPage: React.FC = () => {
           <p className="text-gray-500 text-lg">Giỏ hàng của bạn đang trống.</p>
           <Link
             to="/"
-            className="inline-block bg-indigo-600 text-white px-6 py-2.5 rounded-md font-medium hover:bg-indigo-700 transition"
+            className="inline-block bg-brand-600 text-white px-6 py-2.5 rounded-md font-medium hover:bg-brand-700 transition"
           >
-            Quay lại mua sắm
+            Mua tiếp
           </Link>
         </div>
       )}
@@ -796,13 +820,13 @@ export const CartPage: React.FC = () => {
                       if (result.error) void result.refetch();
                   }}
                 >
-                  Đọc lại thông tin hàng
+                  Tải lại
                 </button>
               </p>
             )}
 
             {/* Shopee-style Table Header */}
-            <div className="hidden sm:grid grid-cols-12 gap-3 px-4 py-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 shadow-sm items-center">
+            <div className="cart-table-head hidden sm:grid grid-cols-12 gap-3 px-4 py-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-600 shadow-sm items-center">
               <div className="col-span-5 flex items-center">
                 <label htmlFor="cart-select-all" className="shopee-cart-select-all-label">
                   <input
@@ -812,7 +836,7 @@ export const CartPage: React.FC = () => {
                     onChange={toggleAll}
                     className="shopee-cart-checkbox"
                   />
-                  <span>Sản phẩm ({items.length} món)</span>
+                  <span>Sản phẩm</span>
                 </label>
               </div>
               <div className="col-span-2 text-right">Đơn giá</div>
@@ -904,6 +928,7 @@ export const CartPage: React.FC = () => {
                                 <span className="text-slate-700 font-medium whitespace-nowrap">
                                   {variant ? formatMoney(variant.price_vnd) : batch.isPending ? <span className="ui-skeleton-line inline-block w-16 h-3 mb-0" aria-label="Đang tải giá" /> : "—"}
                                 </span>
+                                {estimate && selected.has(item.id) && pickedVouchers.store_vouchers?.[storeId] && <small className="cart-line-voucher">Đã áp dụng mã giảm giá</small>}
                               </div>
 
                               {/* Quantity */}
@@ -920,7 +945,7 @@ export const CartPage: React.FC = () => {
                               </div>
 
                               {/* Total line price in Shopee Orange */}
-                              <div className="sm:col-span-2 sm:text-right text-sm font-bold text-[#ee4d2d] my-1 sm:my-0 whitespace-nowrap">
+                              <div className="sm:col-span-2 sm:text-right text-sm font-bold cart-line-total my-1 sm:my-0 whitespace-nowrap">
                                 <span className="sm:hidden text-slate-500 mr-1 font-normal text-xs">Thành tiền:</span>
                                 {variant ? formatMoney(variant.price_vnd * item.quantity) : batch.isPending ? <span className="ui-skeleton-line inline-block w-16 h-3 mb-0" aria-label="Đang tải giá" /> : "—"}
                               </div>
@@ -932,7 +957,7 @@ export const CartPage: React.FC = () => {
                                   aria-describedby={"cart-details-" + item.id}
                                   onClick={() => void removeItem(item)}
                                   disabled={busyId !== null || needsReconcile}
-                                  className="cart-remove-line text-xs text-slate-600 hover:text-[#ee4d2d] hover:underline disabled:opacity-50 font-medium cursor-pointer transition-colors"
+                                  className="cart-remove-line text-xs text-slate-600 hover:text-brand-600 disabled:opacity-50 font-medium cursor-pointer transition-colors"
                                 >
                                   Xóa
                                 </button>
@@ -942,16 +967,14 @@ export const CartPage: React.FC = () => {
                         })}
                     </div>
 
-                    {/* Shopee-style Store Footer */}
-                    <div className="shopee-cart-store-footer py-2.5 px-4 bg-slate-50/70 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
-                      <div className="flex items-center gap-2 text-slate-600">
-                        <Ticket size={14} className="text-[#ee4d2d]" />
-                        <span>Voucher giảm giá của Shop</span>
-                        <Link to={`/stores/${storeId}`} className="text-indigo-600 hover:underline ml-1">
-                          Xem gian hàng &gt;
-                        </Link>
-                      </div>
-                    </div>
+                    <StoreVoucherRow
+                      storeId={storeId}
+                      code={pickedVouchers.store_vouchers?.[storeId]}
+                      saving={voucherCount === 1 ? estimate?.discount_total_vnd : undefined}
+                      ready={selectedStores.has(storeId)}
+                      disabled={purchaseLimitExceeded || busyId !== null || needsReconcile}
+                      onOpen={() => setVoucherModalOpen(storeId)}
+                    />
                   </section>
                 );
               },
@@ -975,40 +998,15 @@ export const CartPage: React.FC = () => {
                 type="button"
                 className="cart-voucher-trigger"
                 aria-haspopup="dialog"
-                aria-expanded={voucherModalOpen}
+                aria-expanded={voucherModalOpen === true}
                 disabled={!selectedRows.length || purchaseLimitExceeded}
                 onClick={() => setVoucherModalOpen(true)}
               >
-                <Ticket size={15} className="text-[#ee4d2d]" />
-                <span className="font-semibold text-slate-800">Mã giảm giá</span>
-                <span className="text-slate-300">|</span>
-                {(() => {
-                  const voucherCount =
-                    (pickedVouchers.platform_voucher_code ? 1 : 0) +
-                    Object.keys(pickedVouchers.store_vouchers ?? {}).filter(
-                      (k) => !!pickedVouchers.store_vouchers?.[k],
-                    ).length;
-                  if (voucherCount > 0) {
-                    const codes = [
-                      pickedVouchers.platform_voucher_code
-                        ? `Sàn: ${pickedVouchers.platform_voucher_code}`
-                        : "",
-                      ...Object.values(pickedVouchers.store_vouchers ?? {}).filter(Boolean).map(code => `Shop: ${code}`),
-                    ]
-                      .filter(Boolean)
-                      .join(", ");
-                    return (
-                      <span className="text-xs font-semibold text-emerald-700 group-hover:underline">
-                        Đã chọn {voucherCount} mã ({codes}) &gt;
-                      </span>
-                    );
-                  }
-                  return (
-                    <span className="text-xs text-[#2563eb] group-hover:underline">
-                      Chọn hoặc nhập mã &gt;
-                    </span>
-                  );
-                })()}
+                <Ticket size={15} className="text-brand-600" />
+                <span className="font-semibold text-slate-800">PBL6 Voucher</span>
+                <span className="cart-voucher-action">
+                  {pickedVouchers.platform_voucher_code ? "Đã chọn mã " + pickedVouchers.platform_voucher_code + " · Đổi mã" : "Chọn hoặc nhập mã"}
+                </span>
               </button>
             </div>
 
@@ -1044,7 +1042,7 @@ export const CartPage: React.FC = () => {
                 <div className="cart-summary-total">
                   <div className="cart-summary-amount">
                     <span className="text-sm text-slate-700">
-                      {estimate ? "Tiền hàng sau giảm" : "Tạm tính trước giảm"} ({selectedQuantity.toLocaleString("vi-VN")} sản phẩm)
+                      Tổng cộng ({selectedQuantity.toLocaleString("vi-VN")} sản phẩm):
                     </span>
                     <span className="shopee-cart-total-price">
                       {subtotal !== null && Number.isSafeInteger(subtotal)
@@ -1054,15 +1052,32 @@ export const CartPage: React.FC = () => {
                           : "Chưa có giá"}
                     </span>
                   </div>
-                  {estimate && <small>Tiền hàng {formatMoney(estimate.goods_total_vnd)} · Giảm {formatMoney(estimate.discount_total_vnd)} · Phí giao tính ở bước sau</small>}
+                  {estimate && <div className="cart-savings" onMouseEnter={() => setSavingsOpen(true)} onMouseLeave={() => setSavingsOpen(false)}
+                    onKeyDown={event => { if (event.key === "Escape") setSavingsOpen(false); }}
+                    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSavingsOpen(false); }}>
+                    <button type="button" className="cart-savings-toggle" aria-expanded={savingsOpen} aria-controls="cart-savings-detail"
+                      onFocus={() => setSavingsOpen(true)} onClick={() => setSavingsOpen(true)}>
+                      Tiết kiệm <span>{formatMoney(estimate.discount_total_vnd)}</span><ChevronUp size={14} aria-hidden="true" />
+                    </button>
+                    <section id="cart-savings-detail" hidden={!savingsOpen} aria-label="Chi tiết khuyến mãi">
+                      <h2>Chi tiết khuyến mãi</h2>
+                      <dl>
+                        <div><dt>Tổng tiền hàng</dt><dd>{formatMoney(estimate.goods_total_vnd)}</dd></div>
+                        <div><dt>Voucher giảm giá</dt><dd>-{formatMoney(estimate.discount_total_vnd)}</dd></div>
+                        <div className="is-saving"><dt>Tiết kiệm</dt><dd>-{formatMoney(estimate.discount_total_vnd)}</dd></div>
+                        <div className="is-total"><dt>Tổng số tiền</dt><dd>{formatMoney(estimate.net_goods_total_vnd)}</dd></div>
+                      </dl>
+                      <p>Chưa gồm phí giao hàng</p>
+                    </section>
+                  </div>}
                   {hasVoucher && !estimate && !!selectedRows.length && <small role="status">
                     {savings.isFetching ? "Đang tính mức giảm…" : "Chưa xác nhận mức giảm. Hãy kiểm tra lại mã."}
                   </small>}
                   {purchaseLimitExceeded && (
                     <p className="cart-stock-notice" role="alert">Mỗi lần thanh toán tối đa {MAX_PURCHASE_QUANTITY} sản phẩm.</p>
                   )}
-                  {pendingVariant && <p role="status" className="cart-stock-notice">Bấm Đổi hoặc Hủy phân loại trước khi thanh toán.</p>}
-                  {invalidSelection && <p className="cart-stock-notice">Sửa hoặc đặt lại số lượng để thanh toán.</p>}
+                  {pendingVariant && <p role="status" className="cart-stock-notice">Bấm Đổi hoặc Hủy phân loại trước khi mua hàng.</p>}
+                  {invalidSelection && <p className="cart-stock-notice">Sửa hoặc đặt lại số lượng để mua hàng.</p>}
                 </div>
 
                 <button
@@ -1077,7 +1092,7 @@ export const CartPage: React.FC = () => {
                     loading || purchaseLimitExceeded || invalidSelection || selectionUnavailable || subtotal === null || !Number.isSafeInteger(subtotal)
                   }
                 >
-                  Thanh toán
+                  Mua hàng
                 </button>
               </div>
             </div>
@@ -1099,6 +1114,7 @@ export const CartPage: React.FC = () => {
           {/* Shopee-style Voucher Modal */}
           {voucherModalOpen && selectedRows.length > 0 && (
             <VoucherPicker
+              storeId={typeof voucherModalOpen === "string" ? voucherModalOpen : undefined}
               storeIds={Array.from(new Set(selectedRows.map((it) => it.store_id)))}
               selection={{ cart_item_ids: selectedRows.map(item => item.id), mode: manualVouchers ? "MANUAL" : "AUTO" }}
               initialVouchers={pickedVouchers}

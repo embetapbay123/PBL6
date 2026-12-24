@@ -43,7 +43,7 @@ for(const [surface,admin]of[['money',false],['money',true],['gaps',false],['gaps
    await expect(region.getByRole('link',{name:/Đối chiếu đơn/})).toHaveCount(m.size);
    await expect(page.locator('.shopee-settlement-card').filter({hasText:'Đã xác nhận thu'})).toContainText('231.000');
   }
-  if(surface==='gaps')await expect(page.getByText('Đã thu chưa rõ ngày: 231.000 ₫',{exact:false})).toBeVisible();
+  if(surface==='gaps')await expect(page.getByText('Đã thu chưa rõ ngày: 231.000₫',{exact:false})).toBeVisible();
   m.state.hold=true;await region.getByRole('button',{name:'Trang sau',exact:true}).click();await expect.poll(()=>m.pending.length).toBe(1);
   await expect(page).toHaveURL(new RegExp(key+'=2'));await expect(region.getByRole('status').filter({hasText:'Đang tải…'})).toBeVisible();await expect(region.getByText(surface==='money'?'Không có sự kiện tiền đã xác nhận trong khoảng này.':surface==='gaps'?'Không có khoản lịch sử thiếu mốc tiền trong phạm vi này.':surface==='audit'?'Không có nhật ký phù hợp trong phạm vi này.':'Không có hàng chưa bàn giao hoặc lệnh kho cần đối soát trong bộ lọc.',{exact:true})).toHaveCount(0);await m.reject();
   await expect(region.getByRole('alert')).toContainText('Không đọc được trang đối chiếu');await expect(page).toHaveURL(new RegExp(key+'=2'));

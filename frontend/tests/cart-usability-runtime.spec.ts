@@ -43,14 +43,14 @@ test('UX02: two-Store cart keyboard correction and a concurrent tab change are r
     await other.getByRole('banner').getByRole('link', {name: 'Giỏ hàng', exact: true}).click();
     await expect(other.locator('.cart-store-group')).toHaveCount(2);
     const summary = page.locator('.shopee-cart-sticky-bar');
-    await expect(summary).toContainText('550.000 ₫');
+    await expect(summary).toContainText('550.000₫');
     const bRow = page.getByRole('group', {name: 'Dòng giỏ: ' + b.product.title + ' · Phân loại tiêu chuẩn', exact: true});
     await bRow.getByRole('checkbox').focus(); await page.keyboard.press('Space');
-    await expect(summary).toContainText('450.000 ₫');
+    await expect(summary).toContainText('450.000₫');
     const minus = row(page, 'Đỏ / M').getByRole('button', {name: 'Giảm số lượng', exact: true});
     await expect(minus).toHaveAccessibleDescription(/Đỏ \/ M/);
     await minus.focus(); await page.keyboard.press('Enter');
-    await expect(summary).toContainText('350.000 ₫');
+    await expect(summary).toContainText('350.000₫');
     record('KEYBOARD_BUDGET', {selected_goods_vnd: 350000, red_quantity: 2, blue_quantity: 1, other_store_unselected: true});
     await expect(bRow.getByLabel('Đổi phân loại', {exact: true})).toHaveCount(0);
     const changeBtn = row(page, 'Đỏ / M').getByRole('button', {name: /^Đổi phân loại/});
@@ -58,7 +58,7 @@ test('UX02: two-Store cart keyboard correction and a concurrent tab change are r
     await row(page, 'Đỏ / M').getByLabel('Đổi phân loại', {exact: true}).selectOption(blue.id);
     await row(page, 'Đỏ / M').getByRole('button', {name: 'Đổi', exact: true}).focus();
     await page.keyboard.press('Enter');
-    await expect(row(page, 'Xanh / L')).toContainText('450.000 ₫');
+    await expect(row(page, 'Xanh / L')).toContainText('450.000₫');
     await expect(bRow.getByRole('checkbox')).not.toBeChecked();
     await expect(row(page, 'Đỏ / M')).toHaveCount(0);
     expect(await page.locator('.cart-store-group input:focus').count()).toBe(1);
@@ -67,11 +67,11 @@ test('UX02: two-Store cart keyboard correction and a concurrent tab change are r
       return {visible_in_viewport: rect.top >= 0 && rect.bottom <= innerHeight, hit_is_input: hit === input};
     });
     expect(focusGeometry).toEqual({visible_in_viewport: true, hit_is_input: true});
-    await expect(summary).toContainText('450.000 ₫');
+    await expect(summary).toContainText('450.000₫');
     record('CHOICE_CORRECTED', {remaining_cart: (await a.api('/cart/items?size=100', a.buyer.access)).items, selected_blue_quantity: 3, other_store_unselected: true, focus_on_remaining_choice: true, focus_geometry: focusGeometry});
     await page.evaluate(() => scrollTo(0, 0));
     await page.screenshot({path: info.outputPath('cart-keyboard-correction-desktop.png'), fullPage: true});
-    await page.getByRole('button', {name: 'Thanh toán', exact: true}).click();
+    await page.getByRole('button', {name: 'Mua hàng', exact: true}).click();
     await expect(page.getByRole('button', {name: 'Đặt hàng', exact: true})).toBeEnabled();
     await expect(page.locator('.purchase-summary')).toContainText('470.000');
     // A second independent web session changes the same selected line after the quote.
@@ -101,12 +101,12 @@ test('UX02: two-Store cart keyboard correction and a concurrent tab change are r
     expect((await b.api('/cart/items?size=100', b.buyer.access)).total).toBe(0);
     record('CONFIRMED_EXACT_SELECTION', {purchase_group_id: result.purchase_group_id, order: await a.own(order.id), remaining_cart: remaining, other_customer_cart_empty: true});
     // The other tab still has the old red/blue selection. Readback must stop it, not buy again.
-    await other.getByRole('button', {name: 'Thanh toán', exact: true}).click();
+    await other.getByRole('button', {name: 'Mua hàng', exact: true}).click();
     await expect(other.getByRole('alert')).toContainText('không còn trong giỏ hàng');
     await expect(other.getByRole('button', {name: 'Đặt hàng', exact: true})).toHaveCount(0);
     await other.getByRole('link', {name: /Quay lại giỏ hàng/}).first().click();
     await expect(other.locator('.cart-store-group')).toHaveCount(1);
-    await expect(other.locator('.shopee-cart-sticky-bar')).toContainText('100.000 ₫');
+    await expect(other.locator('.shopee-cart-sticky-bar')).toContainText('100.000₫');
     expect((await a.api('/me/orders?size=100', a.buyer.access)).total).toBe(1);
     expect(errors).toEqual([]);
     record('STALE_TAB_RECOVERY', {one_order_only: true, remaining_store: b.store.id, page_errors: errors});

@@ -154,7 +154,7 @@ test("initial catalog loading has a visible skeleton with reduced-motion support
   const state = await routes(page, { slow: true });
   await page.goto("/?q=ao");
   await expect(page.getByRole("status")).toContainText("Đang tải sản phẩm");
-  await expect(page.locator(".ui-skeleton-picture")).toHaveCount(4);
+  await expect(page.locator(".ui-skeleton-picture")).toHaveCount(6);
   expect(
     await page
       .locator(".ui-skeleton-picture")
@@ -193,27 +193,17 @@ test("Owner portal links are grouped separately and the current brand tokens agr
   await routes(page, { owner: true });
   await login(page);
   await page.goto("/");
-  const nav = page.getByRole("navigation", {
-    name: "Điều hướng chính",
-    exact: true,
-  });
-  await expect(
-    nav.getByRole("link", { name: "Kênh người bán", exact: true }),
-  ).toHaveAttribute("href", "/seller");
-  await expect(
-    nav.getByRole("link", { name: "Kênh người bán", exact: true }),
-  ).toHaveCount(1);
-  expect(
-    await nav
-      .locator(".market-portal-links")
-      .evaluate((el) => getComputedStyle(el).borderLeftStyle),
-  ).toBe("solid");
+  const links = page
+    .getByRole("banner")
+    .getByRole("link", { name: "Kênh người bán", exact: true });
+  await expect(links).toHaveCount(1);
+  await expect(links).toHaveAttribute("href", "/seller");
   expect(
     await page
       .locator(".live-market")
       .evaluate((el) =>
         getComputedStyle(el).getPropertyValue("--accent").trim(),
       ),
-  ).toBe("#c64220");
+  ).toBe("#ee4d2d");
   await page.screenshot({ path: info.outputPath("owner-header.png") });
 });

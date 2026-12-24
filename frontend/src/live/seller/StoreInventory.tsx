@@ -215,6 +215,28 @@ export function StoreInventory() {
           <p>Tồn khả dụng = tồn kho trừ hàng đang giữ. Chỉ phân loại đang mở bán mới nhận đơn.</p>
         </details>
       )}
+      <nav className="workspace-sections" aria-label="Khu vực quản lý kho">
+        <Link
+          aria-current={view === "inventory" ? "page" : undefined}
+          to={sectionLink("inventory")}
+        >
+          Tồn khả dụng
+        </Link>
+        {[
+          ["history", "Lịch sử biến động"],
+          ["reconciliation", "Đối chiếu theo kỳ"],
+          ["commitments", "Hàng đang giữ / đã trừ"],
+          ["stats", "Thống kê theo kỳ"],
+        ].map(([key, label]) => (
+          <Link
+            key={key}
+            aria-current={view === key ? "page" : undefined}
+            to={sectionLink(key)}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
       <div className="inventory-filter-bar">
         <form
           key={JSON.stringify(filters)}
@@ -278,28 +300,6 @@ export function StoreInventory() {
           Shop.
         </p>
       )}
-      <nav className="workspace-sections" aria-label="Khu vực quản lý kho">
-        <Link
-          aria-current={view === "inventory" ? "page" : undefined}
-          to={sectionLink("inventory")}
-        >
-          Tồn khả dụng
-        </Link>
-        {[
-          ["history", "Lịch sử biến động"],
-          ["reconciliation", "Đối chiếu theo kỳ"],
-          ["commitments", "Hàng đang giữ / đã trừ"],
-          ["stats", "Thống kê theo kỳ"],
-        ].map(([key, label]) => (
-          <Link
-            key={key}
-            aria-current={view === key ? "page" : undefined}
-            to={sectionLink(key)}
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
       {inventory.error ? (
         <ErrorView
           error={inventory.error}

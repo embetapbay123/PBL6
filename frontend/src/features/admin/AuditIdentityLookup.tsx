@@ -32,7 +32,7 @@ export function AuditIdentityLookup({
       <label>
         {kind === "user"
           ? "Tìm người theo tên hoặc email"
-          : "Tìm gian hàng theo tên"}
+          : "Tìm Shop theo tên"}
         <input
           value={draft}
           maxLength={200}
@@ -41,13 +41,14 @@ export function AuditIdentityLookup({
       </label>
       <button
         type="button"
+        className="ui-button ui-button-secondary"
         disabled={!draft.trim() || query.isFetching}
         onClick={() => {
           setSearch(draft.trim());
           setPage(1);
         }}
       >
-        Tìm {kind === "user" ? "người thực hiện" : "Store"}
+        Tìm {kind === "user" ? "người thực hiện" : "Shop"}
       </button>
       {query.isFetching && <p role="status">Đang tìm…</p>}
       {query.error && (

@@ -10,7 +10,7 @@ test('public store shows server products and paginates', async ({page}) => {
     return route.fulfill({json:{items:number === 1 ? [item] : [],page:number,size:20,total:21}});
   });
   await page.goto(`/stores/${store}`);
-  await expect(page.getByRole('heading',{name:'Gian hàng thực từ API'})).toBeVisible();await expect(page.getByText('Thông tin do gian hàng cung cấp')).toBeVisible();await expect(page.getByText('Phí giao hàng cơ bản').locator('..').getByText('25.000 ₫')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Gian hàng thực từ API'})).toBeVisible();await expect(page.getByText('Thông tin do gian hàng cung cấp')).toBeVisible();await expect(page.getByText('Phí giao hàng cơ bản').locator('..').getByText('25.000₫')).toBeVisible();
   await expect(page.getByRole('link',{name:/Sản phẩm gian hàng/})).toHaveAttribute('href', `/products/${item.id}?variant=${item.variants[0].id}`);
   await page.getByRole('button',{name:'Trang sau'}).click();
   await expect(page.getByText('Không tìm thấy sản phẩm phù hợp.')).toBeVisible();

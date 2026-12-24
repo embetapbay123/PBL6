@@ -34,17 +34,17 @@ async function model(page:Page, openCartPicker = true){
   }
   return reply(paged([]));
  });
- page.on('pageerror',e=>state.errors.push(e.message));await page.goto('/cart');if(openCartPicker)await page.getByRole('button',{name:/Mã giảm giá/}).click();
+ page.on('pageerror',e=>state.errors.push(e.message));await page.goto('/cart');if(openCartPicker)await page.getByRole('button',{name:/PBL6 Voucher/}).click();
  return state;
 }
 test('first open auto-selects for selected cart lines and shows savings excluding shipping',async({page})=>{
  const s=await model(page);const dialog=page.getByRole('dialog');await expect(dialog).toContainText('Ưu đãi tốt nhất');await expect(dialog).toContainText('70.000');await expect(dialog).toContainText('130.000');await expect(dialog).toContainText('chưa gồm phí giao hàng');expect(s.requests).toEqual([{cart_item_ids:[line],mode:'AUTO'}]);
- await dialog.getByRole('button',{name:'Áp dụng',exact:true}).click();await expect(dialog).toHaveCount(0);expect(s.requests.at(-1)).toMatchObject({mode:'MANUAL',store_vouchers:{[store]:'SMALL'},platform_voucher_code:'PLATFORM'});
- await page.getByRole('button',{name:/Mã giảm giá/}).click();await expect(page.getByRole('dialog')).toContainText('Ưu đãi đã chọn');expect(s.requests.at(-1).mode).toBe('MANUAL');expect(s.errors).toEqual([]);
+ await dialog.getByRole('button',{name:'OK',exact:true}).click();await expect(dialog).toHaveCount(0);expect(s.requests.at(-1)).toMatchObject({mode:'MANUAL',store_vouchers:{[store]:'SMALL'},platform_voucher_code:'PLATFORM'});
+ await page.getByRole('button',{name:/PBL6 Voucher/}).click();await expect(page.getByRole('dialog')).toContainText('Ưu đãi đã chọn');expect(s.requests.at(-1).mode).toBe('MANUAL');expect(s.errors).toEqual([]);
 });
 test('a repurchase only quotes the vouchers of shops in the current cart',async({page})=>{
  const state=await model(page);
- await page.getByRole('dialog').getByRole('button',{name:'Áp dụng',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'OK',exact:true}).click();
  await expect(page.getByRole('dialog')).toHaveCount(0);
  await page.evaluate(()=>{
    const key=Object.keys(sessionStorage).find(k=>k.startsWith("pbl6_cart_vouchers_")&&!k.includes("_none_"))!;
@@ -61,13 +61,13 @@ test('a repurchase only quotes the vouchers of shops in the current cart',async(
 });
 test('typed code outside current page is resolved by server and rejection keeps input and old selection',async({page})=>{
  const s=await model(page),dialog=page.getByRole('dialog');await expect(dialog).toContainText('Ưu đãi tốt nhất');
- await dialog.getByLabel('Mã giảm giá',{exact:true}).fill('OFF-PAGE-STORE');await dialog.getByRole('button',{name:'Chọn mã',exact:true}).click();await expect(dialog).toContainText('Đã chọn mã OFF-PAGE-STORE.');expect(s.requests.at(-1)).toMatchObject({mode:'MANUAL',code:'OFF-PAGE-STORE'});await expect(dialog).toContainText('Shop: OFF-PAGE-STORE');
- await dialog.getByLabel('Mã giảm giá',{exact:true}).fill('INVALID');await dialog.getByRole('button',{name:'Chọn mã',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('Mã vừa hết lượt');await expect(dialog.getByLabel('Mã giảm giá',{exact:true})).toHaveValue('INVALID');await expect(dialog).toContainText('Shop: OFF-PAGE-STORE');await expect(dialog.getByRole('button',{name:'Áp dụng',exact:true})).toBeDisabled();
- await dialog.getByRole('button',{name:'Bỏ tất cả',exact:true}).click();await expect(dialog).toContainText('200.000');await expect(dialog.getByRole('button',{name:'Áp dụng',exact:true})).toBeEnabled();expect(s.errors).toEqual([]);
+ await dialog.getByLabel('Mã Voucher',{exact:true}).fill('OFF-PAGE-STORE');await dialog.getByRole('button',{name:'Áp dụng',exact:true}).click();await expect(dialog).toContainText('Đã chọn mã OFF-PAGE-STORE.');expect(s.requests.at(-1)).toMatchObject({mode:'MANUAL',code:'OFF-PAGE-STORE'});await expect(dialog).toContainText('Shop: OFF-PAGE-STORE');
+ await dialog.getByLabel('Mã Voucher',{exact:true}).fill('INVALID');await dialog.getByRole('button',{name:'Áp dụng',exact:true}).click();await expect(dialog.getByRole('alert')).toContainText('Mã vừa hết lượt');await expect(dialog.getByLabel('Mã Voucher',{exact:true})).toHaveValue('INVALID');await expect(dialog).toContainText('Shop: OFF-PAGE-STORE');await expect(dialog.getByRole('button',{name:'OK',exact:true})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Bỏ tất cả',exact:true}).click();await expect(dialog).toContainText('200.000');await expect(dialog.getByRole('button',{name:'OK',exact:true})).toBeEnabled();expect(s.errors).toEqual([]);
 });
 test('late response after closing cannot overwrite a newly opened manual selection',async({page})=>{
  const s=await model(page),dialog=page.getByRole('dialog');await expect(dialog).toContainText('Ưu đãi tốt nhất');s.hold=true;await dialog.getByRole('button',{name:'Tự chọn lại',exact:true}).click();await expect.poll(()=>Boolean(s.pending)).toBe(true);await dialog.getByRole('button',{name:'Trở lại',exact:true}).click();s.hold=false;
- await page.getByRole('button',{name:/Mã giảm giá/}).click();await expect(page.getByRole('dialog')).toContainText('Ưu đãi tốt nhất');
+ await page.getByRole('button',{name:/PBL6 Voucher/}).click();await expect(page.getByRole('dialog')).toContainText('Ưu đãi tốt nhất');
  await s.pending!.fulfill({json:{selected:{},goods_total_vnd:200000,discount_total_vnd:0,net_goods_total_vnd:200000,optimality:'OPTIMAL'}}).catch(()=>{});await expect(page.getByRole('dialog')).toContainText('130.000');expect(s.errors).toEqual([]);
 });
 for(const width of [320,390,1366])test(`limited suggestion is honestly labelled and dialog fits ${width}px`,async({page},info)=>{
@@ -76,7 +76,7 @@ for(const width of [320,390,1366])test(`limited suggestion is honestly labelled 
 
 test('checkout uses one code field and accepts the server quote for auto and manual vouchers',async({page})=>{
  const state=await model(page,false);
- await page.getByRole('button',{name:'Thanh toán',exact:true}).click();
+ await page.getByRole('button',{name:'Mua hàng',exact:true}).click();
  const vouchers=page.locator('#checkout-vouchers');
  const input=vouchers.getByRole('searchbox',{name:'Tìm mã ưu đãi'});
  await expect(input).toBeVisible();
@@ -122,10 +122,10 @@ for(const width of [360,390,430]) test('D-204 D-205 D-206 D-307 cart savings, em
  await expect(picker.getByText('Chưa chọn voucher nào')).toHaveCount(1);
  await expect(picker.getByRole('button',{name:'Bỏ tất cả'})).toHaveCount(0);
  await picker.getByRole('button',{name:'Tự chọn lại'}).click();
- await picker.getByRole('button',{name:'Áp dụng',exact:true}).click();
+ await picker.getByRole('button',{name:'OK',exact:true}).click();
  await expect(page.locator('.shopee-cart-total-price')).toContainText('130.000');
  await expect(page.locator('.cart-summary-total')).toContainText('Giảm 70.000');
- await expect(page.locator('.shopee-cart-store-footer a')).toContainText('Xem gian hàng');
+ await expect(page.locator('.shopee-cart-store-footer a')).toContainText('Xem shop');
  const writes:number[]=[];
  await page.route('**/cart/items/'+line,async route=>{
    writes.push(route.request().postDataJSON().quantity);
@@ -143,7 +143,7 @@ for(const width of [360,390,430]) test('D-204 D-205 D-206 D-307 cart savings, em
 for (const field of ['variant','quantity','address']) test('D-431 D-432 D-433 checkout rejects a different '+field+' even at the same total',async({page})=>{
   const state = await model(page,false);
   state.changed=field;
-  await page.getByRole('button',{name:'Thanh toán',exact:true}).click();
+  await page.getByRole('button',{name:'Mua hàng',exact:true}).click();
   await expect(page.getByRole('button',{name:'Tải lại đơn và địa chỉ'})).toBeVisible();
   await expect(page.getByRole('button',{name:/Đặt hàng/})).toHaveCount(0);
   expect(state.errors).toEqual([]);

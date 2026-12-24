@@ -1,4 +1,3 @@
-import {Button as UiButton} from '../components/ui/Button';
 import { RouteFocus } from "../components/RouteFocus";
 import { UnsavedChangesBoundary } from "../components/UnsavedChangesBoundary";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -15,7 +14,7 @@ import {
   QueryClientProvider,
   useQuery,
 } from "@tanstack/react-query";
-import {
+import { ChevronDown, Pencil, Settings2,
   ShoppingBag,
   ShoppingCart,
   Package,
@@ -39,7 +38,7 @@ import {
   Truck,
   RotateCcw,
   PackagePlus,
-  PackageX,
+  PackageCheck,
   ScrollText,
   Paintbrush,
   PanelLeftClose,
@@ -58,6 +57,8 @@ import { ChatProvider } from "../chat/ChatProvider";
 import { ChatCenter } from "../chat/ChatCenter";
 import { SellerChatLauncher } from "../chat/SellerChatLauncher";
 import { ErrorView, Loading } from "../bootstrap/components";
+import { useShopSetting } from "../features/seller/orders/shopSetting";
+import { useToShip } from "../features/seller/orders/toShip";
 import "../bootstrap/bootstrap.css";
 import "./commerce.css";
 import "../chat/chat-workspace.css";
@@ -66,6 +67,15 @@ import "../styles/seller-workspace.css";
 import "../styles/customer-polish.css";
 import "../styles/seller-shell.css";
 import "../styles/order-controls.css";
+import "../styles/buyer-desktop.css";
+import "../styles/seller-center.css";
+import "../styles/storefront-scale.css";
+import "../styles/seller-scale.css";
+import "../styles/voucher.css";
+import "../styles/buyer-steps.css";
+import "../styles/seller-steps.css";
+import "../styles/admin-steps.css";
+import "../styles/seller-orders.css";
 import { StoreContextNotice } from "../components/StoreContextNotice";
 import { MarketplaceHeader } from "./MarketplaceHeader";
 import { listenFavoritesChange } from "../features/customer/favorite-state";
@@ -292,16 +302,17 @@ type MerchantItem = readonly [string, string, typeof LayoutDashboard, RegExp?];
 const merchantSectionGroups: ReadonlyArray<{ title: string; items: ReadonlyArray<MerchantItem> }> = [
   { title: "", items: [["/seller", "Tổng quan", LayoutDashboard, /^\/seller\/?$/]] },
   {
-    title: "Đơn hàng",
+    title: "Quản lý đơn hàng",
     items: [
-      ["/seller/orders", "Tất cả đơn hàng", ReceiptText],
-      ["/seller/shipping", "Vận chuyển", Truck],
-      ["/seller/returns", "Trả hàng / Hoàn tiền", RotateCcw],
-      ["/seller/delivery-returns", "Giao không thành công", PackageX],
+      ["/seller/orders", "Tất cả", ReceiptText],
+      ["/seller/mass-ship", "Giao Hàng Loạt", PackageCheck],
+      ["/seller/handover", "Bàn Giao Đơn Hàng", Truck, /^\/seller\/(?:handover|shipping(?!-))/],
+      ["/seller/after-sale", "Trả hàng/Hoàn tiền/Hủy", RotateCcw, /^\/seller\/(?:after-sale|(?:delivery-)?returns)/],
+      ["/seller/shipping-settings", "Cài Đặt Vận Chuyển", Settings2],
     ],
   },
   {
-    title: "Sản phẩm",
+    title: "Quản lý sản phẩm",
     items: [
       ["/seller/products", "Tất cả sản phẩm", ShoppingBag, /^\/seller\/products(?!\/new)/],
       ["/seller/products/new", "Thêm sản phẩm", PackagePlus],
@@ -313,15 +324,15 @@ const merchantSectionGroups: ReadonlyArray<{ title: string; items: ReadonlyArray
     items: [["/seller/messages", "Tin nhắn", MessageSquare]],
   },
   {
-    title: "Marketing",
-    items: [["/seller/vouchers", "Voucher của Shop", Ticket]],
+    title: "Kênh Marketing",
+    items: [["/seller/vouchers", "Mã giảm giá của Shop", Ticket]],
   },
   {
-    title: "Tài chính và số liệu",
+    title: "Tài chính",
     items: [["/seller/reports", "Doanh thu và báo cáo", BarChart3]],
   },
   {
-    title: "Shop",
+    title: "Quản lý Shop",
     items: [
       ["/seller/settings", "Hồ sơ Shop", Settings],
       ["/seller/storefront", "Trang trí Shop", Paintbrush],
@@ -333,58 +344,71 @@ const merchantSectionGroups: ReadonlyArray<{ title: string; items: ReadonlyArray
 
 const adminSectionGroups = [
   {
-    title: "Tổng quan",
-    items: [["dashboard", "Tổng quan", LayoutDashboard]],
+    title: "",
+    items: [["/admin", "Tổng quan", LayoutDashboard]],
   },
   {
-    title: "Bán hàng & Vận hành",
+    title: "Quản lý đơn hàng",
     items: [
-      ["orders", "Đơn hàng toàn sàn", Package],
-      ["shipping", "Giao nhận hàng", Package],
-      ["returns", "Yêu cầu đổi trả", ShoppingBag],
-      ["delivery-returns", "Hồ sơ giao thất bại", Package],
+      ["/admin?tab=orders", "Đơn hàng", Package],
+      ["/admin?tab=shipping", "Vận chuyển", Truck],
+      ["/admin?tab=returns", "Trả hàng/Hoàn tiền", ShoppingBag],
+      ["/admin?tab=delivery-returns", "Giao không thành công", Package],
     ],
   },
   {
-    title: "Hàng hóa & Gian hàng",
+    title: "Shop và sản phẩm",
     items: [
-      ["catalog", "Danh mục & kiểm duyệt", Boxes],
-      ["stores", "Gian hàng", Store],
-      ["vouchers", "Ưu đãi toàn sàn", Ticket],
+      ["/admin?tab=stores", "Shop", Store],
+      ["/admin/store-applications", "Hồ sơ mở Shop", Store],
+      ["/admin?tab=catalog", "Danh mục và kiểm duyệt", Boxes],
+      ["/admin?tab=vouchers", "Voucher toàn sàn", Ticket],
     ],
   },
   {
-    title: "Tài khoản & Phân quyền",
+    title: "Tài khoản",
     items: [
-      ["users", "Tài khoản", Users],
-      ["roles", "Phân quyền", Key],
+      ["/admin?tab=users", "Tài khoản", Users],
+      ["/admin?tab=roles", "Phân quyền", Key],
     ],
   },
   {
     title: "Hệ thống",
     items: [
-      ["reports", "Báo cáo thu / hoàn", BarChart3],
-      ["ai", "Vận hành AI", MessageSquare],
-      ["audit", "Nhật ký quản trị", ShieldCheck],
+      ["/admin?tab=reports", "Báo cáo", BarChart3],
+      ["/admin?tab=ai", "Vận hành AI", MessageSquare],
+      ["/admin?tab=audit", "Nhật ký", ShieldCheck],
     ],
   },
 ] as const;
 
+// The product form fills the page like a marketplace listing form: no side menu, sections in the middle.
+const isProductForm = (pathname: string) => /^\/seller\/products\/(?:new|[^/]+\/edit)\/?$/.test(pathname);
+/** Page between "Trang chủ" and the open page, for pages opened from a list. */
+const sellerRouteParent = (pathname: string): { to: string; label: string } | undefined =>
+  isProductForm(pathname) ? { to: "/seller/products", label: "Sản phẩm" }
+    : /^\/seller\/orders\/[^/]+/.test(pathname) ? { to: "/seller/orders", label: "Tất cả" }
+      : undefined;
+
 const sellerRouteTitle = (pathname: string): string => {
   if (pathname === "/seller" || pathname === "/seller/") return "Tổng quan";
-  if (pathname.startsWith("/seller/orders")) return "Đơn hàng";
-  if (pathname.startsWith("/seller/products/new")) return "Thêm sản phẩm";
+  if (/^\/seller\/orders\/[^/]+/.test(pathname)) return "Chi tiết đơn hàng";
+  if (pathname.startsWith("/seller/orders")) return "Tất cả";
+  if (pathname.startsWith("/seller/products/new")) return "Thêm 1 sản phẩm mới";
+  if (isProductForm(pathname)) return "Chi tiết sản phẩm";
   if (pathname.startsWith("/seller/products")) return "Sản phẩm";
   if (pathname.startsWith("/seller/inventory")) return "Tồn kho";
-  if (pathname.startsWith("/seller/returns")) return "Trả hàng / Hoàn tiền";
-  if (pathname.startsWith("/seller/vouchers")) return "Voucher của Shop";
+  if (/^\/seller\/(?:after-sale|returns)/.test(pathname)) return "Trả hàng/Hoàn tiền/Hủy";
+  if (pathname.startsWith("/seller/vouchers")) return "Mã giảm giá của Shop";
   if (pathname.startsWith("/seller/staff")) return "Nhân viên";
   if (pathname.startsWith("/seller/storefront")) return "Trang trí Shop";
   if (pathname.startsWith("/seller/messages")) return "Tin nhắn";
   if (pathname.startsWith("/seller/reports")) return "Doanh thu và báo cáo";
   if (pathname.startsWith("/seller/settings")) return "Hồ sơ Shop";
-  if (pathname.startsWith("/seller/shipping")) return "Vận chuyển";
-  if (pathname.startsWith("/seller/delivery-returns")) return "Giao không thành công";
+  if (pathname.startsWith("/seller/mass-ship")) return "Giao Hàng Loạt";
+  if (pathname.startsWith("/seller/shipping-settings")) return "Cài Đặt Vận Chuyển";
+  if (pathname.startsWith("/seller/shipping")) return "Tất cả vận đơn";
+  if (pathname.startsWith("/seller/delivery-returns")) return "Trả hàng/Hoàn tiền/Hủy";
   if (pathname.startsWith("/seller/audit")) return "Nhật ký hoạt động";
   // A page added to the menu but not listed above still gets its menu name, not "Tổng quan".
   const menuItem = merchantSectionGroups
@@ -394,21 +418,14 @@ const sellerRouteTitle = (pathname: string): string => {
   return menuItem?.[1] ?? "Tổng quan";
 };
 
-const adminTabTitles: Record<string, string> = {
-  dashboard: "Tổng quan",
-  users: "Tài khoản",
-  stores: "Gian hàng",
-  roles: "Phân quyền",
-  catalog: "Danh mục & kiểm duyệt",
-  orders: "Đơn hàng toàn sàn",
-  shipping: "Giao nhận hàng",
-  reports: "Báo cáo thu / hoàn",
-  returns: "Yêu cầu đổi trả",
-  "delivery-returns": "Hồ sơ giao thất bại",
-  vouchers: "Ưu đãi toàn sàn",
-  ai: "Vận hành AI",
-  audit: "Nhật ký quản trị",
+/** Menu link of the open admin page; an unknown tab falls back to the overview, as the page does. */
+const adminMenuPath = (pathname: string, search: string) => {
+  const paths = adminSectionGroups.flatMap((group) => group.items.map(([path]) => path as string));
+  const path = pathname.startsWith("/admin/store-applications") ? "/admin/store-applications" : "/admin?tab=" + (new URLSearchParams(search).get("tab") ?? "dashboard");
+  return paths.includes(path) ? path : "/admin";
 };
+const adminRouteTitle = (pathname: string, search: string) =>
+  adminSectionGroups.flatMap((group) => group.items.map(([path, label]) => [path as string, label as string])).find(([path]) => path === adminMenuPath(pathname, search))?.[1] ?? "Tổng quan";
 function Market() {
   const { session } = useAuth(),
     location = useLocation();
@@ -430,6 +447,15 @@ function Market() {
     return () => document.removeEventListener("keydown", escape);
   },[mobileNav]);
   const [collapsed, setCollapsed] = useState(false);
+  // Menu groups the seller closed; remembered on this computer.
+  const [closedGroups, setClosedGroups] = useState<string[]>(() => {
+    try { const saved: unknown = JSON.parse(localStorage.getItem("pbl6.seller-menu-closed") ?? "[]"); return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string") : []; } catch { return []; }
+  });
+  const toggleGroup = (title: string) => {
+    const next = closedGroups.includes(title) ? closedGroups.filter((value) => value !== title) : [...closedGroups, title];
+    setClosedGroups(next);
+    try { localStorage.setItem("pbl6.seller-menu-closed", JSON.stringify(next)); } catch { /* The menu still works without storage. */ }
+  };
   const roles = session?.context?.roles ?? [],
     membership = session?.context?.store_membership;
   const admin = roles.includes("ADMIN"),
@@ -445,55 +471,48 @@ function Market() {
     (location.pathname.startsWith("/customer/") &&
       !location.pathname.startsWith("/customer/messages")) ||
     location.pathname === "/profile" || location.pathname === "/change-password";
+  const ownProfile = useQuery({ queryKey: ["profile", session?.context?.user_id], queryFn: api.profile, enabled: account && !!session, retry: false });
   const can = (code: string) =>
     owner || !!membership?.permissions?.includes(code);
   const storeWork=portal==='seller'&&membership?.status==='ACTIVE'&&!!membership.store_id&&can('order.store.read_status_cancel');
-  const pendingOrders=useQuery({queryKey:['seller-overview','pending-orders'],enabled:storeWork,queryFn:()=>callOperation('listStoreOrders',{query:{page:1,size:1,status:'PENDING'}}),refetchInterval:30000,refetchIntervalInBackground:false,retry:false});
+  const toShip=useToShip(storeWork);
   const pendingReturns=useQuery({queryKey:['seller-overview','pending-returns'],enabled:storeWork,queryFn:()=>callOperation('listStoreReturnRequests',{query:{page:1,size:1,status:'REQUESTED'}}),refetchInterval:30000,refetchIntervalInBackground:false,retry:false});
+  const shopSetting=useShopSetting(storeWork&&owner);
+  // Cancelled orders are listed at the orders address but belong to the after-sale menu item.
+  const sellerPath=location.pathname==="/seller/orders"&&/^(?:CANCELLED|EXPIRED)$/.test(new URLSearchParams(location.search).get("status")??"")?"/seller/after-sale":location.pathname;
+  const orderPage=portal==="seller"&&/^\/seller\/orders\/[^/]+/.test(location.pathname);
   const unreadMessages=useQuery({queryKey:['store-unread',session?.context?.user_id,membership?.store_id],enabled:portal==='seller'&&membership?.status==='ACTIVE'&&!!membership.store_id&&can('order.store.read_status_cancel'),queryFn:()=>callOperation('listStoreConversations',{query:{page:1,size:1}}),refetchInterval:15000,refetchIntervalInBackground:false,retry:false});
+  const collapseButton = (
+    <button
+      type="button"
+      className="seller-sidebar-collapse"
+      aria-expanded={!collapsed} aria-controls={portal === "admin" ? "admin-sidebar" : undefined}
+      aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+      onClick={() => setCollapsed((value) => !value)}
+    >
+      {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
+      <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
+    </button>
+  );
   return (
     <div
       className={
         "live-market " +
-        (portal ? "workspace-shell " : "storefront-shell ") + (portal==='seller'?'seller-workspace ':'') +
-        (collapsed ? "sidebar-collapsed" : "")
+        (portal ? "workspace-shell " : "storefront-shell ") + (portal ? "seller-workspace " : "") + (portal === "admin" ? "admin-shell " : "") +
+        (collapsed ? "sidebar-collapsed " : "") +
+        (portal === "seller" && isProductForm(location.pathname) ? "seller-form-page" : orderPage ? "seller-order-full" : "")
       }
     >
-      <MarketplaceHeader>
+      <MarketplaceHeader crumb={portal === "seller" ? sellerRouteTitle(sellerPath) : portal === "admin" ? adminRouteTitle(location.pathname, location.search) : undefined} crumbParent={portal !== "seller" ? undefined : orderPage ? { to: "/seller/orders" + (typeof location.state?.from === "string" ? location.state.from : ""), label: "Tất cả" } : sellerRouteParent(location.pathname)}>
       {portal === 'seller' && membership?.status === 'ACTIVE' && membership.store_id && can('order.store.read_status_cancel') && !/^\/seller\/(?:messages|orders)(?:\/|$)/i.test(location.pathname) && <SellerChatLauncher key={`${session?.context?.user_id}:${membership.store_id}`} unread={unreadMessages.data?.unread_total}/>}
       </MarketplaceHeader>
-      {portal === "admin" && (
+      {portal === "admin" && hasSidebar && (
         <div className="workspace-topbar market-width">
-          {hasSidebar && <>
-            <button ref={menuButton} type="button" className="admin-narrow-toggle ui-button ui-button-secondary"
-              aria-expanded={mobileNav} aria-controls="admin-sidebar" onClick={() => setMobileNav(!mobileNav)}>
-              <Menu size={18}/>{mobileNav ? "Đóng menu" : "Mở menu"}
-            </button>
-            <UiButton className="admin-wide-toggle"
-              variant="secondary" type="button"
-              aria-expanded={!collapsed} aria-controls="admin-sidebar"
-              aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-              onClick={() => setCollapsed((value) => !value)}
-            >
-              <Menu size={18} />
-              <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
-            </UiButton>
-          </>}
-          <nav aria-label="Breadcrumb">
-            <Link to="/">PBL6 Market</Link>
-            <span>/</span>
-            <span>Quản trị</span>
-            {portal === "admin" && (
-              <>
-                <span>/</span>
-                <span className="font-semibold text-slate-800">
-                  {location.pathname.startsWith("/admin/store-applications")
-                    ? "Hồ sơ mở gian hàng"
-                    : (adminTabTitles[new URLSearchParams(location.search).get("tab") ?? "dashboard"] ?? "Tổng quan")}
-                </span>
-              </>
-            )}
-          </nav>
+          <button ref={menuButton} type="button" className="admin-narrow-toggle ui-button ui-button-secondary"
+            aria-expanded={mobileNav} aria-controls="admin-sidebar" onClick={() => setMobileNav(!mobileNav)}>
+            <Menu size={18}/>{mobileNav ? "Đóng menu" : "Mở menu"}
+          </button>
+          <span>{adminRouteTitle(location.pathname, location.search)}</span>
         </div>
       )}
       <div
@@ -506,6 +525,7 @@ function Market() {
           <aside className="market-sidebar" aria-label="Menu Shop">
             {merchantSectionGroups.map((group) => {
               const visibleItems = group.items.filter(([path]) =>
+                (path !== "/seller/shipping-settings" || shopSetting.supported) && (
                 path.includes("audit") ||
                 path.includes("staff") ||
                 path.includes("settings") ||
@@ -520,24 +540,27 @@ function Market() {
                       : path.includes("orders") ||
                           path.includes("messages") ||
                           path.includes("returns") ||
-                          path.includes("shipping")
+                          path.includes("handover") ||
+                          path.includes("ship")
                         ? can("order.store.read_status_cancel")
-                        : true,
+                        : true),
               );
               if (!visibleItems.length) return null;
               return (
-                <div key={group.title || "work"} className="market-sidebar-group">
-                  {group.title && <div className="market-sidebar-group-title">{group.title}</div>}
+                <div key={group.title || "work"} className={"market-sidebar-group" + (closedGroups.includes(group.title) ? " is-closed" : "")}>
+                  {group.title && <button type="button" className="market-sidebar-group-title" aria-expanded={!closedGroups.includes(group.title)} onClick={() => toggleGroup(group.title)}>
+                    {group.title}<ChevronDown size={14} aria-hidden="true" />
+                  </button>}
                   {visibleItems.map(([to, label, Icon, match]) => {
-                    const active = (match ?? new RegExp("^" + to.replace(/\//g, "\\/") + "(?:\\/|$)")).test(location.pathname);
+                    const active = (match ?? new RegExp("^" + to.replace(/\//g, "\\/") + "(?:\\/|$)")).test(sellerPath);
                     const waiting =
-                      to === "/seller/orders" ? pendingOrders.data?.total
-                        : to === "/seller/returns" ? pendingReturns.data?.total
+                      to === "/seller/orders" ? toShip.data?.filter((item) => !item.processed).length
+                        : to === "/seller/after-sale" ? pendingReturns.data?.total
                           : to === "/seller/messages" ? unreadMessages.data?.unread_total
                             : undefined;
                     const waitingText =
-                      to === "/seller/orders" ? "đơn chờ xác nhận"
-                        : to === "/seller/returns" ? "yêu cầu chờ duyệt"
+                      to === "/seller/orders" ? "đơn chưa xử lý"
+                        : to === "/seller/after-sale" ? "yêu cầu chờ duyệt"
                           : "tin chưa đọc";
                     return (
                       <Link
@@ -561,72 +584,50 @@ function Market() {
                 </div>
               );
             })}
-            <button
-              type="button"
-              className="seller-sidebar-collapse"
-              aria-expanded={!collapsed} aria-controls="admin-sidebar"
-              aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
-              onClick={() => setCollapsed((value) => !value)}
-            >
-              {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
-              <span>{collapsed ? "Mở rộng menu" : "Thu gọn menu"}</span>
-            </button>
+            {collapseButton}
           </aside>
         )}
         {portal === "admin" && admin && (
           <aside ref={adminSidebar} id="admin-sidebar" className={"market-sidebar" + (mobileNav ? " is-open" : "")} aria-label="Menu quản trị">
-            <p className="text-xs font-bold tracking-widest text-slate-400 mb-2">
-              QUẢN TRỊ NỀN TẢNG
-            </p>
             {adminSectionGroups.map((group) => (
-              <div key={group.title} className="market-sidebar-group">
-                <div className="market-sidebar-group-title">{group.title}</div>
-                {group.items.map(([tab, label, Icon]) => {
-                  const selected =
-                    (new URLSearchParams(location.search).get("tab") ??
-                      "dashboard") === tab && location.pathname === "/admin";
+              <div key={group.title || "home"} className={"market-sidebar-group" + (closedGroups.includes(group.title) ? " is-closed" : "")}>
+                {group.title && <button type="button" className="market-sidebar-group-title" aria-expanded={!closedGroups.includes(group.title)} onClick={() => toggleGroup(group.title)}>
+                  {group.title}<ChevronDown size={14} aria-hidden="true" />
+                </button>}
+                {group.items.map(([to, label, Icon]) => {
+                  const active = adminMenuPath(location.pathname, location.search) === to;
                   return (
-                    <Link
-                      key={tab}
-                      aria-label={label}
-                      title={label}
-                      to={"/admin?tab=" + tab}
-                      className={selected ? "active" : undefined}
-                      aria-current={selected ? "page" : undefined}
-                    >
-                      <Icon size={16} />
+                    <Link key={to} to={to} title={collapsed ? label : undefined} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+                      <Icon size={18} aria-hidden="true" />
                       <span>{label}</span>
                     </Link>
                   );
                 })}
-                {group.title === "Hàng hóa & Gian hàng" && (
-                  <NavLink
-                    aria-label="Hồ sơ mở gian hàng"
-                    title="Hồ sơ mở gian hàng"
-                    to="/admin/store-applications"
-                  >
-                    <Store size={16} />
-                    <span>Hồ sơ mở gian hàng</span>
-                  </NavLink>
-                )}
               </div>
             ))}
+            {collapseButton}
           </aside>
         )}
         {account && (
           <aside className="account-sidebar" aria-label="Điều hướng tài khoản">
-            <h2>Tài khoản của tôi</h2>
-            {[
-              ["/customer/profile", "Thông tin cá nhân"],
-              ["/customer/orders", "Đơn hàng"],
-              ["/customer/wallet", "Ví số dư"],
-              ["/customer/favorites", "Yêu thích"],
-              ["/customer/addresses", "Sổ địa chỉ"],
-              ["/customer/invitations", "Lời mời Store"],
-              ["/customer/store-applications", "Mở gian hàng"],
-              ["/customer/settings", "Cài đặt"],
-              ["/change-password", "Đổi mật khẩu"],
-            ]
+            <div className="account-sidebar-head">
+              <span className="account-sidebar-avatar"><User size={22} aria-hidden="true" /></span>
+              <div>
+                <h2>{ownProfile.data?.display_name || "Tài khoản của tôi"}</h2>
+                {session && <Link to="/customer/profile"><Pencil size={12} aria-hidden="true" />Sửa hồ sơ</Link>}
+              </div>
+            </div>
+            {([
+              ["/customer/profile", "Hồ sơ của tôi", User],
+              ["/customer/orders", "Đơn mua", Package],
+              ["/customer/wallet", "Ví số dư", Wallet],
+              ["/customer/favorites", "Yêu thích", ShoppingBag],
+              ["/customer/addresses", "Sổ địa chỉ", MapPin],
+              ["/customer/invitations", "Lời mời Store", Mail],
+              ["/customer/store-applications", "Mở gian hàng", Store],
+              ["/customer/settings", "Cài đặt", Settings],
+              ["/change-password", "Đổi mật khẩu", Key],
+            ] as const)
               .filter(
                 ([path]) =>
                   !session ||
@@ -634,9 +635,10 @@ function Market() {
                   path === "/customer/profile" ||
                   path === "/change-password",
               )
-              .map(([path, label]) => (
+              .map(([path, label, Icon]) => (
                 <NavLink to={path} key={path} end={path !== "/customer/orders"}
                   className={path === "/customer/orders" && location.pathname === "/customer/returns" ? "active" : undefined}>
+                  <Icon size={18} aria-hidden="true" />
                   {label}
                 </NavLink>
               ))}
@@ -656,7 +658,7 @@ function Market() {
         </main>
       </div>
       <ChatCenter />
-      <footer className="border-t border-slate-200 bg-white mt-16">
+      <footer className="market-footer border-t border-slate-200 bg-white mt-16">
         <div className="market-width py-8 flex flex-wrap justify-between gap-4">
           <div>
             <strong>
@@ -666,14 +668,16 @@ function Market() {
               Khám phá nhiều gian hàng. Theo dõi từng đơn hàng.
             </p>
           </div>
-          {(!session || roles.includes("CUSTOMER")) && (
-          <div className="flex flex-wrap gap-5 text-sm text-slate-500">
-            <Link to="/customer/orders">Theo dõi đơn hàng</Link>
-            <Link to="/customer/addresses">Sổ địa chỉ</Link>
-            <Link to="/customer/store-applications">Mở gian hàng</Link>
-            <Link to="/customer/settings">Quyền riêng tư</Link>
-          </div>
-          )}
+          {(!session || roles.includes("CUSTOMER")) && ([
+            ["Đơn mua", [["/customer/orders", "Theo dõi đơn hàng"], ["/customer/returns", "Trả hàng, hoàn tiền"], ["/customer/wallet", "Ví số dư"]]],
+            ["Tài khoản", [["/customer/addresses", "Sổ địa chỉ"], ["/customer/favorites", "Yêu thích"], ["/customer/settings", "Quyền riêng tư"]]],
+            ["Bán hàng", [["/customer/store-applications", "Mở gian hàng"]]],
+          ] as const).map(([title, links]) => (
+            <div key={title} className="market-footer-column">
+              <strong>{title}</strong>
+              {links.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}
+            </div>
+          ))}
         </div>
       </footer>
     </div>

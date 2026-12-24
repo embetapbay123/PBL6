@@ -177,11 +177,12 @@ test("the default storefront renders API products and responsive navigation, wit
   await expect(
     page.getByRole("heading", { name: "Live product from API" }),
   ).toBeVisible();
-  await expect(page.getByText("100.000 ₫", { exact: true })).toBeVisible();
+  await expect(page.getByText("100.000₫", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Khung tích hợp API", { exact: true }),
   ).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Admin Portal" })).toHaveCount(0);
+  await page.goto("/?all=1");
   await page.getByLabel("Sắp xếp").selectOption("price_desc");
   await expect
     .poll(() => calls.filter((c) => c.path === "/products").length)
@@ -545,7 +546,7 @@ test("mixed payment and voucher checkout freezes its exact body and key across u
     }
   });
   await page.goto("/cart");
-  await page.getByRole("button", { name: "Thanh toán" }).click();
+  await page.getByRole("button", { name: "Mua hàng" }).click();
   await page.getByText(/Tùy chỉnh riêng cho từng gian hàng/).click();
   await page
     .getByLabel("Thanh toán cửa hàng " + store, { exact: true })
@@ -639,7 +640,7 @@ test("changing payment input cannot confirm with a previous quote while replacem
     }
   });
   await page.goto("/cart");
-  await page.getByRole("button", { name: "Thanh toán" }).click();
+  await page.getByRole("button", { name: "Mua hàng" }).click();
   const confirm = page.getByRole("button", {
     name: "Đặt hàng",
     exact: true,
@@ -668,7 +669,7 @@ test('catalog action buttons add the actual variant and toggle its favorite thro
     if(c.path==='/me/favorites/'+product){saved=c.method==='PUT';return route.fulfill({json:{product_id:product}});}
   });
   await page.goto('/');const card=page.locator('article.product-card').first();
-  await card.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
+  await card.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).click();
   await expect(card.getByRole('status')).toContainText('Đã thêm vào giỏ');
   expect(calls.find(c=>c.path==='/cart/items'&&c.method==='POST')?.body).toEqual({product_id:product,variant_id:variant,quantity:1});
   const favorite=card.getByRole('button',{name:'Yêu thích Live product from API',exact:true});await favorite.click();
@@ -686,15 +687,15 @@ test('catalog variant chooser traps focus and blocks another add after an uncert
       posts++;expect(c.body.variant_id).toBe(id(70));return route.fulfill({status:503,json:{code:'UNAVAILABLE',message:'Chưa xác định kết quả thêm giỏ',details:[]}});
     }
   });
-  await page.goto('/');await page.getByRole('button',{name:'Chọn phân loại',exact:true}).click();
-  const dialog=page.getByRole('dialog',{name:'Chọn phân loại Live product from API'});
+  await page.goto('/');await page.getByRole('button',{name:'Chọn loại',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chọn loại Live product from API'});
   await dialog.getByRole('button',{name:/Xanh/}).click();
-  await dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true}).focus();
+  await dialog.getByRole('button',{name:'Thêm giỏ',exact:true}).focus();
   await page.keyboard.press('Tab');await expect.poll(()=>dialog.evaluate(d=>d.contains(document.activeElement))).toBe(true);
-  await dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
+  await dialog.getByRole('button',{name:'Thêm giỏ',exact:true}).click();
   await expect(dialog.getByRole('alert')).toContainText('Chưa xác định');await expect(page.getByRole('alert')).toHaveCount(1);
-  await expect(dialog.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeDisabled();
-  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Chọn phân loại',exact:true})).toBeDisabled();expect(posts).toBe(1);
+  await expect(dialog.getByRole('button',{name:'Thêm giỏ',exact:true})).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(page.getByRole('button',{name:'Chọn loại',exact:true})).toBeDisabled();expect(posts).toBe(1);
 });
 
 test('buy now carries the stepper quantity to checkout without changing the saved cart',async({page})=>{
@@ -734,7 +735,7 @@ test('header search button submits the entered query and layouts contain phone a
   await setup(page);await page.goto('/');await expect(page.locator('article.product-card')).toHaveCount(1);
   await page.getByLabel('Tìm kiếm toàn sàn',{exact:true}).fill('Áo xanh');await page.getByRole('button',{name:'Tìm toàn sàn',exact:true}).click();await expect.poll(()=>new URL(page.url()).searchParams.get('q')).toBe('Áo xanh');
   for(const width of [1440,768,390]){
-    await page.setViewportSize({width,height:900});await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
+    await page.setViewportSize({width,height:900});await expect(page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if(width===390){await expect(page.getByRole('navigation',{name:'Điều hướng nhanh trên điện thoại'})).toBeVisible();await page.getByRole('button',{name:'Mở menu'}).click();await expect(page.getByRole('navigation',{name:'Điều hướng chính'})).toBeVisible();}
   }
@@ -769,7 +770,7 @@ test('guest product action requests login without issuing a cart write',async({p
     if(path.endsWith('/cart/items')&&route.request().method()==='POST')writes++;
     return route.fulfill({json:path.endsWith('/products')?pageData([productData]):pageData([])});
   });
-  await page.goto('/');await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(page.getByRole('link',{name:'Đăng ký',exact:true})).toBeVisible();await page.keyboard.press('Escape');await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(writes).toBe(0);
+  await page.goto('/');await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();await expect(page.getByRole('link',{name:'Đăng ký',exact:true})).toBeVisible();await page.keyboard.press('Escape');await page.getByRole('button',{name:'Thêm vào giỏ hàng',exact:true}).click();await expect(page).toHaveURL(/\/login$/);expect(writes).toBe(0);
 });
 
 test('catalog favorite button reads persisted favorites after a reload',async({page})=>{

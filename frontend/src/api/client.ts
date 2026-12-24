@@ -97,7 +97,9 @@ const restore=():Promise<AuthTokens>=>{
   refreshing=flight;return flight.promise;
 };
 type TransportOptions=RequestInit&{binaryResponse?:boolean;onUploadProgress?:(percent:number)=>void};
-export async function request<T>(path:string,options:TransportOptions={},retry=true):Promise<T> {
+/** Longest Retry-After worth waiting out for a read; anything longer is shown to the user. */
+const MAX_RATE_WAIT=5,MAX_RATE_RETRIES=2;
+export async function request<T>(path:string,options:TransportOptions={},retry=true,rateRetries=0):Promise<T> {
   const generation=epoch,scope=sessionScope(session),authRequest=path.startsWith('/auth/');
   const headers=new Headers(options.headers);
   // The browser supplies the multipart boundary for authenticated photo uploads.
@@ -148,6 +150,14 @@ export async function request<T>(path:string,options:TransportOptions={},retry=t
     return request<T>(path,options,false);
   }
   if(!authRequest&&generation!==epoch)throw changed();
+  // Reads and the session refresh are safe to repeat. Without this, reloading a few pages in a row
+  // turned a 1-4 second per-IP limit into a login prompt or an error panel. Writes are never repeated.
+  const wait=Number(response.headers.get('Retry-After'));
+  if(response.status===429&&rateRetries<MAX_RATE_RETRIES&&wait>0&&wait<=MAX_RATE_WAIT&&(path==='/auth/refresh'||!options.method||options.method==='GET')){
+    await new Promise(resolve=>setTimeout(resolve,wait*1000+Math.random()*250));
+    if(options.signal?.aborted||generation!==epoch)throw changed();
+    return request<T>(path,options,retry,rateRetries+1);
+  }
   const storeChanged=response.status===409&&data.code==='STORE_CONTEXT_CHANGED';
   if((response.status===403||storeChanged)&&!authRequest&&path!=='/me/context'){
     // Another denied request may already have published the current, narrower

@@ -51,9 +51,6 @@
   .live-market .cart-page .cart-store-group select[id^="cart-variant-"] {
     margin: 0;
   }
-  .live-market:has(header [aria-controls="chat-center-dialog"]):has(.product-card, .account-layout) .shopee-chat-dock {
-    display: none !important;
-  }
   .live-market .checkout-layout .purchase-summary {
     top: 136px;
     max-height: calc(100dvh - 152px);
@@ -377,7 +374,6 @@
 .stock-source-actions { margin-top: 12px; }
 .stock-deltas { justify-content: flex-end; font-variant-numeric: tabular-nums; }
 @media (min-width: 1024px) {
-  .market-native-dialog:has(.shopee-voucher-dialog) { width: min(840px, calc(100vw - 48px)); }
   .shopee-voucher-dialog { max-width: none; }
   .shopee-ticket-title { text-wrap: balance; }
   .shopee-ticket-right .shopee-ticket-count-badge { flex-shrink: 0; }
@@ -627,7 +623,6 @@
   .shopee-settlement-card small { text-wrap: balance; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) {
-  #admin-sidebar a { gap: 6px; padding-inline: 6px; }
   .live-market .financial-money-table .report-source-order,
   .live-market .shipping-cod-amount { display: block; }
   .live-market .financial-money-table .report-source-order > span,
@@ -668,20 +663,6 @@
     padding-block: 4px;
     margin-bottom: 0;
     line-height: 20px;
-  }
-  #admin-sidebar {
-    top: 143px;
-    max-height: calc(100dvh - 150px);
-    padding-block: 5px;
-  }
-  #admin-sidebar > p { margin-bottom: 0; }
-  #admin-sidebar .market-sidebar-group { margin-bottom: 0; }
-  #admin-sidebar .market-sidebar-group-title { padding-block: 2px; }
-  #admin-sidebar .market-sidebar-group a {
-    min-height: clamp(26px, (100dvh - 356px) / 14, 40px);
-    line-height: 20px;
-    margin-bottom: 0;
-    padding-block: 3px;
   }
   main .seller-page-title-row { align-items: center; }
   dialog[open]:has(.staff-permission-actions) fieldset legend { padding-inline: 0; }

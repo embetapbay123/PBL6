@@ -1,4 +1,6 @@
+import { CheckCircle2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { callOperation } from "../../api/operations";
@@ -172,6 +174,54 @@ function missingParts(input: {
 }
 
 /* ------------------------------------------------------------------ */
+/* Guide and section tabs (desktop only)                               */
+/* ------------------------------------------------------------------ */
+
+function goToSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({ block: "start" });
+}
+
+/** What the product still needs, beside the form. Each line jumps to its section. */
+function ProductFormGuide({ items }: { items: { done: boolean; label: string; target: string; optional?: boolean }[] }) {
+  return (
+    <aside className="pf-guide" aria-label="Gợi ý điền thông tin">
+      <h2>Gợi ý điền thông tin</h2>
+      <ul>
+        {items.map((item) => (
+          <li key={item.label} className={item.done ? "is-done" : undefined}>
+            <button type="button" onClick={() => goToSection(item.target)}>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>{item.label}{item.optional && <small> · nên có</small>}{item.done && <span className="sr-only"> (đã xong)</span>}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+const formSections = [["product-general", "Thông tin cơ bản"], ["product-attributes", "Thông tin chi tiết"], ["product-variants", "Thông tin bán hàng"]] as const;
+function ProductFormTabs({ details }: { details: boolean }) {
+  const sections = formSections.filter(([id]) => details || id !== "product-attributes");
+  const [active, setActive] = useState<string>(formSections[0][0]);
+  useEffect(() => {
+    const sync = () => {
+      const passed = formSections.filter(([id]) => (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < 180);
+      setActive(passed.at(-1)?.[0] ?? formSections[0][0]);
+    };
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, []);
+  return (
+    <nav className="pf-tabs" aria-label="Các phần của sản phẩm">
+      {sections.map(([id, label]) => (
+        <button key={id} type="button" aria-current={active === id || undefined} onClick={() => goToSection(id)}>{label}</button>
+      ))}
+    </nav>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Cards                                                               */
 /* ------------------------------------------------------------------ */
 
@@ -190,15 +240,17 @@ function InfoCard(props: {
   status?: SaleStatus;
   onStatus?: (value: SaleStatus) => void;
   disabled: boolean;
+  /** Picture field, shown first in this section. */
+  images: ReactNode;
 }) {
   const [showDescription, setShowDescription] = useState(!!props.description);
   useEffect(() => {
     if (props.description) setShowDescription(true);
   }, [props.description]);
-  return (
+  return (<>
     <section className="pf-card" id="product-general" aria-labelledby="pf-info-title">
       <header className="pf-card-head">
-        <h2 id="pf-info-title">Thông tin</h2>
+        <h2 id="pf-info-title">Thông tin cơ bản</h2>
         {props.status && props.onStatus && (
           <label className="pf-status">
             Trạng thái bán
@@ -214,6 +266,7 @@ function InfoCard(props: {
           </label>
         )}
       </header>
+      {props.images}
       <div className="pf-grid-2">
         {props.onType ? (
           <label>
@@ -250,14 +303,14 @@ function InfoCard(props: {
             maxLength={200}
             value={props.title}
             disabled={props.disabled}
-            placeholder="Áo thun nam cotton cổ tròn basic"
+            placeholder="Tên sản phẩm + Thương hiệu + Model + Thông số kỹ thuật"
             onChange={(event) => props.onTitle(event.target.value)}
           />
         </label>
       </div>
       {showDescription ? (
         <label className="pf-description">
-          Mô tả
+          Mô tả sản phẩm
           <textarea
             rows={3}
             maxLength={10000}
@@ -272,18 +325,21 @@ function InfoCard(props: {
           + Thêm mô tả
         </button>
       )}
+    </section>
       {props.attributeDefinitions.length > 0 && (
-        <div className="pf-attributes" id="product-attributes">
+        <section className="pf-card" id="product-attributes" aria-labelledby="pf-attributes-title">
+          <header className="pf-card-head"><h2 id="pf-attributes-title">Thông tin chi tiết</h2></header>
+          <div className="pf-attributes">
           <AttributeFields
             definitions={props.attributeDefinitions}
             values={props.attributes}
             onChange={props.onAttributes}
             disabled={props.disabled}
           />
-        </div>
+          </div>
+        </section>
       )}
-    </section>
-  );
+  </>);
 }
 
 function ImagesCard(props: {
@@ -321,11 +377,9 @@ function ImagesCard(props: {
     } finally { setAdding(false); }
   }
   return (
-    <section className="pf-card" id="product-images" aria-labelledby="pf-images-title">
-      <header className="pf-card-head">
-        <h2 id="pf-images-title">Ảnh</h2>
-        <small>{props.images.length}/9 · ảnh đầu là ảnh bìa</small>
-      </header>
+    <div className="pf-field" id="product-images" role="group" aria-labelledby="pf-images-title">
+      <span className="pf-field-label" id="pf-images-title">Hình ảnh sản phẩm</span>
+      <div className="pf-field-body">
       <div className="pf-images">
         {props.images.map((image, index) => (
           <figure key={image.key} className={index === 0 ? "pf-image is-cover" : "pf-image"}>
@@ -380,7 +434,9 @@ function ImagesCard(props: {
       )}
       {problem && <p className="pf-field-error" role="alert">{problem}</p>}
       {props.note && <p className="pf-note" role="status">{props.note}</p>}
-    </section>
+      <p className="pf-image-count">Đã thêm {props.images.length}/9 ảnh. Ảnh đầu là ảnh bìa.</p>
+      </div>
+    </div>
   );
 }
 
@@ -539,14 +595,14 @@ function SalesCard(props: {
   if (!props.typeChosen)
     return (
       <section className="pf-card" id="product-variants" aria-labelledby="pf-sales-title">
-        <header className="pf-card-head"><h2 id="pf-sales-title">Bán hàng</h2></header>
+        <header className="pf-card-head"><h2 id="pf-sales-title">Thông tin bán hàng</h2></header>
         <p className="pf-empty">Chọn ngành hàng để nhập giá, kho và phân loại.</p>
       </section>
     );
   return (
     <section className="pf-card" id="product-variants" aria-labelledby="pf-sales-title">
       <header className="pf-card-head">
-        <h2 id="pf-sales-title">Bán hàng</h2>
+        <h2 id="pf-sales-title">Thông tin bán hàng</h2>
         <small>{props.rows.length} phân loại</small>
       </header>
       {props.axes.map((axis) => (
@@ -828,21 +884,18 @@ export function ProductCreatePage() {
           <Link className="ui-button ui-button-primary" to={`/seller/products/${createdId}/edit`}>Mở trang sửa</Link>
         </div>
       )}
+      <div className="pf-layout">
+      <ProductFormGuide items={[
+        { done: !!typeId, label: "Chọn ngành hàng", target: "product-general" },
+        { done: !!title.trim(), label: "Nhập tên sản phẩm", target: "product-general" },
+        { done: !!description.trim(), label: "Thêm mô tả", target: "product-general", optional: true },
+        { done: images.length > 0, label: "Thêm ít nhất 1 ảnh", target: "product-images", optional: true },
+        { done: rows.length > 0 && rows.every((row) => parseVariantPrice(row.price) !== undefined && isStock(row.stock)), label: "Nhập giá và kho", target: "product-variants" },
+      ]} />
       <form onSubmit={(event) => { event.preventDefault(); void save("ACTIVE"); }}>
+        <ProductFormTabs details={attributeDefinitions.length > 0} />
         <InfoCard
-          typeId={typeId}
-          onType={chooseType}
-          types={types.data}
-          title={title}
-          onTitle={setTitle}
-          description={description}
-          onDescription={setDescription}
-          attributeDefinitions={attributeDefinitions}
-          attributes={attributes}
-          onAttributes={setAttributes}
-          disabled={locked}
-        />
-        <ImagesCard
+          images={<ImagesCard
           images={images}
           disabled={locked}
           onAdd={(url) => {
@@ -854,6 +907,18 @@ export function ProductCreatePage() {
               setImages(current => current.filter((_, i) => i !== index));
           }}
           onCover={(index) => setImages((current) => [current[index], ...current.filter((_, i) => i !== index)])}
+        />}
+          typeId={typeId}
+          onType={chooseType}
+          types={types.data}
+          title={title}
+          onTitle={setTitle}
+          description={description}
+          onDescription={setDescription}
+          attributeDefinitions={attributeDefinitions}
+          attributes={attributes}
+          onAttributes={setAttributes}
+          disabled={locked}
         />
         <SalesCard error={error}
           axes={axes}
@@ -891,10 +956,11 @@ export function ProductCreatePage() {
             Lưu nháp
           </Button>
           <Button type="submit" loading={busy} disabled={locked || missing.length > 0}>
-            Lưu và đăng bán
+            Lưu & Hiển thị
           </Button>
         </SellerSaveBar>
       </form>
+      </div>
     </div>
   );
 }
@@ -1156,23 +1222,18 @@ export function ProductEditPage() {
           <Button variant="secondary" size="sm" onClick={() => void reload()}>Tải lại sản phẩm</Button>
         </p>
       )}
+      <div className="pf-layout">
+      <ProductFormGuide items={[
+        { done: !!data.product_type_id, label: "Chọn ngành hàng", target: "product-general" },
+        { done: !!title.trim(), label: "Nhập tên sản phẩm", target: "product-general" },
+        { done: !!description.trim(), label: "Thêm mô tả", target: "product-general", optional: true },
+        { done: images.length > 0, label: "Thêm ít nhất 1 ảnh", target: "product-images", optional: true },
+        { done: rows.length > 0 && rows.every((row) => parseVariantPrice(row.price) !== undefined && isStock(row.stock)), label: "Nhập giá và kho", target: "product-variants" },
+      ]} />
       <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <ProductFormTabs details={attributeDefinitions.length > 0} />
         <InfoCard
-          typeId={data.product_type_id}
-          typeName={type?.name}
-          types={types.data}
-          title={title}
-          onTitle={setTitle}
-          description={description}
-          onDescription={setDescription}
-          attributeDefinitions={attributeDefinitions}
-          attributes={attributes}
-          onAttributes={setAttributes}
-          status={status}
-          onStatus={setStatus}
-          disabled={locked || !ready}
-        />
-        <ImagesCard
+          images={<ImagesCard
           images={images}
           disabled={locked}
           note={imageNote}
@@ -1188,6 +1249,20 @@ export function ProductEditPage() {
             const order = [ids[index], ...ids.filter((_, i) => i !== index)];
             void imageAction(() => callOperation("reorderProductImages", { path: { id }, body: { expected_image_ids: ids, image_ids: order } }), "Đã đổi ảnh bìa.");
           }}
+        />}
+          typeId={data.product_type_id}
+          typeName={type?.name}
+          types={types.data}
+          title={title}
+          onTitle={setTitle}
+          description={description}
+          onDescription={setDescription}
+          attributeDefinitions={attributeDefinitions}
+          attributes={attributes}
+          onAttributes={setAttributes}
+          status={status}
+          onStatus={setStatus}
+          disabled={locked || !ready}
         />
         <SalesCard error={error}
           axes={axes}
@@ -1240,6 +1315,7 @@ export function ProductEditPage() {
           </Button>
         </SellerSaveBar>
       </form>
+      </div>
       {dialog}
     </div>
   );

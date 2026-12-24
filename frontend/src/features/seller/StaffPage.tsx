@@ -205,6 +205,14 @@ export function StaffPage() {
     );
   };
 
+  const closeInvite = () => {
+    if (locked) return;
+    if ((email.trim() || invitePermissions.length) && !window.confirm("Bỏ lời mời đang soạn?")) return;
+    setEmail("");
+    setInvitePermissions([]);
+    setInviteOpen(false);
+  };
+
   return (
     <section className="seller-staff-page">
       <SellerSubNav />
@@ -212,8 +220,8 @@ export function StaffPage() {
       <SellerPageHeader
         title="Nhân viên"
         actions={
-          <Button aria-expanded={inviteOpen} aria-controls="staff-invite-form" disabled={locked} onClick={() => setInviteOpen(value => !value)}>
-            {inviteOpen ? "Thu gọn" : "Mời nhân viên"}
+          <Button aria-haspopup="dialog" disabled={locked} onClick={() => setInviteOpen(true)}>
+            Mời nhân viên
           </Button>
         }
       />
@@ -245,10 +253,13 @@ export function StaffPage() {
       )}
       {notice && <p role="status">{notice}</p>}
       {inviteOpen && (
-        <form id="staff-invite-form" className="staff-invite-form" onSubmit={invite}>
-          <h3>Mời nhân viên</h3>
+        <Modal label="Mời nhân viên" busy={locked} onClose={closeInvite}>
+        <form className="shop-dialog seller-dialog staff-invite-form" onSubmit={invite}>
+          <h2>Mời nhân viên</h2>
+          <div className="shop-dialog-body">
+          {error !== undefined && <ErrorView error={error} />}
           <label>
-            Email nhân viên{" "}
+            Email nhân viên
             <input
               autoFocus
               disabled={locked}
@@ -259,9 +270,9 @@ export function StaffPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
+          {alreadyInvited && <p role="alert">Email này đã có lời mời đang chờ. Xem trong danh sách lời mời.</p>}
           <fieldset disabled={locked}>
             <legend>Quyền được cấp</legend>
-            <StaffPermissionScope />
             <p>Nhân viên nhận các quyền đã chọn sau khi chấp nhận lời mời. Hãng vận chuyển thu COD.</p>
             {sellerPermissions.filter(([code]) => code !== "cod.store.collect").map(([code, label]) => (
               <label key={code} className="permission-option">
@@ -279,10 +290,15 @@ export function StaffPage() {
                 {label}
               </label>
             ))}
+            <StaffPermissionScope />
           </fieldset>
-          {alreadyInvited && <p role="alert">Email này đã có lời mời đang chờ. Xem trong danh sách lời mời.</p>}
-          <button disabled={locked || alreadyInvited}>Gửi lời mời</button>
+          </div>
+          <footer>
+            <button type="button" className="ui-button ui-button-secondary" disabled={locked} onClick={closeInvite}>Hủy</button>
+            <button type="submit" className="ui-button ui-button-primary" disabled={locked || alreadyInvited}>Gửi lời mời</button>
+          </footer>
         </form>
+        </Modal>
       )}
       {loading ? (
         <Loading />

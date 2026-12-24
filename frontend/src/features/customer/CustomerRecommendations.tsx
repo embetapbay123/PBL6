@@ -8,6 +8,9 @@ import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
 import { CatalogCard } from "../../live/CatalogCard";
 import { useProductBatch } from "./useProductBatch";
 
+/** Two desktop rows; the store's own items are removed afterwards, so a small page could end up nearly empty. */
+const RELATED_SIZE = 12;
+
 export function CustomerRecommendations({
   productId,
   excludeIds,
@@ -79,7 +82,7 @@ function Recommendations({
     staleTime: 30000,
     retry: false,
     queryFn: async ({signal}) => {
-      const result = await callOperation("getRelatedProducts", {path:{id:productId!},query:{page,size:4}}, {signal});
+      const result = await callOperation("getRelatedProducts", {path:{id:productId!},query:{page,size:RELATED_SIZE}}, {signal});
       if (!Array.isArray(result?.items) || !Number.isSafeInteger(result.total))
         throw new ApiError(503, "INVALID_RECOMMENDATION_RESPONSE", "Chưa tải được gợi ý sản phẩm. Bạn vẫn có thể chọn và mua sản phẩm đang xem.");
       return result;
@@ -145,7 +148,8 @@ function Recommendations({
               {productId && (
                 <Pagination
                   page={page}
-                  size={4}
+                  size={RELATED_SIZE}
+                  showTotal={false}
                   total={total}
                   onPage={setPage}
                 />

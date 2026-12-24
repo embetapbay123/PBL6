@@ -24,7 +24,7 @@
   background: #fff;
 }
 .pf-card textarea { height: auto; padding: 8px 10px; resize: vertical; }
-.pf-card input:focus, .pf-card select:focus, .pf-card textarea:focus { outline: none; border-color: var(--seller-accent, #d0421b); }
+.pf-card input:focus, .pf-card select:focus, .pf-card textarea:focus { outline: none; border-color: var(--ui-accent); }
 .pf-card input[aria-invalid="true"] { border-color: #d93025; }
 .pf-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
 .pf-label-row { display: flex; justify-content: space-between; }
@@ -131,7 +131,7 @@
   font-size: 13px;
   cursor: pointer;
 }
-.pf-chip[aria-pressed="true"] { border: 1px solid var(--seller-accent, #d0421b); color: var(--seller-accent, #d0421b); background: #fff6f3; }
+.pf-chip[aria-pressed="true"] { border: 1px solid var(--ui-accent); color: var(--ui-accent); background: #fffaf8; }
 .pf-chip:disabled { cursor: default; opacity: 1; }
 .pf-chip button { border: 0; background: none; padding: 0 0 0 2px; color: inherit; font-size: 15px; cursor: pointer; }
 .pf-card .pf-chip-input { width: 110px !important; height: 30px !important; border-style: dashed !important; }
@@ -184,20 +184,20 @@
 .pf-page .pf-card .pf-apply-all input { flex: 0 0 140px; width: 140px; }
 .pf-apply-all > span { white-space: nowrap; }
 .pf-page .pf-card .pf-chip:disabled { opacity: 1; }
-.pf-page .pf-card .pf-chip[aria-pressed="true"]:disabled { color: var(--seller-accent, #d0421b); }
+.pf-page .pf-card .pf-chip[aria-pressed="true"]:disabled { color: var(--ui-accent); }
 .pf-grid-2 { align-items: start; }
 .pf-grid-2 > * { margin: 0; }
 .pf-readonly > span { line-height: 1.4; }
 /* Keep the floating chat button clear of the save bar. */
 body:has(.seller-save-bar) .seller-chat-launcher { bottom: 84px; }
 .pf-page .pf-card .pf-chip { border: 1px dashed #c8c8c8; background: #fff; }
-.pf-page .pf-card .pf-chip[aria-pressed="true"] { border: 1px solid var(--seller-accent, #d0421b); background: #fff6f3; color: var(--seller-accent, #d0421b); }
+.pf-page .pf-card .pf-chip[aria-pressed="true"] { border: 1px solid var(--ui-accent); background: #fffaf8; color: var(--ui-accent); }
 
 /* Product list: expandable classifications with quick price and stock edits. */
 .pl-title { display: block; color: inherit; font-weight: 600; text-decoration: none; }
-.pl-title:hover { color: var(--seller-accent, #d0421b); text-decoration: underline; }
+.pl-title:hover { color: var(--ui-accent); text-decoration: underline; }
 .pl-toggle { display: inline-flex; align-items: center; gap: 2px; margin-top: 2px; padding: 0; border: 0; background: none; color: #666; font-size: 12px; cursor: pointer; }
-.pl-toggle:hover { color: var(--seller-accent, #d0421b); }
+.pl-toggle:hover { color: var(--ui-accent); }
 @media (min-width: 1024px) {
   .seller-workspace .seller-product-list .market-table-scroll > table > :is(thead, tbody) > tr > :is(td, th) {
     min-width: 0;

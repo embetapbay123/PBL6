@@ -318,14 +318,14 @@ test('D-252 D-181 admin sees the wallet and partial refund',async({page})=>{
  await page.getByRole('link',{name:'#00000011',exact:true}).click()
  const dialog=page.getByRole('dialog')
  await expect(dialog).toContainText('Ví PBL6')
- await expect(dialog).toContainText(/40\.000\s₫ \/ 120\.000\s₫/)
+ await expect(dialog).toContainText(/40\.000\s?₫ \/ 120\.000\s?₫/)
 })
 test('D-157 seller COD shows the partial amount refunded',async({page})=>{
  await setup(page,'STORE_OWNER')
  const order={...fixtures.getStoreOrder.response,id,store_id:store,status:'COMPLETED',payment_method:'COD',payment_status:'REFUNDED',refund_status:'SUCCEEDED',refunded_vnd:40000,amounts:{goods_vnd:100000,shipping_vnd:20000,store_discount_vnd:0,platform_discount_vnd:0,payable_vnd:120000}}
  await page.route('**/api/v1/store/orders/'+id,r=>r.fulfill({json:order}))
  await page.goto('/seller/orders/'+id)
- await expect(page.locator('.seller-order-payment-summary').getByText('COD · Đã hoàn 40.000 ₫', {exact: true})).toBeVisible()
+ await expect(page.locator('.seller-order-payment-summary').getByText('COD · Đã hoàn 40.000₫', {exact: true})).toBeVisible()
 })
 
 for (const role of ['CUSTOMER','STORE_OWNER'] as const) test('D-216 delivered orders ignore stale cancellation actions for '+role,async({page})=>{
@@ -532,4 +532,16 @@ test('desktop pickup checkbox aligns with the label', async ({page}) => {
     expect(gap).toBeGreaterThanOrEqual(7);
     expect(offset).toBeLessThanOrEqual(1);
   }
+});
+test('only a web address from the carrier becomes a label link',async({page})=>{
+  await setup(page,'ADMIN',[shipment]);
+  let url='javascript:alert(1)';
+  await page.route('**/api/v1/admin/shipping/shipments/*/label',route=>route.fulfill({json:{url,expires_at:'2026-12-31T00:00:00Z'}}));
+  await page.goto('/admin?tab=shipping');
+  await page.getByRole('button',{name:'Lấy nhãn'}).first().click();
+  await expect(page.getByText('Hãng trả về liên kết nhãn không hợp lệ')).toBeVisible();
+  await expect(page.getByRole('link',{name:'In nhãn'})).toHaveCount(0);
+  url='https://carrier.example.test/label/1';
+  await page.getByRole('button',{name:'Lấy nhãn'}).first().click();
+  await expect(page.getByRole('link',{name:'In nhãn'})).toHaveAttribute('href',url);
 });

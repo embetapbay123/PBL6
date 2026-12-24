@@ -5,6 +5,7 @@ import { callOperation } from "../../api/operations";
 import type { OperationOutputs } from "../../api/operations.generated";
 import { ApiError, isUncertainMutation } from "../../api/client";
 import { ErrorView, Loading, Pagination } from "../../bootstrap/components";
+import { UserRound } from "lucide-react";
 import { StarPicker, StarRating } from "../../components/StarRating";
 import {
   LatestSavedReview,
@@ -21,7 +22,9 @@ type ReviewAttempt = {
   reviewId?: string;
   version?: number;
 };
-export function ProductReviews({ productId }: { productId: string }) {
+type Summary = { count: number; average: number };
+const reviewTime = (value: string) => new Date(value).toLocaleString("sv-SE", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+export function ProductReviews({ productId, summary }: { productId: string; summary?: Summary }) {
   const { session } = useAuth();
   const [params] = useSearchParams();
   const requestedOrder = params.get("review_order") ?? undefined;
@@ -33,6 +36,7 @@ export function ProductReviews({ productId }: { productId: string }) {
     <ReviewsInner
       key={[productId, userId, requestedOrder, requestedItem].join(":")}
       productId={productId}
+      summary={summary}
       userId={userId}
       requestedOrder={requestedOrder}
       requestedItem={requestedItem}
@@ -41,11 +45,13 @@ export function ProductReviews({ productId }: { productId: string }) {
 }
 function ReviewsInner({
   productId,
+  summary,
   userId,
   requestedOrder,
   requestedItem,
 }: {
   productId: string;
+  summary?: Summary;
   userId?: string;
   requestedOrder?: string;
   requestedItem?: string;
@@ -267,40 +273,34 @@ function ReviewsInner({
   return (
     <section id="reviews" className="boot-card">
       <h3>Đánh giá sản phẩm</h3>
-      {(!!reviews?.total || !!filterRating) && <div className="ui-actions">
-        <label>
-          Lọc số sao
-          <select
-            aria-label="Lọc số sao"
-            value={filterRating}
-            onChange={(e) => {
-              setFilterRating(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">Tất cả số sao</option>
-            {[5, 4, 3, 2, 1].map((n) => (
-              <option key={n} value={n}>
-                {n} sao
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sắp xếp đánh giá
-          <select
-            aria-label="Sắp xếp đánh giá"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as typeof sort);
-              setPage(1);
-            }}
-          >
-            <option value="newest">Mới nhất</option>
-            <option value="rating_desc">Điểm cao nhất</option>
-            <option value="rating_asc">Điểm thấp nhất</option>
-          </select>
-        </label>
+      {!!summary?.count && <div className="review-overview">
+        <div className="review-score">
+          <p><strong>{summary.average.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}</strong> trên 5</p>
+          <StarRating rating={summary.average} />
+        </div>
+        <div className="review-filters" role="group" aria-label="Lọc số sao">
+          {["", "5", "4", "3", "2", "1"].map((value) => (
+            <button type="button" key={value} aria-pressed={filterRating === value}
+              onClick={() => { setFilterRating(value); setPage(1); }}>
+              {value ? value + " Sao" : `Tất Cả (${summary.count.toLocaleString("vi-VN")})`}
+            </button>
+          ))}
+          <label>
+            Sắp xếp
+            <select
+              aria-label="Sắp xếp đánh giá"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as typeof sort);
+                setPage(1);
+              }}
+            >
+              <option value="newest">Mới nhất</option>
+              <option value="rating_desc">Điểm cao nhất</option>
+              <option value="rating_asc">Điểm thấp nhất</option>
+            </select>
+          </label>
+        </div>
       </div>}
       {error !== undefined && (
         <ErrorView error={error} onRetry={() => setReload((n) => n + 1)} />
@@ -339,12 +339,14 @@ function ReviewsInner({
             )}
             {reviews.items.map((review) => (
               <article
-                className="boot-card"
+                className="boot-card review-item"
                 key={review.id ?? review.order_item_id}
               >
-                <strong>
-                  <StarRating rating={review.rating} />
-                </strong>
+                <span className="review-avatar" aria-hidden="true"><UserRound size={22} strokeWidth={1.5} /></span>
+                <div>
+                <span className="review-author">Người mua</span>
+                <StarRating rating={review.rating} />
+                {review.created_at && <time dateTime={review.created_at}>{reviewTime(review.created_at)}</time>}
                 <p>{review.body}</p>
                 {review.id && owned.has(review.order_item_id) && (
                   <button
@@ -354,6 +356,7 @@ function ReviewsInner({
                     Sửa đánh giá
                   </button>
                 )}
+                </div>
               </article>
             ))}
             {reviews.total > reviews.size && <Pagination

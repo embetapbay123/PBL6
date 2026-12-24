@@ -108,7 +108,7 @@ test('Owner publishes twelve UI-created variants among300products and Customer p
     }
     await page.getByRole('banner').getByRole('link', {name: 'Giỏ hàng', exact: true}).click();
     await expect(page.locator('.cart-store-group')).toHaveCount(2); await expect(page.locator('main')).toContainText(/Đen \/ XL|XL \/ Đen/);
-    await page.getByRole('button', {name: 'Thanh toán', exact: true}).click();
+    await page.getByRole('button', {name: 'Mua hàng', exact: true}).click();
     await expect(page.locator('.purchase-summary')).toContainText('281.000');
     await expect(page.getByRole('img', {name: 'Không tải được ảnh của ' + title, exact: true})).toBeVisible();
     await expect(page.locator('.market-cart-image img[src*="/__catalog-publish/"]')).toHaveCount(0);

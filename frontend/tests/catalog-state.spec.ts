@@ -8,7 +8,7 @@ test('catalog sort, filters and page survive reload and browser history',async({
   });
   await page.goto('/?q=abc&page=2&sort=price_desc');await expect(page.getByLabel('Sắp xếp')).toHaveValue('price_desc');await expect(page.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');await page.reload();await expect(page.getByLabel('Sắp xếp')).toHaveValue('price_desc');
   await page.getByLabel('Sắp xếp').selectOption('price_asc');await expect(page).toHaveURL(/sort=price_asc/);await expect(page.getByRole('button',{name:'Trang 1',exact:true})).toHaveAttribute('aria-current','page');await page.goBack();await expect(page.getByLabel('Sắp xếp')).toHaveValue('price_desc');await expect(page.getByRole('button',{name:'Trang 2',exact:true})).toHaveAttribute('aria-current','page');
-  await page.goto('/?page=1.5');await expect(page.getByRole('button',{name:'Trang 1',exact:true})).toHaveAttribute('aria-current','page');expect(queries.at(-1)?.get('page')).toBe('1');
+  await page.goto('/?all=1&page=1.5');await expect(page.getByRole('button',{name:'Trang 1',exact:true})).toHaveAttribute('aria-current','page');expect(queries.at(-1)?.get('page')).toBe('1');
 });
 
 for (const [width,height] of [[1366,768],[1440,900]]) {
@@ -57,7 +57,7 @@ test('desktop catalog aligns prices and keeps the price filter visible', async (
     const items = path.endsWith('/products') ? products : path.endsWith('/categories') ? categories : [];
     return route.fulfill({json: {items, total: items.length, page: 1, size: 20}});
   });
-  await page.goto('/');
+  await page.goto('/?all=1');
   const grid = page.locator('.market-product-grid').first();
   const prices = grid.locator('.market-price');
   await expect(prices).toHaveCount(2);

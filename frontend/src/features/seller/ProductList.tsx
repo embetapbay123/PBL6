@@ -184,7 +184,7 @@ export function SellerProductList() {
                 style={{ textDecoration: "none" }}
               >
                 <Plus size={17} />
-                Thêm sản phẩm
+                Thêm 1 sản phẩm mới
               </Link>
             )}
           </>
@@ -200,7 +200,7 @@ export function SellerProductList() {
         label="Lọc nhanh sản phẩm"
         value={status}
         onChange={(value) => setFilter("status", value)}
-        items={([["", "Tất cả"], ["ACTIVE", "Đang bán"], ["DRAFT", "Bản nháp"], ["STOPPED", "Dừng bán"]] as const).map(([value, label]) => ({
+        items={([["", "Tất cả"], ["ACTIVE", "Đang hoạt động"], ["DRAFT", "Bản nháp"], ["STOPPED", "Dừng bán"]] as const).map(([value, label]) => ({
           value: value as string,
           label,
           count: counts.data?.[value],
@@ -211,20 +211,20 @@ export function SellerProductList() {
           type="search"
           maxLength={200}
           aria-label="Tìm tên hoặc SKU trong Shop"
-          placeholder="Tên, mã sản phẩm hoặc SKU"
+          placeholder="Tìm Tên sản phẩm, SKU sản phẩm, SKU phân loại, Mã sản phẩm"
           value={search}
           onChange={(event) => setFilter("q", event.target.value)}
         />
-        {(search || status || sort !== "NAME_ASC") && (
-          <UiButton variant="secondary" onClick={() => setParams((current) => {
+        {(
+          <UiButton variant="secondary" disabled={!search && !status && sort === "NAME_ASC"} onClick={() => setParams((current) => {
             const next = new URLSearchParams(current);
             for (const key of ["q", "status", "sort", "page"]) next.delete(key);
             return next;
-          }, { replace: true })}>Xóa bộ lọc</UiButton>
+          }, { replace: true })}>Đặt lại</UiButton>
         )}
-        <span>
+        <span className="pl-count">
           {data
-            ? data.total.toLocaleString("vi-VN") + " sản phẩm"
+            ? data.total.toLocaleString("vi-VN") + " Sản phẩm"
             : "Đang tải danh sách"}
         </span>
         {data && <SellerTopPager page={page} size={data.size} total={data.total} onPage={setPage} />}
@@ -248,11 +248,10 @@ export function SellerProductList() {
             <table>
               <thead>
                 <tr>
-                  <SortHeader label="Sản phẩm" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setFilter('sort',value)}/>
-                  <SortHeader label="Giá bán" value={sort} ascending="PRICE_ASC" descending="PRICE_DESC" onChange={value=>setFilter('sort',value)}/>
-                  {canStock && <th scope="col">Kho</th>}
+                  <SortHeader label="Tên sản phẩm" value={sort} ascending="NAME_ASC" descending="NAME_DESC" onChange={value=>setFilter('sort',value)}/>
+                  <SortHeader label="Giá" value={sort} ascending="PRICE_ASC" descending="PRICE_DESC" onChange={value=>setFilter('sort',value)}/>
+                  {canStock && <th scope="col">Kho hàng</th>}
                   <th scope="col">Đã bán</th>
-                  <th scope="col">Trạng thái</th>
                   <th scope="col">Thao tác</th>
                 </tr>
               </thead>
@@ -277,10 +276,16 @@ export function SellerProductList() {
                             <Package size={20} />
                           </span>
                         )}
-                        <div>
+                        <div className="pl-text">
+                          {(product.status !== "ACTIVE" || product.moderation_status === "HIDDEN") && <span className="pl-tags">
+                            {product.status !== "ACTIVE" && <span className="pl-tag">{product.status === "DRAFT" ? "Bản nháp" : "Dừng bán"}</span>}
+                            {product.moderation_status === "HIDDEN" && <span className="pl-tag is-blocked">Đang bị ẩn</span>}
+                          </span>}
                           <Link className="pl-title" state={{ returnTo }} to={"/seller/products/" + product.id + "/edit"}>
                             {product.title}
                           </Link>
+                          {!multiple && <span className="pl-sku">SKU sản phẩm: {sku}</span>}
+                          {product.id && <span className="pl-sku">ID sản phẩm: {product.id.slice(-8).toUpperCase()}</span>}
                           <button
                             type="button"
                             className="pl-toggle"
@@ -291,7 +296,6 @@ export function SellerProductList() {
                             {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                             Sửa giá, kho{multiple && ` · ${product.variants!.length} phân loại`}
                           </button>
-                          {!multiple && <span className="pl-sku">SKU: {sku}</span>}
                         </div>
                       </div>
                     </td>
@@ -299,37 +303,24 @@ export function SellerProductList() {
                       {low === undefined
                         ? "Chưa có giá"
                         : low === high
-                          ? low.toLocaleString("vi-VN") + " ₫"
-                          : `${low.toLocaleString("vi-VN")} – ${high!.toLocaleString("vi-VN")} ₫`}
+                          ? low.toLocaleString("vi-VN") + "₫"
+                          : `${low.toLocaleString("vi-VN")} – ${high!.toLocaleString("vi-VN")}₫`}
                     </td>
                     {canStock && (
                       <td data-label="Kho" className={total === 0 ? "pl-out" : undefined}>
                         {total === undefined ? "…" : total === 0 ? "Hết hàng" : total.toLocaleString("vi-VN")}
                       </td>
                     )}
-                    <td data-label="Đã bán" style={{ fontSize: "14px", fontWeight: 500 }}>{product.sold_count ?? 0}</td>
-                    <td>
-                      <span className="market-badge">
-                        {product.status === "ACTIVE"
-                          ? "Đang bán"
-                          : product.status === "DRAFT"
-                            ? "Bản nháp"
-                            : "Dừng bán"}
-                      </span>
-                      {product.moderation_status === "HIDDEN" && (
-                        <small>Đang bị ẩn</small>
-                      )}
-                    </td>
+                    <td data-label="Đã bán">{product.sold_count ?? 0}</td>
                     <td>
                       <div className="seller-row-actions">
                         <Link
                           className="ui-button ui-button-secondary"
                           state={{ returnTo }}
                           to={"/seller/products/" + product.id + "/edit"}
-                          aria-label={"Sửa " + product.title}
+                          aria-label={"Cập nhật " + product.title}
                         >
-                          <SquarePen size={14} />
-                          Sửa sản phẩm
+                          Cập nhật
                         </Link>
                           <UiButton
                             variant="secondary"
@@ -365,7 +356,7 @@ export function SellerProductList() {
                       inventory={stock[index]?.data?.items}
                       canWrite={canWrite}
                       canStock={canStock}
-                      columns={canStock ? 6 : 5}
+                      columns={canStock ? 5 : 4}
                       onSaved={async () => {
                         await Promise.all([
                           refetch(),
@@ -632,7 +623,7 @@ function QuickEdit({
         <div className="pl-quick-bar" role="status">
           <span className={message && !message.ok ? "pl-error" : undefined}>
             {priceConflict ? "Giá đang sửa vừa thay đổi ở nơi khác. Bấm Bỏ thay đổi để xem giá mới." : message?.text ?? (invalid
-              ? "Chỉ nhập chữ số. Giá 0 ₫ là miễn phí. Nhập 0 nếu hết hàng."
+              ? "Chỉ nhập chữ số. Giá 0₫ là miễn phí. Nhập 0 nếu hết hàng."
               : movedElsewhere.length
                 ? `Kho ${movedElsewhere.map((variant) => variantLabel(variant.variant_values, "Tiêu chuẩn")).join(", ")} vừa đổi ở nơi khác. Bấm Bỏ thay đổi để xem số mới rồi nhập lại.`
                 : changed ? `${changed} thay đổi chưa lưu` : "Sửa giá hoặc kho rồi bấm Lưu.")}

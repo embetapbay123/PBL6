@@ -17,11 +17,13 @@ export function useAdminParties(storeIds:(string|undefined)[],userIds:(string|un
  const data=allowed&&!query.error?query.data:undefined;
  return {...query,stores:new Map(data?.stores.map(row=>[row.id,row])??[]),users:new Map(data?.users.map(row=>[row.id,row])??[])};
 }
-export function AdminStoreIdentity({id,parties,compact}:{compact?:boolean;id?:string;parties:ReturnType<typeof useAdminParties>}){
+/** Current name first; a lock is a warning worth seeing, the full code stays one click away. */
+/** `compact` is for table rows: the name links to the Shop, where the code is. */
+export function AdminStoreIdentity({id,parties,compact=false}:{id?:string;compact?:boolean;parties:ReturnType<typeof useAdminParties>}){
  const store=id?parties.stores.get(id):undefined;
- return <div>{store?<><Link to={'/admin?tab=stores&q='+encodeURIComponent(store.id)}>{store.name}</Link><p>{store.status==='LOCKED'?'Đã khóa':'Đang hoạt động'}{!compact && ' · Tên/trạng thái Store hiện tại'}</p></>:<p>{parties.error?'Chưa đọc được danh tính Store':parties.isFetching?'Đang đối chiếu Store…':'Chưa có dữ liệu danh tính Store; không tự suy từ món hàng'}</p>}{id&&<small style={{overflowWrap:'anywhere'}}>Mã Store: {id}</small>}</div>;
+ return <div className="admin-identity">{store?<><Link to={'/admin?tab=stores&q='+encodeURIComponent(store.id)}>{store.name}</Link>{store.status==='LOCKED'&&<span className="market-badge is-danger">Đã khóa</span>}</>:<span>{parties.error?'Chưa đọc được tên Shop':parties.isFetching?'Đang tìm tên Shop…':'Chưa có tên Shop'}</span>}{id&&!compact&&<details className="technical-id"><summary>Mã Shop</summary><small>{id}</small></details>}</div>;
 }
-export function AdminCustomerIdentity({id,parties}:{id?:string;parties:ReturnType<typeof useAdminParties>}){
+export function AdminCustomerIdentity({id,parties,compact=false}:{id?:string;compact?:boolean;parties:ReturnType<typeof useAdminParties>}){
  const user=id?parties.users.get(id):undefined;
- return <div>{user?<><Link to={'/admin?tab=users&q='+encodeURIComponent(user.id)}>{user.display_name||user.email}</Link><p>{user.email} · {user.status==='LOCKED'?'Đã khóa':'Đang hoạt động'} · Tài khoản hiện tại</p></>:<p>{parties.error?'Chưa đọc được danh tính khách':parties.isFetching?'Đang đối chiếu khách…':'Chưa có dữ liệu danh tính khách; giữ mã đơn để đối chiếu'}</p>}{id&&<small style={{overflowWrap:'anywhere'}}>Mã khách: {id}</small>}</div>;
+ return <div className="admin-identity">{user?<><Link to={'/admin?tab=users&q='+encodeURIComponent(user.id)}>{user.display_name||user.email}</Link>{user.status==='LOCKED'&&<span className="market-badge is-danger">Đã khóa</span>}{user.display_name&&<p>{user.email}</p>}</>:<span>{parties.error?'Chưa đọc được tên người mua':parties.isFetching?'Đang tìm người mua…':'Chưa có tên người mua'}</span>}{id&&!compact&&<details className="technical-id"><summary>Mã người mua</summary><small>{id}</small></details>}</div>;
 }

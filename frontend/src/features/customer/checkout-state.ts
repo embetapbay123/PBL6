@@ -161,7 +161,7 @@ export const describe = (error: unknown): string => {
   return "Đã xảy ra lỗi không xác định.";
 };
 
-export const formatVnd = (value: number) => `${value.toLocaleString("vi-VN")} ₫`;
+export const formatVnd = (value: number) => `${value.toLocaleString("vi-VN")}₫`;
 export const formatAddress = (a: Address) =>
   `${a.recipient_name} (${a.phone}) — ${[a.line1, a.ward, a.district, a.city].filter(Boolean).join(", ")}`;
 

@@ -311,7 +311,7 @@ test("address form only opens on Add or Edit, with explicit cancel", async ({
   await expect(page.getByLabel("Tên người nhận", { exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Thêm địa chỉ mới", exact: true }).click();
+  await page.getByRole("button", { name: "Thêm mới", exact: true }).click();
   await page.getByLabel("Tên người nhận", { exact: true }).fill("Chưa lưu");
   await page
     .getByRole("button", { name: "Hủy", exact: true })
@@ -501,8 +501,9 @@ test("header shows real unread badge and the catalog only shows supplied ratings
   await expect(
     page.getByRole("link", { name: "Thông báo, 3 chưa đọc", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".catalog-rating").first()).toContainText(
-    "1 đánh giá",
+  await expect(page.locator(".catalog-rating .star-rating").first()).toHaveAttribute(
+    "aria-label",
+    /1 đánh giá/,
   );
   await page
     .getByRole("button", { name: "Menu tài khoản", exact: true })

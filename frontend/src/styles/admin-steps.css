@@ -1,0 +1,163 @@
+/* Admin pages: they use the Shop frame (.seller-workspace); only what is particular to admin is here.
+   Loaded last. */
+.live-market.admin-shell .workspace-topbar > span { font-size: 14px; color: #333; }
+@media (min-width: 768px) {
+  .live-market.admin-shell .workspace-topbar { display: none; }
+}
+
+/* One panel per list page: tabs, one filter row, count, table, pager */
+.live-market.admin-shell main .admin-panel { display: flow-root; padding: 0; }
+.live-market.admin-shell main .admin-panel > :is(p, .ui-alert, .boot-error, .ui-loading, .loading, .empty) { margin: 0; padding: 0 24px 16px; }
+.live-market.admin-shell main .admin-panel > .seller-tabs { margin: 0; padding-inline: 24px; box-shadow: none; }
+.live-market.admin-shell main .admin-panel > .seller-tabs-chips { padding-block: 16px 0; }
+.live-market.admin-shell main .admin-panel > .market-table-scroll { margin: 0 24px 24px; box-shadow: none; border: 1px solid #e5e5e5; }
+.live-market.admin-shell main .admin-panel > .admin-count { margin: 0; padding: 4px 24px 12px; color: #333; font-size: 18px; font-weight: 700; line-height: 24px; }
+.live-market.admin-shell main .admin-panel > details { padding: 0 24px 16px; }
+.admin-panel-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; }
+.live-market.admin-shell main .admin-panel-title h2 { margin: 0; font-size: 18px; font-weight: 700; line-height: 24px; }
+.live-market.admin-shell main .admin-panel-title .seller-tabs { margin: 0; padding: 0; box-shadow: none; }
+.admin-panel-body { padding: 20px 24px 24px; }
+.live-market.admin-shell main .admin-panel-body > h2 { margin: 0 0 12px; font-size: 18px; font-weight: 700; line-height: 24px; }
+.admin-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.live-market.workspace-shell.admin-shell main .admin-columns > .seller-panel { min-width: 0; margin: 0; }
+.admin-stack { display: grid; gap: 16px; }
+.live-market.admin-shell main .admin-stack > .seller-panel { margin: 0; }
+
+.admin-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0; padding: 16px 24px; }
+.live-market.admin-shell main .admin-filters > p { flex: 1 1 100%; margin: 0; }
+.live-market.admin-shell main .admin-filters > label:not(.inset-field) { display: grid; flex: 1 1 180px; gap: 4px; margin: 0; font-size: 14px; font-weight: 400; }
+.live-market.admin-shell main .admin-audit-filters { align-items: end; }
+.live-market.admin-shell main .admin-audit-filters :is(select, input) { width: 100%; min-width: 0; }
+.admin-filter-actions { display: flex; gap: 8px; }
+.live-market.admin-shell main .admin-audit-filters > details { flex: 1 1 100%; margin: 0; padding: 0; border: 0; background: none; }
+.live-market.admin-shell main .admin-audit-filters > details > summary { width: max-content; color: #2673dd; font-size: 14px; font-weight: 400; cursor: pointer; }
+.live-market.admin-shell main .admin-audit-filters .market-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; gap: 16px; margin-top: 12px; }
+.live-market.admin-shell main .admin-audit-filters .audit-lookup { display: grid; gap: 8px; justify-items: start; margin: 0; padding: 0; border: 0; background: none; }
+.live-market.admin-shell main .admin-audit-filters .audit-lookup :is(label, ul) { width: 100%; margin: 0; }
+
+/* Table cells */
+.live-market .admin-muted { display: block; color: #767676; font-size: 12px; line-height: 16px; }
+.live-market.admin-shell main .admin-filters .admin-muted { font-size: 14px; line-height: 20px; }
+.live-market.admin-shell main table td p { margin: 4px 0 0; }
+.live-market.admin-shell main table td { overflow-wrap: break-word; }
+.live-market.admin-shell main table td time { white-space: nowrap; }
+.admin-row-actions { display: grid; justify-items: start; gap: 4px; }
+.admin-identity p { margin: 2px 0 0; }
+.admin-identity .market-badge { margin-left: 8px; }
+.audit-action-label { display: inline-flex; align-items: center; gap: 6px; }
+.audit-action-label svg { flex: none; color: #d93025; }
+.admin-product { min-width: 220px; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; }
+.live-market .admin-product :is(img, .product-image-empty) { width: 56px; height: 56px; min-height: 0; object-fit: cover; border: 1px solid #e5e5e5; border-radius: 2px; }
+.admin-product .product-image-empty span { display: none; }
+.admin-product-title { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Name and value pairs, in dialogs and panels */
+.live-market .admin-facts { display: grid; gap: 8px; margin: 0 0 12px; }
+.live-market .admin-facts > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; margin: 0; padding: 0; border: 0; background: none; font-size: 14px; line-height: 20px; }
+.live-market .admin-facts dt { margin: 0; color: #767676; font-size: 14px; font-weight: 400; }
+.live-market .admin-facts dd { margin: 0; color: #333; font-size: 14px; font-weight: 400; overflow-wrap: anywhere; }
+
+/* Dialogs */
+.live-market.admin-shell .seller-dialog .shop-dialog-body { display: grid; gap: 12px; min-width: 0; margin: 0; font-size: 14px; line-height: 20px; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body > * { min-width: 0; margin: 0; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body > label:not(.permission-option) { display: grid; gap: 4px; font-size: 14px; font-weight: 400; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body :is(input:not([type="checkbox"]), select) { width: 100%; height: 32px; min-height: 32px; margin: 0; border-radius: 4px; font-size: 14px; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body textarea { width: 100%; margin: 0; border-radius: 4px; font-size: 14px; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body h3 { font-size: 14px; font-weight: 700; }
+.live-market.admin-shell .seller-dialog .shop-dialog-body > .boot-card { padding: 12px 16px; border: 0; border-radius: 4px; background: #fff8f0; box-shadow: none; }
+.live-market.admin-shell .admin-moderation-dialog .market-moderation-images { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-variants { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+/* Permissions */
+.admin-permissions { display: grid; margin: 0 0 12px; padding: 0; list-style: none; }
+.admin-permissions > li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 40px; border-bottom: 1px solid #f0f0f0; }
+.live-market.admin-shell main .admin-permissions label { display: flex; align-items: center; gap: 8px; margin: 0; color: #333; font-size: 14px; font-weight: 400; }
+.admin-permissions small { color: #767676; font-size: 12px; }
+.admin-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* Pickup points under the parcel list */
+.live-market.admin-shell main .admin-pickups { margin-top: 0; padding: 0 24px 24px; }
+.live-market.admin-shell main .admin-pickups > summary { padding: 20px 0 4px; font-size: 18px; font-weight: 700; line-height: 24px; cursor: pointer; }
+.live-market.admin-shell main .admin-pickups > .admin-filters { padding-inline: 0; }
+.live-market.admin-shell main .admin-panel.admin-pickups > .market-table-scroll { margin: 0; border: 1px solid #e5e5e5; box-shadow: none; }
+
+@media (min-width: 1280px) {
+  .admin-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 1024px) {
+  .live-market.workspace-shell.admin-shell main .admin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; }
+  .live-market.workspace-shell.admin-shell main .admin-kpis > div:nth-child(3n + 1) { box-shadow: none; }
+  .live-market.workspace-shell.admin-shell main .admin-filters > .inset-field { flex: 0 1 560px; width: auto; min-width: 260px; }
+}
+@media (max-width: 767px) {
+  .live-market.admin-shell main .admin-panel > :is(.seller-tabs, .admin-count, p, details) { padding-inline: 12px; }
+  .live-market.admin-shell main .admin-panel > .market-table-scroll { margin-inline: 12px; }
+  .admin-filters, .admin-panel-title, .admin-panel-body { padding-inline: 12px; }
+  .admin-panel-title { flex-wrap: wrap; }
+  .live-market .admin-facts > div { grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+  .live-market.admin-shell main .admin-filters .inset-field { flex: 1 1 100%; }
+}
+
+/* Tables sit inside the 24px inset instead of adding their full width to it */
+.live-market.workspace-shell.admin-shell main .admin-panel > .market-table-scroll { width: auto; max-width: none; padding: 0; scrollbar-gutter: auto; }
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll > table { border: 0; }
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll tbody td { vertical-align: top; }
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll tbody tr:last-child td { border-bottom: 0; }
+.live-market.workspace-shell.admin-shell main .admin-panel > nav:not(.seller-tabs) { padding-block: 0 24px; }
+/* Row actions start on the column line, level with the first text line */
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td .ui-button:not(.ui-button-primary) { min-height: 20px; height: auto; margin: 0; padding: 0; line-height: 20px; }
+/* State is what people scan these lists for, so it keeps its colour */
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td .market-badge { padding: 1px 6px; background: #eee; color: #666; line-height: 18px; }
+.live-market.workspace-shell.admin-shell .market-badge.is-success, .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td .market-badge.is-success { background: #e8f7ee; color: #1b7f3b; }
+.live-market.workspace-shell.admin-shell .market-badge.is-warning, .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td .market-badge.is-warning { background: #fff3e0; color: #9a5b00; }
+.live-market.workspace-shell.admin-shell .market-badge.is-danger, .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td .market-badge.is-danger { background: #fdeceb; color: #c5221f; }
+.live-market.workspace-shell.admin-shell main .admin-panel td .technical-id { margin: 0; padding: 0; border: 0; }
+.live-market.workspace-shell.admin-shell main .admin-panel td .technical-id > summary { min-height: 0; padding: 0; color: #767676; font-size: 12px !important; line-height: 16px; }
+
+/* Field with its name inside: one line between name and box, text clear of it */
+@media (min-width: 1024px) {
+  .live-market.workspace-shell.admin-shell main .inset-field > :is(input, select) { flex: 1; width: auto; min-width: 0; height: 30px !important; min-height: 0 !important; margin: 0 !important; padding-left: 12px !important; border: 0 !important; border-left: 1px solid #e5e5e5 !important; border-radius: 0 !important; outline: 0 !important; }
+}
+.live-market.workspace-shell.admin-shell main .admin-panel form.admin-filters > button[type="submit"]:not(.ui-button-primary), .live-market.workspace-shell.admin-shell main .admin-filters > button:not([type]) { border-color: var(--ui-accent); color: var(--ui-accent-hover); }
+.live-market.workspace-shell.admin-shell main .admin-filters > .ui-button { min-width: 80px; height: 32px; min-height: 32px; }
+
+.live-market.workspace-shell.admin-shell main .seller-page-header { margin-bottom: 16px; }
+.live-market.workspace-shell.admin-shell main .seller-page-header:has(+ .seller-orders-panel) { margin-bottom: 0; }
+.live-market.admin-shell main .admin-catalog > .seller-tabs { margin-bottom: 16px; border-radius: 4px; }
+.live-market.workspace-shell.admin-shell main .admin-panel.admin-pickups > p { padding: 0; }
+.live-market.workspace-shell.admin-shell main .admin-panel.admin-pickups > summary { min-height: 0; padding: 20px 0 8px; font-size: 18px !important; }
+.live-market.workspace-shell.admin-shell main .shipping-queue { margin-bottom: 0; }
+.live-market.workspace-shell.admin-shell .ui-button { text-transform: none; }
+
+/* Order dialog: same sizes as the pages */
+.admin-order-dialog { display: grid; gap: 16px; font-size: 14px; line-height: 20px; }
+.live-market.admin-shell .admin-order-dialog > * { min-width: 0; margin-block: 0; }
+.live-market.admin-shell .admin-order-dialog .admin-order-sticky h2 { font-size: 18px; font-weight: 700; }
+.live-market.admin-shell .admin-order-dialog :is(h3, h4) { margin: 0 0 8px; font-size: 14px; font-weight: 700; line-height: 20px; }
+.live-market.admin-shell .admin-order-dialog :is(p, li, dt, dd, address, a, strong, summary, td, th, time) { font-size: 14px; line-height: 20px; }
+.live-market.admin-shell .admin-order-dialog p { margin: 0 0 4px; }
+.live-market.admin-shell .admin-order-dialog .order-store-label-compact { font-weight: 700; }
+.live-market.admin-shell .admin-order-dialog .ui-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Return detail: who, which order, how much */
+.live-market.workspace-shell.admin-shell main .admin-return-context { display: grid; justify-items: start; gap: 12px; margin: 0 0 20px; padding: 0 0 20px; border: 0; border-bottom: 1px solid #efefef; }
+.live-market.workspace-shell.admin-shell main .admin-return-context > * { margin: 0; }
+.live-market.admin-shell .admin-order-dialog .packing-list-heading { margin-top: 16px; }
+@media (min-width: 1280px) {
+  .live-market.workspace-shell.admin-shell main .admin-kpis { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .live-market.workspace-shell.admin-shell main .admin-kpis > div:nth-child(4) { box-shadow: -1px 0 0 #e5e5e5; }
+}
+@media (max-width: 1023px) {
+  .live-market.workspace-shell.admin-shell main .admin-filters > .inset-field { display: grid; flex: 1 1 100%; gap: 4px; margin: 0; }
+  .live-market.workspace-shell.admin-shell main .admin-filters > .inset-field > :is(input, select) { width: 100%; }
+}
+@media (max-width: 767px) {
+  .live-market.workspace-shell.admin-shell main .admin-panel > .admin-directory-cards { padding-inline: 12px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll :is(th, td) { min-width: 0; padding-inline: 8px; }
+  .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll > table { min-width: 0; }
+  .live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll :is(th, td):last-child { position: static; }
+  .admin-product { min-width: 190px; }
+}
+.live-market.workspace-shell.admin-shell main .admin-panel .market-table-scroll td :is(.market-badge, .ui-button) { white-space: nowrap; }

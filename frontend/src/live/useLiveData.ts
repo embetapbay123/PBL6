@@ -15,7 +15,7 @@ export function useStoreAccess() {
 export const formatMoney = (value: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(
     value,
-  );
+  ).replace(/\s(?=₫)/u, "");
 export function useCommand() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(),

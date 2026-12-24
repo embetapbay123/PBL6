@@ -12,6 +12,11 @@ import {
   Pagination,
 } from "../../bootstrap/components";
 import { Modal } from "../../components/Modal";
+import {
+  SellerPageHeader,
+  SellerRefreshButton,
+  SellerTabs,
+} from "../../components/seller/SellerPage";
 
 type User = OperationOutputs["listUsers"]["items"][number];
 type Store = OperationOutputs["listStores"]["items"][number];
@@ -22,30 +27,45 @@ const statusLabel = (status: string) =>
     ? "Đang hoạt động"
     : status === "LOCKED"
       ? "Đã khóa"
-      : status;
+      : status === "PENDING_VERIFICATION"
+        ? "Chờ xác minh email"
+        : status;
 const label = (entry: Entry) =>
   "email" in entry ? entry.display_name || entry.email : entry.name;
 const directoryQuery = (q:string) => q.trim().replace(/^#\s*(?=(?:[a-f0-9]{8}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$)/i,"");
-function Identity({ entry }: { entry: Entry }) {
+function Status({ status }: { status: string }) {
   return (
-    <>
-      <strong>{label(entry)}</strong>
-      {"email" in entry && <p>{entry.email}</p>}
-      <details className="identity-reference"><summary>Mã đối chiếu #{entry.id.slice(-8).toUpperCase()}</summary><code>{entry.id}</code></details>
-      {"name" in entry && (
-        <div>
-          Chủ Shop · {entry.owner_user_id ? <Link to={"/admin?tab=users&q="+entry.owner_user_id}>
-            {entry.owner_display_name || entry.owner_email || "Xem tài khoản"}
-          </Link> : entry.owner_display_name || entry.owner_email || "Chưa rõ"}
-          {entry.owner_user_id && (
-            <>
-              <br />
-              <details className="identity-reference"><summary>Mã Owner</summary><code>{entry.owner_user_id}</code></details>
-            </>
-          )}
-        </div>
+    <span
+      className={
+        "market-badge" +
+        (status === "ACTIVE" ? " is-success" : status === "LOCKED" ? " is-danger" : " is-warning")
+      }
+    >
+      {statusLabel(status)}
+    </span>
+  );
+}
+/** Full ids stay one click away for matching against logs and support requests. */
+function References({ entry }: { entry: Entry }) {
+  return (
+    <details className="technical-id">
+      <summary>Mã #{entry.id.slice(-8).toUpperCase()}</summary>
+      <small>{entry.id}</small>
+      {"name" in entry && entry.owner_user_id && (
+        <small>Chủ Shop: {entry.owner_user_id}</small>
       )}
-    </>
+    </details>
+  );
+}
+function Contact({ entry }: { entry: Entry }) {
+  if ("email" in entry) return <>{entry.email}</>;
+  const owner = entry.owner_display_name || entry.owner_email;
+  return entry.owner_user_id ? (
+    <Link to={"/admin?tab=users&q=" + entry.owner_user_id}>
+      {owner || "Xem tài khoản"}
+    </Link>
+  ) : (
+    <>{owner || "Chưa rõ"}</>
   );
 }
 
@@ -156,7 +176,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
       const entry = result.items.find((row) => row.id === selected.entry.id);
       if (!entry || !Number.isSafeInteger(entry.version))
         throw new Error(
-          "Chưa đọc được đúng đối tượng và phiên bản. Giữ thao tác dừng; kiểm tra nhật ký hoặc liên hệ hỗ trợ.",
+          "Chưa đọc được đúng dữ liệu mới nhất nên thao tác vẫn dừng. Kiểm tra nhật ký hoặc liên hệ hỗ trợ.",
         );
       if (entry.status === selected.next) {
         setSelected(undefined);
@@ -172,9 +192,7 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
         setSelected({ ...selected, entry });
         setReadback(
           "Đã đọc lại: " +
-            statusLabel(entry.status) +
-            ", phiên bản " +
-            entry.version +
+            statusLabel(entry.status).toLowerCase() +
             ". Kiểm tra lý do và xác nhận lại nếu vẫn cần thay đổi.",
         );
         setBlocked(false);
@@ -207,13 +225,16 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
           expected_version: selected.entry.version!,
         },
       };
-      if (kind === "users") await callOperation("updateUserState", input);
-      else await callOperation("updateStoreState", input);
+      // An account that never verified its email is unlocked back to waiting for verification.
+      const saved: { status: string } =
+        kind === "users"
+          ? await callOperation("updateUserState", input)
+          : await callOperation("updateStoreState", input);
       setNotice(
         "Đã cập nhật " +
           label(selected.entry) +
           ": " +
-          statusLabel(selected.next) +
+          statusLabel(saved.status) +
           ".",
       );
       setSelected(undefined);
@@ -237,216 +258,242 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
           new ApiError(
             403,
             "FORBIDDEN",
-            "Bạn chưa có quyền quản trị tài khoản và Store.",
+            "Bạn chưa có quyền quản trị tài khoản và Shop.",
           )
         }
       />
     );
-  const subject = kind === "users" ? "tài khoản" : "Store";
+  const subject = kind === "users" ? "tài khoản" : "Shop";
+  const own = (entry: Entry) =>
+    kind === "users" && entry.id === session?.context?.user_id;
+  const action = (entry: Entry) =>
+    own(entry) ? (
+      <span className="admin-muted" title="Không thể tự khóa tài khoản đang đăng nhập">
+        Tài khoản của bạn
+      </span>
+    ) : (
+      <button
+        type="button"
+        className="ui-button ui-button-secondary"
+        aria-label={
+          (entry.status === "ACTIVE" ? "Khóa " : "Mở khóa ") + subject + " " + label(entry)
+        }
+        disabled={
+          busy ||
+          query.isFetching ||
+          !Number.isSafeInteger(entry.version) ||
+          !["ACTIVE", "LOCKED"].includes(entry.status)
+        }
+        onClick={() => choose(entry)}
+      >
+        {entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"}
+      </button>
+    );
   return (
     <section>
-      <h3>{kind === "users" ? "Quản lý tài khoản" : "Quản lý Store"}</h3>
-      <form
-        className="admin-moderation-search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          filters("q", search.trim());
-        }}
-      >
-        <label>
-          {kind === "users"
-            ? "Tìm tài khoản theo tên, email hoặc ID"
-            : "Tìm Store theo tên, Owner hoặc ID"}
-          <input
-            type="search"
-            maxLength={200}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+      <SellerPageHeader
+        title={kind === "users" ? "Tài khoản" : "Shop"}
+        actions={
+          <SellerRefreshButton
+            busy={query.isFetching}
+            onClick={() => void query.refetch()}
           />
-        </label>
-        <button className="ui-button ui-button-primary">Tìm {subject}</button>
-      </form>
-      <label>
-        Trạng thái {subject}
-        <select
-          value={status}
-          onChange={(event) => filters("status", event.target.value)}
-        >
-          <option value="">Tất cả</option>
-          <option value="ACTIVE">Đang hoạt động</option>
-          <option value="LOCKED">Đã khóa</option>
-        </select>
-      </label>
+        }
+      />
       {notice && <p role="status">{notice}</p>}
-      {query.isPending && <Loading />}
-      {query.error && (
-        <ErrorView error={query.error} onRetry={() => void query.refetch()} />
-      )}
-      {query.data && !query.error && (
-        <>
-          {!query.data.items.length ? (
-            <Empty>{q||status?<>Không có {subject} phù hợp bộ lọc.</>:<>Chưa có {subject} trong hệ thống.</>}</Empty>
-          ) : (
-            <div
-              className="market-table-scroll admin-directory-table"
-              role="region"
-              aria-label={"Danh sách " + subject + ", cuộn ngang để xem đủ cột"}
-              tabIndex={0}
-            >
-              <table>
-                <thead>
-                  <tr>
-                    <th>Đối tượng</th>
-                    <th>Trạng thái / phiên bản</th>
-                    <th>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {query.data.items.map((entry) => (
-                    <tr key={entry.id}>
-                      <td>
-                        <Identity entry={entry} />
-                      </td>
-                      <td>
-                        {statusLabel(entry.status)}
-                        <br />
-                        Phiên bản: {entry.version ?? "Chưa có dữ liệu"}
-                      </td>
-                      <td>
-                        <button
-                          className="ui-button ui-button-secondary"
-                          disabled={
-                            busy ||
-                            query.isFetching ||
-                            !Number.isSafeInteger(entry.version) ||
-                            !["ACTIVE", "LOCKED"].includes(entry.status) ||
-                            (kind === "users" && entry.id === session?.context?.user_id)
-                          }
-                          title={kind === "users" && entry.id === session?.context?.user_id ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined}
-                          onClick={() => choose(entry)}
-                        >
-                          {kind === "users" && entry.id === session?.context?.user_id
-                            ? "Tài khoản của bạn"
-                            : `${entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${subject}`}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {!!query.data.items.length && (
-            <div
-              className="admin-directory-cards"
-              role="list"
-              aria-label={"Các " + subject + " phù hợp"}
-            >
-              {query.data.items.map((entry) => (
-                <article
-                  role="listitem"
-                  className="store-audit-card"
-                  key={entry.id}
-                >
-                  <Identity entry={entry} />
-                  <p>
-                    {statusLabel(entry.status)} · Phiên bản{" "}
-                    {entry.version ?? "Chưa có dữ liệu"}
-                  </p>
-                  <button
-                    disabled={
-                      busy ||
-                      query.isFetching ||
-                      !Number.isSafeInteger(entry.version) ||
-                      !["ACTIVE", "LOCKED"].includes(entry.status) ||
-                      (kind === "users" && entry.id === session?.context?.user_id)
-                    }
-                    title={kind === "users" && entry.id === session?.context?.user_id ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined}
-                    onClick={() => choose(entry)}
-                  >
-                    {kind === "users" && entry.id === session?.context?.user_id
-                      ? "Tài khoản của bạn"
-                      : `${entry.status === "ACTIVE" ? "Khóa" : "Mở khóa"} ${subject}`}
-                  </button>
-                </article>
-              ))}
-            </div>
-          )}
-          <Pagination
-            page={page}
-            size={query.data.size}
-            total={query.data.total}
-            onPage={(value) =>
+      <div className="seller-panel admin-panel">
+        <SellerTabs
+          label={"Trạng thái " + subject}
+          value={status}
+          onChange={(value) => filters("status", value)}
+          items={[
+            { value: "", label: "Tất cả" },
+            { value: "ACTIVE", label: "Đang hoạt động" },
+            { value: "LOCKED", label: "Đã khóa" },
+          ]}
+        />
+        <form
+          className="admin-filters"
+          onSubmit={(event) => {
+            event.preventDefault();
+            filters("q", search.trim());
+          }}
+        >
+          <label className="inset-field">
+            <span>Tìm {subject}</span>
+            <input
+              type="search"
+              maxLength={200}
+              placeholder={
+                kind === "users" ? "Tên, email hoặc mã tài khoản" : "Tên Shop, chủ Shop hoặc mã Shop"
+              }
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </label>
+          <button className="ui-button ui-button-secondary">Tìm kiếm</button>
+          <button
+            type="button"
+            className="ui-button ui-button-secondary"
+            disabled={!q && !search}
+            onClick={() => {
+              setSearch("");
               setParams((current) => {
                 const next = new URLSearchParams(current);
-                next.set("page", String(value));
+                next.delete("q");
+                next.delete("page");
                 return next;
-              })
-            }
-          />
-        </>
-      )}
+              });
+            }}
+          >
+            Đặt lại
+          </button>
+        </form>
+        {query.isPending && <Loading />}
+        {query.error && (
+          <ErrorView error={query.error} onRetry={() => void query.refetch()} />
+        )}
+        {query.data && !query.error && (
+          <>
+            {!query.data.items.length ? (
+              <Empty>{q || status ? <>Không có {subject} phù hợp bộ lọc.</> : <>Chưa có {subject} trong hệ thống.</>}</Empty>
+            ) : (
+              <>
+                <h2 className="admin-count">
+                  {query.data.total.toLocaleString("vi-VN")} {subject}
+                </h2>
+                <div
+                  className="market-table-scroll admin-directory-table"
+                  role="region"
+                  aria-label={"Danh sách " + subject + ", cuộn ngang để xem đủ cột"}
+                  tabIndex={0}
+                >
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{kind === "users" ? "Tên" : "Tên Shop"}</th>
+                        <th>{kind === "users" ? "Email" : "Chủ Shop"}</th>
+                        <th>Trạng thái</th>
+                        <th>Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {query.data.items.map((entry) => (
+                        <tr key={entry.id}>
+                          <td>
+                            {label(entry)}
+                            <References entry={entry} />
+                          </td>
+                          <td><Contact entry={entry} /></td>
+                          <td><Status status={entry.status} /></td>
+                          <td>{action(entry)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div
+                  className="admin-directory-cards"
+                  role="list"
+                  aria-label={"Các " + subject + " phù hợp"}
+                >
+                  {query.data.items.map((entry) => (
+                    <article
+                      role="listitem"
+                      className="store-audit-card"
+                      key={entry.id}
+                    >
+                      <h3>{label(entry)}</h3>
+                      <p>{kind === "stores" && "Chủ Shop: "}<Contact entry={entry} /></p>
+                      <p><Status status={entry.status} /></p>
+                      <References entry={entry} />
+                      {action(entry)}
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+            <Pagination
+              page={page}
+              size={query.data.size}
+              total={query.data.total}
+              showTotal={false}
+              onPage={(value) =>
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("page", String(value));
+                  return next;
+                })
+              }
+            />
+          </>
+        )}
+      </div>
       {selected && (
         <Modal
           label={(selected.next === "LOCKED" ? "Khóa " : "Mở khóa ") + subject}
           busy={busy}
           onClose={()=>{if (!reason.trim()) close();}}
         >
-          <h3>
-            {selected.next === "LOCKED" ? "Khóa" : "Mở khóa"} {subject}
-          </h3>
-          <Identity entry={selected.entry} />
-          <p>
-            Hiện tại: {statusLabel(selected.entry.status)} · Phiên bản{" "}
-            {selected.entry.version}
-          </p>
-          <p>
-            {kind === "users"
-              ? selected.next === "LOCKED"
-                ? "Tài khoản ngừng đăng nhập và các phiên hiện hành bị từ chối. Việc này không tự khóa Store hoặc hủy đơn, hoàn tiền."
-                : "Tài khoản được hoạt động lại. Các phiên đã thu hồi không được phục hồi; người dùng cần đăng nhập lại."
-              : selected.next === "LOCKED"
-                ? "Store ngừng bán. Việc này không khóa tài khoản Owner và không tự hủy đơn hoặc hoàn tiền các đơn đã có."
-                : "Store được hoạt động lại. Trạng thái bán và kiểm duyệt từng sản phẩm được giữ nguyên."}
-          </p>
-          {kind === "users" &&
-            selected.entry.id === session?.context?.user_id &&
-            selected.next === "LOCKED" && (
-              <p role="note">
-                Đây là tài khoản đang dùng. Khóa sẽ khiến bạn không thể tiếp tục
-                phiên quản trị này.
-              </p>
-            )}
           <form
+            className="shop-dialog seller-dialog"
             onSubmit={(event) => {
               event.preventDefault();
               void submit();
             }}
           >
-            <label>
-              Lý do quyết định
-              <textarea
-                required
-                maxLength={200}
-                value={reason}
-                disabled={busy || blocked}
-                onChange={(event) => setReason(event.target.value)}
-              />
-            </label>
-            {readback && <p role="status">{readback}</p>}
-            {decisionError !== undefined && <ErrorView error={decisionError} />}
-            {blocked && (
+            <h2>
+              {selected.next === "LOCKED" ? "Khóa" : "Mở khóa"} {subject}
+            </h2>
+            <div className="shop-dialog-body">
+              <dl className="admin-facts">
+                <div><dt>{kind === "users" ? "Tài khoản" : "Shop"}</dt><dd>{label(selected.entry)}</dd></div>
+                <div><dt>{kind === "users" ? "Email" : "Chủ Shop"}</dt><dd><Contact entry={selected.entry} /></dd></div>
+                <div><dt>Hiện tại</dt><dd>{statusLabel(selected.entry.status)}</dd></div>
+              </dl>
+              <References entry={selected.entry} />
               <p>
-                Chưa được gửi lại. Đọc lại đúng đối tượng để đối chiếu trạng
-                thái trước khi tiếp tục.
+                {kind === "users"
+                  ? selected.next === "LOCKED"
+                    ? "Tài khoản ngừng đăng nhập và các phiên hiện hành bị từ chối. Việc này không tự khóa Shop hoặc hủy đơn, hoàn tiền."
+                    : "Tài khoản được hoạt động lại. Các phiên đã thu hồi không được phục hồi; người dùng cần đăng nhập lại."
+                  : selected.next === "LOCKED"
+                    ? "Shop ngừng bán. Việc này không khóa tài khoản chủ Shop và không tự hủy đơn hoặc hoàn tiền các đơn đã có."
+                    : "Shop được hoạt động lại. Trạng thái bán và kiểm duyệt từng sản phẩm được giữ nguyên."}
               </p>
-            )}
-            <div className="ui-actions" style={{display:"flex",gap:16,flexWrap:"wrap",marginTop:16}}>
+              {own(selected.entry) && selected.next === "LOCKED" && (
+                <p role="note">
+                  Đây là tài khoản đang dùng. Khóa sẽ khiến bạn không thể tiếp tục
+                  phiên quản trị này.
+                </p>
+              )}
+              <label>
+                Lý do quyết định
+                <textarea
+                  required
+                  rows={3}
+                  maxLength={200}
+                  value={reason}
+                  disabled={busy || blocked}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              </label>
+              {readback && <p role="status">{readback}</p>}
+              {decisionError !== undefined && <ErrorView error={decisionError} />}
+              {blocked && (
+                <p role="alert">
+                  Chưa gửi lại. Bấm Làm mới để xem trạng thái hiện tại trước khi
+                  tiếp tục.
+                </p>
+              )}
+            </div>
+            <footer>
               <button className="ui-button ui-button-secondary" disabled={busy} type="button" onClick={close}>
                 Hủy
               </button>
               {blocked ? (
                 <button
+                  className="ui-button ui-button-primary"
                   disabled={busy}
                   type="button"
                   onClick={() => void reconcile()}
@@ -454,14 +501,16 @@ export function AccountDirectory({ kind }: { kind: "users" | "stores" }) {
                   Làm mới
                 </button>
               ) : (
-                <button className="ui-button ui-button-primary" style={selected.next==="LOCKED"?{background:"#b42318",color:"white"}:undefined} disabled={busy || !reason.trim()}>
+                <button
+                  className={"ui-button " + (selected.next === "LOCKED" ? "ui-button-danger" : "ui-button-primary")}
+                  disabled={busy || !reason.trim()}
+                >
                   {busy
                     ? "Đang xử lý…"
-                    : "Xác nhận " +
-                      (selected.next === "LOCKED" ? "khóa" : "mở khóa") + " " + label(selected.entry)}
+                    : (selected.next === "LOCKED" ? "Khóa " : "Mở khóa ") + subject}
                 </button>
               )}
-            </div>
+            </footer>
           </form>
         </Modal>
       )}

@@ -12,7 +12,6 @@
       "headers": {}
     },
     "response": {
-      "user_id": "11111111-1111-4111-8111-111111111111",
       "email_verified": false,
       "message": "fixture-value"
     },
@@ -2973,7 +2972,8 @@
       "query": {
         "page": 1,
         "size": 20,
-        "q": "fixture-value"
+        "q": "fixture-value",
+        "unread": false
       },
       "headers": {}
     },
@@ -3018,7 +3018,8 @@
         "page": 1,
         "size": 20,
         "q": "fixture-value",
-        "archived": false
+        "archived": false,
+        "unread": false
       },
       "headers": {}
     },
@@ -3060,7 +3061,9 @@
         "unread_count": 0,
         "archived": false,
         "last_order_id": "11111111-1111-4111-8111-111111111111",
-        "last_product_mention": "fixture-value"
+        "last_product_mention": "fixture-value",
+        "pinned": false,
+        "muted": false
       }
     },
     "status": 200
@@ -3120,7 +3123,9 @@
         "unread_count": 0,
         "archived": false,
         "last_order_id": "11111111-1111-4111-8111-111111111111",
-        "last_product_mention": "fixture-value"
+        "last_product_mention": "fixture-value",
+        "pinned": false,
+        "muted": false
       }
     },
     "status": 200
@@ -3291,7 +3296,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 201
   },
@@ -3450,7 +3458,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 200
   },
@@ -3588,7 +3599,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 200
   },
@@ -3691,7 +3705,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 201
   },
@@ -3922,6 +3939,7 @@
       "headers": {}
     },
     "response": {
+      "recipient_name": "fixture-value",
       "carrier_returned": false,
       "tracking_code": "fixture-value",
       "pending_refund_vnd": 0,
@@ -4005,6 +4023,7 @@
       "headers": {}
     },
     "response": {
+      "recipient_name": "fixture-value",
       "carrier_returned": false,
       "tracking_code": "fixture-value",
       "pending_refund_vnd": 0,
@@ -4053,6 +4072,7 @@
       "headers": {}
     },
     "response": {
+      "recipient_name": "fixture-value",
       "carrier_returned": false,
       "tracking_code": "fixture-value",
       "pending_refund_vnd": 0,
@@ -4091,6 +4111,7 @@
       "headers": {}
     },
     "response": {
+      "recipient_name": "fixture-value",
       "carrier_returned": false,
       "tracking_code": "fixture-value",
       "pending_refund_vnd": 0,
@@ -4240,7 +4261,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 200
   },
@@ -4347,7 +4371,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 200
   },
@@ -4454,7 +4481,10 @@
         "reference_code": "fixture-value",
         "amount_vnd": 0,
         "created_at": "2026-10-02T00:00:00Z"
-      }
+      },
+      "disputed_by": "CUSTOMER",
+      "recipient_name": "fixture-value",
+      "delivered_at": "2026-10-02T00:00:00Z"
     },
     "status": 200
   },
@@ -4897,7 +4927,8 @@
     "mode": "fixture",
     "request": {
       "body": {
-        "account": "customerA"
+        "account": "customerA",
+        "client_type": "WEB"
       },
       "path": {},
       "query": {},
@@ -5176,7 +5207,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -5260,7 +5292,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -5294,7 +5327,8 @@
       "items": [],
       "locations": [],
       "pickup_version_required": false,
-      "booking_enabled": false
+      "booking_enabled": false,
+      "pickup_dates": []
     },
     "status": 200
   },
@@ -5311,7 +5345,8 @@
         "length": 1,
         "width": 1,
         "height": 1,
-        "note": "fixture-value"
+        "note": "fixture-value",
+        "pickup_date": "2026-10-02"
       },
       "path": {
         "id": "11111111-1111-4111-8111-111111111111"
@@ -5349,7 +5384,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -5414,7 +5450,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -5516,7 +5553,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -5565,7 +5603,8 @@
       "courier_name": "fixture-value",
       "delivery_note": "fixture-value",
       "pickup_label": "fixture-value",
-      "destination_label": "fixture-value"
+      "destination_label": "fixture-value",
+      "pickup_date": "2026-10-02"
     },
     "status": 200
   },
@@ -7102,6 +7141,176 @@
       "id": "11111111-1111-4111-8111-111111111111",
       "content_type": "image/jpeg",
       "data_base64": "fixture-value"
+    },
+    "status": 200
+  },
+  "getStoreOrderNote": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "note": "fixture-value",
+      "version": 0,
+      "updated_at": "2026-10-02T00:00:00Z"
+    },
+    "status": 200
+  },
+  "saveStoreOrderNote": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "note": "fixture-value",
+        "expected_version": 0
+      },
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "note": "fixture-value",
+      "version": 0,
+      "updated_at": "2026-10-02T00:00:00Z"
+    },
+    "status": 200
+  },
+  "getStoreShippingSetting": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "paused": false,
+      "pause_note": "fixture-value",
+      "resume_on": "2026-10-02",
+      "pickup_from": "08:00",
+      "pickup_to": "18:00",
+      "version": 0,
+      "locations": []
+    },
+    "status": 200
+  },
+  "saveStoreShippingSetting": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "paused": false,
+        "pause_note": "fixture-value",
+        "resume_on": "2026-10-02",
+        "pickup_from": "08:00",
+        "pickup_to": "18:00",
+        "expected_version": 0
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "paused": false,
+      "pause_note": "fixture-value",
+      "resume_on": "2026-10-02",
+      "pickup_from": "08:00",
+      "pickup_to": "18:00",
+      "version": 0,
+      "locations": []
+    },
+    "status": 200
+  },
+  "getStoreOpening": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "paused": false,
+      "pause_note": "fixture-value",
+      "resume_on": "2026-10-02"
+    },
+    "status": 200
+  },
+  "updateStoreConversationPreferences": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "pinned": false,
+        "muted": false
+      },
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "pinned": false,
+      "muted": false
+    },
+    "status": 200
+  },
+  "updateOwnConversationPreferences": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "pinned": false,
+        "muted": false
+      },
+      "path": {
+        "id": "11111111-1111-4111-8111-111111111111"
+      },
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "pinned": false,
+      "muted": false
+    },
+    "status": 200
+  },
+  "getStoreQuickReplies": {
+    "mode": "fixture",
+    "request": {
+      "body": null,
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "items": [],
+      "version": 0
+    },
+    "status": 200
+  },
+  "replaceStoreQuickReplies": {
+    "mode": "fixture",
+    "request": {
+      "body": {
+        "items": [],
+        "expected_version": 0
+      },
+      "path": {},
+      "query": {},
+      "headers": {}
+    },
+    "response": {
+      "items": [],
+      "version": 0
     },
     "status": 200
   }

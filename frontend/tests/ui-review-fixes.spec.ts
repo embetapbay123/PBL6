@@ -337,7 +337,7 @@ async function setup(
 async function checkout(page: Page) {
   await page.goto("/cart");
   await page
-    .getByRole("button", { name: "Thanh toán", exact: true })
+    .getByRole("button", { name: "Mua hàng", exact: true })
     .click();
   await expect(
     page.getByRole("button", { name: "Đặt hàng", exact: true }),
@@ -349,12 +349,12 @@ test("cart uses batch metadata once, bounds rows and keeps selection over pages"
   const s = await setup(page, { rows: 26 });
   await page.goto("/cart");
   await expect(page.getByRole("group", { name: /Dòng giỏ/ })).toHaveCount(25);
-  await expect(page.getByText("Tạm tính trước giảm (26 sản phẩm)")).toBeVisible();
+  await expect(page.getByText("Tổng cộng (26 sản phẩm)")).toBeVisible();
   await page.getByRole("button", { name: "Trang sau", exact: true }).click();
   await expect(page.getByRole("group", { name: /Dòng giỏ/ })).toHaveCount(1);
   expect(s.batchReads).toBe(1);
   expect(s.detailReads).toBe(0);
-  await expect(page.getByText("Tạm tính trước giảm (26 sản phẩm)")).toBeVisible();
+  await expect(page.getByText("Tổng cộng (26 sản phẩm)")).toBeVisible();
 });
 test("checkout exposes full addresses, separate payment and a server-validated voucher code", async ({
   page,
@@ -537,7 +537,7 @@ test("notification read-all updates through one owner-scoped request", async ({
 }) => {
   const s = await setup(page);
   await page.goto("/customer/notifications");
-  const markAll = page.getByRole("button", { name: "Đánh dấu tất cả đã đọc", exact: true });
+  const markAll = page.getByRole("button", { name: "Đọc tất cả", exact: true });
   await markAll.click();
   await expect(markAll).toHaveCount(0);
   await expect(page.getByRole("banner").getByRole("link",{name:"Thông báo",exact:true})).toBeVisible();

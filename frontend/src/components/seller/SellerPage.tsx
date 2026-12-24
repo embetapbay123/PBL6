@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { Link } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 
 /*
@@ -54,6 +54,38 @@ export function SellerRefreshButton({
       <RefreshCw size={15} aria-hidden="true" className={busy ? "is-spinning" : undefined} />
       <span>{label}</span>
     </button>
+  );
+}
+
+/** Returns, cancelled orders and failed deliveries sit side by side, as one group of after-sale work. */
+export function SellerReturnNav() {
+  const { pathname } = useLocation();
+  const cancelled = pathname === "/seller/orders";
+  return (
+    <nav className="seller-return-nav" aria-label="Trả hàng, hủy đơn và giao không thành công">
+      <NavLink to="/seller/after-sale">Tất cả</NavLink>
+      <NavLink to="/seller/returns">Đơn Trả hàng Hoàn tiền</NavLink>
+      <Link to="/seller/orders?status=CANCELLED" className={cancelled ? "active" : undefined} aria-current={cancelled ? "page" : undefined}>Đơn Hủy</Link>
+      <NavLink to="/seller/delivery-returns">Đơn Giao hàng không thành công</NavLink>
+    </nav>
+  );
+}
+
+/** The same after-sale group for the whole platform. */
+export function AdminReturnNav() {
+  const tab = new URLSearchParams(useLocation().search).get("tab");
+  return (
+    <nav className="seller-return-nav" aria-label="Trả hàng, hủy đơn và giao không thành công">
+      {[
+        ["returns", "Đơn trả hàng/hoàn tiền"],
+        ["orders&status=CANCELLED", "Đơn hủy"],
+        ["delivery-returns", "Đơn giao hàng không thành công"],
+      ].map(([value, label]) => (
+        <Link key={value} to={"/admin?tab=" + value} className={tab === value ? "active" : undefined} aria-current={tab === value ? "page" : undefined}>
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 

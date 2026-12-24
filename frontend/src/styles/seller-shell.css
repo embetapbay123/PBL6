@@ -144,12 +144,12 @@
 }
 .seller-workspace .market-sidebar a.active,
 .seller-workspace .market-sidebar .market-sidebar-group a.active {
-  background: #fff1eb;
-  color: #9a3412;
+  background: #fff5f1;
+  color: var(--ui-accent-hover);
   font-weight: 600;
 }
 .seller-workspace .market-sidebar a.active > svg {
-  color: #c2410c;
+  color: var(--ui-accent);
 }
 .seller-nav-badge {
   margin-left: auto;
@@ -303,7 +303,7 @@
   text-align: center;
 }
 .order-status-tabs button[aria-pressed="true"] .order-tab-count {
-  background: #c2410c;
+  background: var(--ui-accent);
   color: #fff;
 }
 
@@ -331,7 +331,7 @@
 .store-order-card header input {
   width: 18px;
   height: 18px;
-  accent-color: #c2410c;
+  accent-color: var(--ui-accent);
   cursor: pointer;
 }
 .store-order-bulk-result {
@@ -359,7 +359,7 @@
   white-space: normal;
 }
 .seller-workspace .store-order-table tbody tr.is-picked td {
-  background: #fff7ed;
+  background: var(--ui-accent-soft);
 }
 .seller-workspace .store-order-table th:last-child,
 .seller-workspace .store-order-table td:last-child {
@@ -596,8 +596,8 @@
   --seller-text: #222;
   --seller-muted: #757575;
   --seller-line: #ececec;
-  --seller-accent: #d0421b;
-  --seller-accent-soft: #fdf1ec;
+  --seller-accent: var(--ui-accent);
+  --seller-accent-soft: #fff5f1;
   --seller-link: #2a6ad8;
   background: var(--seller-bg);
   color: var(--seller-text);
@@ -1234,7 +1234,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--seller-accent, #d0421b);
+  accent-color: var(--ui-accent);
 }
 .seller-workspace .store-order-head .store-order-code {
   display: inline;
@@ -1301,7 +1301,7 @@
   text-decoration: none;
 }
 .seller-workspace a.store-order-item-title:hover {
-  color: var(--seller-accent, #d0421b);
+  color: var(--ui-accent);
 }
 .seller-workspace .store-order-item-text .store-order-muted {
   white-space: normal;
@@ -1357,7 +1357,7 @@
   color: #333;
 }
 .store-order-state.is-warning {
-  color: var(--seller-accent, #d0421b);
+  color: var(--ui-warning);
 }
 .store-order-state.is-success {
   color: #26aa99;
@@ -1549,7 +1549,7 @@
   white-space: nowrap;
 }
 .seller-workspace main .order-status-tabs > a:hover {
-  color: var(--seller-accent, #d0421b);
+  color: var(--ui-accent);
 }
 
 /* Order dialog: payment breakdown */
@@ -1582,7 +1582,7 @@
   border-top: 1px solid var(--seller-line, #ececec);
   font-weight: 600;
 }
-.seller-order-money .is-total dd { color: var(--seller-accent, #d0421b); font-size: 16px; }
+.seller-order-money .is-total dd { color: var(--ui-accent); font-size: 16px; }
 .seller-order-money .is-refund dd { color: #d32f2f; }
 .seller-order-payment-summary .store-order-chat { margin-left: auto; }
 .seller-workspace .order-item-identity strong a {
@@ -1650,7 +1650,7 @@
   font-size: 14px;
   text-decoration: none;
 }
-.seller-order-back:hover { color: var(--seller-accent, #d0421b); }
+.seller-order-back:hover { color: var(--ui-accent); }
 .seller-order-page-header {
   display: flex;
   flex-wrap: wrap;
@@ -1660,7 +1660,7 @@
 }
 .seller-workspace .seller-order-page-header h1 { margin: 0; font-size: 22px; }
 .seller-order-page-status { font-size: 15px; font-weight: 500; color: #26aa99; }
-.seller-order-page-status.is-warning { color: var(--seller-accent, #d0421b); }
+.seller-order-page-status.is-warning { color: var(--ui-warning); }
 .seller-order-page-status.is-muted { color: #888; }
 .seller-order-page-time { font-size: 14px; color: var(--seller-muted, #757575); }
 .seller-order-page-header .ui-button { margin-left: auto; }
@@ -1798,10 +1798,10 @@
   cursor: pointer;
   box-shadow: none;
 }
-.seller-tabs button:hover { color: var(--seller-accent, #d0421b); }
+.seller-tabs button:hover { color: var(--ui-accent); }
 .seller-tabs button[aria-pressed="true"] {
-  color: var(--seller-accent, #d0421b);
-  border-bottom-color: var(--seller-accent, #d0421b);
+  color: var(--ui-accent);
+  border-bottom-color: var(--ui-accent);
   font-weight: 500;
 }
 .seller-tabs button:focus-visible {
@@ -1967,7 +1967,7 @@
   font-size: 14px;
   color: var(--seller-muted, #757575);
 }
-.seller-top-pager strong { color: var(--seller-accent, #d0421b); font-weight: 600; }
+.seller-top-pager strong { color: var(--ui-accent); font-weight: 600; }
 .seller-top-pager span { margin-right: 6px; }
 .seller-top-pager button {
   width: 32px;
@@ -1981,7 +1981,7 @@
   cursor: pointer;
 }
 .seller-top-pager button:disabled { color: #ccc; cursor: default; }
-.seller-top-pager button:not(:disabled):hover { border-color: var(--seller-accent, #d0421b); color: var(--seller-accent, #d0421b); }
+.seller-top-pager button:not(:disabled):hover { border-color: var(--ui-accent); color: var(--ui-accent); }
 .seller-result-row {
   display: flex;
   align-items: center;
@@ -1989,8 +1989,8 @@
 }
 /* Returns shown as a tab of the order page */
 .seller-workspace main .order-status-tabs > a[aria-current="page"] {
-  color: var(--seller-accent, #d0421b);
-  border-bottom-color: var(--seller-accent, #d0421b);
+  color: var(--ui-accent);
+  border-bottom-color: var(--ui-accent);
   font-weight: 500;
 }
 .seller-workspace main .order-status-tabs > a .order-tab-count { margin-left: 4px; }
@@ -2011,9 +2011,9 @@
   font-size: 13px;
 }
 .seller-workspace .seller-tabs.seller-tabs-chips button[aria-pressed="true"] {
-  border-color: var(--seller-accent, #d0421b);
-  color: var(--seller-accent, #d0421b);
-  background: #fff6f3;
+  border-color: var(--ui-accent);
+  color: var(--ui-accent);
+  background: #fffaf8;
 }
 /* Headings take focus after navigation for screen readers; no box around them. */
 .seller-page-header h1[tabindex="-1"]:focus { outline: none; }

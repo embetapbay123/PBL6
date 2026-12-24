@@ -1,3 +1,4 @@
+import { StorePausedNotice, useStoreOpening } from "../../components/StorePausedNotice";
 import { ProductReviews } from "./ProductReviews";
 import { MAX_PURCHASE_QUANTITY } from "./checkout-intent";
 import { Button as UiButton } from "../../components/ui/Button";
@@ -12,7 +13,9 @@ import { ApiError } from "../../api/client";
 import { useAuth } from "../../api/auth-context";
 import { ErrorView, Loading } from "../../bootstrap/components";
 import { CustomerRecommendations } from "./CustomerRecommendations";
-import { ArrowUpRight, Shirt, ImageOff, ShoppingCart, Zap, Minus, Plus, Heart, Truck, RotateCcw } from "lucide-react";
+import { useStoreVouchers } from "./useStoreVouchers";
+import { ShopVoucherChips, ShopVoucherColumn } from "./ShopVouchers";
+import { ArrowUpRight, ChevronRight, Shirt, ImageOff, ShoppingCart, Zap, Minus, Plus, Heart, Truck, RotateCcw } from "lucide-react";
 import "../../components/customer/virtual-try-on.css";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -78,9 +81,22 @@ export function ProductDetail() {
   const inFlight = useRef(false);
   const generation = useRef(0),
     availabilityFlight = useRef(false);
+  const [choiceMissing, setChoiceMissing] = useState(false);
   const [checkingStock, setCheckingStock] = useState(false),
     [stockError, setStockError] = useState<unknown>();
   const [storeProductIds, setStoreProductIds] = useState<string[]>([]);
+  const storeId = product?.id === id ? product?.store_id : undefined;
+  const shop = useQuery({
+    queryKey: ["public-store", storeId], enabled: !!storeId, retry: false,
+    queryFn: () => callOperation("getPublicStore", { path: { id: storeId! } }),
+  });
+  const shopProducts = useQuery({
+    queryKey: ["storefront-overview", storeId], enabled: !!storeId, retry: false, staleTime: 60_000,
+    queryFn: ({ signal }) => callOperation("listStoreProducts", {
+      path: { id: storeId! }, query: { page: 1, size: 4, sort: "rating", include_categories: true },
+    }, { signal }),
+  });
+  const storeVouchers = useStoreVouchers(storeId);
 
 
   useEffect(() => {
@@ -183,12 +199,13 @@ export function ProductDetail() {
   }, [id, retry]);
 
   const variant = product?.variants?.find((item) => item.id === variantId);
+  useEffect(() => setChoiceMissing(false), [id, variantId]);
   const matching = !variant && Object.keys(partial).length
     ? product?.variants?.filter(row => variantCanOrder(row) && Object.entries(partial).every(
         ([axis, value]) => String(row.variant_values[axis]) === String(value))) ?? []
     : [];
   const previewId = variantId || matching.find(row => product?.images?.some(image => image.variant_id === row.id))?.id;
-  const prices = matching.map(row => row.price_vnd);
+  const prices = (matching.length || variant ? matching : product?.variants?.filter(variantCanOrder) ?? []).map(row => row.price_vnd);
   const images = (product?.images ?? []).filter(
     (image, index, all) =>
       all.findIndex((item) => item.image_url === image.image_url) === index,
@@ -263,6 +280,9 @@ export function ProductDetail() {
     stock !== 0;
   const canSubmit =
     available && !tooMany && !checkingStock && stockError === undefined;
+  const shopPaused = !!useStoreOpening(product?.store_id)?.paused;
+  /** Buying stays pressable without a choice, and then points at what is missing. */
+  const needsChoice = product?.status === "ACTIVE" && !variant && !!product.variants?.some(variantCanOrder);
   async function refreshAvailability() {
     if (!id || availabilityFlight.current || busy) return;
     const current = generation.current;
@@ -416,7 +436,7 @@ export function ProductDetail() {
             onRetry={() => setRetry((value) => value + 1)}
           />
         )}
-        <Link to={returnTo}>Quay lại kết quả</Link>
+        <Link to={returnTo}>Quay lại</Link>
       </section>
     );
   const hasStock = product.variants?.some(variantCanOrder);
@@ -427,19 +447,22 @@ export function ProductDetail() {
 
   return (
     <section className="product-detail-page">
+      <div className="product-page-top">
       <nav className="product-breadcrumb" aria-label="Đường dẫn sản phẩm">
         <Link to="/">Sản phẩm</Link>
         {productType?.category_id && (
           <>
-            <span aria-hidden="true">/</span>
+            <ChevronRight size={14} aria-hidden="true" />
             <Link to={"/?category=" + productType.category_id}>
               {productType.name}
             </Link>
           </>
         )}
-        <span aria-hidden="true">/</span>
+        <ChevronRight size={14} aria-hidden="true" />
         <span aria-current="page">{product.title}</span>
       </nav>
+      <Link className="product-back" to={returnTo}>Quay lại</Link>
+      </div>
       <div className="market-detail-columns boot-card mt-5">
         <div>
           <div className="market-detail-image">
@@ -457,7 +480,7 @@ export function ProductDetail() {
                 onClick={() => setZoom(true)}
                 aria-label={"Phóng to ảnh " + product.title}
               >
-                Xem ảnh lớn
+                Phóng to
               </button>
             </div>
           </div>
@@ -478,54 +501,43 @@ export function ProductDetail() {
               </button>
             ))}
           </div>}
+          {session?.context?.roles.includes("CUSTOMER") && (
+            <div className="purchase-secondary-actions">
+              <UiButton
+                variant="secondary"
+                type="button"
+                aria-pressed={favoriteSaved}
+                disabled={favoriteBusy}
+                onClick={() => void addFavorite()}
+              >
+                <Heart size={16} />
+                {favoriteSaved
+                  ? "Bỏ yêu thích"
+                  : favoriteBusy
+                    ? "Đang lưu…"
+                    : "Lưu yêu thích"}
+              </UiButton>
+            </div>
+          )}
         </div>
         <div className="product-buy-panel">
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
-            <span className="market-badge" style={{ margin: 0 }}>
-              {product.status === "ACTIVE" ? "Đang bán" : product.status}
-            </span>
-            {product.review_summary && (product.review_summary.count ?
-              <a href="#reviews" className="product-rating-summary" style={{margin:0}}>
-                <StarRating rating={product.review_summary.average} count={product.review_summary.count}/>
-              </a> : <span>Chưa có đánh giá</span>)}
-            <span style={{ fontSize: "13px", color: "#64748b" }}>
-              • Đã bán {product.sold_count?.toLocaleString("vi-VN") ?? 0}
-            </span>
-          </div>
           <h1>{product.title}</h1>
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", margin: "6px 0 8px" }}>
-            {variant && (
-              <p className="market-detail-price" style={{ margin: 0 }}>
-                {variant.price_vnd.toLocaleString("vi-VN")} ₫
-              </p>
-            )}
-            {!variant && prices.length > 0 && (
-              <p className="market-detail-price" style={{ margin: 0 }}>
-                {Math.min(...prices).toLocaleString("vi-VN")}
-                {Math.max(...prices) !== Math.min(...prices) && " – " + Math.max(...prices).toLocaleString("vi-VN")} ₫
-              </p>
-            )}
-            {variant && <div className="product-stock-bar flex items-center gap-2 text-xs text-slate-600" role="status" style={{ margin: 0 }}>
-              <span>
-                {stock === 0
-                  ? "Hết hàng"
-                  : stock !== undefined
-                    ? "Còn " + stock.toLocaleString("vi-VN") + " sản phẩm"
-                    : "Đang kiểm tra tồn kho"}
-              </span>
-              {(stock === undefined || canRefresh || stockError !== undefined) && (
-                <button
-                  type="button"
-                  className="text-xs text-indigo-600 hover:underline p-0 border-0 bg-transparent cursor-pointer"
-                  aria-label="Kiểm tra lại giá và tồn"
-                  disabled={busy || checkingStock}
-                  onClick={() => void refreshAvailability()}
-                >
-                  {checkingStock ? "Đang cập nhật…" : "Kiểm tra"}
-                </button>
-              )}
-            </div>}
+          <div className="product-facts">
+            {product.status !== "ACTIVE" && <span className="market-badge">{product.status}</span>}
+            {product.review_summary && (product.review_summary.count ?
+              <a href="#reviews" className="product-rating-summary">
+                <StarRating rating={product.review_summary.average} count={product.review_summary.count} split/>
+              </a> : <span>Chưa có đánh giá</span>)}
+            <span>{product.sold_count?.toLocaleString("vi-VN") ?? 0} đã bán</span>
           </div>
+          {(variant || prices.length > 0) && (
+            <p className="market-detail-price">
+              {variant
+                ? variant.price_vnd.toLocaleString("vi-VN") + "₫"
+                : Math.min(...prices).toLocaleString("vi-VN") +
+                  (Math.max(...prices) !== Math.min(...prices) ? "₫ - " + Math.max(...prices).toLocaleString("vi-VN") : "") + "₫"}
+            </p>
+          )}
           {!available && stock !== 0 && (variantId || (product?.variants?.length ?? 0) <= 1) && (
             <p>Sản phẩm hoặc phân loại này hiện không được bán.</p>
           )}
@@ -535,8 +547,24 @@ export function ProductDetail() {
               Số lượng đã chọn vượt quá số lượng còn lại trong kho.
             </p>
           )}
+          <dl className="product-policy-summary">
+            {storeVouchers.length > 0 && <div>
+              <dt>Mã giảm giá của Shop</dt>
+              <dd><ShopVoucherChips vouchers={storeVouchers} /></dd>
+            </div>}
+            <div>
+              <dt>Vận chuyển</dt>
+              <dd><Truck size={16} aria-hidden="true" />{shop.data ? "Phí giao " + shop.data.shipping_fee_vnd.toLocaleString("vi-VN") + "₫ · Giao toàn quốc" : "Giao toàn quốc · Phí tính khi thanh toán"}</dd>
+            </div>
+            <div>
+              <dt>Đổi trả</dt>
+              <dd><RotateCcw size={16} aria-hidden="true" />Trong 7 ngày theo chính sách Shop và sàn</dd>
+            </div>
+          </dl>
+          <div className={"product-choice" + (choiceMissing ? " is-missing" : "")}>
           <VariantPicker
             productTitle={product.title}
+            images={product.images}
             variants={product.variants ?? []}
             axes={product.variant_axes}
             value={variantId}
@@ -551,8 +579,8 @@ export function ProductDetail() {
               <ArrowUpRight size={17} aria-hidden="true" />
             </button>
           )}
-          {hasStock && <div style={{ display: "flex", alignItems: "center", gap: "12px", margin: "8px 0 10px" }}>
-            <label htmlFor="purchase-quantity" style={{ margin: 0, fontWeight: 500, fontSize: "13px" }}>Số lượng</label>
+          {(hasStock || variant) && <div className="purchase-quantity-row">
+            {hasStock && <><label htmlFor="purchase-quantity">Số lượng</label>
             <div className="cart-qty-control purchase-quantity-control">
               <button
                 type="button"
@@ -582,8 +610,30 @@ export function ProductDetail() {
               >
                 +
               </button>
-            </div>
+            </div></>}
+            {!variant && hasStock && <div className="product-stock-bar">CÒN HÀNG</div>}
+            {variant && <div className="product-stock-bar" role="status">
+              <span>
+                {stock === 0
+                  ? "Hết hàng"
+                  : stock !== undefined
+                    ? stock.toLocaleString("vi-VN") + " sản phẩm có sẵn"
+                    : "Đang kiểm tra tồn kho"}
+              </span>
+              {(stock === undefined || canRefresh || stockError !== undefined) && (
+                <button
+                  type="button"
+                  aria-label="Kiểm tra lại giá và tồn"
+                  disabled={busy || checkingStock}
+                  onClick={() => void refreshAvailability()}
+                >
+                  {checkingStock ? "Đang cập nhật…" : "Kiểm tra"}
+                </button>
+              )}
+            </div>}
           </div>}
+          {choiceMissing && <p role="alert" className="product-choice-error">Vui lòng chọn Phân loại hàng</p>}
+          </div>
           {quantityCapped !== null && (
             <p className="purchase-hint" role="status">
               {stock !== undefined && stock < MAX_PURCHASE_QUANTITY
@@ -591,19 +641,17 @@ export function ProductDetail() {
                 : `Mỗi lần mua tối đa ${maximum} sản phẩm.`} Đã đổi số lượng từ {quantityCapped} thành {maximum}.
             </p>
           )}
-          {session && (!canSubmit || !customer) && (
+          {session && (!canSubmit || !customer) && !(customer && hasStock && !variant) && (
             <p className="purchase-hint">
               {!customer
                 ? "Mua hàng cần tài khoản khách hàng."
                 : !hasStock ? "Sản phẩm tạm hết hàng."
-                : !variant
-                  ? "Chọn đủ phân loại trước khi mua."
-                  : stock === 0
+                : stock === 0
                     ? "Phân loại này đã hết hàng. Hãy chọn phân loại còn hàng."
                     : "Chọn số lượng phù hợp với hàng còn sẵn để tiếp tục."}
             </p>
           )}
-          {!session && canSubmit && <p className="purchase-hint">Đăng nhập để tiếp tục</p>}
+          <StorePausedNotice storeId={product.store_id} />
           <div className="purchase-actions">
             {session ? (
               <>
@@ -611,8 +659,8 @@ export function ProductDetail() {
                   <UiButton
                     variant="secondary"
                     type="submit"
-                    disabled={!canSubmit || busy || uncertain || !customer}
-                    onClick={() => void add()}
+                    disabled={(!canSubmit && !needsChoice) || busy || uncertain || !customer || shopPaused}
+                    onClick={() => needsChoice ? setChoiceMissing(true) : void add()}
                   >
                     <ShoppingCart size={19} />
                     {busy ? "Đang xử lý…" : "Thêm vào giỏ hàng"}
@@ -620,15 +668,15 @@ export function ProductDetail() {
                   <UiButton
                     variant="primary"
                     type="submit"
-                    disabled={!canSubmit || busy || uncertain || !customer}
-                    onClick={() => void add(true)}
+                    disabled={(!canSubmit && !needsChoice) || busy || uncertain || !customer || shopPaused}
+                    onClick={() => needsChoice ? setChoiceMissing(true) : void add(true)}
                   >
                     <Zap size={18} />
                     {busy ? "Đang xử lý…" : "Mua ngay"}
                   </UiButton>
                 </div>
               </>
-            ) : canSubmit ? (
+            ) : shopPaused ? null : canSubmit ? (
               <>
                 <Link
                   aria-label="Đăng nhập để thêm vào giỏ hàng"
@@ -675,45 +723,6 @@ export function ProductDetail() {
             </p>
           )}
           {success && <p role="status"><span>Đã thêm sản phẩm vào giỏ hàng.</span> {success} · <Link to="/cart">Xem giỏ</Link></p>}
-          {product.store_id && (
-            <div className="product-store-actions mt-3 pt-3 border-t border-slate-100 flex items-center gap-2">
-              <StoreLabel
-                id={product.store_id}
-                prefix="Gian hàng: "
-                className="ui-button ui-button-secondary"
-              />
-              <ContactStoreButton storeId={product.store_id} product={product.id ? { id: product.id, title: product.title } : undefined} />
-            </div>
-          )}
-          <div className="product-policy-summary mt-3 pt-3 border-t border-slate-100 text-xs text-slate-600 space-y-1.5">
-            <div className="flex items-center gap-2">
-              <Truck size={15} className="text-slate-500 shrink-0" />
-              <span>Giao hàng toàn quốc · Phí vận chuyển hiển thị tại bước thanh toán</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <RotateCcw size={15} className="text-slate-500 shrink-0" />
-              <span>Đổi trả linh hoạt trong 7 ngày theo chính sách gian hàng và sàn</span>
-            </div>
-          </div>
-          {session?.context?.roles.includes("CUSTOMER") && (
-            <div className="purchase-secondary-actions flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
-              <UiButton
-                variant="secondary"
-                type="button"
-                aria-pressed={favoriteSaved}
-                disabled={favoriteBusy}
-                onClick={() => void addFavorite()}
-              >
-                <Heart size={16} />
-                {favoriteSaved
-                  ? "Bỏ yêu thích"
-                  : favoriteBusy
-                    ? "Đang lưu…"
-                    : "Lưu yêu thích"}
-              </UiButton>{" "}
-              <Link to="/customer/favorites" className="text-slate-500 hover:underline">Mục đã lưu →</Link>
-            </div>
-          )}
           {(favoriteError ?? favorite.error) != null && (
             <ErrorView
               error={favoriteError ?? favorite.error}
@@ -723,7 +732,42 @@ export function ProductDetail() {
           {error != null && <ErrorView error={error} />}
         </div>
       </div>
-      <div className="product-information-grid" style={attributes.length ? undefined : {gridTemplateColumns:"1fr"}}>
+      {product.store_id && (
+        <section className="product-shop-strip" aria-label="Gian hàng">
+          <StoreLabel id={product.store_id} iconSize={34} />
+          <div className="product-store-actions">
+            <ContactStoreButton storeId={product.store_id} product={product.id ? { id: product.id, title: product.title } : undefined} />
+            <Link className="ui-button ui-button-secondary" to={"/stores/" + product.store_id}>Xem shop</Link>
+          </div>
+          <dl className="product-shop-facts">
+            {shopProducts.data && <div><dt>Sản phẩm</dt><dd>{shopProducts.data.total.toLocaleString("vi-VN")}</dd></div>}
+            {shop.data && <div><dt>Phí giao hàng</dt><dd>{shop.data.shipping_fee_vnd.toLocaleString("vi-VN")}₫</dd></div>}
+          </dl>
+        </section>
+      )}
+      <div className="product-lower">
+      <div className="product-lower-main">
+      <div className="product-information-grid" style={{gridTemplateColumns:"1fr"}}>
+        <section className="boot-card">
+          <div className="product-attributes">
+            <h2>Chi tiết sản phẩm</h2>
+            <dl>
+              {productType && <div><dt>Danh mục</dt><dd className="product-attribute-path">
+                <Link to="/">Sản phẩm</Link><ChevronRight size={14} aria-hidden="true" />
+                <Link to={"/?category=" + productType.category_id}>{productType.name}</Link>
+              </dd></div>}
+              {attributes.map(([key, value]) => (
+                <div key={key}>
+                  <dt>{attributeName(key)}</dt>
+                  <dd>
+                    {formatAttributeValue(value)}
+                  </dd>
+                </div>
+              ))}
+              {stock !== undefined && <div><dt>Kho</dt><dd>{stock.toLocaleString("vi-VN")}</dd></div>}
+            </dl>
+          </div>
+        </section>
         <section className="boot-card product-description">
           <h2>Mô tả sản phẩm</h2>
           <p>
@@ -731,21 +775,20 @@ export function ProductDetail() {
               "Gian hàng chưa bổ sung mô tả cho sản phẩm này."}
           </p>
         </section>
-        {attributes.length > 0 && <section className="boot-card">
-          <div className="product-attributes">
-            <h3>Thông số sản phẩm</h3>
-            <dl>
-              {attributes.map(([key, value]) => (
-                <div className="flex gap-3" key={key}>
-                  <dt>{attributeName(key)}</dt>
-                  <dd>
-                    {formatAttributeValue(value)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </section>}
+      </div>
+      {product.id && <ProductReviews productId={product.id} summary={product.review_summary} />}
+      </div>
+      {product.store_id && product.id && (
+        <aside className="product-lower-side">
+        <ShopVoucherColumn vouchers={storeVouchers} />
+        <StoreProductsSection
+          storeId={product.store_id}
+          currentProductId={product.id}
+          returnTo={returnTo}
+          onLoadedIds={setStoreProductIds}
+        />
+        </aside>
+      )}
       </div>
       {TRY_ON_VISIBLE && tryOnOpen && (
         <Suspense fallback={null}>
@@ -843,25 +886,12 @@ export function ProductDetail() {
         </Modal>
       )}
 
-      {product?.id && <ProductReviews productId={product.id} />}
-      {product?.store_id && product?.id && (
-        <StoreProductsSection
-          storeId={product.store_id}
-          currentProductId={product.id}
-          returnTo={returnTo}
-          onLoadedIds={setStoreProductIds}
-        />
-      )}
       {product?.id && (
         <CustomerRecommendations
           productId={product.id}
           excludeIds={Array.from(new Set([product.id, ...storeProductIds]))}
         />
       )}
-
-      <div className="mt-4 space-x-4">
-        <Link to={returnTo}>Quay lại kết quả</Link>
-      </div>
     </section>
   );
 }
@@ -883,7 +913,7 @@ function StoreProductsSection({
     queryFn: () =>
       callOperation("listStoreProducts", {
         path: { id: storeId },
-        query: { page: 1, size: 6 },
+        query: { page: 1, size: 7 },
       }),
   });
   useEffect(() => {
@@ -900,7 +930,7 @@ function StoreProductsSection({
   if (products.error)
     return (
       <section>
-        <h3>Sản phẩm cùng gian hàng</h3>
+        <h3>Sản phẩm khác của Shop</h3>
         <ErrorView
           error={products.error}
           onRetry={() => void products.refetch()}
@@ -910,34 +940,31 @@ function StoreProductsSection({
   if (!items.length) return null;
 
   return (
-    <div className="mt-8 border-t border-slate-100 pt-6">
-      <h3 className="text-lg font-bold mb-4">Sản phẩm khác cùng gian hàng</h3>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-        {items.slice(0, 4).map((p) => (
+    <div className="store-related">
+      <h3>Sản phẩm khác của Shop</h3>
+      <div className="store-related-grid">
+        {items.slice(0, 6).map((p) => (
           <Link
             key={p.id}
             to={`/products/${p.id}`} state={{ from: returnTo }}
-            className="boot-card block hover:shadow-md transition"
+            className="store-related-card"
           >
             {p.images?.[0]?.image_url ? (
               <img
                 src={p.images[0].image_url}
                 alt={p.title}
-                className="w-full aspect-square object-cover rounded mb-2"
+                loading="lazy"
               />
             ) : (
-              <div className="w-full aspect-square bg-slate-100 flex items-center justify-center rounded mb-2 text-slate-400">
+              <div className="store-related-empty">
                 <ImageOff size={24} />
               </div>
             )}
-            <h4 className="font-medium text-sm line-clamp-2">{p.title}</h4>
+            <h4>{p.title}</h4>
             {!p.variants?.some(variantCanOrder) && <p>Tạm hết hàng</p>}
             {p.variants?.[0]?.price_vnd && (
-              <p className="text-emerald-600 font-bold text-sm mt-1">
-                {new Intl.NumberFormat("vi-VN", {
-                  style: "currency",
-                  currency: "VND",
-                }).format(p.variants[0].price_vnd)}
+              <p className="market-price">
+                {p.variants[0].price_vnd.toLocaleString("vi-VN")}<small className="price-currency">₫</small>
               </p>
             )}
           </Link>

@@ -4,7 +4,7 @@ import { reasonText } from "./return-reasons";
 import { ReturnEvidence } from "./ReturnEvidence";
 import { refundStatusLabel } from "../../components/OrderListTools";
 import { ReturnPolicyNotice } from "../../components/OrderPresentation";
-import { OrderItemIdentity } from "../../components/OrderPresentation";
+import { OrderItemIdentity, OrderItemsTable } from "../../components/OrderPresentation";
 import { InspectionSummary } from "../../components/InspectionSummary";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -22,8 +22,8 @@ function verifiedWalletRefund(request: ReturnRequest) {
 export function confirmedRefund(request: ReturnRequest) {
   const credit = verifiedWalletRefund(request);
   return credit
-    ? <>Đã hoàn {credit.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6 <span className="wallet-refund-reference">Mã hoàn tiền {credit.reference_code}</span></>
-    : `Đã xác nhận hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")} ₫ · đang đối chiếu nơi nhận.`;
+    ? <>Đã hoàn {credit.amount_vnd.toLocaleString("vi-VN")}₫ vào ví PBL6 <span className="wallet-refund-reference" title={credit.reference_code}>Mã hoàn tiền #{credit.reference_code.slice(-8).toUpperCase()}</span></>
+    : `Đã xác nhận hoàn ${(request.refunded_vnd ?? request.amount_vnd).toLocaleString("vi-VN")}₫ · đang đối chiếu nơi nhận.`;
 }
 
 export function customerReturnUrl(request: Pick<ReturnRequest, "id" | "order_id">) {
@@ -148,7 +148,7 @@ export function ReturnRequestView({
               Yêu cầu <strong className="font-mono">#{request.id.slice(-8).toUpperCase()}</strong> · Đơn <strong className="font-mono">#{request.order_id.slice(-8).toUpperCase()}</strong>
             </span>
             <span className="text-slate-900 font-semibold">
-              Giá trị: {request.amount_vnd.toLocaleString("vi-VN")} ₫
+              Giá trị: {request.amount_vnd.toLocaleString("vi-VN")}₫
             </span>
           </div>
           <p className="text-slate-500 m-0">
@@ -158,12 +158,19 @@ export function ReturnRequestView({
       )}
       {customer ? (
         <>
+          {request.status !== "REJECTED" && <ProgressSteps
+            label="Tiến trình đổi trả"
+            steps={["Gửi yêu cầu", dispute ? "Admin phân xử" : "Shop xét duyệt", "Shop kiểm hàng", request.type === "EXCHANGE" ? "Nhận hàng đổi" : "Hoàn tiền"]}
+            current={request.status === "COMPLETED"
+              ? request.type === "EXCHANGE" || request.refund_status === "SUCCEEDED" || !request.amount_vnd ? 4 : 3
+              : ["RECEIVED", "EXCHANGE_SENT"].includes(request.status) ? 3 : request.status === "APPROVED" && !dispute ? 2 : 1}
+          />}
           <p className="customer-return-meta">
             <span>Đơn #{request.order_id.slice(-8).toUpperCase()}</span>
-            <strong>{converting?'Dự kiến hoàn ':request.type==='REFUND'&&(request.refund_status==='SUCCEEDED'?'Đã hoàn ':request.fee_payer?'Dự kiến hoàn ':'')}{amount.toLocaleString("vi-VN")} ₫</strong>
+            <strong>{converting?'Dự kiến hoàn ':request.type==='REFUND'&&(request.refund_status==='SUCCEEDED'?'Đã hoàn ':request.fee_payer?'Dự kiến hoàn ':'')}{amount.toLocaleString("vi-VN")}₫</strong>
             {showOrderLink && <Link to={"/customer/orders/" + request.order_id}>Xem đơn hàng</Link>}
           </p>
-          {amount<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>Giá trị yêu cầu {request.amount_vnd.toLocaleString('vi-VN')} ₫ · {request.amount_vnd-amount===request.shipping_vnd?'Phí giao không hoàn':'Chênh lệch'} {(request.amount_vnd-amount).toLocaleString('vi-VN')} ₫</details>}
+          {amount<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>Giá trị yêu cầu {request.amount_vnd.toLocaleString('vi-VN')}₫ · {request.amount_vnd-amount===request.shipping_vnd?'Phí giao không hoàn':'Chênh lệch'} {(request.amount_vnd-amount).toLocaleString('vi-VN')}₫</details>}
           {dispute&&request.disputed_at&&<blockquote>Đã gửi tranh chấp lúc {new Date(request.disputed_at).toLocaleString('vi-VN')}<p>{request.dispute_note}</p></blockquote>}
           {!['COMPLETED','REJECTED'].includes(request.status)&&<p role="status">{dispute?'Admin đang xem xét yêu cầu. Kết quả là quyết định cuối cùng.':converting ? "Phản hồi đề nghị hoàn tiền của cửa hàng." :
             request.status === "APPROVED" && !!request.inspection?.length
@@ -183,7 +190,7 @@ export function ReturnRequestView({
                   </summary>
                   <div style={{ padding: "8px 0" }}>
                     {request.return_instructions
-                      ? <p>{request.return_instructions}</p>
+                      ? <p className="return-instructions-text">{request.return_instructions}</p>
                       : returnAddress
                         ? <address>
                             {returnAddress.recipient_name} · {returnAddress.phone}<br />
@@ -197,7 +204,7 @@ export function ReturnRequestView({
               <section className="customer-return-guidance">
                 <h3>Hướng dẫn gửi trả:</h3>
                 {request.return_instructions
-                  ? <p>{request.return_instructions}</p>
+                  ? <p className="return-instructions-text">{request.return_instructions}</p>
                   : returnAddress
                     ? <address>
                         {returnAddress.recipient_name} · {returnAddress.phone}<br />
@@ -237,7 +244,9 @@ export function ReturnRequestView({
           Khách đã đồng ý chuyển đổi hàng sang hoàn tiền.
         </p>
       )}
-      {!customer && !inspecting && <><h3>Hàng yêu cầu trả</h3>{purchasedItems}</>}
+      {!customer && !inspecting && <section className="return-items-section"><h3>Hàng yêu cầu trả</h3>{scope === "STORE" && request.items?.length
+        ? <OrderItemsTable items={request.items.map((item) => ({ ...item, id: item.order_item_id }))} images={images} label="Hàng yêu cầu trả" />
+        : purchasedItems}</section>}
       {request.exchange_dispatch && (
         <section aria-label={dispatchLabel}>
           <h3>{dispatchLabel}</h3>
@@ -280,7 +289,7 @@ export function ReturnRequestView({
                 : "Tiền hoàn vào ví PBL6 sau khi Shop nhận và kiểm hàng."}</span></p>
       )}
       {customer ? (
-        <details>
+        <details open={showOrderLink}>
           <summary>Chi tiết yêu cầu</summary>
           <p><strong>Lý do yêu cầu</strong><br />{reasonText(request)}</p>
           <ReturnEvidence request={request} scope={scope} />
@@ -294,35 +303,35 @@ export function ReturnRequestView({
       ) : (
       <>
       <ReturnEvidence request={request} scope={scope} />
-      <div className="market-table-scroll return-details-table" style={{ margin: '14px 0' }}>
+      <div className="market-table-scroll return-details-table">
         <table>
           <tbody>
             <tr>
-              <th scope="row" style={{ width: '32%', background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Lý do yêu cầu</th>
+              <th scope="row">Lý do yêu cầu</th>
               <td><strong>{reasonText(request)}</strong></td>
             </tr>
             <tr>
-              <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>{request.requested_lines ? "Giá trị hàng trả" : "Giá trị đơn"}</th>
-              <td><strong style={{ color: '#0f172a', fontSize: '14px' }}>{request.amount_vnd.toLocaleString("vi-VN")} ₫</strong></td>
+              <th scope="row">{request.requested_lines ? "Giá trị hàng trả" : "Giá trị đơn"}</th>
+              <td><strong>{request.amount_vnd.toLocaleString("vi-VN")}₫</strong></td>
             </tr>
             {request.fault_party && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Trách nhiệm & Phí</th>
+                <th scope="row">Trách nhiệm & Phí</th>
                 <td>
-                  <div><span className="market-badge">{dispute?'Chờ Admin kết luận':request.fee_payer==='STORE'?'Store chịu phí':request.fee_payer==='CUSTOMER'?'Khách chịu phí':'Chưa xác định bên chịu phí'}</span></div>
-                  {!dispute&&request.fee_payer&&<small>{request.fee_payer==='STORE'?'Store chịu toàn bộ chi phí đổi/trả.':'Khách chịu phí đổi/trả do đổi ý hoặc chọn sai.'}</small>}
+                  <div><span className="market-badge">{dispute?'Chờ Admin kết luận':request.fee_payer==='STORE'?'Shop chịu phí':request.fee_payer==='CUSTOMER'?'Khách chịu phí':'Chưa xác định bên chịu phí'}</span></div>
+                  {!dispute&&request.fee_payer&&<small>{request.fee_payer==='STORE'?'Shop chịu toàn bộ chi phí đổi/trả.':'Khách chịu phí đổi/trả do đổi ý hoặc chọn sai.'}</small>}
                 </td>
               </tr>
             )}
             {request.return_instructions && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Hướng dẫn gửi trả</th>
-                <td>{request.return_instructions}</td>
+                <th scope="row">Hướng dẫn gửi trả</th>
+                <td className="return-instructions-text">{request.return_instructions}</td>
               </tr>
             )}
             {!customer && request.inventory_status && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Trạng thái kho</th>
+                <th scope="row">Trạng thái kho</th>
                 <td>
                   <span className="market-badge">
                     {request.inventory_status === "APPLIED"
@@ -340,7 +349,7 @@ export function ReturnRequestView({
             )}
             {request.type === "REFUND" && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Trạng thái hoàn tiền</th>
+                <th scope="row">Trạng thái hoàn tiền</th>
                 <td>
                   {request.amount_vnd === 0 ? (
                     <span className="market-badge">{customer ? "Đơn 0đ không phát sinh khoản hoàn." : "Đơn 0đ: Không phát sinh khoản tiền thu cần hoàn trả."}</span>
@@ -348,7 +357,7 @@ export function ReturnRequestView({
                     <div className="return-refund-details">
                       {walletRefund ? (
                         <>
-                          <strong>Đã hoàn {walletRefund.amount_vnd.toLocaleString("vi-VN")} ₫ vào ví PBL6</strong>
+                          <strong>Đã hoàn {walletRefund.amount_vnd.toLocaleString("vi-VN")}₫ vào ví PBL6</strong>
                           <time dateTime={walletRefund.created_at}>
                             {new Date(walletRefund.created_at).toLocaleString("vi-VN")}
                           </time>
@@ -366,13 +375,13 @@ export function ReturnRequestView({
             )}
             {request.decision_note && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Phản hồi xử lý</th>
+                <th scope="row">Phản hồi xử lý</th>
                 <td>{request.decision_note}</td>
               </tr>
             )}
             {request.replacement_reference && (
               <tr>
-                <th scope="row" style={{ background: '#f8fafc', color: '#475569', fontWeight: 600 }}>Mã giao hàng đổi</th>
+                <th scope="row">Mã giao hàng đổi</th>
                 <td><code>{request.replacement_reference}</code></td>
               </tr>
             )}
@@ -410,7 +419,7 @@ export function ReturnRequestView({
       {request.last_error && scope === 'ADMIN' && <details><summary>Chi tiết lỗi</summary><code>{request.last_error}</code></details>}
       {!customer && converting && (
         <p role="status">
-          Shop đề nghị hoàn {amount.toLocaleString('vi-VN')} ₫, đang chờ khách xác nhận.{" "}
+          Shop đề nghị hoàn {amount.toLocaleString('vi-VN')}₫, đang chờ khách xác nhận.{" "}
           {request.conversion_note}
         </p>
       )}

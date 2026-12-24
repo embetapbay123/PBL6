@@ -52,10 +52,8 @@ export function LoginForm() {
         </button>
       </fieldset>
       {command.error != null && <ErrorView error={command.error} />}
-      <p>
-        <Link to="/register">Đăng ký tài khoản</Link> ·{" "}
-        <Link to="/forgot-password">Quên mật khẩu</Link>
-      </p>
+      <p className="auth-form-help"><Link to="/forgot-password">Quên mật khẩu</Link></p>
+      <p className="auth-form-switch">Bạn mới biết đến PBL6? <Link to="/register">Đăng ký</Link></p>
     </form>
   );
 }

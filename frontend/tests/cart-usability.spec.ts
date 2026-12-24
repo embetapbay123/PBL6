@@ -194,7 +194,7 @@ test("UX02: keyboard users distinguish same-product variants and see line and se
   await expect(redRow).toContainText(/Thành tiền:\s*300\.000\s*₫/);
   await expect(blueRow).toContainText(/Thành tiền:\s*150\.000\s*₫/);
   const summary = page.locator(".cart-summary-purchase");
-  await expect(summary).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*450\.000\s*₫/);
+  await expect(summary).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*450\.000\s*₫/);
   const blueChoice = blueRow.getByRole("checkbox", {
     name: "Chọn " + title + " · Xanh / L",
     exact: true,
@@ -202,7 +202,7 @@ test("UX02: keyboard users distinguish same-product variants and see line and se
   await blueChoice.focus();
   await page.keyboard.press("Space");
   await expect(blueChoice).not.toBeChecked();
-  await expect(summary).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*300\.000\s*₫/);
+  await expect(summary).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*300\.000\s*₫/);
   const minus = redRow.getByRole("button", {
     name: "Giảm số lượng",
     exact: true,
@@ -212,7 +212,7 @@ test("UX02: keyboard users distinguish same-product variants and see line and se
   );
   await minus.focus();
   await page.keyboard.press("Enter");
-  await expect(summary).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*200\.000\s*₫/);
+  await expect(summary).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*200\.000\s*₫/);
   await expect(
     page.getByRole("status").filter({ hasText: "Đã cập nhật" }),
   ).toContainText("Số lượng: 2");
@@ -224,7 +224,7 @@ test("UX02: keyboard users distinguish same-product variants and see line and se
 
 test("desktop bulk removal requires confirmation and an unsaved variant blocks checkout", async ({page}) => {
   const state = await model(page);
-  const checkout = page.getByRole("button", {name:"Thanh toán", exact:true});
+  const checkout = page.getByRole("button", {name:"Mua hàng", exact:true});
   await page.getByRole("button", {name:"Xóa (2)", exact:true}).click();
   await page.getByRole("dialog").getByRole("button", {name:"Giữ lại"}).click();
   const row = page.getByRole("group", {name:rowName("Đỏ / M"), exact:true});
@@ -243,14 +243,14 @@ for (const success of [true, false]) {
     if (!success) await page.route("**/cart/items/" + id(6), route =>
       route.fulfill({status:503, json:{code:"UNAVAILABLE"}}));
     await row.getByRole("spinbutton").fill("2");
-    await page.getByRole("button", {name:"Thanh toán", exact:true}).click();
+    await page.getByRole("button", {name:"Mua hàng", exact:true}).click();
     if (success) {
       await expect(page).toHaveURL(/\/checkout/);
       expect(state.cart[0].quantity).toBe(2);
     } else {
       await expect(page.getByRole("alert").getByRole("button", {name:"Làm mới"})).toBeVisible();
       await expect(page).toHaveURL(/\/cart$/);
-      await expect(page.getByRole("button", {name:"Thanh toán", exact:true})).toBeDisabled();
+      await expect(page.getByRole("button", {name:"Mua hàng", exact:true})).toBeDisabled();
     }
   });
 }
@@ -286,7 +286,7 @@ test("UX02: changing the variant in the cart merges the quantity and restores fo
       exact: true,
     }),
   ).toBeFocused();
-  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*600\.000\s*₫/);
+  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*600\.000\s*₫/);
   expect(s.cart).toEqual([
     expect.objectContaining({ variant_id: blue, quantity: 4 }),
   ]);
@@ -304,8 +304,8 @@ test("a cart row with no alternative does not offer a variant change", async ({ 
   await expect(page.getByRole("group", { name: rowName("Đỏ / M"), exact: true })).toBeVisible();
   await expect(page.getByLabel("Đổi phân loại", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Trang sau", exact: true })).toHaveCount(0);
-  await expect(page.locator(".cart-summary-purchase")).toContainText("Tạm tính trước giảm (3 sản phẩm)");
-  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*300\.000\s*₫/);
+  await expect(page.locator(".cart-summary-purchase")).toContainText("Tổng cộng (3 sản phẩm)");
+  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*300\.000\s*₫/);
 });
 
 test("a lost variant-change response asks for readback without sending the change again", async ({ page }) => {
@@ -326,7 +326,7 @@ test("UX02: failed metadata read hides stale prices instead of claiming a standa
 }) => {
   await page.clock.install();
   const s = await model(page);
-  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*450\.000\s*₫/);
+  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*450\.000\s*₫/);
   await page.clock.fastForward(31000);
   s.failProduct = true;
   const failedRead = page.waitForResponse(
@@ -347,7 +347,7 @@ test("UX02: failed metadata read hides stale prices instead of claiming a standa
     .getByRole("link", { name: "Giỏ hàng", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Đọc lại thông tin hàng", exact: true }),
+    page.getByRole("button", { name: "Tải lại", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".cart-summary-purchase")).toContainText(
     "Chưa có giá",
@@ -360,9 +360,9 @@ test("UX02: failed metadata read hides stale prices instead of claiming a standa
   );
   s.failProduct = false;
   await page
-    .getByRole("button", { name: "Đọc lại thông tin hàng", exact: true })
+    .getByRole("button", { name: "Tải lại", exact: true })
     .click();
-  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tạm tính trước giảm \(\d+ sản phẩm\)\s*450\.000\s*₫/);
+  await expect(page.locator(".cart-summary-purchase")).toContainText(/Tổng cộng \(\d+ sản phẩm\)\s*450\.000\s*₫/);
   expect(
     s.writes.filter((call) => !call.path.startsWith("/auth/")),
   ).toHaveLength(0);

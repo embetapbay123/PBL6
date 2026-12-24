@@ -32,7 +32,7 @@ export function AddressSuggestions({
   return (
     <div className="address-suggestions">
       <label>
-        {cityLabel}
+        <span>{cityLabel}</span>
         <input
           required
           maxLength={200}
@@ -48,7 +48,7 @@ export function AddressSuggestions({
         ))}
       </datalist>
       <label>
-        {wardLabel}
+        <span>{wardLabel}</span>
         <input
           required
           maxLength={200}

@@ -11,16 +11,16 @@ export function CustomerOrderHistoryLayout() {
   const filters = useOrderListFilters();
   const { session } = useAuth();
   const userId = session?.context?.user_id;
-  // Shop confirmation normally moves directly into preparation. Keep the
-  // intermediate filter reachable for orders that still need this step.
-  const confirmed = useQuery({
-    queryKey: ["customer-orders", userId, "confirmed-count"],
+  // Orders still moving show their number on the tab. Shop confirmation normally goes
+  // straight into preparation, so that tab stays reachable only while it holds orders.
+  const counts = useQuery({
+    queryKey: ["customer-orders", userId, "tab-counts"],
     enabled: !!userId,
     retry: false,
-    queryFn: async ({ signal }) => {
-      const result = await callOperation("listOwnOrders", { query: { page: 1, size: 1, status: "CONFIRMED" } }, { signal });
-      return result.total;
-    },
+    queryFn: async ({ signal }) => Object.fromEntries(await Promise.all(
+      (["AWAITING_PAYMENT", "PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"] as const).map(async status =>
+        [status, (await callOperation("listOwnOrders", { query: { page: 1, size: 1, status } }, { signal })).total] as const),
+    )),
   });
   const returnsActive = !!useMatch("/customer/returns");
 
@@ -29,9 +29,9 @@ export function CustomerOrderHistoryLayout() {
       <CustomerSubNav />
       <div className="seller-products-toolbar">
         <h1>Lịch sử đơn hàng</h1>
-        <Link className="ui-button ui-button-secondary" to="/">Tiếp tục mua sắm</Link>
+        <Link className="ui-button ui-button-secondary" to="/">Mua tiếp</Link>
       </div>
-      <OrderStatusTabs filters={filters} counts={confirmed.data === 0 ? {} : undefined} returns returnsActive={returnsActive} />
+      <OrderStatusTabs filters={filters} counts={counts.data} returns returnsActive={returnsActive} />
       <Suspense fallback={<Loading />}>
         <Outlet context={filters} />
       </Suspense>

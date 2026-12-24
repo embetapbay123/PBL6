@@ -1,14 +1,24 @@
 import {useEffect,useId,useRef,useState} from 'react';
-import {Paperclip,X} from 'lucide-react';
+import {Image as ImageIcon,X} from 'lucide-react';
 import {Modal} from '../components/Modal';
 import {ErrorView} from '../bootstrap/components';
 import {readChatMedia,type ChatAttachment,type ChatScope} from './chat-media';
 import type {ChatUpload} from './useChatUploads';
 
-export function ChatUploadTray({items,locked,onSelect,onRemove,onRetry}:{items:ChatUpload[];locked:boolean;onSelect:(files:File[])=>void;onRemove:(item:ChatUpload)=>void;onRetry:(item:ChatUpload)=>void}){
+const limits='Tối đa 3 ảnh, 5 MB/ảnh hoặc 1 video MP4, 20 MB, 30 giây.';
+export function ChatAttachButton({items,locked,onSelect}:{items:ChatUpload[];locked:boolean;onSelect:(files:File[])=>void}){
  const input=useRef<HTMLInputElement>(null),help=useId();
+ return <>
+  <button type="button" className="chat-tool" aria-label="Đính kèm ảnh hoặc video" title={'Ảnh hoặc video. '+limits} aria-describedby={help} disabled={locked||items.length>=3||items.some(item=>item.kind==='VIDEO')} onClick={()=>input.current?.click()}><ImageIcon size={18} aria-hidden="true"/></button>
+  <span id={help} className="chat-sr-only">{limits}</span>
+  <input ref={input} type="file" className="chat-sr-only" tabIndex={-1} aria-label="Chọn ảnh hoặc video" accept="image/jpeg,image/png,image/webp,video/mp4" multiple onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';if(files.length)onSelect(files);}}/>
+ </>;
+}
+
+export function ChatUploadTray({items,locked,onRemove,onRetry}:{items:ChatUpload[];locked:boolean;onRemove:(item:ChatUpload)=>void;onRetry:(item:ChatUpload)=>void}){
+ if(!items.length)return null;
  return <section className="chat-upload-tray" aria-label="Tệp đính kèm bản nháp">
-  {!!items.length&&<ul className="chat-upload-list">{items.map((item,index)=><li key={item.key}>
+  <ul className="chat-upload-list">{items.map((item,index)=><li key={item.key}>
    {item.kind==='IMAGE'?<img src={item.url} alt={'Ảnh đã chọn '+(index+1)}/>:<video src={item.url} preload="metadata" muted playsInline aria-label={'Video đã chọn '+(index+1)}/>}
    <div className="chat-upload-info"><span title={item.file.name}>{item.file.name}</span>
     <small role="status">{item.stage==='UPLOADING'?`Đang tải ${item.progress}%`:item.stage==='PROCESSING'?'Đang xử lý…':item.stage==='READY'?'Sẵn sàng gửi':'Chưa tải được'}</small>
@@ -17,9 +27,8 @@ export function ChatUploadTray({items,locked,onSelect,onRemove,onRetry}:{items:C
     {item.stage==='ERROR'&&<button type="button" disabled={locked} onClick={()=>onRetry(item)}>Thử tải lại</button>}
    </div>
    <button type="button" className="chat-icon-button" aria-label={'Bỏ tệp '+(index+1)} disabled={locked} onClick={()=>onRemove(item)}><X size={18}/></button>
-  </li>)}</ul>}
-  <div className="chat-upload-actions"><button type="button" aria-describedby={help} disabled={locked||items.length>=3||items.some(item=>item.kind==='VIDEO')} onClick={()=>input.current?.click()}><Paperclip size={16}/>Đính kèm</button><small id={help}>Tối đa 3 ảnh, 5 MB/ảnh hoặc 1 video MP4, 20 MB, 30 giây.</small></div>
-  <input ref={input} type="file" className="chat-sr-only" tabIndex={-1} aria-label="Chọn ảnh hoặc video" accept="image/jpeg,image/png,image/webp,video/mp4" multiple onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';if(files.length)onSelect(files);}}/>
+  </li>)}</ul>
+  <small>{limits}</small>
  </section>;
 }
 

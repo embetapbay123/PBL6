@@ -41,3 +41,9 @@
 
 .return-dispute-complaint{margin:0 0 12px;padding:10px 12px;border-left:3px solid #d97706;background:#fffbeb;border-radius:6px}
 .return-dispute-complaint p{margin:4px 0 0;white-space:pre-wrap}
+.live-market.workspace-shell .admin-dispute-verdict{display:grid;gap:8px;margin:16px 0;padding:0;border:0}
+.live-market.workspace-shell .admin-dispute-verdict legend{margin-bottom:8px;padding:0;color:#333;font-size:14px;font-weight:500;line-height:20px}
+.live-market.workspace-shell .admin-dispute-verdict label{display:flex;align-items:center;gap:8px;margin:0;color:#333;font-size:14px;line-height:20px}
+.live-market.workspace-shell .admin-dispute-verdict input[type=radio]{flex:none;width:16px;height:16px;min-height:0;margin:0}
+.live-market.workspace-shell .market-return-decision{margin-bottom:16px}
+.return-instructions-text{white-space:pre-line}

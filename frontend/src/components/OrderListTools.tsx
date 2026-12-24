@@ -45,9 +45,9 @@ export const refundStatusLabel = (value: string) =>
     : (refunds[value as keyof typeof refunds] ?? value);
 export const paymentStatusLabel = (value?: string, payable?: number, method?: string, refunded?: number) =>
   value === "REFUNDED" && refunded !== undefined && payable !== undefined && refunded < payable
-    ? `Đã hoàn ${refunded.toLocaleString("vi-VN")}\u00a0₫`
+    ? `Đã hoàn ${refunded.toLocaleString("vi-VN")}₫`
     : payable === 0 && value === "SUCCEEDED"
-    ? "Không cần thu tiền (0 ₫)"
+    ? "Không cần thu tiền (0₫)"
     : method === "COD" && value === "PENDING"
       ? "Thu khi giao hàng"
       : (payments[value as keyof typeof payments] ??
@@ -55,7 +55,7 @@ export const paymentStatusLabel = (value?: string, payable?: number, method?: st
 export function orderPaymentLabel(order: OperationOutputs["getOwnOrder"]) {
   const amount = order.carrier_cod_exception_vnd;
   if (amount != null) {
-    return `Hãng báo đã thu ${amount.toLocaleString("vi-VN")}\u00a0₫ COD, sàn đang đối soát. Không trả thêm.`;
+    return `Hãng báo đã thu ${amount.toLocaleString("vi-VN")}₫ COD, sàn đang đối soát. Không trả thêm.`;
   }
   return paymentStatusLabel(order.payment_status, order.amounts.payable_vnd, order.payment_method, order.refunded_vnd);
 }
@@ -84,6 +84,8 @@ export function useOrderListFilters(storeScope = false) {
   const refund = Object.keys(refunds).find(
     (value) => value === params.get("refund_status"),
   ) as Query["refund_status"];
+  // The Shop sees every order it still has to hand over as one list; links by single status open it too.
+  const toShip = storeScope && ["TO_SHIP", "PENDING", "CONFIRMED", "PROCESSING"].includes(params.get("status") ?? "");
   const query: Query = {
     page,
     size: 20,
@@ -113,12 +115,15 @@ export function useOrderListFilters(storeScope = false) {
     page,
     set,
     storeScope,
+    toShip,
+    tab: toShip ? "TO_SHIP" : status ?? "",
     reset: () =>
       setParams((current) => {
         const next = new URLSearchParams(current);
+        // The Shop stays on its tab.
         for (const key of [
           "q",
-          "status",
+          ...(storeScope ? [] : ["status"]),
           "payment_status",
           "refund_status",
           "page",
@@ -133,8 +138,10 @@ export function OrderStatusTabs({
   filters,
   returns = false,
   returnsActive = false,
+  admin = false,
   counts,
 }: {
+  admin?: boolean;
   filters: ReturnType<typeof useOrderListFilters>;
   returns?: boolean;
   returnsActive?: boolean;
@@ -146,11 +153,20 @@ export function OrderStatusTabs({
   const tabs = filters.storeScope
     ? [
         ["", "Tất cả"],
+        ["AWAITING_PAYMENT", "Chờ thanh toán"],
+        ["TO_SHIP", "Chờ lấy hàng"],
+        ["SHIPPED", "Đang giao"],
+        ["COMPLETED", "Đã giao"],
+      ]
+    : admin
+    ? [
+        ["", "Tất cả"],
+        ["AWAITING_PAYMENT", "Chờ thanh toán"],
         ["PENDING", "Chờ xác nhận"],
-        ...(showConfirmed ? [["CONFIRMED", "Đã xác nhận"]] : []),
         ["PROCESSING", "Đang chuẩn bị"],
         ["SHIPPED", "Đang giao"],
         ["COMPLETED", "Đã giao"],
+        ["RECOVERING", "Đang khôi phục"],
         ["CANCELLED", "Đã hủy"],
         ["EXPIRED", "Hết hạn thanh toán"],
       ]
@@ -160,8 +176,8 @@ export function OrderStatusTabs({
         ["PENDING", "Chờ xác nhận"],
         ...(showConfirmed ? [["CONFIRMED", "Đã xác nhận"]] : []),
         ["PROCESSING", "Đang chuẩn bị"],
-        ["SHIPPED", "Đang giao"],
-        ["COMPLETED", "Đã giao"],
+        ["SHIPPED", "Chờ giao hàng"],
+        ["COMPLETED", "Hoàn thành"],
         ["CANCELLED", "Đã hủy"],
       ];
   if (filters.storeScope && ["PREPARING", "RECOVERING"].includes(filters.query.status ?? "")) {
@@ -175,16 +191,16 @@ export function OrderStatusTabs({
     <nav className={returns ? "order-status-tabs customer-order-tabs" : "order-status-tabs"} aria-label="Lọc nhanh trạng thái đơn">
       {tabs.map(([value, label]) => (
         <Fragment key={value}>
-        {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Đổi trả</NavLink>}
-        {filters.storeScope && value === "EXPIRED" && <Link to="/seller/returns" aria-current={returnsActive ? "page" : undefined}>Trả hàng / Hoàn tiền</Link>}
+        {returns && value === "CANCELLED" && <NavLink to="/customer/returns">Trả hàng</NavLink>}
         {returnsActive ? (
           <Link aria-label={!value ? "Tất cả đơn hàng" : undefined} to={(filters.storeScope ? "/seller/orders" : "/customer/orders") + (value ? `?status=${value}` : "")}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</Link>
         ) : (
-          <button type="button" aria-pressed={(filters.query.status ?? "") === value}
-            onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && <span className="order-tab-count">{counts[value]}</span>}</button>
+          <button type="button" aria-pressed={filters.tab === value}
+            onClick={() => filters.set("status", value)}>{label}{!!counts?.[value] && (filters.storeScope ? ` (${counts[value]})` : <span className="order-tab-count">{counts[value]}</span>)}</button>
         )}
         </Fragment>
       ))}
+      {filters.storeScope && <Link to="/seller/after-sale">Trả hàng/Hoàn tiền/Hủy</Link>}
     </nav>
   );
 }
@@ -195,12 +211,14 @@ export function OrderListFilters({
   filters: ReturnType<typeof useOrderListFilters>;
 }) {
   const { search, setSearch } = filters;
-  const store = filters.storeScope;
+  // Shop and admin lists share one filter bar; a status with no tab is still in the extra filters.
+  const store = filters.storeScope || admin;
   const extraCount = Number(!!filters.query.payment_status) + Number(!!filters.query.refund_status);
-  const hasFilters = !!(filters.query.q || filters.query.status || extraCount || filters.query.sort && filters.query.sort !== "CREATED_DESC");
+  // For the Shop, the status is the tab it is on, not a filter.
+  const hasFilters = !!(filters.query.q || !filters.storeScope && filters.query.status || extraCount || filters.query.sort && filters.query.sort !== "CREATED_DESC");
   const fields = (
       <div className="seller-product-filters">
-        {!store && !fieldsOnly && <label>
+        {!filters.storeScope && !fieldsOnly && <label>
           Trạng thái đơn
           <select
             value={filters.query.status ?? ""}
@@ -246,7 +264,7 @@ export function OrderListFilters({
             ))}
           </select>
         </label>
-        {!store&&!admin&&!fieldsOnly && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
+        {!store&&!fieldsOnly && <button type="button" className="ui-button ui-button-secondary" onClick={filters.reset}>
           Bỏ bộ lọc đơn
         </button>}
       </div>
@@ -254,6 +272,12 @@ export function OrderListFilters({
   if(fieldsOnly)return fields;
   return (
     <div className={"order-filter-panel" + (store ? " store-order-filters" : "")}>
+      {store && <div className="store-order-pills" role="group" aria-label="Lọc nhanh tình trạng tiền">
+        <span aria-hidden="true">Tình trạng tiền</span>
+        {([["", "Tất cả"], ["PENDING", "Chưa thu"], ["SUCCEEDED", "Đã thu"], ["REFUNDED", "Đã hoàn"]] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-label={"Tiền: " + label} aria-pressed={(filters.query.payment_status ?? "") === value} onClick={() => filters.set("payment_status", value)}>{label}</button>
+        ))}
+      </div>}
       <form
         className="admin-moderation-search"
         onSubmit={(event) => {
@@ -271,19 +295,20 @@ export function OrderListFilters({
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        <button className="ui-button ui-button-primary">Tìm đơn</button>
+        <button className="ui-button ui-button-primary">{store ? "Áp dụng" : "Tìm đơn"}</button>
+        {store && <button type="button" className="ui-button ui-button-secondary" disabled={!hasFilters && !search} onClick={() => { setSearch(""); filters.reset(); }}>Đặt lại</button>}
       </form>
-      {store||admin ? (
+      {store ? (
         <>
           <details className="store-order-extra-filters">
             <summary>Bộ lọc thêm{extraCount > 0 ? ` (${extraCount})` : ""}</summary>
             {fields}
           </details>
-          {hasFilters && <div className="order-filter-chips">
+          {(admin ? hasFilters : extraCount > 0) && <div className="order-filter-chips">
             {filters.query.payment_status&&<button type="button" onClick={()=>filters.set("payment_status","")}>{payments[filters.query.payment_status]} ×</button>}
             {filters.query.refund_status&&<button type="button" onClick={()=>filters.set("refund_status","")}>{refundStatusLabel(filters.query.refund_status)} ×</button>}
             {admin&&filters.query.status&&<button type="button" onClick={()=>filters.set("status","")}>{orderStatusLabel(filters.query.status)} ×</button>}
-            <button type="button" onClick={filters.reset}>Xóa bộ lọc</button>
+            {admin&&<button type="button" onClick={filters.reset}>Xóa bộ lọc</button>}
           </div>}
         </>
       ) : fields}
@@ -374,19 +399,19 @@ export function OrderListIdentity({
                   <div className="min-w-0 flex-1">
                     <strong className="block text-sm text-slate-900 line-clamp-1">{title}</strong>
                     <div className="order-item-variant text-xs text-slate-500 mt-0.5">
-                      <span>{values || (typeof snapshot.variant_title === "string" && snapshot.variant_title !== title && snapshot.variant_title) || "Phân loại tiêu chuẩn"}</span>
+                      <span>{showPrice && values ? "Phân loại hàng: " : ""}{values || (typeof snapshot.variant_title === "string" && snapshot.variant_title !== title && snapshot.variant_title) || "Phân loại tiêu chuẩn"}</span>
                       {!showPrice && <span className="font-medium text-slate-700"> · x{typeof item.quantity === "number" ? item.quantity : 1}</span>}
                       {!compact && typeof item.sku_snapshot === "string" && (
                         <> · SKU {item.sku_snapshot}</>
                       )}
                     </div>
+                    {showPrice && <span className="order-item-quantity">x{typeof item.quantity === 'number' ? item.quantity : 1}</span>}
                   </div>
                 </div>
                 {showPrice && unitPrice !== undefined && (
                   <div className="order-card-item-price text-right text-xs shrink-0 pl-3">
-                    <span className="order-item-quantity">x{typeof item.quantity === 'number' ? item.quantity : 1}</span>
                     <span className="font-semibold text-slate-800">
-                      {unitPrice.toLocaleString("vi-VN")} ₫
+                      {unitPrice.toLocaleString("vi-VN")}₫
                     </span>
                   </div>
                 )}
@@ -430,9 +455,9 @@ export function OrderStoreLabel({ id, compact = false }: { id: string; compact?:
             {query.data.name}
           </Link>
         ) : query.error instanceof ApiError && query.error.status === 404 ? (
-          <span className="text-slate-500">Store không còn mở</span>
+          <span className="text-slate-500">Shop không còn mở</span>
         ) : (
-          <span>Store</span>
+          <span>Shop</span>
         )}
       </span>
     );
@@ -454,22 +479,14 @@ export function OrderStoreLabel({ id, compact = false }: { id: string; compact?:
   );
 }
 
-/** How many Shop orders wait in each active step; shared by the order list and the returns tab. */
-export function useStoreOrderWorkCounts(enabled: boolean) {
+/** How many Shop orders are on their way; the orders still to hand over are counted by useToShip. */
+export function useShippedOrderCount(enabled: boolean) {
   return useQuery({
     queryKey: ["store-orders-pending-count"],
     staleTime: 0,
     refetchInterval: 30000,
     refetchIntervalInBackground: false,
-    queryFn: async ({ signal }) => {
-      const statuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED"] as const;
-      const pages = await Promise.all(
-        statuses.map((status) =>
-          callOperation("listStoreOrders", { query: { status, size: 1 } }, { signal }),
-        ),
-      );
-      return Object.fromEntries(statuses.map((status, index) => [status, pages[index].total])) as Record<string, number>;
-    },
+    queryFn: ({ signal }) => callOperation("listStoreOrders", { query: { status: "SHIPPED", size: 1 } }, { signal }).then((page) => page.total),
     enabled,
   });
 }

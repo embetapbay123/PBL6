@@ -32,7 +32,7 @@ test('registration fields stay frozen while the submitted identity is pending',a
  const s=await model(page,context);await page.locator('form').getByRole('link',{name:'Đăng ký tài khoản',exact:true}).click();await expect(page.getByRole('heading',{name:'Đăng ký tài khoản',exact:true})).toBeVisible();await page.getByLabel('Email',{exact:true}).fill('fixture@example.test');await page.getByLabel('Mật khẩu',{exact:true}).fill('Fixture-password-123');s.hold=true;await page.getByRole('button',{name:'Đăng ký',exact:true}).click();await expect(page.getByLabel('Email',{exact:true})).toBeDisabled();await expect(page.getByLabel('Mật khẩu',{exact:true})).toBeDisabled();await expect.poll(()=>!!s.held).toBe(true);await s.held!.fulfill({status:201,json:{status:'OK',message:'Kiểm tra email'}});await expect(page.getByRole('status')).toContainText('Kiểm tra email');expect(s.writes).toEqual(['/auth/register']);
 });
 test('D-12: signing in finishes a guest cart addition only once',async({page,context})=>{
- const s=await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));await page.route('**/api/v1/products?*',route=>route.fulfill({json:{items:[{...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo tiếp tục sau xác thực',status:'ACTIVE',variants:[{id:id(3),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'},available_quantity:3}]}],page:1,size:20,total:1}}));await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();await logIn(page);await expect(page).toHaveURL(new RegExp('/products/'+id(1)+'(\\?variant='+id(3)+')?$'));await expect.poll(()=>s.writes).toEqual(['/cart/items']);
+ const s=await model(page,context);await page.evaluate(()=>sessionStorage.removeItem('pbl6_auth_return'));await page.route('**/api/v1/products?*',route=>route.fulfill({json:{items:[{...f.getProduct.response,id:id(1),store_id:id(2),title:'Áo tiếp tục sau xác thực',status:'ACTIVE',variants:[{id:id(3),sku:'OPAQUE',price_vnd:100000,status:'ACTIVE',is_default:true,variant_values:{size:'L'},available_quantity:3}]}],page:1,size:20,total:1}}));await page.goto('/');await page.locator('.product-card').getByRole('button',{name:'Thêm giỏ',exact:true}).click();await logIn(page);await expect(page).toHaveURL(new RegExp('/products/'+id(1)+'(\\?variant='+id(3)+')?$'));await expect.poll(()=>s.writes).toEqual(['/cart/items']);
  await page.reload();
  await expect(page.getByRole('heading',{name:'Áo tiếp tục sau xác thực'})).toBeVisible();
  expect(s.writes).toEqual(['/cart/items']);
@@ -53,10 +53,10 @@ test('D-12 guest chooses the second variant on a card and login adds exactly tha
  await page.route('**/api/v1/products/'+product.id,r=>r.fulfill({json:product}))
  await page.route('**/api/v1/cart/items',r=>{if(r.request().method()==='POST')writes.push(r.request().postDataJSON());return r.fulfill({json:{id:id(22)}})})
  await page.goto('/')
- await page.locator('.product-card').getByRole('button',{name:'Chọn phân loại',exact:true}).click()
+ await page.locator('.product-card').getByRole('button',{name:'Chọn loại',exact:true}).click()
  const dialog=page.getByRole('dialog')
  await dialog.getByText('XL',{exact:true}).click()
- await dialog.getByRole('button',{name:'Thêm vào giỏ'}).click()
+ await dialog.getByRole('button',{name:'Thêm giỏ'}).click()
  await logIn(page)
  await expect.poll(()=>writes).toEqual([{product_id:id(1),variant_id:id(4),quantity:1}])
  await page.reload()

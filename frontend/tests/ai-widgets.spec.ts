@@ -14,7 +14,7 @@ async function setup(page:Page,{customer=false,failure=false}={}){
   if(path==='/api/v1/categories')return route.fulfill({json:{items:[],page:1,size:100,total:0}});
   if(path==='/api/v1/recommendations/for-you'){expect(url.search).toBe('');return route.fulfill({json:{source:'BASELINE',product_ids:[product],recently_viewed_product_ids:[]}})}
   if(path==='/api/v1/products/'+product)return route.fulfill({json:{...f.getProduct.response,id:product,title:'Current recommendation',status:'ACTIVE'}});
-  if(path.endsWith('/related')){expect(url.searchParams.get('size')).toBe('4');return route.fulfill({json:{items:[{...f.getProduct.response,id:'42000000-0000-4000-8000-000000000004',title:'Related current product'}],page:1,size:4,total:1}})}
+  if(path.endsWith('/related')){expect(url.searchParams.get('size')).toBe('12');return route.fulfill({json:{items:[{...f.getProduct.response,id:'42000000-0000-4000-8000-000000000004',title:'Related current product'}],page:1,size:4,total:1}})}
   if(path.endsWith('/reviews')||path==='/api/v1/me/orders')return route.fulfill({json:{items:[],page:1,size:20,total:0}});
   if(path==='/api/v1/chat/sessions')return route.fulfill({status:201,json:{id:session,created_at:new Date().toISOString(),...(customer?{}:{anonymous_key:key})}});
   if(path==='/api/v1/me/chat/sessions')return route.fulfill({json:{items:[{id:session,created_at:new Date().toISOString(),...(url.searchParams.has('session_id')?{messages:{items:[{content:'Owned history message',role:'ASSISTANT'}],total:1,page:1,size:20}}:{})}],page:1,size:20,total:1}});

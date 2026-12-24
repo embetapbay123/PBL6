@@ -205,7 +205,7 @@ test('Customer can review both variants without seeing internal inspection recor
  await dispute.focus();
  await page.keyboard.press('Enter');
  await expect(note).toBeVisible();
- await page.getByText('Chi tiết yêu cầu',{exact:true}).click();
+
  await expect(page.getByText('Phân loại: Đỏ / M',{exact:true})).toBeVisible();
  await expect(page.getByText('Phân loại: Đỏ / L',{exact:true})).toBeVisible();
  await expect(receipt).toHaveCount(0);
@@ -267,7 +267,7 @@ test('exchange requires explicit eligible selection and unavailable metadata can
 });
 
 test('Customer sees replacement snapshot separately from original; legacy handoff admits missing identity',async({page})=>{
- const {row}=await model(page,'CUSTOMER','EXCHANGE_SENT',{exchange_status:'APPLIED',exchange_dispatch:{dispatched_at:'2026-11-01T00:00:00Z',items:[{original_variant_id:id(5),variant_id:id(6),product_id:id(4),store_id:id(8),sku_snapshot:'SENT-L',unit_price_vnd:100000,quantity:2,product_snapshot:{title:'Áo đúng lúc gửi đổi',variant_values:{size:'L'}}}]}});await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Phân loại: L');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Áo đúng lúc gửi đổi');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).not.toContainText('SKU:');await expect(page.getByRole('button',{name:'Đã nhận hàng',exact:true})).toBeVisible();await page.getByText('Chi tiết yêu cầu',{exact:true}).click();await expect(page.getByText('Hàng yêu cầu trả',{exact:true})).toBeVisible();delete row.exchange_dispatch;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByText('Lần đổi cũ chưa lưu tên và phân loại hàng đã bàn giao.',{exact:false})).toBeVisible();await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toHaveCount(0);
+ const {row}=await model(page,'CUSTOMER','EXCHANGE_SENT',{exchange_status:'APPLIED',exchange_dispatch:{dispatched_at:'2026-11-01T00:00:00Z',items:[{original_variant_id:id(5),variant_id:id(6),product_id:id(4),store_id:id(8),sku_snapshot:'SENT-L',unit_price_vnd:100000,quantity:2,product_snapshot:{title:'Áo đúng lúc gửi đổi',variant_values:{size:'L'}}}]}});await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Phân loại: L');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toContainText('Áo đúng lúc gửi đổi');await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).not.toContainText('SKU:');await expect(page.getByRole('button',{name:'Đã nhận hàng',exact:true})).toBeVisible();await expect(page.getByText('Hàng yêu cầu trả',{exact:true})).toBeVisible();delete row.exchange_dispatch;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByText('Lần đổi cũ chưa lưu tên và phân loại hàng đã bàn giao.',{exact:false})).toBeVisible();await expect(page.getByRole('region',{name:'Hàng đổi đã bàn giao'})).toHaveCount(0);
 });
 
 test('D-159 D-221 collection and fee guidance are based on this request',async({page})=>{

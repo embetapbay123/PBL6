@@ -3,10 +3,10 @@ import { Button as UiButton } from "../../components/ui/Button";
 import { useConfirm } from "../../components/ConfirmDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RouteObject } from "react-router-dom";
-import { Link, useSearchParams } from "react-router-dom";
-import { Check, Eye, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import {
   ProtectedRoute,
+  Empty,
   ErrorView,
   Loading,
   Pagination,
@@ -23,6 +23,7 @@ import type {
 import { ApiError, isUncertainMutation } from "../../api/client";
 import { Modal } from "../../components/Modal";
 import { useUnsavedChanges } from "../../components/useUnsavedChanges";
+import { SellerPageHeader, SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
 
 type Filter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 const labels: Record<string, string> = {
@@ -33,7 +34,7 @@ const labels: Record<string, string> = {
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
-      className={`store-app-status store-app-status--${status.toLowerCase()}`}
+      className={"market-badge " + (status === "APPROVED" ? "is-success" : status === "REJECTED" ? "is-danger" : "is-warning")}
     >
       {labels[status] ?? status}
     </span>
@@ -82,53 +83,32 @@ function ReviewDialog({
     <>
       {dialog}
       <Modal labelledBy="review-title" onClose={cancel} busy={busy}>
-        <section className="store-app-dialog">
-          <button
-            className="store-app-dialog-close"
-            type="button"
-            aria-label="Đóng"
-            onClick={cancel}
-            disabled={busy || blocked}
-          >
-            <X size={18} />
-          </button>
-          <p className="store-app-eyebrow">KIỂM TRA HỒ SƠ</p>
+        <section className="shop-dialog seller-dialog">
           <h2 id="review-title">
-            {approve ? "Duyệt hồ sơ cửa hàng?" : "Từ chối hồ sơ cửa hàng?"}
+            {approve ? "Duyệt hồ sơ mở Shop?" : "Từ chối hồ sơ mở Shop?"}
           </h2>
+          <div className="shop-dialog-body">
           <p>
             {approve
-              ? "Tạo Store và cấp quyền chủ Store cho đúng người nộp hồ sơ bên dưới. Thao tác không mở khóa tài khoản đang bị khóa."
-              : "Từ chối hồ sơ và gửi lý do để người nộp có thể khắc phục, gửi lại."}
+              ? "Tạo Shop và cấp quyền chủ Shop cho người nộp hồ sơ. Việc này không mở khóa tài khoản đang bị khóa."
+              : "Người nộp nhận lý do để sửa và gửi lại hồ sơ."}
           </p>
-          <dl>
-            <dt>Gian hàng đề nghị</dt>
-            <dd>{app.proposed_name}</dd>
-            <dt>Người nộp</dt>
-            <dd>
-              {app.applicant_display_name ?? "Chưa có tên trong hồ sơ"} ·{" "}
-              {app.applicant_email ?? app.contact}
-            </dd>
-            <dt>Tài khoản</dt>
-            <dd>
-              {app.applicant_user_id ?? "Dữ liệu cũ chưa có mã tài khoản"} ·{" "}
-              {app.applicant_status ?? "Chưa rõ trạng thái"}
-            </dd>
-            <dt>Mã hồ sơ</dt>
-            <dd>{app.id}</dd>
-            <dt>Trạng thái / phiên bản</dt>
-            <dd>
-              {labels[app.status ?? ""] ?? app.status} ·{" "}
-              {app.version ?? "Chưa có"}
-            </dd>
+          <dl className="admin-facts">
+            <div><dt>Tên Shop</dt><dd>{app.proposed_name}</dd></div>
+            <div><dt>Người nộp</dt><dd>{app.applicant_display_name ?? "Chưa có tên"} · {app.applicant_email ?? app.contact}</dd></div>
+            <div><dt>Tài khoản</dt><dd>{app.applicant_status === "LOCKED" ? "Đã khóa" : app.applicant_status === "ACTIVE" ? "Đang hoạt động" : (app.applicant_status ?? "Chưa rõ trạng thái")}</dd></div>
           </dl>
+          <details className="technical-id"><summary>Mã kỹ thuật</summary>
+            <small>Hồ sơ: {app.id}</small>
+            <small>Tài khoản: {app.applicant_user_id ?? "dữ liệu cũ chưa có mã"}</small>
+          </details>
           {error != null && <ErrorView error={error} />}
           {blocked && (
             <>
-              <p role="status">
+              <p role="alert">
                 Hồ sơ đã thay đổi. Làm mới trước khi quyết định.
               </p>
-              <button type="button" disabled={busy} onClick={onReload}>
+              <button type="button" className="ui-button ui-button-secondary" disabled={busy} onClick={onReload}>
                 Làm mới
               </button>
             </>
@@ -142,7 +122,7 @@ function ReviewDialog({
               >
                 <p>Chọn gợi ý rồi sửa theo hồ sơ thực tế:</p>
                 {[
-                  "Tên cửa hàng cần điều chỉnh để phân biệt rõ với gian hàng khác. Vui lòng cập nhật và gửi lại.",
+                  "Tên Shop cần điều chỉnh để phân biệt rõ với Shop khác. Vui lòng cập nhật và gửi lại.",
                   "Thông tin liên hệ chưa đầy đủ hoặc chưa rõ. Vui lòng bổ sung để có thể xác minh hồ sơ.",
                   // D-243: only ask for what the application form lets the applicant change (name and contact).
                 ].map((value, index) => (
@@ -155,7 +135,7 @@ function ReviewDialog({
                       ? previous : [previous.trimEnd(), value].filter(Boolean).join("\n"))}
                   >
                     {
-                      ["Tên cửa hàng", "Thông tin liên hệ"][
+                      ["Tên Shop", "Thông tin liên hệ"][
                         index
                       ]
                     }
@@ -174,10 +154,11 @@ function ReviewDialog({
                   placeholder="Nêu rõ thông tin cần bổ sung…"
                 />
               </label>
-              <p className="form-hint">Người nộp chỉ sửa được tên cửa hàng và thông tin liên hệ.</p>
+              <p className="form-hint">Người nộp chỉ sửa được tên Shop và thông tin liên hệ.</p>
             </>
           )}
-          <div className="store-app-dialog-actions">
+          </div>
+          <footer>
             <UiButton
               type="button"
               variant="secondary"
@@ -201,10 +182,10 @@ function ReviewDialog({
               {busy
                 ? "Đang cập nhật…"
                 : approve
-                  ? "Xác nhận duyệt"
-                  : "Xác nhận từ chối"}
+                  ? "Duyệt hồ sơ"
+                  : "Từ chối hồ sơ"}
             </UiButton>
-          </div>
+          </footer>
         </section>
       </Modal>
     </>
@@ -376,45 +357,21 @@ function AdminStoreApplicationPage() {
     }
   };
   return (
-    <section className="store-app-page store-app-admin-page">
-      <div
-        style={{
-          display: "flex",
-          gap: "0.75rem",
-          marginBottom: "1rem",
-          alignItems: "center",
-        }}
-      >
-        <Link
-          to="/admin"
-          style={{
-            color: "#334155",
-            fontWeight: 600,
-            textDecoration: "none",
-          }}
-        >
-          &larr; Quay lại trang quản trị
-        </Link>
-        <span style={{ color: "#cbd5e1" }}>|</span>
-        <Link to="/" style={{ color: "#64748b", textDecoration: "none" }}>
-          Trang chủ sàn
-        </Link>
-      </div>
-      <header className="store-app-page-heading">
-        <p className="store-app-eyebrow">QUẢN TRỊ · NHÀ BÁN HÀNG</p>
-        <h1>Hồ sơ đăng ký cửa hàng</h1>
-        <p>Xem thông tin và xử lý hồ sơ đang chờ xét duyệt.</p>
-      </header>
+    <section>
+      <SellerPageHeader
+        title="Hồ sơ mở Shop"
+        actions={<SellerRefreshButton busy={loading} onClick={() => void load(page)} />}
+      />
       {dataMode === "fixture" && (
         <div className="store-app-demo-banner">
           <strong>DỮ LIỆU MẪU</strong>
           <span>
-            Đang hiển thị dữ liệu mẫu trên trình duyệt; thao tác duyệt không tạo gian hàng thật.
+            Đang hiển thị dữ liệu mẫu trên trình duyệt; thao tác duyệt không tạo Shop thật.
           </span>
         </div>
       )}
       {notice && (
-        <p className="store-app-notice" role="status">
+        <p role="status">
           {notice}
         </p>
       )}
@@ -425,121 +382,94 @@ function AdminStoreApplicationPage() {
           retryBusy={loading || busy}
         />
       )}
-      <label>
-        Tìm hồ sơ theo Store, người nộp hoặc mã hồ sơ
-        <input
-          type="search"
-          maxLength={200}
-          value={q}
-          onChange={(e) => setSearch(e.target.value)}
+      <div className="seller-panel admin-panel">
+        <SellerTabs
+          label="Lọc hồ sơ theo trạng thái"
+          value={filter}
+          onChange={setFilter}
+          items={(["ALL", "PENDING", "APPROVED", "REJECTED"] as Filter[]).map((value) => ({
+            value,
+            label: value === "ALL" ? "Tất cả" : labels[value],
+            count: counts[value],
+          }))}
         />
-      </label>
-      <div
-        className="store-app-filter-list"
-        role="group"
-        aria-label="Lọc hồ sơ theo trạng thái"
-      >
-        {(["ALL", "PENDING", "APPROVED", "REJECTED"] as Filter[]).map(
-          (value) => (
-            <button
-              key={value}
-              type="button"
-              className={filter === value ? "is-active" : ""}
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
-            >
-              {value === "ALL" ? "Tất cả" : labels[value]}
-              <span>{counts[value] ?? "—"}</span>
-            </button>
-          ),
-        )}
-      </div>
-      <section className="boot-card store-app-card">
-        <div className="store-app-card-heading">
-          <div>
-            <p className="store-app-eyebrow">DANH SÁCH HỒ SƠ</p>
-            <h2>{filter === "ALL" ? "Tất cả hồ sơ" : labels[filter]}</h2>
-          </div>
-          <UiButton
-            variant="secondary"
-            type="button"
-            onClick={() => void load(page)}
-            disabled={loading}
-          >
-            Làm mới
-          </UiButton>
+        <div className="admin-filters">
+          <label className="inset-field">
+            <span>Tìm hồ sơ</span>
+            <input
+              type="search"
+              maxLength={200}
+              placeholder="Tên Shop, người nộp hoặc mã hồ sơ"
+              value={q}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </label>
         </div>
         {loading ? (
           <Loading />
         ) : !error && visibleItems.length === 0 ? (
-          <div className="store-app-empty">
-            <strong>Không có hồ sơ phù hợp</strong>
-            <p>Hồ sơ ở trạng thái này sẽ xuất hiện tại đây.</p>
-          </div>
+          <Empty>Không có hồ sơ phù hợp.</Empty>
         ) : (
           !error && (
             <>
-              <div className="store-app-table-wrap">
-                <table className="store-app-table">
+              <h2 className="admin-count">{(data?.total ?? 0).toLocaleString("vi-VN")} hồ sơ</h2>
+              <div className="market-table-scroll" role="region" aria-label="Danh sách hồ sơ, cuộn ngang để xem đủ cột" tabIndex={0}>
+                <table className="admin-applications">
                   <thead>
                     <tr>
-                      <th>Cửa hàng</th>
+                      <th>Tên Shop</th>
                       <th>Liên hệ</th>
                       <th>Trạng thái</th>
                       <th>Lý do từ chối</th>
-                      <th>Chi tiết / thao tác</th>
+                      <th>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
                     {visibleItems.map((app) => (
                       <tr key={app.id}>
-                        <td data-label="Cửa hàng">
-                          <strong>{app.proposed_name}</strong>
+                        <td>
+                          {app.proposed_name}
                           <details className="technical-id">
                             <summary>Mã hồ sơ</summary>
-                            <small className="store-app-id">{app.id}</small>
+                            <small>{app.id}</small>
                           </details>
                         </td>
-                        <td data-label="Liên hệ">{app.contact}</td>
-                        <td data-label="Trạng thái">
+                        <td>{app.contact}</td>
+                        <td>
                           <StatusBadge status={app.status ?? "PENDING"} />
                           {app.applicant_status === "LOCKED" && <p>Tài khoản bị khóa, chưa thể duyệt.</p>}
                         </td>
-                        <td data-label="Lý do">{app.decision_reason || "—"}</td>
-                        <td data-label="Thao tác">
-                          <div className="store-app-row-actions">
+                        <td>{app.decision_reason || "—"}</td>
+                        <td>
+                          <div className="admin-row-actions">
                             <button
                               type="button"
-                              className="store-app-icon-button"
+                              className="ui-button ui-button-secondary"
                               onClick={() => setSelected(app)}
                               aria-label={`Xem hồ sơ ${app.proposed_name}`}
                             >
-                              <Eye size={17} /> Chi tiết
+                              Xem chi tiết
                             </button>
                             {app.status === "PENDING" && (
                               <>
-                                <div className="ui-actions">
-                                  <button
-                                    type="button"
-                                    className="store-app-icon-button store-app-icon-button--approve"
-                                    onClick={() =>
-                                      setReview({ app, decision: "APPROVED" })
-                                    }
-                                    disabled={busy || app.applicant_status === "LOCKED"}
-                                  >
-                                    <Check size={16} /> Duyệt
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="store-app-icon-button store-app-icon-button--reject"
-                                    onClick={() =>
-                                      setReview({ app, decision: "REJECTED" })
-                                    }
-                                    disabled={busy}
-                                  >
-                                    <X size={16} /> Từ chối
-                                  </button>
-                                </div>
+                                <button
+                                  type="button"
+                                  className="ui-button ui-button-secondary"
+                                  aria-label={`Từ chối hồ sơ ${app.proposed_name}`}
+                                  onClick={() => setReview({ app, decision: "REJECTED" })}
+                                  disabled={busy}
+                                >
+                                  Từ chối
+                                </button>
+                                <button
+                                  type="button"
+                                  className="ui-button ui-button-secondary"
+                                  aria-label={`Duyệt hồ sơ ${app.proposed_name}`}
+                                  onClick={() => setReview({ app, decision: "APPROVED" })}
+                                  disabled={busy || app.applicant_status === "LOCKED"}
+                                >
+                                  Duyệt
+                                </button>
                               </>
                             )}
                           </div>
@@ -557,92 +487,61 @@ function AdminStoreApplicationPage() {
             page={data.page}
             size={data.size}
             total={data.total}
+            showTotal={false}
             onPage={setPage}
           />
         )}
-      </section>
+      </div>
       {selected && (
         <Modal
-          variant="drawer"
           labelledBy="detail-title"
           onClose={() => setSelected(undefined)}
         >
-          <section className="store-app-dialog">
-            <div className="store-app-detail-heading">
-              <h2 id="detail-title">{selected.proposed_name}</h2>
-              <button
-                className="store-app-dialog-close"
-                type="button"
-                aria-label="Đóng"
-                onClick={() => setSelected(undefined)}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <dl className="store-app-detail-list">
-              <div>
-                <dt>Người nộp</dt>
-                <dd>
-                  {selected.applicant_display_name ?? "Chưa có tên"}
-                  <div>{selected.applicant_email ?? selected.contact}</div>
-                </dd>
-              </div>
-              <div>
-                <dt>Liên hệ</dt>
-                <dd>{selected.contact}</dd>
-              </div>
-              <div>
-                <dt>Trạng thái</dt>
-                <dd>
-                  <StatusBadge status={selected.status ?? "PENDING"} />
-                </dd>
-              </div>
-              <div>
-                <dt>Lý do từ chối</dt>
-                <dd>{selected.decision_reason || "—"}</dd>
-              </div>
+          <section className="shop-dialog seller-dialog">
+            <h2 id="detail-title">{selected.proposed_name}</h2>
+            <div className="shop-dialog-body">
+              <dl className="admin-facts">
+                <div><dt>Người nộp</dt><dd>{selected.applicant_display_name ?? "Chưa có tên"}</dd></div>
+                <div><dt>Email</dt><dd>{selected.applicant_email ?? selected.contact}</dd></div>
+                <div><dt>Liên hệ</dt><dd>{selected.contact}</dd></div>
+                <div><dt>Trạng thái</dt><dd><StatusBadge status={selected.status ?? "PENDING"} />{selected.applicant_status === "LOCKED" && " Tài khoản bị khóa, chưa thể duyệt."}</dd></div>
+                {selected.decision_reason && <div><dt>Lý do từ chối</dt><dd>{selected.decision_reason}</dd></div>}
               </dl>
-              <details><summary>Thông tin đối soát</summary>
-                <p>Nguồn {dataMode === "fixture" ? "Dữ liệu mẫu" : "API"} · Phiên bản {selected.version ?? "chưa rõ"}</p>
-                <p>Hồ sơ {selected.id} {selected.id && <CopyButton value={selected.id} compact label="Chép mã hồ sơ"/>}</p>
-                <p>Tài khoản {selected.applicant_user_id ?? "chưa rõ"} {selected.applicant_user_id && <CopyButton value={selected.applicant_user_id} compact label="Chép mã tài khoản"/>} · {selected.applicant_status}</p>
+              <details className="technical-id"><summary>Mã kỹ thuật</summary>
+                <small>Hồ sơ: {selected.id} {selected.id && <CopyButton value={selected.id} compact label="Chép mã hồ sơ"/>}</small>
+                <small>Tài khoản: {selected.applicant_user_id ?? "chưa rõ"} {selected.applicant_user_id && <CopyButton value={selected.applicant_user_id} compact label="Chép mã tài khoản"/>}</small>
               </details>
-            <div className="store-app-dialog-actions">
-              <UiButton
-                type="button"
-                variant="secondary"
-                onClick={() => setSelected(undefined)}
-              >
+            </div>
+            <footer>
+              <UiButton type="button" variant="secondary" onClick={() => setSelected(undefined)}>
                 Đóng
               </UiButton>
               {selected.status === "PENDING" && (
                 <>
-                  <div className="ui-actions">
-                    <UiButton
-                      type="button"
-                      variant="primary"
-                      disabled={selected.applicant_status === "LOCKED"}
-                      onClick={() => {
-                        setReview({ app: selected, decision: "APPROVED", fromDetails:true });
-                        setSelected(undefined);
-                      }}
-                    >
-                      Duyệt hồ sơ
-                    </UiButton>
-                    <UiButton
-                      type="button"
-                      variant="danger"
-                      onClick={() => {
-                        setReview({ app: selected, decision: "REJECTED", fromDetails:true });
-                        setSelected(undefined);
-                      }}
-                    >
-                      Từ chối
-                    </UiButton>
-                  </div>
+                  <UiButton
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setReview({ app: selected, decision: "REJECTED", fromDetails:true });
+                      setSelected(undefined);
+                    }}
+                  >
+                    Từ chối
+                  </UiButton>
+                  <UiButton
+                    type="button"
+                    variant="primary"
+                    disabled={selected.applicant_status === "LOCKED"}
+                    onClick={() => {
+                      setReview({ app: selected, decision: "APPROVED", fromDetails:true });
+                      setSelected(undefined);
+                    }}
+                  >
+                    Duyệt hồ sơ
+                  </UiButton>
                 </>
               )}
-            </div>
+            </footer>
           </section>
         </Modal>
       )}

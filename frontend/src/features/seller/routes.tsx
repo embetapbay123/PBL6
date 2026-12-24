@@ -12,10 +12,14 @@ const StorefrontPage=lazy(()=>import('./StorefrontPage').then(module=>({default:
 const StoreInventory=lazy(()=>import('../../live/seller/StoreInventory').then(module=>({default:module.StoreInventory})));
 const StoreOrders=lazy(()=>import('../../live/seller/StoreOrders').then(module=>({default:module.StoreOrders})));
 const StoreOrderDetail=lazy(()=>import('../../live/seller/StoreOrders').then(module=>({default:module.StoreOrderDetail})));
+const MassShipPage=lazy(()=>import('./orders/MassShipPage').then(module=>({default:module.MassShipPage})));
+const HandoverPage=lazy(()=>import('./orders/HandoverPage').then(module=>({default:module.HandoverPage})));
+const ShippingSettingsPage=lazy(()=>import('./orders/ShippingSettingsPage').then(module=>({default:module.ShippingSettingsPage})));
 const ShippingQueue=lazy(()=>import('../shipping/ShippingAdmin').then(module=>({default:module.ShippingQueue})));
 const StoreReports=lazy(()=>import('../../live/seller/StoreReports').then(module=>({default:module.StoreReports})));
 const VoucherPanel=lazy(()=>import('../../live/VoucherPanel').then(module=>({default:module.VoucherPanel})));
 const MessagesPage=lazy(()=>import('../customer/MessagesPage').then(module=>({default:module.MessagesPage})));
+const AfterSaleList=lazy(()=>import('../returns/AfterSaleList').then(module=>({default:module.AfterSaleList})));
 const ReturnsPage=lazy(()=>import('../returns/ReturnsPage').then(module=>({default:module.ReturnsPage})));
 const DeliveryReturnsPage=lazy(()=>import('../returns/DeliveryReturnsPage').then(module=>({default:module.DeliveryReturnsPage})));
 const StoreAuditPage=lazy(()=>import('./StoreAuditPage').then(module=>({default:module.StoreAuditPage})));
@@ -26,9 +30,13 @@ export const sellerRoutes:RouteObject[]=[
   {path:'/seller/inventory',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreInventory/></ProtectedRoute>},
   {path:'/seller/orders',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreOrders/></ProtectedRoute>},
   {path:'/seller/orders/:id',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><StoreOrderDetail/></ProtectedRoute>},
+  {path:'/seller/mass-ship',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><MassShipPage/></ProtectedRoute>},
+  {path:'/seller/handover',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><HandoverPage/></ProtectedRoute>},
+  {path:'/seller/shipping-settings',element:<ProtectedRoute roles={['STORE_OWNER']}><ShippingSettingsPage/></ProtectedRoute>},
   {path:'/seller/shipping',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><ShippingQueue/></ProtectedRoute>},
   {path:'/seller/messages/:id?',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><MessagesPage scope="STORE"/></ProtectedRoute>},
   {path:'/seller/delivery-returns',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><DeliveryReturnsPage/></ProtectedRoute>},
+  {path:'/seller/after-sale',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><AfterSaleList group="all"/></ProtectedRoute>},
   {path:'/seller/returns',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><ReturnsPage scope="STORE"/></ProtectedRoute>},
   {path:'/seller/returns/:id',element:<ProtectedRoute roles={['SELLER','STORE_OWNER']}><ReturnsPage scope="STORE"/></ProtectedRoute>},
   {path:'/seller/reports',element:<ProtectedRoute roles={['STORE_OWNER']}><StoreReports/></ProtectedRoute>},

@@ -160,7 +160,7 @@ test('CR-007: pending online refund updates by GET only, polling is bounded and 
  await page.route('**/api/v1/store/orders/*/refund-recovery',route=>route.fulfill({json:{order_id:order,order_version:0,refund_id:id,refund_version:0,status,amount_vnd:100000,can_retry_known_failure:false}}));
  await page.route('**/api/v1/store/returns?*',route=>{gets++;return fail?route.fulfill({status:503,json:{code:'OFFLINE',message:'Đọc trạng thái tạm lỗi'}}):route.fulfill({json:{items:[{...request,type:'REFUND',status:'RECEIVED',payment_method:'SANDBOX',refund_status:status}],page:1,size:20,total:1}});});
  await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeDisabled();await page.clock.runFor(3100);await expect.poll(()=>gets).toBeGreaterThan(0);expect(writes).toEqual([]);
- status='SUCCEEDED';await page.clock.runFor(3100);await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();await expect(page.getByText('Đã xác nhận hoàn 100.000 ₫ · đang đối chiếu nơi nhận.',{exact:true})).toBeVisible();expect(writes).toEqual([]);
+ status='SUCCEEDED';await page.clock.runFor(3100);await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();await expect(page.getByText('Đã xác nhận hoàn 100.000₫ · đang đối chiếu nơi nhận.',{exact:true})).toBeVisible();expect(writes).toEqual([]);
  await page.clock.runFor(61000);const stopped=gets;await page.clock.runFor(10000);expect(gets).toBe(stopped);await expect(page.getByText('Đã dừng tự làm mới sau 60 giây', {exact:false})).toBeVisible();
  fail=true;await page.getByRole('button',{name:'Làm mới',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Đọc trạng thái tạm lỗi');expect(writes).toEqual([]);fail=false;
  await page.getByRole('alert').getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByRole('button',{name:'Hoàn tất yêu cầu',exact:true})).toBeEnabled();expect(writes).toEqual([]);
@@ -178,7 +178,7 @@ for(const credit of [true,false])test('D-195 seller refund wallet evidence '+cre
  await setup(page,{seller:true,sellerDetail:true,initial})
  const refund = page.getByRole('row').filter({hasText:'Trạng thái hoàn tiền'})
  if (credit) {
-   await expect(refund.getByText('Đã hoàn 40.000 ₫ vào ví PBL6')).toBeVisible()
+   await expect(refund.getByText('Đã hoàn 40.000₫ vào ví PBL6')).toBeVisible()
    await expect(refund.locator('time')).toHaveAttribute('datetime',request.created_at)
    await expect(refund.locator('code')).toHaveText('WALLET-R52')
    await expect(refund.locator('code')).toBeVisible()
@@ -196,4 +196,18 @@ test('D-405 D-415 exchange conversion displays net wallet credit before acceptin
  await expect(page.getByRole('button',{name:'Đồng ý hoàn tiền'})).toBeEnabled();
  await expect(page.getByText(/Shop đề nghị hoàn .*300.000.*vào ví/)).toBeVisible();
  await expect(page.getByText(/Không hoàn phí giao ban đầu/)).toBeVisible();
+});
+test('a return photo opens in a new tab',async({page,context})=>{
+ await setup(page,{seller:true});
+ const photo='64000000-0000-4000-8000-0000000000e1',withPhoto={...request,evidence:[{id:photo,content_type:'image/png',created_at:'2026-10-28T00:00:00Z'}]};
+ await page.route('**/api/v1/store/returns?*',route=>route.fulfill({json:{items:[withPhoto],page:1,size:20,total:1}}));
+ await page.route('**/api/v1/store/returns/'+id,route=>route.fulfill({json:withPhoto}));
+ await page.route('**/evidence/'+photo,route=>route.fulfill({json:{id:photo,content_type:'image/png',data_base64:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='}}));
+ await page.reload();
+ await page.getByRole('link',{name:/Xem chi tiết/}).first().click();
+ const link=page.getByRole('link',{name:'Ảnh bằng chứng 1'});
+ await expect(link).toHaveAttribute('href',/^blob:/);
+ const opened=context.waitForEvent('page');await link.click();
+ const tab=await opened;await expect.poll(()=>tab.url()).toMatch(/^blob:/);
+ await expect(tab.locator('img')).toHaveCount(1);
 });

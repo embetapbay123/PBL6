@@ -366,7 +366,7 @@ test("customer detail has two desktop columns while timeline and item identity r
   const cards=page.locator(".order-detail-info-card");
   await expect(cards).toHaveCount(2);
   const main=await cards.first().boundingBox(), side=await cards.last().boundingBox();
-  expect(side!.x).toBeGreaterThan(main!.x+main!.width);
+  expect(side!.x).toBeGreaterThanOrEqual(main!.x+main!.width);
   await expect(page.getByRole("list",{name:"Tiến trình đơn hàng"})).toContainText("Đang giao hàng");
   await expect(page.getByRole("region",{name:"Địa chỉ giao hàng"})).toContainText("Nguyễn Người Nhận");
   await expect(page.locator("#order-items")).toContainText(

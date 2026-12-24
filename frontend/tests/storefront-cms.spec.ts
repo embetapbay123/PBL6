@@ -107,7 +107,7 @@ test('D-327 D-328 product picker belongs to the active curated group and selecte
  await page.getByText('Bỏ nhóm',{exact:true}).click();await expect(page.locator('.storefront-product-picker')).toHaveCount(0);
  await add.click();await pick.click();const first=page.locator('.storefront-pick-list button').first();
  await first.click();await expect(first).toHaveAttribute('aria-pressed','true');
- await expect(first.locator('span').first()).toHaveCSS('color','rgb(128, 44, 11)');
+ await expect(first.locator('span').first()).toHaveCSS('color','rgb(215, 50, 17)');
  await expect(page.locator('.storefront-selected-products')).toContainText(products[0].title);
  await page.getByLabel('Nguồn sản phẩm').selectOption('NEW');
  await expect(page.locator('.storefront-product-picker')).toHaveCount(0);

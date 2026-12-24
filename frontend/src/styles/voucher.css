@@ -1,0 +1,229 @@
+/*
+ * Vouchers for buyers and Shops.
+ * Ticket sizes measured on Shopee's voucher wallet; list and form sizes measured on
+ * Shopee Uni screenshots (articles 2355 and 22583).
+ */
+
+/* ---------- Ticket ---------- */
+.voucher-ticket { position: relative; margin: 0 0 12px; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .14)); font-size: 14px; color: rgb(0 0 0 / .8); }
+.voucher-ticket-face {
+  position: relative; display: flex; align-items: stretch; width: 100%; height: 118px; border-radius: 0 2px 2px 0; background: #fff;
+  /* Scalloped left edge: 4px notches every 10px. */
+  -webkit-mask: radial-gradient(circle at 0 5px, #0000 3px, #000 3.5px) 0 0 / 100% 10px;
+  mask: radial-gradient(circle at 0 5px, #0000 3px, #000 3.5px) 0 0 / 100% 10px;
+}
+.live-market .voucher-ticket .voucher-ticket-pick.voucher-ticket-pick.voucher-ticket-pick { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.voucher-ticket-side { flex: 0 0 118px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--ui-accent); color: #fff; font-size: 12px; text-transform: uppercase; }
+.voucher-ticket-mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: #fff; color: var(--ui-accent); }
+.voucher-ticket-main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 12px; }
+.live-market .voucher-ticket .voucher-ticket-main > strong { font-size: 16px; font-weight: 500; line-height: 20px; }
+.voucher-ticket-main > span { line-height: 16px; }
+.voucher-ticket-main > small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-top: 8px; color: rgb(0 0 0 / .54); font-size: 12px; line-height: 14px; }
+.voucher-ticket-radio { flex: none; align-self: center; display: grid; place-items: center; width: 18px; height: 18px; margin-right: 16px; border: 1px solid rgb(0 0 0 / .26); border-radius: 50%; background: #fff; color: #fff; }
+.is-selected .voucher-ticket-radio { border-color: var(--ui-accent); background: var(--ui-accent); }
+.live-market .voucher-ticket .voucher-ticket-pick:disabled { opacity: 1; cursor: progress; }
+.live-market .voucher-ticket .voucher-ticket-pick:not(:disabled) { cursor: pointer; }
+.live-market .voucher-ticket .voucher-ticket-pick.voucher-ticket-pick:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -3px; }
+.voucher-ticket.is-unavailable .voucher-ticket-face > :is(.voucher-ticket-side, .voucher-ticket-radio),
+.voucher-ticket.is-unavailable .voucher-ticket-main > :not(small) { opacity: .5; }
+.voucher-ticket-count { position: absolute; top: 0; right: 0; min-width: 28px; padding: 0 7px; border-radius: 10px 2px 0 10px; background: #ffeaea; color: var(--ui-accent-hover); font-size: 12px; font-weight: 500; line-height: 18px; text-align: center; }
+.voucher-ticket-best { position: absolute; top: 6px; left: -4px; padding: 0 6px; border-radius: 2px 2px 2px 0; background: #17823f; color: #fff; font-size: 12px; line-height: 18px; }
+.voucher-ticket-best::after { position: absolute; top: 100%; left: 0; border: solid #0f5c2c; border-width: 4px 0 0 4px; border-left-color: #0000; content: ""; }
+.live-market .voucher-ticket .voucher-ticket-terms.voucher-ticket-terms.voucher-ticket-terms { position: relative; z-index: 2; min-height: 24px; height: 24px; width: auto; min-width: 0; margin: -5px 0; padding: 0 2px; border: 0; background: none; box-shadow: none; color: #05a; font-size: 12px; font-weight: 500; line-height: 24px; text-decoration: none; }
+.voucher-ticket > .voucher-ticket-reason { display: flex; align-items: center; gap: 6px; min-height: 38px; margin: 0; padding: 6px 12px; background: #fff8e4; color: var(--ui-accent-hover); font-size: 14px; line-height: 18px; }
+.voucher-ticket-reason > svg { flex: none; }
+.voucher-ticket > dl { margin: 0; padding: 12px; border-top: 1px solid #0000000d; background: #fff; font-size: 12px; line-height: 18px; }
+.voucher-ticket > dl[hidden] { display: none; }
+.voucher-ticket > dl > div { display: flex; gap: 12px; }
+.voucher-ticket > dl dt { flex: 0 0 104px; color: #757575; font-weight: 400; }
+.voucher-ticket > dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------- Voucher dialog: 496 x 620, measured on the cart and checkout dialogs ---------- */
+.live-market .market-native-dialog .voucher-dialog-link.voucher-dialog-link { min-height: 24px; height: auto; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #05a; font-size: 14px; font-weight: 400; white-space: nowrap; }
+.live-market .market-native-dialog .voucher-dialog-link:disabled { opacity: .5; }
+.voucher-dialog-section { margin-bottom: 20px; }
+.live-market .market-native-dialog .voucher-dialog-section > h3 { margin: 0 0 2px; font-size: 16px; font-weight: 500; line-height: 20px; color: rgb(0 0 0 / .87); }
+.live-market .voucher-dialog-section > p { margin: 0 0 10px; color: #757575; font-size: 14px; line-height: 18px; }
+.live-market .voucher-dialog-section > h3 + .voucher-ticket { margin-top: 10px; }
+.voucher-dialog-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 220px; color: #757575; font-size: 14px; line-height: 20px; text-align: center; }
+.voucher-dialog-empty > svg { margin-bottom: 8px; color: rgb(0 0 0 / .26); }
+.voucher-dialog-empty > strong { color: rgb(0 0 0 / .8); }
+.voucher-dialog-rules { color: #757575; font-size: 12px; line-height: 18px; }
+.live-market .voucher-dialog-rules > summary { font-size: 12px; font-weight: 400; }
+.voucher-dialog-rules > p { margin: 4px 0 0; }
+.live-market .shopee-voucher-dialog .shopee-voucher-input-wrap { position: relative; }
+.live-market .market-native-dialog .shopee-voucher-dialog #shopee-voucher-code-input#shopee-voucher-code-input[aria-invalid="true"] { padding-right: 36px; border-color: #ff424f; background: #fff6f7; }
+.live-market .market-native-dialog .shopee-voucher-dialog button.voucher-code-clear.voucher-code-clear { position: absolute; top: 50%; right: 106px; display: grid; place-items: center; width: 28px; min-width: 0; height: 28px; min-height: 0; margin: -14px 0 0; padding: 0; border: 0; background: none; box-shadow: none; color: #c8260a; }
+.live-market .shopee-voucher-dialog .voucher-code-error { position: absolute; z-index: 3; top: calc(100% + 8px); left: 0; right: 0; display: flex; gap: 8px; margin: 0; padding: 10px 12px; border: 1px solid rgb(255 66 79 / .3); border-radius: 2px; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / .14); color: rgb(0 0 0 / .8); font-size: 12px; line-height: 16px; }
+.voucher-code-error > svg { flex: none; margin-top: 1px; color: #c8260a; }
+@media (min-width: 1024px) {
+  .live-market .market-native-dialog.market-native-dialog:has(.shopee-voucher-dialog) { width: 496px; max-width: none; margin: auto; height: 620px; max-height: calc(100dvh - 40px); padding: 0; border: 0; border-radius: 3px; overflow: hidden; }
+  .live-market .market-native-dialog .shopee-voucher-dialog { display: flex; flex-direction: column; height: 100%; max-height: none; }
+  .live-market .market-native-dialog .shopee-voucher-dialog .shopee-voucher-header { flex: none; align-items: center; height: 64px; padding: 0 24px; border-bottom: 1px solid rgb(0 0 0 / .09); }
+  .live-market .market-native-dialog .shopee-voucher-dialog .shopee-voucher-title.shopee-voucher-title { margin: 0; font-size: 20px; font-weight: 400; line-height: 24px; color: #222; }
+  .live-market .shopee-voucher-dialog .shopee-voucher-input-bar { flex: none; height: 70px; margin: 16px 24px 0; padding: 15px; }
+  .live-market .market-native-dialog .shopee-voucher-dialog .shopee-voucher-input-wrap > input.shopee-voucher-text-input#shopee-voucher-code-input { height: 40px; min-height: 40px; border: 1px solid rgb(0 0 0 / .14); border-radius: 2px; }
+  .live-market .market-native-dialog .shopee-voucher-dialog .shopee-voucher-input-wrap > .ui-button.ui-button { width: 94px; min-width: 94px; height: 40px; padding: 0; text-transform: uppercase; }
+  .live-market .shopee-voucher-dialog .shopee-voucher-body { flex: 1; min-height: 0; padding: 16px 24px; overflow-y: auto; }
+  .live-market .shopee-voucher-dialog .voucher-suggestion-summary { grid-template-columns: minmax(0, 1fr) auto; padding: 10px 24px; background: #fff; }
+  .live-market .shopee-voucher-dialog .voucher-suggestion-summary > p:first-child { font-size: 14px; font-weight: 500; }
+  .live-market .shopee-voucher-dialog .voucher-suggestion-summary strong { color: var(--ui-accent-hover); font-weight: 500; }
+  .live-market .shopee-voucher-dialog .voucher-suggestion-summary > .voucher-dialog-link { grid-area: 1 / 2; }
+  .live-market .shopee-voucher-dialog .shopee-voucher-footer { flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-height: 64px; padding: 12px 24px; border-top: 1px solid rgb(0 0 0 / .09); }
+  .live-market .shopee-voucher-dialog .shopee-voucher-footer > p { flex: 1 0 100%; margin: 0; font-size: 12px; }
+  .live-market .market-native-dialog .shopee-voucher-dialog .shopee-voucher-footer .ui-button.ui-button { width: 140px; height: 40px; min-height: 40px; font-size: 14px; text-transform: uppercase; }
+}
+
+/* ---------- Checkout row ---------- */
+.live-market #checkout-vouchers > h2 { display: flex; align-items: center; gap: 8px; }
+#checkout-vouchers > h2 > svg { color: var(--ui-accent); }
+.live-market .live-content #checkout-vouchers > .checkout-voucher-open { min-height: 32px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #05a; font-size: 14px; font-weight: 400; }
+.live-market .live-content #checkout-vouchers > .checkout-voucher-open:disabled { opacity: .5; }
+@media (min-width: 1024px) {
+  .live-market.storefront-shell #checkout-vouchers > .checkout-voucher-open { grid-column: 3; }
+  .live-market.storefront-shell #checkout-vouchers > .checkout-voucher-none { grid-column: 2; margin: 0; color: #757575; font-size: 14px; }
+}
+
+/* ---------- Shop page tickets ---------- */
+.live-market .storefront-vouchers.storefront-vouchers > li { position: relative; padding: 0; gap: 0; border: 1px solid #f7d5cc; border-left: 0; border-radius: 0 2px 2px 0; background: #fff5f1;
+  -webkit-mask: radial-gradient(circle at 0 5px, #0000 3px, #000 3.5px) 0 0 / 100% 10px; mask: radial-gradient(circle at 0 5px, #0000 3px, #000 3.5px) 0 0 / 100% 10px; }
+.live-market .storefront-vouchers.storefront-vouchers > li > div { gap: 2px; padding: 14px 12px 14px 20px; color: var(--ui-accent-hover); font-size: 14px; line-height: 18px; }
+.live-market .storefront-vouchers.storefront-vouchers strong { font-size: 16px; font-weight: 500; line-height: 20px; }
+.live-market .storefront-vouchers.storefront-vouchers small { line-height: 16px; overflow-wrap: anywhere; }
+.live-market .storefront-vouchers.storefront-vouchers > li > div { align-self: stretch; border-right: 1px dashed #f0b8a8; }
+.live-market .live-content .storefront-vouchers > li > button { flex: none; align-self: center; min-height: 32px; height: 32px; margin: 0 14px; padding: 0 12px; border: 0; border-radius: 2px; background: var(--ui-accent-hover); color: #fff; font-size: 14px; font-weight: 400; white-space: nowrap; }
+
+/* ---------- Shop: voucher list ---------- */
+.live-market main .vc-panel { margin: 0 0 16px; padding: 24px; border-radius: 4px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .06); color: #333; }
+.live-market.workspace-shell main .vc-panel.vc-panel > h2 { margin: 0; padding: 0; font-size: 18px; font-weight: 500; line-height: 24px; color: #333; }
+.live-market.workspace-shell main .vc-panel > .vc-panel-note { margin: 4px 0 0; color: #757575; font-size: 14px; line-height: 20px; }
+.vc-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 16px; margin-top: 16px; }
+.vc-kind { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #e5e5e5; border-radius: 4px; }
+.vc-kind > div { flex: 1; min-width: 0; }
+.vc-kind-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ui-accent); color: #fff; }
+.live-market.workspace-shell main .vc-kind h3 { margin: 0; font-size: 16px; font-weight: 500; line-height: 20px; }
+.live-market.workspace-shell main .vc-kind p { margin: 2px 0 0; color: #757575; font-size: 12px; line-height: 16px; }
+.live-market.workspace-shell main .vc-kind .ui-button { min-height: 32px; height: 32px; min-width: 72px; }
+.vc-tip { margin-top: 12px; font-size: 14px; }
+.live-market.workspace-shell main .vc-tip > summary { width: max-content; color: #2673dd; font-size: 14px; font-weight: 400; list-style: none; cursor: pointer; min-height: 24px; padding: 2px 0; }
+.vc-tip > summary::-webkit-details-marker { display: none; }
+.live-market.workspace-shell main .vc-tip > p { margin: 4px 0 0; font-size: 14px; color: #666; }
+.live-market.workspace-shell main .vc-list > .seller-tabs { margin: 12px 0 16px; padding: 0; border-bottom: 1px solid #e5e5e5; border-radius: 0; background: none; box-shadow: none; }
+.live-market.workspace-shell main .vc-search { display: flex; align-items: center; width: min(100%, 472px); height: 32px; margin: 0 0 16px; border: 1px solid #e5e5e5; border-radius: 4px; color: #333; font-size: 14px; font-weight: 400; }
+.live-market main .vc-search:focus-within { border-color: #666; outline: 2px solid rgb(38 115 221 / .25); }
+.vc-search > span { flex: none; padding: 0 16px; border-right: 1px solid #e5e5e5; line-height: 30px; }
+.live-market.workspace-shell main .vc-search.vc-search > input { flex: 1; min-width: 0; width: auto; height: 30px !important; min-height: 0; margin: 0; padding: 0 12px; border: 0 !important; background: none; outline: 0; box-shadow: none; }
+.vc-search > svg { flex: none; margin: 0 8px; color: #666; }
+.vc-table { overflow-x: auto; border: 1px solid #e5e5e5; border-radius: 4px; }
+.live-market.workspace-shell main .vc-table > table { width: 100%; min-width: 900px; border: 0; border-collapse: collapse; table-layout: auto; }
+.live-market.workspace-shell main .vc-table > table > thead th { height: 56px; padding: 8px 16px; border: 0; background: #f6f6f6 !important; color: #666 !important; font-size: 14px !important; font-weight: 400; line-height: 20px; text-align: left; white-space: normal; }
+.live-market.workspace-shell main .vc-table > table > tbody td { padding: 12px 16px; border: 0; border-top: 1px solid #ebebeb; background: #fff; color: #333; font-size: 14px; font-weight: 400; line-height: 20px; text-align: left; vertical-align: top; }
+.live-market.workspace-shell main .vc-table td small { display: block; color: #757575; font-size: 12px; line-height: 18px; }
+.live-market.workspace-shell main .vc-table td.vc-empty { padding: 48px 16px; color: #757575; text-align: center; }
+.vc-table td:nth-child(5) { position: relative; }
+.vc-table td [role="status"] > small { white-space: nowrap; }
+.vc-table td .is-small { float: right; }
+.vc-name { display: flex; gap: 8px; min-width: 200px; }
+.live-market.workspace-shell main .vc-name.vc-name.vc-name strong { display: block; font-size: 14px !important; font-weight: 700 !important; }
+.live-market.workspace-shell main .vc-name.vc-name small { color: #333; overflow-wrap: anywhere; }
+.vc-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; background: linear-gradient(135deg, #4aa8e8, #5fd6b4); color: #fff; font-size: 28px; font-weight: 700; line-height: 1; }
+.live-market.workspace-shell main .vc-table .vc-icon.vc-icon.vc-icon { font-size: 28px !important; color: #fff; }
+.vc-icon.is-percent { background: linear-gradient(135deg, #ff9a2e, #f4511e); }
+.vc-tag { display: inline-block; padding: 0 6px; border-radius: 2px; background: #f0f0f0; color: #666; font-size: 12px; line-height: 18px; }
+.vc-tag.is-ongoing { background: #eaf9ee; color: #1f7a3a; }
+.vc-tag.is-upcoming { background: #fff1ed; color: #d73211; }
+.vc-time { display: block; margin-top: 4px; }
+.vc-time > span { white-space: nowrap; }
+.vc-actions { display: flex; flex-direction: column; align-items: flex-start; }
+.live-market.workspace-shell main .vc-table .vc-link.vc-link.vc-link { min-height: 24px; height: 24px; width: auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #2673dd; font-size: 14px; font-weight: 400; line-height: 20px; text-align: left; white-space: nowrap; }
+.live-market.workspace-shell main .vc-table .vc-link.is-small.is-small.is-small { font-size: 12px; }
+.live-market main .vc-table .vc-link:hover:not(:disabled) { text-decoration: underline; }
+.live-market main .vc-table .vc-link:disabled { opacity: .5; }
+
+/* ---------- Shop: create and edit page ---------- */
+.live-market .market-native-dialog.market-native-dialog:has(.vf-page) { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #f6f6f6; box-shadow: none; overflow: auto; }
+.vf-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 16px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .07); }
+.vf-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 2px; background: var(--ui-accent); color: #fff; font-size: 14px; font-weight: 700; }
+.vf-top > nav { display: flex; align-items: center; gap: 8px; min-width: 0; color: #757575; font-size: 16px; }
+.live-market .vf-top > nav > button.vf-top-x, .live-market .market-native-dialog .vf-top > nav > button { min-height: 24px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; color: #757575; font-size: 16px; font-weight: 400; }
+.live-market .market-native-dialog .vf-top > nav > button:hover { color: var(--ui-accent); }
+.live-market.live-market .market-native-dialog .vf-top h2 { margin: 0; color: #333; font-size: 16px; font-weight: 400; line-height: 24px; }
+.vf-layout { display: grid; grid-template-columns: minmax(0, 940px) 272px; justify-content: center; align-items: start; gap: 16px; padding: 16px 24px 0; }
+.live-market .vf-form { min-width: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.live-market .vf-form > fieldset { display: block; min-width: 0; margin: 0; padding: 0; border: 0; background: none; }
+.vf-card, .vf-preview { background: #fff; border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / .06); }
+.vf-card { margin-bottom: 16px; padding: 24px 24px 8px; }
+.live-market.live-market .market-native-dialog .vf-card > h3 { margin: 0 0 24px; padding: 0; color: #333; font-size: 18px; font-weight: 500; line-height: 24px; }
+.vf-row { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 0 16px; margin-bottom: 24px; color: #333; font-size: 14px; }
+.live-market .market-native-dialog .vf-row > .vf-label { display: block; margin: 0; color: #333; font-size: 14px; font-weight: 400; line-height: 20px; padding: 6px 0; text-align: right; }
+.vf-field { min-width: 0; margin: 0; }
+.live-market p.vf-field { margin: 0; padding: 6px 0; font-size: 14px; line-height: 20px; }
+.live-market .market-native-dialog .vf-field small { display: block; margin-top: 4px; color: #757575; font-size: 12px; line-height: 16px; }
+.live-market .vf-field > p[role="alert"] { margin: 4px 0 0; color: #c8260a; font-size: 12px; line-height: 16px; }
+.vf-kind { position: relative; display: inline-flex; align-items: center; gap: 12px; height: 60px; padding: 0 24px 0 20px; border: 1px solid var(--ui-accent); border-radius: 4px; overflow: hidden; }
+.vf-kind > svg { color: var(--ui-accent); }
+.vf-kind::before { position: absolute; top: 0; right: 0; border: 12px solid var(--ui-accent); border-bottom-color: #0000; border-left-color: #0000; content: ""; }
+.vf-kind::after { position: absolute; top: 4px; right: 4px; width: 7px; height: 4px; border: solid #fff; border-width: 0 0 1.5px 1.5px; content: ""; transform: rotate(-45deg); }
+.vf-input { display: flex; align-items: center; height: 32px; border: 1px solid #e5e5e5; border-radius: 4px; background: #fff; }
+.vf-input:focus-within, .live-market .market-native-dialog .vf-dates > input:focus { border-color: #666; outline: 2px solid rgb(38 115 221 / .25); }
+.vf-input:has([aria-invalid="true"]) { border-color: #d73211; }
+.live-market .market-native-dialog .vf-input.vf-input.vf-input > :is(input, select) { width: auto; min-width: 0; height: 30px !important; min-height: 0; margin: 0; padding: 0 12px; border: 0 !important; background-color: transparent; box-shadow: none; outline: 0; color: #333; font-size: 14px; font-weight: 400; }
+.live-market .vf-input.vf-input > input { flex: 1; }
+.live-market .market-native-dialog .vf-input.vf-input.vf-input > select { flex: none; width: 148px; border-right: 1px solid #e5e5e5 !important; border-radius: 0; }
+.vf-input > i { flex: none; min-width: 32px; padding: 0 10px; color: #757575; font-style: normal; line-height: 30px; text-align: center; }
+.vf-input > i:has(+ input) { border-right: 1px solid #e5e5e5; }
+.live-market .market-native-dialog .vf-input > small { flex: none; margin: 0; padding: 0 12px; }
+.live-market .vf-input input[readonly] { color: #757575 !important; }
+.vf-dates { display: flex; align-items: center; gap: 12px; }
+.live-market .market-native-dialog .vf-dates.vf-dates > input { flex: 0 1 220px; width: 220px; min-width: 0; height: 32px !important; min-height: 32px; margin: 0; padding: 0 12px; border: 1px solid #e5e5e5; border-radius: 4px; font-size: 14px; font-weight: 400; }
+.vf-choices { display: flex; gap: 24px; }
+.live-market .market-native-dialog .vf-choices > label { display: inline-flex; align-items: center; gap: 8px; margin: 0; min-height: 32px; font-size: 14px; font-weight: 400; color: #333; }
+.live-market .market-native-dialog .vf-choices input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--ui-accent); }
+.vf-choices + .vf-input { margin-top: 8px; }
+.vf-messages:has(> *) { margin-bottom: 16px; padding: 16px 24px; border-radius: 4px; background: #fff; font-size: 14px; }
+.vf-save { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: flex-end; gap: 16px; padding: 12px 24px; background: #fff; box-shadow: 0 -2px 8px rgb(0 0 0 / .08); }
+.live-market .market-native-dialog .vf-save > .ui-button { min-width: 80px; min-height: 32px; height: 32px; padding: 0 16px; border-radius: 4px; font-size: 14px; font-weight: 400; text-transform: none; }
+.vf-preview { position: sticky; top: 72px; padding: 16px; color: #666; font-size: 14px; line-height: 20px; }
+.live-market.live-market .market-native-dialog .vf-preview > h3 { margin: 0 0 16px; color: #333; font-size: 16px; font-weight: 500; line-height: 24px; }
+.live-market .vf-preview > p { margin: 0 0 12px; font-size: 14px; }
+.vf-preview .voucher-ticket-face { height: 98px; }
+.vf-preview .voucher-ticket-mark { width: 44px; height: 44px; }
+.vf-preview .voucher-ticket-side { flex-basis: 76px; }
+.vf-preview .voucher-ticket-main { padding: 0 8px; font-size: 12px; }
+.live-market .vf-preview .voucher-ticket .voucher-ticket-main > strong { font-size: 14px; line-height: 18px; }
+.vf-preview .voucher-ticket-main > small { margin-top: 4px; }
+.live-market .vf-preview .voucher-example { margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid #ebebeb; font-size: 14px; }
+.live-market .market-native-dialog .vf-preview .voucher-example :is(summary, label, p) { font-size: 14px; font-weight: 400; color: #333; }
+.live-market .market-native-dialog .vf-preview .voucher-example input { width: 100%; height: 32px; min-height: 32px; margin: 4px 0 0; border: 1px solid #e5e5e5; border-radius: 4px; }
+@media (max-width: 1023px) {
+  .vf-layout { grid-template-columns: minmax(0, 1fr); padding: 12px 12px 0; }
+  .vf-preview { position: static; margin-bottom: 16px; }
+  .live-market main .vc-panel { padding: 16px; }
+}
+@media (max-width: 640px) {
+  .vf-top > nav > :not(button, h2, button + svg) { display: none; }
+  .vf-card { padding: 16px 16px 0; }
+  .vf-row { grid-template-columns: minmax(0, 1fr); margin-bottom: 16px; }
+  .live-market .market-native-dialog .vf-row > .vf-label { padding: 0 0 4px; text-align: left; }
+  .vf-dates { flex-direction: column; align-items: stretch; gap: 8px; }
+  .vf-dates > span { display: none; }
+  .live-market .market-native-dialog .vf-dates.vf-dates > input { flex: none; width: 100%; }
+  .voucher-ticket-side { flex-basis: 84px; }
+  .voucher-ticket-best { top: -9px; }
+  .voucher-ticket-radio { margin-right: 12px; }
+}
+/* The joined boxes draw the border; the input inside must not cover it. */
+.live-market .vf-input.vf-input > :is(input, select):is(input, select), .live-market main .vc-search.vc-search > input { max-height: 30px; background: transparent !important; box-shadow: none !important; }
+.live-market .vf-input.vf-input > select:is(select) { background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23666' stroke-width='2'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center !important; }
+.live-market.workspace-shell main .vc-table > table > tbody td:is(:nth-child(2), :nth-child(3)) { white-space: nowrap; }
+.live-market .market-native-dialog .shopee-voucher-dialog .voucher-suggestion-summary [role="alert"] button { min-height: 32px; margin-left: 8px; padding: 0 12px; border: 1px solid rgb(0 0 0 / .14); border-radius: 2px; background: #fff; color: #333; font-size: 14px; font-weight: 400; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .live-market.workspace-shell main .vc-table > table { min-width: 0; }
+  .live-market.workspace-shell main .vc-table > table > :is(thead, tbody) > tr > :is(th, td) { padding-inline: 8px; }
+  .live-market.workspace-shell main .vc-table > table > thead th { font-size: 12px !important; line-height: 16px; }
+  .vc-name { min-width: 0; }
+  .vc-icon { width: 40px; height: 40px; }
+  .vc-table td [role="status"] > small { white-space: normal; }
+  .live-market .market-native-dialog .vf-dates.vf-dates > input { padding: 0 6px; font-size: 13px; }
+  .vf-dates { gap: 6px; }
+}

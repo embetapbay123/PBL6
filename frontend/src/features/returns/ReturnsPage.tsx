@@ -1,6 +1,7 @@
 import { isOpenDispute } from "./dispute";
-import { OrderListIdentity, OrderStatusTabs, useOrderListFilters, useStoreOrderWorkCounts } from "../../components/OrderListTools";
+import { OrderListIdentity } from "../../components/OrderListTools";
 import {Link,useLocation,useNavigate,useSearchParams,useParams} from "react-router-dom";
+import { AfterSaleList } from "./AfterSaleList";
 import { ReturnActions } from "./ReturnActions";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,18 +20,14 @@ import { AdminReturnContext } from "./AdminReturnContext";
 import { CustomerOrderCard } from "../customer/CustomerOrderCard";
 import { useProductBatch } from "../customer/useProductBatch";
 import type {OperationInputs, OperationOutputs} from '../../api/operations.generated';
-import { SellerPageHeader, SellerRefreshButton, SellerTabs } from "../../components/seller/SellerPage";
+import { SellerPageHeader, SellerRefreshButton, AdminReturnNav, SellerTabs } from "../../components/seller/SellerPage";
+import { useCurrentOrderImages } from "../../components/useCurrentOrderImages";
+import { ProductImage } from "../../components/ProductImage";
+import { variantLabel } from "../../components/variant-identity";
+import { shipmentStatusLabel } from "../shipping/ShippingPanel";
 const returnStatusTabs = [["", "Tất cả"], ["REQUESTED", "Chờ duyệt"], ["APPROVED", "Đã duyệt"], ["RECEIVED", "Đã nhận hàng"], ["EXCHANGE_SENT", "Hàng đổi đã gửi"], ["COMPLETED", "Hoàn tất"], ["REJECTED", "Đã từ chối"]] as const;
 type Scope = "CUSTOMER" | "STORE" | "ADMIN";
-type ReturnListView = {
-  key: string;
-  search: string;
-  requestId: string;
-  keyboard: boolean;
-  windowY: number;
-  tableTop: number;
-  tableLeft: number;
-};
+type ReturnListView = { search: string; keyboard: boolean };
 
 function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
   const { search } = useLocation();
@@ -58,7 +55,7 @@ function CustomerReturnCards({ requests }: { requests: ReturnRequest[] }) {
                 {new Date(request.created_at).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}
               </time></p>
               {request.refund_status==='SUCCEEDED'&&<p>{confirmedRefund(request)}</p>}
-              {refundAmount(request)<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>{request.amount_vnd.toLocaleString('vi-VN')} ₫ trừ {(request.amount_vnd-refundAmount(request)).toLocaleString('vi-VN')} ₫ {request.amount_vnd-refundAmount(request)===request.shipping_vnd?'phí giao hàng':''}</details>}
+              {refundAmount(request)<request.amount_vnd&&<details><summary>Cách tính tiền hoàn</summary>{request.amount_vnd.toLocaleString('vi-VN')}₫ trừ {(request.amount_vnd-refundAmount(request)).toLocaleString('vi-VN')}₫ {request.amount_vnd-refundAmount(request)===request.shipping_vnd?'phí giao hàng':''}</details>}
               {!isOpenDispute(request)&&exchange&&request.conversion_status === "PROPOSED" && <p className="order-microcopy-refund">Chờ bạn phản hồi</p>}
             </>}
             actions={<Link className="ui-button ui-button-secondary" to={customerReturnUrl(request)}
@@ -89,14 +86,10 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
           (member.role === "OWNER" ||
             !!member.permissions?.includes("order.store.read_status_cancel"));
   const [polling, setPolling] = useState(scope !== "ADMIN");
-  const [selectedReturnId, setSelectedReturnId] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [params,setParams]=useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const listView = useRef<ReturnListView | null>(null);
-  const listHeading = useRef<HTMLHeadingElement>(null);
-  const tableScroll = useRef<HTMLDivElement>(null);
   const backLink = useRef<HTMLAnchorElement>(null);
   const origin = location.state?.returnList as ReturnListView | undefined;
   const urlPage = Number(params.get("page"));
@@ -119,10 +112,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
   // D-88: Admin queue of open disputes.
   const disputeFilter = scope === "ADMIN" && params.get("dispute") === "1";
   const statuses=['REQUESTED','APPROVED','REJECTED','RECEIVED','EXCHANGE_SENT','COMPLETED'] as const;
-  const statusFilter:NonNullable<OperationInputs['listStoreReturnRequests']['query']['status']>|''=(scope==='STORE'||scope==='ADMIN')?statuses.find(status=>status===params.get('status'))??'':'';
-  useEffect(() => {
-    setSelectedReturnId(null);
-  }, [statusFilter, adminSearch, adminOrderId, disputeFilter, page]);
+  const statusFilter:NonNullable<OperationInputs['listStoreReturnRequests']['query']['status']>|''=scope==='ADMIN'?statuses.find(status=>status===params.get('status'))??'':'';
   useEffect(() => {
     if (!polling) return;
     const timer = setTimeout(() => setPolling(false), 60000);
@@ -142,7 +132,7 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
     queryKey: storeReturnId
       ? ["return-requests", "STORE", "detail", member?.store_id, storeReturnId, storeOrderId]
       : ["return-requests", scope, customerOrderId ? 1 : page, statusFilter, customerOrderId, adminSearch, adminOrderId, disputeFilter],
-    enabled: allowed,
+    enabled: allowed && (scope !== "STORE" || !!storeReturnId),
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       if (storeReturnId) {
@@ -159,10 +149,6 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
       if (scope === "CUSTOMER")
         return callOperation("listOwnReturnRequests", {
           query: customerOrderId ? { order_id: customerOrderId, page: 1, size: 20 } : { page, size: 20 },
-        }, { signal });
-      if (scope === "STORE")
-        return callOperation("listStoreReturnRequests", {
-          query: { page, size: 20, ...(statusFilter ? { status: statusFilter } : {}) },
         }, { signal });
       if (scope === "ADMIN") {
         if (statusFilter || adminSearch || adminOrderId || disputeFilter) {
@@ -290,36 +276,12 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
       return { items: [], total: 0, page: 1, size: 20 };
     },
   });
-  // The Shop sees returns as one tab of its order page.
-  const orderTabs = useOrderListFilters(true);
-  const orderCounts = useStoreOrderWorkCounts(allowed && scope === "STORE" && !storeReturnId);
-  const waiting = useQuery({
-    queryKey: ['return-requests', 'STORE', 'waiting-count'],
-    enabled: allowed && scope === 'STORE' && !storeReturnId,
-    queryFn: () => callOperation('listStoreReturnRequests', {query: {page: 1, size: 1, status: 'REQUESTED'}}),
-  });
+  const returnImages = useCurrentOrderImages(scope === "ADMIN" ? query.data?.items.flatMap((r) => r.items ?? []) ?? [] : []);
   useLayoutEffect(() => {
     if (scope !== "STORE" || !storeReturnId || !origin) return;
-    listView.current = origin;
     window.scrollTo({ top: 0, behavior: "instant" });
     if (origin.keyboard) backLink.current?.focus({ preventScroll: true });
   }, [scope, storeReturnId, origin]);
-  useLayoutEffect(() => {
-    if (scope !== "STORE" || storeReturnId) return;
-    const saved = listView.current;
-    if (!saved || saved.key !== location.key || (!query.data && !query.error)) return;
-    const frame = requestAnimationFrame(() => {
-      listView.current = null;
-      tableScroll.current?.scrollTo({ top: saved.tableTop, left: saved.tableLeft, behavior: "instant" });
-      window.scrollTo({ top: saved.windowY, behavior: "instant" });
-      if (saved.keyboard) {
-        const opener = document.getElementById(`open-return-${saved.requestId}`);
-        if (opener) opener.focus({ preventScroll: true });
-        else listHeading.current?.focus();
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [scope, storeReturnId, location.key, query.data, query.error]);
   const parties = useAdminParties(
     query.data?.items.map((r) => r.admin_context?.store_id) ?? [],
     query.data?.items.map((r) => r.admin_context?.customer_user_id) ?? [],
@@ -406,6 +368,84 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
     );
   }
 
+  if (scope === "STORE") return <AfterSaleList group="returns" />;
+
+  const rulingNotice = scope==='ADMIN'&&ruling&&<p className="ui-alert" role="status">
+    Đã lưu phán quyết #{ruling.id.slice(-8).toUpperCase()} · {requestLabel(ruling)}.
+    {ruling.status==='REJECTED'?' Không hoàn tiền.':ruling.status==='APPROVED'?' Chờ nhận và kiểm hàng.':ruling.type==='EXCHANGE'?' Tiếp tục xử lý đổi hàng.':' Chờ xử lý hoàn tiền.'}
+    {' '}<Link to={'/admin?tab=returns&order_id='+ruling.order_id+'&return_id='+ruling.id}>Xem hồ sơ</Link>
+  </p>;
+  const partyError = scope === "ADMIN" && parties.error && (
+    <ErrorView error={parties.error} onRetry={() => void parties.refetch()} />
+  );
+  // An order with a single request opens it straight away; otherwise the request comes from the list.
+  const adminReturnId = scope === "ADMIN" ? returnIdFromUrl ?? (adminOrderId && query.data?.items.length === 1 ? query.data.items[0].id : null) : null;
+  if (adminReturnId) {
+    const request = query.error ? undefined : query.data?.items.find((row) => row.id === adminReturnId);
+    const context = request?.admin_context;
+    const known = !!context && parties.stores.has(context.store_id) && parties.users.has(context.customer_user_id) && !parties.isFetching;
+    const list = new URLSearchParams(params);
+    list.delete("return_id");
+    if (!returnIdFromUrl || (query.data?.items.length ?? 0) < 2) list.delete("order_id");
+    return (
+      <section className="seller-return-detail-page">
+        <header className="seller-page-header">
+          <Link className="seller-page-back" to={{ pathname: "/admin", search: "?" + list }}>
+            ← Danh sách trả hàng / hoàn tiền
+          </Link>
+          <div className="seller-page-title-row">
+            <div className="seller-page-title">
+              <h1>{request ? `${request.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"} #${request.id.slice(-8).toUpperCase()}` : "Yêu cầu trả hàng"}</h1>
+              {request && (
+                <p>
+                  Đơn <Link to={"/admin?tab=orders&q=" + request.order_id}>#{request.order_id.slice(-8).toUpperCase()}</Link>
+                  {" · "}Shop {(context && parties.stores.get(context.store_id)?.name) || "chưa rõ"}
+                  {" · "}Người mua {(context && parties.users.get(context.customer_user_id)?.email) || "chưa rõ"}
+                  {" · "}Gửi lúc {new Date(request.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" })}
+                </p>
+              )}
+            </div>
+            <div className="seller-page-actions">
+              <SellerRefreshButton onClick={() => void query.refetch()} busy={query.isFetching} />
+            </div>
+          </div>
+        </header>
+        {rulingNotice}
+        {partyError}
+        {query.isLoading && <Loading />}
+        {query.error && <ErrorView error={query.error} onRetry={() => void query.refetch()} />}
+        {request ? (
+          <div className="seller-return-detail-section seller-panel">
+            <ReturnRequestView
+              key={request.id}
+              request={request}
+              scope={scope}
+              showOrderLink={false}
+              context={<AdminReturnContext request={request} parties={parties} />}
+            >
+              {known && (
+                <ReturnActions
+                  key={request.id}
+                  request={request}
+                  onRuling={setRuling}
+                  scope={scope}
+                  refresh={async () => {
+                    await cache.invalidateQueries(
+                      { queryKey: ["return-requests"] },
+                      { throwOnError: true },
+                    );
+                  }}
+                />
+              )}
+            </ReturnRequestView>
+          </div>
+        ) : (
+          query.isSuccess && <Empty>Yêu cầu này không còn trong danh sách đang lọc.</Empty>
+        )}
+      </section>
+    );
+  }
+
   const customerDetail =
     scope === "CUSTOMER" &&
     (!!returnIdFromUrl ||
@@ -431,26 +471,34 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
         </>
       ) : (
         <>
-          {scope === "STORE" ? (
+            <>
             <SellerPageHeader
-              title="Trả hàng và hoàn tiền"
-              headingRef={listHeading}
-              actions={<SellerRefreshButton busy={query.isFetching || waiting.isFetching} onClick={() => { setPolling(true); void query.refetch(); void waiting.refetch(); }} />}
+              title="Trả hàng/Hoàn tiền/Hủy"
+              actions={<SellerRefreshButton busy={query.isFetching} onClick={() => void query.refetch()} />}
             />
-          ) : (
-            <div className="admin-workspace-heading">
-              <h1 ref={listHeading} tabIndex={-1}>Quản lý yêu cầu đổi trả</h1>
-              <SellerRefreshButton busy={query.isFetching} onClick={() => void query.refetch()} />
-            </div>
-          )}
+            <AdminReturnNav />
+            </>
         </>
       )}
-      {scope === "ADMIN" && (
+      {scope === "ADMIN" && <div className="seller-panel admin-panel admin-returns-tools">
+        <SellerTabs
+          variant="chips"
+          label="Lọc trạng thái đổi trả"
+          value={disputeFilter ? "DISPUTE" : statusFilter ?? ""}
+          onChange={(value) => setParams((current) => {
+            const next = new URLSearchParams(current);
+            for (const key of ["page", "status", "dispute"]) next.delete(key);
+            if (value === "DISPUTE") next.set("dispute", "1");
+            else if (value) next.set("status", value);
+            return next;
+          })}
+          items={[...returnStatusTabs.map(([value, label]) => ({ value: value as string, label: value ? label : "Tất cả yêu cầu" })), { value: "DISPUTE", label: "Tranh chấp" }]}
+        />
         <form
-          className="admin-return-search-form"
+          className="admin-filters"
           onSubmit={(e) => {
             e.preventDefault();
-            const val = ((e.currentTarget.elements.namedItem("q") as HTMLInputElement)?.value ?? "").trim();
+            const val = (searchInputRef.current?.value ?? "").trim();
             setParams((current) => {
               const next = new URLSearchParams(current);
               next.delete("page");
@@ -459,103 +507,46 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
             });
           }}
         >
-          <input
-            ref={searchInputRef}
-            key={params.get("q") ?? ""}
-            name="q"
-            type="search"
-            placeholder="Tìm theo mã yêu cầu, mã đơn hàng, gian hàng..."
-            defaultValue={params.get("q") ?? ""}
-            aria-label="Tìm theo mã yêu cầu, mã đơn hàng hoặc gian hàng"
-          />
-          <button type="submit" className="ui-button ui-button-primary">
-            Tìm kiếm
-          </button>
-          {params.get("q") && (
-            <button
-              type="button"
-              className="ui-button ui-button-secondary"
-              onClick={() => {
-                if (searchInputRef.current) searchInputRef.current.value = "";
-                setParams((current) => {
-                  const next = new URLSearchParams(current);
-                  next.delete("q");
-                  next.delete("page");
-                  return next;
-                });
-              }}
-            >
-              Xóa tìm kiếm
-            </button>
-          )}
-        </form>
-      )}
-      {scope === "ADMIN" && adminOrderId && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            background: "#eff6ff",
-            border: "1px solid #bfdbfe",
-            padding: "8px 14px",
-            borderRadius: 8,
-            margin: "10px 0",
-            fontSize: "13px",
-            color: "#1e3a8a",
-          }}
-        >
-          <span>
-            Đang lọc theo đơn hàng <strong>#{adminOrderId.slice(-8).toUpperCase()}</strong>
-          </span>
+          <label className="inset-field">
+            <span>Tìm yêu cầu</span>
+            <input
+              ref={searchInputRef}
+              key={params.get("q") ?? ""}
+              name="q"
+              type="search"
+              placeholder="Mã yêu cầu, mã đơn hàng, tên Shop hoặc người mua"
+              defaultValue={params.get("q") ?? ""}
+            />
+          </label>
+          <button type="submit" className="ui-button ui-button-secondary">Tìm kiếm</button>
           <button
             type="button"
             className="ui-button ui-button-secondary"
-            style={{ padding: "4px 10px", fontSize: '13px', background: "#ffffff" }}
             onClick={() => {
+              if (searchInputRef.current) searchInputRef.current.value = "";
               setParams((current) => {
                 const next = new URLSearchParams(current);
-                next.delete("order_id");
-                next.delete("page");
+                for (const key of ["q", "page", "order_id"]) next.delete(key);
                 return next;
               });
             }}
           >
-            Xem tất cả đổi trả
+            Đặt lại
           </button>
-        </div>
-      )}
-      {scope === "STORE" && <div className="seller-panel seller-orders-panel seller-returns-tabs">
-        <OrderStatusTabs filters={orderTabs} counts={orderCounts.data} returnsActive />
-        <SellerTabs
-        variant="chips"
-        label="Lọc trạng thái đổi trả"
-        value={statusFilter ?? ""}
-        onChange={(value) => setParams((current) => { const next = new URLSearchParams(current); next.delete("page"); next.delete("dispute"); value ? next.set("status", value) : next.delete("status"); return next; })}
-        items={returnStatusTabs.map(([value, label]) => ({ value, label:value?label:"Tất cả yêu cầu", count: value === "REQUESTED" ? waiting.data?.total : undefined }))}
-      /></div>}
-      {scope === "ADMIN" && <nav className="order-status-tabs" aria-label="Lọc trạng thái đổi trả">{returnStatusTabs.map(([value,label])=><button key={value} type="button" aria-pressed={!disputeFilter&&statusFilter===value} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('dispute');value?next.set('status',value):next.delete('status');return next;});}}>{label}</button>)}
-        {scope === "ADMIN" && <button type="button" aria-pressed={disputeFilter} onClick={()=>{setParams(current=>{const next=new URLSearchParams(current);next.delete('page');next.delete('status');next.set('dispute','1');return next;});}}>Tranh chấp</button>}</nav>}
+          {adminOrderId && <p role="status">Đang lọc theo đơn #{adminOrderId.slice(-8).toUpperCase()}. Bấm Đặt lại để xem tất cả.</p>}
+        </form>
+      </div>}
       {query.isLoading && <Loading />}
       {query.error && (
         <ErrorView error={query.error} onRetry={() => void query.refetch()} />
       )}
-      {scope==='ADMIN'&&ruling&&<p className="ui-alert" role="status">
-        Đã lưu phán quyết #{ruling.id.slice(-8).toUpperCase()} · {requestLabel(ruling)}.
-        {ruling.status==='REJECTED'?' Không hoàn tiền.':ruling.status==='APPROVED'?' Chờ nhận và kiểm hàng.':ruling.type==='EXCHANGE'?' Tiếp tục xử lý đổi hàng.':' Chờ xử lý hoàn tiền.'}
-        {' '}<Link to={'/admin?tab=returns&order_id='+ruling.order_id+'&return_id='+ruling.id}>Xem hồ sơ</Link>
-      </p>}
-      {scope === "ADMIN" && parties.error && (
-        <ErrorView
-          error={parties.error}
-          onRetry={() => void parties.refetch()}
-        />
-      )}
+      {rulingNotice}
+      {partyError}
       {query.data && !query.error && (
         <>
           {"lookup_incomplete" in query.data && query.data.lookup_incomplete && (
             <div className="ui-alert" role="alert">
-              <p>Chưa tra được tên gian hàng hoặc khách hàng. Kết quả dưới đây chỉ khớp theo mã và có thể thiếu.</p>
+              <p>Chưa tra được tên Shop hoặc người mua. Kết quả dưới đây chỉ khớp theo mã và có thể thiếu.</p>
               <button type="button" className="ui-button ui-button-secondary" onClick={() => void query.refetch()}>Thử tra lại</button>
             </div>
           )}
@@ -569,257 +560,89 @@ export function ReturnsPage({ scope }: { scope: Scope }) {
                     Xem đơn đã hoàn tất
                   </Link>
                 </>
-              ) : scope === "ADMIN" && "lookup_incomplete" in query.data && query.data.lookup_incomplete ? "Chưa đủ dữ liệu để kết luận. Thử tra lại tên gian hàng." : scope === "ADMIN" && (statusFilter || adminSearch || adminOrderId) ? "Không có yêu cầu đổi trả nào phù hợp với bộ lọc." : "Chưa có yêu cầu đổi trả ở trang này."}
+              ) : scope === "ADMIN" && "lookup_incomplete" in query.data && query.data.lookup_incomplete ? "Chưa đủ dữ liệu để kết luận. Thử tra lại tên Shop." : scope === "ADMIN" && (statusFilter || adminSearch || adminOrderId) ? "Không có yêu cầu đổi trả nào phù hợp với bộ lọc." : "Chưa có yêu cầu đổi trả ở trang này."}
             </Empty>
           )}
-          {scope === "STORE" && query.data.items.length > 0 && (
-            <div ref={tableScroll} className="market-table-scroll seller-returns-summary-table" style={{ margin: "14px 0 20px" }}>
-              <table role="table" aria-label="Bảng tóm tắt yêu cầu đổi trả">
-                <thead>
-                  <tr>
-                    <th>Mã yêu cầu</th>
-                    <th>Mã đơn hàng</th>
-                    <th>Loại</th>
-                    <th>Lý do</th>
-                    <th>Giá trị</th>
-                    <th>Trạng thái</th>
-                    <th style={{ textAlign: "right" }}>Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {query.data.items.map((r) => {
-                    const activeAdminRequest =
-                      (selectedReturnId ? query.data!.items.find((x) => x.id === selectedReturnId) : undefined) ??
-                      (params.get("return_id") ? query.data!.items.find((x) => x.id === params.get("return_id")) : undefined) ??
-                      query.data!.items[0];
-                    const isSelected = r.id === activeAdminRequest?.id;
-                    const labelMap: Record<string, string> = {
-                      REQUESTED: "Chờ duyệt",
-                      APPROVED: "Đã duyệt",
-                      REJECTED: "Đã từ chối",
-                      RECEIVED: "Đã nhận hàng",
-                      EXCHANGE_SENT: "Hàng đổi đã gửi",
-                      COMPLETED: "Hoàn tất",
-                    };
-                    return (
-                      <tr
-                        key={r.id}
-                        style={{
-                          background: isSelected ? "#fff7ed" : undefined,
-                        }}
-                      >
-                        <td>
-                          <strong style={{ color: "#0f172a" }}>#{r.id.slice(-8).toUpperCase()}</strong>
-                          <small style={{ display: "block", color: "#64748b", fontSize: '13px' }}>
-                            {new Date(r.created_at).toLocaleDateString("vi-VN")}
-                          </small>
-                        </td>
-                        <td>
-                          <code style={{ fontSize: '13px', color: "#334155" }} title={r.order_id}>#{r.order_id.slice(-8).toUpperCase()}</code>
-                        </td>
-                        <td>
-                          <span className={`market-badge ${r.type === "EXCHANGE" ? "is-info" : "is-warning"}`}>
-                            {r.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"}
-                          </span>
-                        </td>
-                        <td>
-                          <span style={{ fontWeight: 500, color: "#0f172a" }}>{r.reason}</span>
-                        </td>
-                        <td style={{ whiteSpace: "nowrap" }}>
-                          <strong style={{ color: "#0f172a" }}>{r.amount_vnd.toLocaleString("vi-VN")} ₫</strong>
-                        </td>
-                        <td>
-                          <span className="market-badge">
-                            {isOpenDispute(r)||r.exchange_dispatch?requestLabel(r):labelMap[r.status] ?? r.status}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                          <Link
-                            id={`open-return-${r.id}`}
-                            to={`/seller/returns?${new URLSearchParams({ return_id: r.id, order_id: r.order_id })}`}
-                            onClick={(event) => {
-                              if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                              event.preventDefault();
-                              const returnList: ReturnListView = {
-                                key: location.key,
-                                search: location.search,
-                                requestId: r.id,
-                                keyboard: event.detail === 0,
-                                windowY: window.scrollY,
-                                tableTop: tableScroll.current?.scrollTop ?? 0,
-                                tableLeft: tableScroll.current?.scrollLeft ?? 0,
-                              };
-                              navigate(event.currentTarget.pathname + event.currentTarget.search, { state: { returnList } });
-                            }}
-                            className="audit-sub-btn"
-                            style={{
-                              padding: "5px 14px",
-                              fontSize: '13px',
-                              fontWeight: 600,
-                              borderRadius: 6,
-                              cursor: "pointer",
-                              background: "#ffffff",
-                              color: "#0f172a",
-                              border: "1px solid #94a3b8",
-                              textDecoration: "none",
-                              display: "inline-block",
-                            }}
-                          >
-                            Xem chi tiết
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
           {scope === "ADMIN" && query.data.items.length > 0 && (
-            <div className="market-table-scroll admin-returns-summary-table" style={{ margin: "14px 0 20px" }}>
-              <table role="table" aria-label="Bảng tóm tắt yêu cầu đổi trả hệ thống">
+            <>
+            <h2 className="seller-return-count">{query.data.total.toLocaleString("vi-VN")} yêu cầu</h2>
+            <div className="market-table-scroll seller-return-table" role="region" aria-label="Danh sách yêu cầu, cuộn ngang để xem đủ cột" tabIndex={0}>
+              <table aria-label="Bảng tóm tắt yêu cầu đổi trả">
                 <thead>
                   <tr>
-                    <th>Mã yêu cầu</th>
-                    <th>Mã đơn hàng</th>
-                    <th>Gian hàng / Khách mua</th>
-                    <th>Loại</th>
-                    <th>Giá trị</th>
+                    <th>Sản phẩm</th>
+                    <th>Số tiền</th>
+                    <th>Lý do</th>
+                    <th>Phương án cho Người mua</th>
                     <th>Trạng thái</th>
-                    <th style={{ textAlign: "right" }}>Thao tác</th>
+                    <th>Vận chuyển hàng hoàn</th>
+                    <th>Thao tác</th>
                   </tr>
                 </thead>
-                <tbody>
-                  {query.data.items.map((r) => {
-                    const activeId =
-                      selectedReturnId ??
-                      (adminOrderId ? query.data!.items.find((x) => x.order_id === adminOrderId)?.id : undefined) ??
-                      params.get("return_id") ??
-                      query.data!.items[0]?.id;
-                    const isSelected = r.id === activeId;
-                    const labelMap: Record<string, string> = {
-                      REQUESTED: "Chờ duyệt",
-                      APPROVED: "Đã duyệt",
-                      REJECTED: "Đã từ chối",
-                      RECEIVED: "Đã nhận hàng",
-                      EXCHANGE_SENT: "Hàng đổi đã gửi",
-                      COMPLETED: "Hoàn tất",
-                    };
-                    const storeName = (r.admin_context?.store_id && parties.stores.get(r.admin_context.store_id)?.name) || r.admin_context?.store_id || "—";
-                    const buyerEmail = (r.admin_context?.customer_user_id && parties.users.get(r.admin_context.customer_user_id)?.email) || r.admin_context?.customer_user_id || "—";
-                    return (
-                      <tr
-                        key={r.id}
-                        style={{
-                          background: isSelected ? "#fff7ed" : undefined,
-                        }}
-                      >
-                        <td>
-                          <strong style={{ color: "#0f172a" }}>#{r.id.slice(-8).toUpperCase()}</strong>
-                          <small style={{ display: "block", color: "#64748b", fontSize: '13px' }}>
-                            {new Date(r.created_at).toLocaleDateString("vi-VN")}
-                          </small>
-                        </td>
-                        <td>
-                          <code style={{ fontSize: '13px', color: "#334155" }} title={r.order_id}>
-                            #{r.order_id.slice(-8).toUpperCase()}
-                          </code>
-                        </td>
-                        <td className="return-parties">
-                          <span>{storeName}</span>
-                          <span>{buyerEmail}</span>
-                        </td>
-                        <td>
-                          <span className={`market-badge ${r.type === "EXCHANGE" ? "is-info" : "is-warning"}`}>
-                            {r.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"}
-                          </span>
-                        </td>
-                        <td style={{ whiteSpace: "nowrap" }}>
-                          <strong style={{ color: "#0f172a" }}>{r.amount_vnd.toLocaleString("vi-VN")} ₫</strong>
-                        </td>
-                        <td>
-                          <span className="market-badge">
-                            {isOpenDispute(r)||r.exchange_dispatch?requestLabel(r):labelMap[r.status] ?? r.status}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
-                          {isSelected?<span aria-current="true">Đang xem</span>:<button type="button" className="ui-button ui-button-secondary" onClick={()=>setSelectedReturnId(r.id)}>Xem hồ sơ</button>}
+                {query.data.items.map((r) => {
+                  const lines = r.items ?? [];
+                  const first = lines[0];
+                  const snapshot = (first?.product_snapshot ?? {}) as { title?: string; image_url?: string; variant_values?: Record<string, unknown> };
+                  const title = snapshot.title ?? "Sản phẩm chưa có tên";
+                  const variant = variantLabel(snapshot.variant_values ?? {}, "", title);
+                  const admin = r.admin_context;
+                  return (
+                    <tbody key={r.id}>
+                      <tr className="seller-return-head">
+                        <td colSpan={7}>
+                          <span>Mã yêu cầu trả hàng <strong title={r.id}>#{r.id.slice(-8).toUpperCase()}</strong></span>
+                          <span>Mã đơn hàng <Link to={"/admin?tab=orders&q=" + r.order_id} title={r.order_id}>#{r.order_id.slice(-8).toUpperCase()}</Link></span>
+                          <span>Gửi lúc <time dateTime={r.created_at}>{new Date(r.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" })}</time></span>
+                          {admin && <span>Shop <Link to={"/admin?tab=stores&q=" + admin.store_id}>{parties.stores.get(admin.store_id)?.name ?? (parties.isFetching ? "…" : "#" + admin.store_id.slice(-8).toUpperCase())}</Link></span>}
+                          {admin && <span>Người mua <Link to={"/admin?tab=users&q=" + admin.customer_user_id}>{parties.users.get(admin.customer_user_id)?.email ?? (parties.isFetching ? "…" : "#" + admin.customer_user_id.slice(-8).toUpperCase())}</Link></span>}
                         </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
+                      <tr>
+                        <td>
+                          {first ? (
+                            <div className="order-items-product">
+                              <ProductImage src={snapshot.image_url ?? returnImages.get(String(first.variant_id ?? first.product_id))} name={title} alt="" />
+                              <div>
+                                <span className="seller-return-title">{title}</span>
+                                {variant && variant !== title && <small>Phân loại: {variant}</small>}
+                                <small>x{first.quantity}{lines.length > 1 ? ` · và ${lines.length - 1} sản phẩm khác` : ""}</small>
+                              </div>
+                            </div>
+                          ) : "Chưa có dữ liệu sản phẩm"}
+                        </td>
+                        <td>
+                          <small>{r.type === "EXCHANGE" ? "Giá trị hàng" : r.refund_status === "SUCCEEDED" ? "Đã hoàn" : r.status === "REJECTED" ? "Giá trị yêu cầu" : "Dự kiến hoàn tiền"}</small>
+                          <span className="seller-return-amount">{(r.status === "REJECTED" ? r.amount_vnd : refundAmount(r)).toLocaleString("vi-VN")}₫</span>
+                        </td>
+                        <td>{r.reason}</td>
+                        <td>{r.type === "EXCHANGE" ? "Đổi hàng" : "Trả hàng & Hoàn tiền"}</td>
+                        <td>{requestLabel(r)}</td>
+                        <td>
+                          {r.return_shipment_status
+                            ? <span className={"seller-return-parcel" + (r.return_shipment_status === "DELIVERED" ? " is-done" : "")}>{shipmentStatusLabel("CUSTOMER_RETURN", r.return_shipment_status)}</span>
+                            : "—"}
+                        </td>
+                        <td>
+                            <Link
+                              className="seller-return-open"
+                              to={{ pathname: "/admin", search: "?" + (() => { const next = new URLSearchParams(params); next.set("return_id", r.id); return next; })() }}
+                              onClick={() => window.scrollTo({ top: 0, behavior: "instant" })}
+                            >
+                              {isOpenDispute(r) ? "Phán quyết" : "Xem chi tiết"}
+                            </Link>
+                        </td>
+                      </tr>
+                    </tbody>
+                  );
+                })}
               </table>
             </div>
+            </>
           )}
-          {scope === "STORE" ? null : scope === "CUSTOMER" && !customerDetail ? (
+          {scope !== "CUSTOMER" ? null : !customerDetail ? (
             <CustomerReturnCards requests={query.data.items} />
-          ) : scope === "ADMIN" ? (
-            (() => {
-              const request =
-                (selectedReturnId ? query.data.items.find((x) => x.id === selectedReturnId) : undefined) ??
-                (params.get("return_id") ? query.data.items.find((x) => x.id === params.get("return_id")) : undefined) ??
-                (adminOrderId ? query.data.items.find((x) => x.order_id === adminOrderId) : undefined) ??
-                query.data.items[0];
-              if (!request) return null;
-              return (
-                <div
-                  key={request.id}
-                  className="admin-return-detail-card"
-                  style={{
-                    border: "1px solid #fed7aa",
-                    borderRadius: 12,
-                    background: "#ffffff",
-                    padding: 20,
-                    marginBottom: 20,
-                    boxShadow: "0 4px 14px rgba(234, 88, 12, 0.07)",
-                  }}
-                >
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid #fed7aa", paddingBottom: 12, marginBottom: 16 }}>
-                    <div>
-                      <span style={{ fontSize: '13px', fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#c2410c" }}>
-                        Hồ sơ #{request.id.slice(-8).toUpperCase()} · {requestLabel(request)}
-                      </span>
-                      <h2 style={{ margin: "4px 0 2px", fontSize: "18px", color: "#0f172a" }}>
-                        {request.type === "EXCHANGE" ? "Đổi hàng" : "Hoàn tiền"} · Đơn #{request.order_id.slice(-8).toUpperCase()}
-                      </h2>
-                      <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
-                        Gian hàng: <strong>{(request.admin_context?.store_id && parties.stores.get(request.admin_context.store_id)?.name) || request.admin_context?.store_id || "—"}</strong> · Khách: {(request.admin_context?.customer_user_id && parties.users.get(request.admin_context.customer_user_id)?.email) || request.admin_context?.customer_user_id || "—"} · Số tiền: <strong style={{ color: "#b91c1c" }}>{request.amount_vnd.toLocaleString("vi-VN")} ₫</strong>
-                      </p>
-                    </div>
-
-                  </div>
-                  <ReturnRequestView
-                    request={request}
-                    scope={scope}
-                    showOrderLink={false}
-                    context={
-                      <AdminReturnContext request={request} parties={parties} />
-                    }
-                  >
-                    {((!!request.admin_context &&
-                      parties.stores.has(request.admin_context.store_id) &&
-                      parties.users.has(request.admin_context.customer_user_id) &&
-                      !parties.isFetching)) && (
-                      <ReturnActions
-                        key={request.id}
-                        request={request}
-                        onRuling={setRuling}
-                        scope={scope}
-                        refresh={async () => {
-                          await cache.invalidateQueries(
-                            { queryKey: ["return-requests"] },
-                            { throwOnError: true },
-                          );
-                        }}
-                      />
-                    )}
-                  </ReturnRequestView>
-                </div>
-              );
-            })()
           ) : (
-            (customerDetail ? (activeCustomerRequest ? [activeCustomerRequest] : []) : query.data.items).map((request) => (
+            (activeCustomerRequest ? [activeCustomerRequest] : []).map((request) => (
               <ReturnRequestView
                 key={request.id}
                 request={request}

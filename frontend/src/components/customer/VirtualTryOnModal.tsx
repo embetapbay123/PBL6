@@ -147,7 +147,7 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
         <aside className="try-on-sidebar" aria-label="Sản phẩm và lượt thử">
           <div className="try-on-section-label"><span>01</span><h3>Món đồ đang thử</h3></div>
           <div className="try-on-product-photo"><ProductImage src={image?.image_url} alt={product.title} name={product.title} /><span><Shirt size={13} />Đã chọn</span></div>
-          <div className="try-on-product-info"><h3>{product.title}</h3><p>{selection || selectedVariant?.sku}</p>{selectedVariant && <strong>{selectedVariant.price_vnd.toLocaleString('vi-VN')} ₫</strong>}</div>
+          <div className="try-on-product-info"><h3>{product.title}</h3><p>{selection || selectedVariant?.sku}</p>{selectedVariant && <strong>{selectedVariant.price_vnd.toLocaleString('vi-VN')}₫</strong>}</div>
           {!image && <p className="try-on-error">Chưa có ảnh phù hợp với phân loại này.</p>}
           <div className="try-on-divider" />
           <div className="try-on-section-label"><span>02</span><h3>Một bức ảnh rõ nét</h3></div>
@@ -163,7 +163,7 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
         {job?.status === 'FAILED' && <p className="try-on-error" role="alert">{job.message ?? 'Chưa tạo được ảnh thử đồ. Hãy chọn ảnh rõ hơn và kiểm tra lượt còn lại.'}</p>}
         {job?.status === 'SUCCEEDED' && !result && <p className="try-on-notice">Ảnh kết quả đã hết hạn hoặc chưa sẵn sàng để xem.</p>}
         {owner && caps?.enabled && caps.demo_password_required && !waiting && !noQuota && <div className="try-on-demo-access">
-          <div><label htmlFor="try-on-demo-password"><LockKeyhole size={14} aria-hidden="true" />Mật khẩu demo</label><small id="try-on-demo-help">Nhập lại mỗi lần tạo ảnh.</small></div>
+          <div><label htmlFor="try-on-demo-password"><LockKeyhole size={14} aria-hidden="true" />Mật khẩu dùng thử</label><small id="try-on-demo-help">Nhập lại mỗi lần tạo ảnh.</small></div>
           <input id="try-on-demo-password" name="try-on-demo-password" type="password" autoComplete="off" maxLength={128} value={demoPassword}
             disabled={flow.blocked} aria-invalid={flow.passwordError || undefined} aria-describedby={'try-on-demo-help' + (flow.passwordError ? ' try-on-submit-error' : '')}
             onChange={event => setDemoPassword(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); generate(); } }} />
@@ -172,7 +172,7 @@ export function VirtualTryOnModal({ product, selectedVariant, onClose, onAddToCa
         <div className="try-on-footer-actions">{(file || !result) && <div className="try-on-footer-note"><LockKeyhole size={15} /><span>{file ? 'Ảnh chỉ được gửi khi bạn bấm tạo.' : 'Chọn ảnh để xem trước.'}</span></div>}<div className="try-on-buttons">
           {waiting ? <Button variant="secondary" disabled={flow.checking} onClick={flow.check}><RefreshCw size={16} />{flow.checking ? 'Đang kiểm tra…' : 'Kiểm tra kết quả'}</Button>
             : !session ? <Link className="ui-button ui-button-primary" to="/login" onClick={() => rememberAuthReturn('/products/' + product.id + '?variant=' + selectedVariant?.id)}>Đăng nhập để thử<ArrowRight size={16} /></Link>
-            : result && onAddToCart ? <>{file && <Button variant="secondary" disabled={!canGenerate} onClick={generate}><RefreshCw size={16} />Tạo ảnh khác · 1 lượt</Button>}<Button disabled={!canAddToCart} onClick={onAddToCart}><ShoppingBag size={16} />Thêm vào giỏ</Button></>
+            : result && onAddToCart ? <>{file && <Button variant="secondary" disabled={!canGenerate} onClick={generate}><RefreshCw size={16} />Tạo ảnh khác · 1 lượt</Button>}<Button disabled={!canAddToCart} onClick={onAddToCart}><ShoppingBag size={16} />Thêm giỏ</Button></>
             : <Button disabled={!canGenerate} loading={flow.phase === 'uploading' || flow.phase === 'submitting'} onClick={generate}><CheckCheck size={17} />Tạo ảnh thử đồ<span className="try-on-cost">1 lượt</span></Button>}
         </div></div>
       </footer>

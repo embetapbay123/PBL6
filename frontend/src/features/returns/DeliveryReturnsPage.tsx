@@ -25,7 +25,8 @@ import { CodRefundForm } from "./CodRefundForm";
 import { ContactStoreButton } from "../customer/ContactStoreButton";
 import { InspectionSummary } from "../../components/InspectionSummary";
 import {useCurrentOrderImages} from '../../components/useCurrentOrderImages';
-import { SellerPageHeader, SellerRefreshButton } from '../../components/seller/SellerPage';
+import { SellerPageHeader, SellerRefreshButton, AdminReturnNav } from '../../components/seller/SellerPage';
+import { AfterSaleList } from './AfterSaleList';
 type Case = OperationOutputs["getOwnDeliveryReturn"];
 type Line = OperationInputs["inspectDeliveryReturn"]["body"]["lines"][number];
 type Command = { operation_id: string };
@@ -204,7 +205,7 @@ export function DeliveryCaseView({
         ))}
       </ol>
       <p>Lý do: {record.reason}</p>
-      {!!record.pending_refund_vnd&&!record.money_settled&&<p>Chờ hoàn {record.pending_refund_vnd.toLocaleString('vi-VN')} ₫</p>}
+      {!!record.pending_refund_vnd&&!record.money_settled&&<p>Chờ hoàn {record.pending_refund_vnd.toLocaleString('vi-VN')}₫</p>}
       {scope!=='CUSTOMER'&&<Shortages record={record}/>}
       <div className="delivery-case-items">{record.items.map(item=><OrderItemIdentity key={item.order_item_id} item={item} currentImage={images.get(item.variant_id)}/>)}</div>
       <p>
@@ -302,7 +303,7 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
   }, [polling]);
   const data = useQuery({
     queryKey: ["delivery-returns", admin ? "ADMIN" : "STORE", orderId, page],
-    enabled: allowed,
+    enabled: allowed && (admin || !!orderId),
     refetchOnWindowFocus: false,
     queryFn: () =>
       admin
@@ -352,17 +353,16 @@ export function DeliveryReturnsPage({ admin = false }: { admin?: boolean }) {
         }
       />
     );
+  if (!admin && !orderId) return <AfterSaleList group="failed" />;
   return (
     <section>
-      {admin ? <>
-        <h1>Giao thất bại và hoàn về</h1>
-        <div className="seller-refresh-bar"><button onClick={()=>{setPolling(true);void refresh();}} disabled={data.isFetching}>Làm mới</button></div>
-      </> : <SellerPageHeader
-        title="Giao không thành công"
-        description="Kiện giao thất bại được hoàn về Shop. Kiểm hàng rồi đóng hồ sơ."
+      <SellerPageHeader
+        back={admin ? undefined : { to: "/seller/delivery-returns", label: "Đơn Giao hàng không thành công" }}
+        title={admin ? "Trả hàng/Hoàn tiền/Hủy" : "Đơn giao không thành công"}
+        description={admin ? "Kiện giao thất bại được hoàn về Shop. Shop kiểm hàng rồi đóng hồ sơ." : "Kiện giao thất bại được hoàn về Shop. Kiểm hàng rồi đóng hồ sơ."}
         actions={<SellerRefreshButton onClick={()=>{setPolling(true);void refresh();}} busy={data.isFetching}/>}
-      />}
-      {admin && !!data.data?.total && <p>Kiểm hàng và xử lý tồn, tiền trước khi đóng hồ sơ.</p>}
+      />
+      {admin && <AdminReturnNav />}
       {!!data.data?.total && data.data.summary && <div className="delivery-return-summary" aria-label={orderId ? 'Tổng hồ sơ của đơn' : 'Tổng hồ sơ trong phạm vi hiện tại'}><div><strong>{data.data.summary.open}</strong><span>Hồ sơ chưa đóng</span></div><div><strong>{data.data.summary.awaiting_inspection}</strong><span>Chờ nhận và kiểm hàng</span></div></div>}
       {data.error ? (
         <ErrorView error={data.error} onRetry={() => void data.refetch()} />
@@ -750,7 +750,7 @@ function Inspection({
               Số lượng chưa khớp hoặc vượt số đã giao.
           </p>
         )}
-        <button
+        <button className="return-inspection-save"
           disabled={
             save.busy ||
             settle.busy ||

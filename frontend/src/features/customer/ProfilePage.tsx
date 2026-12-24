@@ -176,7 +176,7 @@ export const ProfilePage: React.FC = () => {
         <button
           type="button"
           onClick={() => void load()}
-          className="bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition"
+          className="bg-brand-600 text-white py-2 px-4 rounded-md hover:bg-brand-700 transition"
         >
           Thử lại
         </button>
@@ -188,7 +188,8 @@ export const ProfilePage: React.FC = () => {
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <CustomerSubNav />
 
-      <h1 className="text-2xl font-bold mb-6">Thông tin cá nhân</h1>
+      <h1 className="text-2xl font-bold mb-6">Hồ sơ của tôi</h1>
+      <p className="account-page-note">Quản lý thông tin hồ sơ để bảo mật tài khoản</p>
 
       {isSaved && (
         <div
@@ -219,13 +220,14 @@ export const ProfilePage: React.FC = () => {
               <dd>{original?.displayName || "Chưa có tên hiển thị"}</dd>
               <UiButton
                 variant="secondary"
+                aria-label="Thay đổi tên"
                 size="sm"
                 onClick={() => {
                   setSaveError(null);
                   setEditing("name");
                 }}
               >
-                Thay đổi tên
+                Thay đổi
               </UiButton>
             </div>
             <div>
@@ -238,13 +240,14 @@ export const ProfilePage: React.FC = () => {
               <dd>{original?.phone || "Chưa bổ sung"}</dd>
               <UiButton
                 variant="secondary"
+                aria-label="Thay đổi số điện thoại"
                 size="sm"
                 onClick={() => {
                   setSaveError(null);
                   setEditing("phone");
                 }}
               >
-                Thay đổi số điện thoại
+                Thay đổi
               </UiButton>
             </div>
           </dl>
@@ -282,7 +285,7 @@ export const ProfilePage: React.FC = () => {
                   maxLength={200}
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="w-full border rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  className="w-full border rounded-md p-2 focus:ring-brand-500 focus:border-brand-500"
                   required
                 />
               </div>
@@ -312,7 +315,7 @@ export const ProfilePage: React.FC = () => {
                   maxLength={20}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full border rounded-md p-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  className="w-full border rounded-md p-2 focus:ring-brand-500 focus:border-brand-500"
                 />
               </div>
             )}

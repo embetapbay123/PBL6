@@ -12,6 +12,7 @@ import { ReturnInspectionFields } from "./ReturnInspectionFields";
 import "./return-inspection.css";
 import { OrderItemIdentity } from "../../components/OrderPresentation";
 import { variantLabel } from "../../components/variant-identity";
+import { useShopSetting } from "../seller/orders/shopSetting";
 import { CaseFeedback, useCaseCommand } from "./DeliveryReturnsPage";
 import { canInspectReturn, returnParcelWait, type ReturnRequest } from "./ReturnRequestView";
 
@@ -237,6 +238,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
       },
     );
   }
+  const shopSetting = useShopSetting(scope === "STORE");
   async function decide(action: Resolution["action"]) {
     if (action === "RESOLVE" && !resolutionFault) return;
     await resolve.run(
@@ -322,7 +324,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
                       Chưa thống nhất — chuyển Admin xem xét
                     </option>
                     <option value="STORE">
-                      Lỗi Store — Store chịu phí đổi/trả
+                      Lỗi Shop, Shop chịu phí đổi/trả
                     </option>
                     <option value="CUSTOMER">
                       Đổi ý / chọn sai — khách chịu phí đổi/trả
@@ -484,7 +486,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
                             }
                           >
                             {variantLabel(v.variant_values, v.sku)} ·{" "}
-                            {v.price_vnd.toLocaleString("vi-VN")} ₫
+                            {v.price_vnd.toLocaleString("vi-VN")}₫
                             {v.status !== "ACTIVE"
                               ? " · Ngừng bán"
                               : typeof item.unit_price_vnd !== "number"
@@ -576,6 +578,16 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
           </button>
         </details>
       )}
+      {scope === "STORE" && shopSetting.supported && ["APPROVED", "RECEIVED"].includes(request.status) && request.return_shipment_status === "DELIVERED" &&
+        request.fault_party !== "DISPUTED" && !request.admin_ruled && !request.refund_status && (
+        <details className="return-customer-actions">
+          <summary>Khiếu nại đến PBL6</summary>
+          <p>Gửi trong 48 giờ sau khi kiện trả về tới kho. Admin xem chứng cứ rồi quyết định, yêu cầu tạm dừng trong lúc chờ.</p>
+          <label htmlFor={fieldId + "-store-dispute"}>Vì sao Shop không đồng ý hoàn tiền</label>
+          <textarea id={fieldId + "-store-dispute"} required maxLength={2000} disabled={locked} value={resolutionNote} onChange={(e) => setResolutionNote(e.target.value)} />
+          <button disabled={locked || !resolutionNote.trim()} onClick={() => void decide("DISPUTE")}>Gửi khiếu nại</button>
+        </details>
+      )}
       {(["APPROVED", "RECEIVED"].includes(request.status) ||
         (scope === "ADMIN" && request.status === "REQUESTED")) &&
         request.exchange_status !== "PENDING" &&
@@ -587,7 +599,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
             {optionalDispute
               ? <summary>Xem lại phí</summary>
               : <h3>Thống nhất cách xử lý</h3>}
-            {scope === "ADMIN" && (request.dispute_note?<blockquote className="return-dispute-complaint"><strong>Khách khiếu nại</strong><p>{request.dispute_note}</p></blockquote>:<DisputeComplaint orderId={request.order_id} />)}
+            {scope === "ADMIN" && (request.dispute_note?<blockquote className="return-dispute-complaint"><strong>{request.disputed_by === "STORE" ? "Shop khiếu nại" : "Khách khiếu nại"}</strong><p>{request.dispute_note}</p></blockquote>:<DisputeComplaint orderId={request.order_id} />)}
             <label htmlFor={fieldId + "-resolution"}>
               {scope === "STORE" ? "Lý do đề nghị hoàn tiền thay cho đổi hàng" : "Nội dung trao đổi / căn cứ"}{scope === "CUSTOMER" && request.conversion_status === "PROPOSED" ? " (chỉ bắt buộc khi tranh chấp)" : ""}
             </label>
@@ -706,7 +718,7 @@ function ReturnDecisionActions({ request, scope, refresh, onRuling, onReceiptSav
   );
 }
 
-const formatVnd = (value: number) => value.toLocaleString("vi-VN") + " ₫";
+const formatVnd = (value: number) => value.toLocaleString("vi-VN") + "₫";
 /** BR-46: a change-of-mind return keeps the original delivery fee. */
 function expectedRefund(
   request: { amount_vnd: number; shipping_vnd?: number },

@@ -26,7 +26,7 @@ import {
 import { useAuth } from "../../api/auth-context";
 import { ApiError, isUncertainMutation } from "../../api/client";
 import {callOperation} from '../../api/operations';
-import {ChatAttachmentView,ChatUploadTray} from '../../chat/ChatMedia';
+import {ChatAttachButton,ChatAttachmentView,ChatUploadTray} from '../../chat/ChatMedia';
 import {checkChatFiles} from '../../chat/chat-media';
 import {useChatUploads} from '../../chat/useChatUploads';
 import {useAiMediaTurn,type PendingAiMedia} from '../../chat/useAiMediaTurn';
@@ -359,15 +359,16 @@ export function AiChatPanel({ active }: { active: boolean }) {
   useEffect(()=>{if(paid.pending&&paid.pending.sessionId!==current?.id&&!flight.current)void choose(paid.pending.sessionId);},[paid.pending?.sessionId]);
   const pendingFiles=paid.pending?(uploads.entries['AI:'+paid.pending.sessionId]??[]):[];
   const hasMedia=!!files.length||!!paid.pending;
+  const mediaTools=customer&&(capability.data?.enabled||hasMedia)?<ChatAttachButton items={paid.pending?pendingFiles:files} locked={busy||!!paid.pending} onSelect={selected=>void selectMedia(selected)}/>:undefined;
   const mediaSlot=customer&&(capability.data?.enabled||hasMedia)?<>
-    <ChatUploadTray items={paid.pending?pendingFiles:files} locked={busy||!!paid.pending} onSelect={selected=>void selectMedia(selected)} onRemove={item=>{if(current)void uploads.remove('AI',current.id,item).catch(setError);}} onRetry={item=>{if(current)void uploads.retry('AI',current.id,item);}}/>
+    <ChatUploadTray items={paid.pending?pendingFiles:files} locked={busy||!!paid.pending} onRemove={item=>{if(current)void uploads.remove('AI',current.id,item).catch(setError);}} onRetry={item=>{if(current)void uploads.retry('AI',current.id,item);}}/>
     {paid.pending&&!pendingFiles.length&&!!paid.pending.assets.length&&<div className="chat-private-media-list">{paid.pending.assets.map(asset=><ChatAttachmentView key={asset.id} scope="AI" id={paid.pending!.sessionId} asset={asset}/>)}</div>}
     {hasMedia&&!paid.pending&&<div className="ai-media-consent">
       <p>Còn {capability.data?.remaining??0}/3 lượt phân tích hôm nay. Ảnh được gửi tới OpenAI; lịch sử và tệp lưu tối đa 30 ngày.</p>
       {files.some(file=>file.kind==='VIDEO')&&<p>Video được đọc qua tối đa 8 khung hình, không phân tích âm thanh.</p>}
       <label htmlFor={consentId}><input id={consentId} type="checkbox" checked={consent} disabled={busy} onChange={event=>setConsent(event.target.checked)}/>Tôi đồng ý gửi ảnh để phân tích.</label>
     </div>}
-    {hasMedia&&capability.data?.demo_password_required&&(!paid.pending||paid.pending.status==='NOT_FOUND')&&<div className="ai-media-password"><label htmlFor={passwordId}>Mật khẩu demo</label><input id={passwordId} type="password" maxLength={128} autoComplete="off" value={demoPassword} disabled={paid.busy} onChange={event=>setDemoPassword(event.target.value)}/></div>}
+    {hasMedia&&capability.data?.demo_password_required&&(!paid.pending||paid.pending.status==='NOT_FOUND')&&<div className="ai-media-password"><label htmlFor={passwordId}>Mật khẩu dùng thử</label><input id={passwordId} type="password" maxLength={128} autoComplete="off" value={demoPassword} disabled={paid.busy} onChange={event=>setDemoPassword(event.target.value)}/></div>}
     {paid.pending&&<p role="status" className="chat-send-note">{paid.pending.status==='UNKNOWN'?'Chưa xác định kết quả. Chỉ đọc lại câu hỏi này.':paid.pending.status==='NOT_FOUND'?'Chưa tìm thấy câu hỏi đã gửi. Có thể thử gửi lại cùng câu hỏi.':'Câu hỏi đang được xử lý. Bạn có thể thu nhỏ chat và đọc lại kết quả.'}</p>}
     {paid.pending?.status==='NOT_FOUND'&&paid.pending.canReplay&&<button type="button" disabled={paid.busy||!!capability.data?.demo_password_required&&!demoPassword.trim()} onClick={()=>{void paid.retryAdmission(demoPassword);setDemoPassword('');}}>Thử gửi lại cùng câu hỏi</button>}
     {paid.error!=null&&<ErrorView error={paid.error}/>}
@@ -377,7 +378,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
   return (
     <div
       className={
-        "ai-chat-panel chat-shell" + (!customer ? " chat-shell-guest" : "")
+        "ai-chat-panel chat-ui chat-shell" + (!customer ? " chat-shell-guest" : "")
       }
       data-history-open={historyOpen}
     >
@@ -538,17 +539,8 @@ export function AiChatPanel({ active }: { active: boolean }) {
               <span className="chat-welcome-icon">
                 <ShoppingBag size={28} />
               </span>
-              <span className="chat-overline">TRỢ LÝ PBL6</span>
-              <h2>
-                Bạn đang tìm
-                <br />
-                sản phẩm gì?
-              </h2>
-              <p>
-                Kể một chút về món bạn cần.
-                <br />
-                Mình sẽ giúp bạn tìm trong gian hàng.
-              </p>
+              <h2>Bạn đang tìm sản phẩm gì?</h2>
+              <p>Mô tả món cần mua, trợ lý sẽ gợi ý sản phẩm trên PBL6.</p>
               <div className="chat-prompt-grid" hidden={!!draft}>
                 {!draft && prompts.map(({ icon: Icon, title, text }) => (
                   <button
@@ -579,7 +571,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
                   : "chat-message-assistant")
               }
             >
-              <span className="chat-speaker">
+              <span className="chat-sr-only">
                 {m.role === "USER" ? (
                   "Bạn"
                 ) : (
@@ -638,6 +630,7 @@ export function AiChatPanel({ active }: { active: boolean }) {
           retry={!!paid.pending}
           hasAttachments={hasMedia}
           mediaSlot={mediaSlot}
+          tools={mediaTools}
           disabled={!paid.pending&&(!draft.trim()&&!files.length||files.some(file=>file.stage!=='READY')||files.length>0&&(!consent||!capability.data?.enabled||!!capability.data?.demo_password_required&&!demoPassword.trim()))}
           buttonText={paid.pending?'Đọc kết quả':busy ? "Đang trả lời…" : "Gửi câu hỏi"}
           placeholder="Bạn muốn tìm món gì?"
@@ -710,7 +703,7 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
               <span className="chat-product-title">
                 {product?.title ?? (batch.isPending ? "Đang tải sản phẩm…" : "Sản phẩm")}
               </span>
-              <strong>{price.toLocaleString("vi-VN")} ₫</strong>
+              <strong>{price.toLocaleString("vi-VN")}₫</strong>
               {!selling && <small>Tạm ngừng bán</small>}
             </span>
             <span className="chat-product-link">
@@ -728,11 +721,11 @@ function ChatProductCards({ cards }: { cards: ChatProductCard[] }) {
               disabled={state === "busy" || state === "done"}
               onClick={() => void addToCart(card.product_id, String(variants[0].id))}
             >
-              {state === "done" ? "Đã thêm vào giỏ" : state === "busy" ? "Đang thêm…" : state === "error" ? "Thử thêm lại" : "Thêm vào giỏ"}
+              {state === "done" ? "Đã thêm vào giỏ" : state === "busy" ? "Đang thêm…" : state === "error" ? "Thử thêm lại" : "Thêm giỏ"}
             </button>
           )}
           {customer && selling && variants.length > 1 && (
-            <Link className="chat-product-add" to={"/products/" + card.product_id} onClick={() => chat.minimizeChat()}>Chọn phân loại</Link>
+            <Link className="chat-product-add" to={"/products/" + card.product_id} onClick={() => chat.minimizeChat()}>Chọn loại</Link>
           )}
           </div>
         );

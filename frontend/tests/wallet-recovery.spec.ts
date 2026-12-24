@@ -17,17 +17,17 @@ async function setup(page:Page,initialFailure=false){
 }
 test('failed refresh retains the confirmed balance, reports the error and permits recovery',async({page},info)=>{
   const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
-  const state=await setup(page);await expect(page.getByText('275.000 ₫',{exact:true})).toBeVisible();
-  state.fail=true;await page.getByRole('button',{name:'Làm mới dữ liệu'}).click();
-  await expect(page.getByRole('alert')).toContainText('Không thể tải ví');await expect(page.getByText('275.000 ₫',{exact:true})).toBeVisible();
+  const state=await setup(page);await expect(page.getByText('275.000₫',{exact:true})).toBeVisible();
+  state.fail=true;await page.getByRole('button',{name:'Làm mới'}).click();
+  await expect(page.getByRole('alert')).toContainText('Không thể tải ví');await expect(page.getByText('275.000₫',{exact:true})).toBeVisible();
   await expect(page.getByRole('button',{name:'Rút tiền về ngân hàng',exact:true})).toHaveCount(0);
-  for(const width of [1280,390]){await page.setViewportSize({width,height:800});const balance=page.getByText('275.000 ₫',{exact:true});await balance.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));await expect.poll(()=>balance.evaluate(element=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})).toBe(true);await page.screenshot({path:info.outputPath('wallet-error-'+width+'.png')});}
-  state.fail=false;state.balance=150000;await page.getByRole('button',{name:'Làm mới dữ liệu'}).click();
-  await expect(page.getByRole('alert')).toHaveCount(0);await expect(page.getByText('150.000 ₫',{exact:true})).toBeVisible();expect(errors).toEqual([]);
+  for(const width of [1280,390]){await page.setViewportSize({width,height:800});const balance=page.getByText('275.000₫',{exact:true});await balance.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));await expect.poll(()=>balance.evaluate(element=>{const r=element.getBoundingClientRect();return element.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})).toBe(true);await page.screenshot({path:info.outputPath('wallet-error-'+width+'.png')});}
+  state.fail=false;state.balance=150000;await page.getByRole('button',{name:'Làm mới'}).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);await expect(page.getByText('150.000₫',{exact:true})).toBeVisible();expect(errors).toEqual([]);
 });
 test('an initial failure shows an unknown balance instead of an empty active wallet',async({page})=>{
   await setup(page,true);await expect(page.getByRole('alert')).toContainText('Không thể tải ví');
-  await expect(page.getByText('Chưa tải được số dư',{exact:true})).toBeVisible();await expect(page.getByText('0 ₫',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Chưa tải được số dư',{exact:true})).toBeVisible();await expect(page.getByText('0₫',{exact:true})).toHaveCount(0);
 });
 
 test('D-194 top-up accepts only decimal digits',async({page})=>{
@@ -86,7 +86,7 @@ test('desktop wallet title and dialogs are centered', async ({page}) => {
   for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900]]) {
     await page.setViewportSize({width, height});
     const title = (await page.getByRole('heading', {name:'Ví của tôi', exact:true}).boundingBox())!;
-    const reload = (await page.getByRole('button', {name:'Làm mới dữ liệu'}).boundingBox())!;
+    const reload = (await page.getByRole('button', {name:'Làm mới'}).boundingBox())!;
     expect(Math.abs(title.y + title.height / 2 - reload.y - reload.height / 2)).toBeLessThanOrEqual(1);
     await page.getByRole('button', {name:/Nạp tiền qua SePay/}).click();
     const dialog = page.getByRole('dialog');

@@ -84,7 +84,7 @@ export function CartProduct({
         <Link to={"/products/" + productId} className="cart-product-title block font-medium text-sm text-slate-900 hover:underline">
           {quotedLine?.product_title ?? data?.title ?? "Xem sản phẩm"}
         </Link>
-        <div className="text-xs text-slate-500">
+        <div className="line-variant text-xs text-slate-500">
           {renderVariant ? renderVariant(label) : label}
         </div>
         {checkAvailability && <small>
@@ -94,16 +94,16 @@ export function CartProduct({
               ? " · Chỉ còn " + variant.available_quantity : ""}
         </small>}
         {!hideInlinePrices && (
-          <div className="flex flex-wrap items-baseline gap-x-3 text-xs mt-1">
+          <div className="line-prices flex flex-wrap items-baseline gap-x-3 text-xs mt-1">
             {(quotedLine || variant) && (
               <span className="text-slate-600">
-                {quotedLine ? "Đơn giá báo giá" : "Giá hiện tại"}:{" "}
+                <span className="line-label">{quotedLine ? "Đơn giá" : "Giá hiện tại"}:{" "}</span>
                 <strong className="text-slate-900">{formatMoney(quotedLine?.unit_price_vnd ?? variant!.price_vnd)}</strong>
               </span>
             )}
             {(quotedLine || (quantity !== undefined && variant)) && (
-              <span className="text-emerald-700 font-semibold">
-                Thành tiền:{" "}
+              <span className="line-total font-semibold">
+                <span className="line-label">Thành tiền:{" "}</span>
                 {formatMoney(
                   quotedLine?.line_total_vnd ?? variant!.price_vnd * quantity!,
                 )}

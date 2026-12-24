@@ -180,7 +180,7 @@ export function VariantMatrix({
                         </span>
                         {hasCustomPrice && <Button size="sm" variant="ghost" onClick={() => updateRow(index, { customPrice: undefined })}>Dùng giá chung</Button>}
                       </div>
-                      {priceError && <p id={`${id}-price-error-${index}`} className="variant-inline-error">Nhập giá riêng là số nguyên từ 0 ₫.</p>}
+                      {priceError && <p id={`${id}-price-error-${index}`} className="variant-inline-error">Nhập giá riêng là số nguyên từ 0₫.</p>}
                     </td>
                   </tr>
                   );

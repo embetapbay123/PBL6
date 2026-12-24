@@ -119,7 +119,7 @@ export function AuthPage() {
       ) : (
         (forms[pathname] ?? login)
       )}
-      {!auth.session && pathname !== "/login" && (
+      {!auth.session && pathname !== "/login" && pathname !== "/register" && (
         <nav className="auth-page-links" aria-label="Tài khoản">
           <Link to="/login">Đăng nhập</Link>
           <Link to="/register">Đăng ký tài khoản</Link>

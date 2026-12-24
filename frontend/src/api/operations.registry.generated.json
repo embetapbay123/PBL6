@@ -1204,6 +1204,51 @@
     "path": "/admin/returns/{id}/evidence/{evidence_id}",
     "internal": false
   },
+  "getStoreOrderNote": {
+    "method": "GET",
+    "path": "/store/orders/{id}/note",
+    "internal": false
+  },
+  "saveStoreOrderNote": {
+    "method": "PUT",
+    "path": "/store/orders/{id}/note",
+    "internal": false
+  },
+  "getStoreShippingSetting": {
+    "method": "GET",
+    "path": "/store/shipping/settings",
+    "internal": false
+  },
+  "saveStoreShippingSetting": {
+    "method": "PUT",
+    "path": "/store/shipping/settings",
+    "internal": false
+  },
+  "getStoreOpening": {
+    "method": "GET",
+    "path": "/stores/{id}/opening",
+    "internal": false
+  },
+  "updateStoreConversationPreferences": {
+    "method": "POST",
+    "path": "/store/conversations/{id}/preferences",
+    "internal": false
+  },
+  "updateOwnConversationPreferences": {
+    "method": "POST",
+    "path": "/me/conversations/{id}/preferences",
+    "internal": false
+  },
+  "getStoreQuickReplies": {
+    "method": "GET",
+    "path": "/store/conversations/quick-replies",
+    "internal": false
+  },
+  "replaceStoreQuickReplies": {
+    "method": "PUT",
+    "path": "/store/conversations/quick-replies",
+    "internal": false
+  },
   "ResolveContext": {
     "method": "POST",
     "path": "/internal/context",

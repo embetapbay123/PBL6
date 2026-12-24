@@ -108,7 +108,7 @@ function NotificationThumbnail({ orderId, kind }: { orderId: string; kind: strin
   return (
     <div className={`shopee-noti-thumb is-fallback kind-${kind.toLowerCase()}`}>
       {kind === "ORDER_STATUS" ? (
-        <Package size={26} className="text-[#ee4d2d]" />
+        <Package size={26} className="text-brand-600" />
       ) : kind === "RETURN_STATUS" ? (
         <RotateCcw size={26} className="text-[#d97706]" />
       ) : (
@@ -363,6 +363,7 @@ export function NotificationsPage() {
     <section>
       <CustomerSubNav />
 
+      <h1>Thông báo</h1>
       {/* Shopee-style Category Tabs & Read-all Action Header */}
       <div className="shopee-noti-header-bar flex flex-wrap items-center justify-between gap-3 mb-4 pb-2 border-b border-slate-200">
         <div className="notification-category-tabs flex items-center gap-2 overflow-x-auto">
@@ -377,7 +378,7 @@ export function NotificationsPage() {
               type="button"
               className={`px-3 py-1.5 text-xs font-medium rounded-full transition-colors whitespace-nowrap ${
                 filterKind === tab.key
-                  ? "bg-[#ee4d2d] text-white"
+                  ? "bg-brand-600 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
               aria-pressed={filterKind===tab.key} onClick={() => change(tab.key)}
@@ -390,11 +391,11 @@ export function NotificationsPage() {
         {query.data && query.data.unread > 0 && (
           <button
             type="button"
-            className="shrink-0 ml-auto text-xs text-slate-700 hover:text-[#ee4d2d]"
+            className="shrink-0 ml-auto text-xs text-slate-700 hover:text-brand-600"
             disabled={!!busy}
             onClick={() => void read("all")}
           >
-            Đánh dấu tất cả đã đọc
+            Đánh dấu Đã đọc tất cả
           </button>
         )}
       </div>
@@ -423,7 +424,7 @@ export function NotificationsPage() {
                   <article
                     key={item.id}
                     className={`shopee-noti-row flex items-start gap-4 p-4 transition-colors ${
-                      isGroupUnread ? "bg-[#fffaf8]" : "bg-white hover:bg-slate-50"
+                      isGroupUnread ? "is-unread" : "bg-white hover:bg-slate-50"
                     }`}
                   >
                     {/* Left: Product or Event Thumbnail */}
@@ -470,7 +471,7 @@ export function NotificationsPage() {
                           if (isGroupUnread) void readGroup(item);
                         }}
                       >
-                        {item.kind === "RETURN_STATUS" ? "Xem đổi trả" : "Xem đơn hàng"}
+                        {item.kind === "RETURN_STATUS" ? "Xem đổi trả" : "Xem đơn"}
                       </Link>
                     </div>
                   </article>

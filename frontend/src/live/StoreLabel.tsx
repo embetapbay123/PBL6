@@ -49,7 +49,7 @@ export function StoreLabel({
             }
           }}
         >
-          Thử lại tên gian hàng
+          Thử lại
         </UiButton>
       )}
     </>

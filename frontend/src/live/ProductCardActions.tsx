@@ -69,9 +69,10 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
  const selectedVariant=variants.find(v=>v.id===selected);
  const selectedUnits=availableUnits(selectedVariant);
  const selectedCanOrder=selectedVariant?variantCanOrder(selectedVariant):false;
- return <>
-  <div className="product-card-actions"><UiButton variant="secondary" className="product-add-button" type="submit" disabled={!canBuy||busy||uncertain||!permitted} onClick={purchase}><ShoppingCart size={16}/>{busy?'Đang thêm…':added?'Thêm lần nữa':variants.length>1?'Chọn phân loại':'Thêm vào giỏ'}</UiButton><UiButton variant="icon" type="submit" aria-label={(saved?'Bỏ yêu thích ':'Yêu thích ')+product.title} aria-pressed={favoriteState.ready?saved:undefined} disabled={saving||favoriteState.busy||!permitted||favoriteState.loading||!favoriteState.ready} onClick={()=>void favorite()}><Heart size={18} fill={saved?'currentColor':'none'}/></UiButton></div>
-  {added&&<p role="status" className="product-card-feedback"><Check size={14}/>Đã thêm vào giỏ. <Link to="/cart">Xem giỏ hàng</Link></p>}
+ const addLabel=busy?'Đang thêm…':added?'Thêm lần nữa':variants.length>1?'Chọn loại':'Thêm giỏ';
+ return <div className="product-card-buy">
+  <div className="product-card-actions"><UiButton variant="icon" className="product-add-button" type="submit" aria-label={addLabel} title={addLabel} aria-busy={busy} disabled={!canBuy||busy||uncertain||!permitted} onClick={purchase}><ShoppingCart size={18}/></UiButton><UiButton variant="icon" type="submit" title={saved?'Bỏ yêu thích':'Yêu thích'} aria-label={(saved?'Bỏ yêu thích ':'Yêu thích ')+product.title} aria-pressed={favoriteState.ready?saved:undefined} disabled={saving||favoriteState.busy||!permitted||favoriteState.loading||!favoriteState.ready} onClick={()=>void favorite()}><Heart size={18} fill={saved?'currentColor':'none'}/></UiButton></div>
+  {added&&<p role="status" className="product-card-feedback"><Check size={14}/>Đã thêm vào giỏ. <Link to="/cart">Xem giỏ</Link></p>}
   {error instanceof ApiError && (error.code==='INSUFFICIENT_STOCK'||error.status===409) ? (
     <p role="alert" className="product-card-feedback" style={{color:'#b45309',background:'#fffbeb',border:'1px solid #fde68a',padding:'6px 10px',borderRadius:'4px',fontSize:'12px',marginTop:'6px'}}>
       Đã có số lượng tối đa trong <Link to="/cart" style={{textDecoration:'underline',fontWeight:600}}>giỏ hàng</Link>.
@@ -79,14 +80,14 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
   ) : (error??favoriteState.error)!=null&&!choose&&(
     <ErrorView error={error??favoriteState.error} onRetry={()=>void favoriteState.retry()}/>
   )}{uncertain&&<p className="product-card-feedback">Kiểm tra <Link to="/cart">giỏ hàng</Link> trước khi thêm lại.</p>}
-  {choose&&<Modal label={'Chọn phân loại '+product.title} onClose={()=>setChoose(false)} busy={busy}>
-    <h2>Chọn phân loại</h2>
+  {choose&&<Modal label={'Chọn loại '+product.title} onClose={()=>setChoose(false)} busy={busy}>
+    <h2>Chọn loại</h2>
     <p style={{margin:'4px 0 14px',color:'#666'}}>{product.title}</p>
     <VariantPicker variants={variants} axes={product.variant_axes} value={selected} disabled={busy||uncertain} onChange={setSelected}/>
     <div className="variant-choice-footer" style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:'16px',marginTop:'20px',flexWrap:'wrap'}}>
       <div className="variant-choice-details" style={{display:'flex',alignItems:'baseline',gap:'8px'}}>
         {selectedVariant&&(<>
-          <span style={{fontSize:'18px',fontWeight:600,color:'#b91c1c'}}>{selectedVariant.price_vnd.toLocaleString('vi-VN')} ₫</span>
+          <span style={{fontSize:'18px',fontWeight:600,color:'#b91c1c'}}>{selectedVariant.price_vnd.toLocaleString('vi-VN')}₫</span>
           <span style={{fontSize:'13px',color:selectedCanOrder?'#666':'#dc2626'}}>
             {selectedUnits===0||!selectedCanOrder?'Hết hàng':selectedUnits!==undefined?`Còn ${selectedUnits.toLocaleString('vi-VN')} sản phẩm`:'Còn hàng'}
           </span>
@@ -102,11 +103,11 @@ export function ProductCardActions({product}:{product:OperationOutputs['getProdu
           }
           void add(selected);
         }}>
-          {busy?'Đang thêm…':'Thêm vào giỏ'}
+          {busy?'Đang thêm…':'Thêm giỏ'}
         </UiButton>
       </div>
     </div>
     {error!==undefined&&<ErrorView error={error}/>}
   </Modal>}
- </>;
+ </div>;
 }

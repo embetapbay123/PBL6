@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { OperationOutputs } from "../api/operations.generated";
 import { beforeHandover, returnDeadlineMs } from "./order-actions";
 import { variantLabel } from "./variant-identity";
@@ -8,6 +9,7 @@ import { callOperation } from "../api/operations";
 import {useCurrentOrderImages} from './useCurrentOrderImages';
 import {ProductImage} from './ProductImage';
 import { ProgressSteps } from "./ui/ProgressSteps";
+import { ClipboardList, PackageCheck, PackageOpen, Truck } from "lucide-react";
 import { Link } from "react-router-dom";
 type Order = OperationOutputs["getOwnOrder"];
 export function OrderNextStep({
@@ -60,7 +62,7 @@ function closureEvent(order: Order) {
 export function refundLabel(order: Pick<Order, "refunded_vnd" | "amounts">) {
   const refunded = order.refunded_vnd;
   return refunded !== undefined && refunded < order.amounts.payable_vnd
-    ? `Đã hoàn ${(refunded).toLocaleString("vi-VN")}\u00a0₫`
+    ? `Đã hoàn ${(refunded).toLocaleString("vi-VN")}₫`
     : "Đã hoàn tiền";
 }
 
@@ -83,7 +85,7 @@ export function orderStatusWithCancellation(order: Order) {
   return orderStatusLabel(order.status);
 }
 
-function closureReason(reason?: string) {
+export function closureReason(reason?: string) {
   if (!reason) return 'Chưa ghi nhận lý do.';
   if (Object.hasOwn(closureReasons, reason)) return closureReasons[reason];
   // A system code without a label is never shown raw; written reasons are.
@@ -105,7 +107,7 @@ export function OrderClosureDetails({ order }: { order: Order }) {
     </section>
   );
 }
-const money = (value: number) => value.toLocaleString("vi-VN") + " ₫";
+const money = (value: number) => value.toLocaleString("vi-VN") + "₫";
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -143,7 +145,10 @@ export function OrderItemIdentity({
   snapshotKind = "PURCHASE",
   currentImage,
   scope = "CUSTOMER",
+  row = false,
 }: {
+  /** One line per item: quantity under the variant, price on the right. */
+  row?: boolean;
   item: Record<string, unknown>;
   snapshotKind?: "PURCHASE" | "EXCHANGE";
   currentImage?: string;
@@ -154,6 +159,17 @@ export function OrderItemIdentity({
   const title = text(snapshot.title);
   const variant = variantLabel(values, "", title) || text(snapshot.variant_title) || text(values._display_name);
   const image = text(snapshot.image_url) ?? currentImage;
+  if (row) return (
+    <div className="order-item-identity is-row">
+      <div className="order-item-current-image"><ProductImage src={image} name={title ?? "Sản phẩm"} alt="" /></div>
+      <div>
+        <p className="order-item-title">{title ?? "Sản phẩm chưa có tên"}</p>
+        <p className="order-item-variant">{variant && variant !== title && variant !== "Phân loại tiêu chuẩn" ? `Phân loại hàng: ${variant}` : "Phân loại tiêu chuẩn"}</p>
+        <p><span className="sr-only">Số lượng: </span>{typeof item.quantity === "number" ? "x" + item.quantity : "Chưa rõ số lượng"}</p>
+      </div>
+      {typeof item.unit_price_vnd === "number" && <span className="order-item-price"><span className="sr-only">Đơn giá: </span>{money(item.unit_price_vnd)}</span>}
+    </div>
+  );
   return (
     <div className="order-item-identity">
       {(image || scope === "CUSTOMER") && <div className="order-item-current-image"><ProductImage src={image} name={text(snapshot.title) ?? "Sản phẩm"} alt="" /></div>}
@@ -221,8 +237,7 @@ export function OrderDeliveryAddress({
       <h3>Địa chỉ nhận hàng</h3>
       {name && phone && parts.length ? (
         <address style={{ fontStyle: "normal", overflowWrap: "anywhere" }}>
-          {name}
-          <br />
+          {name}{scope === "STORE" ? ", " : <br />}
           <a href={"tel:" + phone}>{phone}</a>
           <br />
           <span className="delivery-address-lines">{parts.join(", ")}</span>
@@ -237,7 +252,49 @@ export function OrderDeliveryAddress({
     </section>
   );
 }
-export function OrderPackingSheet({ order, showPayment = true, awb = false }: { order: Order; showPayment?: boolean; awb?: boolean }) {
+/** Item lines as a numbered table: product, unit price, quantity, line total. */
+export function OrderItemsTable({ items, images, label, exchange = false }: { items: Record<string, unknown>[]; images: Map<string, string>; label: string; exchange?: boolean }) {
+  return (
+    <div className="order-items-table" role="region" aria-label={label} tabIndex={0}>
+      <table>
+        <thead><tr><th>STT</th><th>Sản phẩm</th><th>{exchange ? "Đơn giá hàng đổi" : "Đơn giá"}</th><th>Số lượng</th><th>Thành tiền</th></tr></thead>
+        <tbody>
+          {items.map((item, index) => {
+            const snapshot = record(item.product_snapshot), values = record(snapshot.variant_values);
+            const title = text(snapshot.title) ?? "Sản phẩm chưa có tên";
+            const variant = variantLabel(values, "", title) || text(snapshot.variant_title) || text(values._display_name);
+            const price = typeof item.unit_price_vnd === "number" ? item.unit_price_vnd : undefined;
+            const quantity = typeof item.quantity === "number" ? item.quantity : undefined;
+            const total = typeof item.line_total_vnd === "number" ? item.line_total_vnd : price !== undefined && quantity !== undefined ? price * quantity : undefined;
+            return (
+              <tr key={typeof item.id === "string" ? item.id : index}>
+                <td>{index + 1}</td>
+                <td>
+                  <div className="order-items-product">
+                    <ProductImage src={text(snapshot.image_url) ?? images.get(String(item.variant_id ?? item.product_id))} name={title} alt="" />
+                    <div>
+                      {typeof item.product_id === "string"
+                        ? <Link to={"/products/" + item.product_id} target="_blank" rel="noopener" title="Mở trang sản phẩm">{title}</Link>
+                        : <span>{title}</span>}
+                      <small className={variant ? undefined : "is-missing"}>{!variant
+                        ? "Thiếu phân loại. Xác nhận với khách trước khi lấy hàng."
+                        : variant === title || variant === "Phân loại tiêu chuẩn" ? "Phân loại tiêu chuẩn" : "Phân loại: " + variant}</small>
+                      {text(item.sku_snapshot) && <small>SKU: {String(item.sku_snapshot)}</small>}
+                    </div>
+                  </div>
+                </td>
+                <td>{price === undefined ? "—" : money(price)}</td>
+                <td>{quantity ?? "—"}</td>
+                <td>{total === undefined ? "—" : money(total)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+export function OrderPackingSheet({ order, showPayment = true, awb = false, admin = false, children }: { order: Order; showPayment?: boolean; awb?: boolean; admin?: boolean; children?: ReactNode }) {
   const images=useCurrentOrderImages(order.items??[]);
   // D-89: the AWB needs the carrier's code, so it appears only once a parcel is booked.
   const shipping = useQuery({
@@ -246,15 +303,18 @@ export function OrderPackingSheet({ order, showPayment = true, awb = false }: { 
     refetchInterval: 15000,
     queryFn: ({ signal }) => callOperation('getStoreShipping', { path: { id: order.id } }, { signal }),
   });
-  const trackingCode = shipping.data?.items.find(s => s.leg === 'OUTBOUND' && s.status !== 'CANCELLED' && s.tracking_code)?.tracking_code;
+  const parcel = shipping.data?.items.find(s => s.leg === 'OUTBOUND' && s.status !== 'CANCELLED' && s.tracking_code);
+  const trackingCode = parcel?.tracking_code;
   return (
     <section aria-label="Thông tin lấy hàng và giao hàng">
       <OrderDeliveryAddress order={order} scope="STORE" />
       <div className="packing-list-heading">
-        <h3>Danh sách lấy hàng</h3>
-        {awb && trackingCode && ["PROCESSING", "SHIPPED"].includes(order.status) && <PrintPackingSlip order={order} trackingCode={trackingCode} />}
+        <h3>{admin ? "Sản phẩm" : awb ? "Thông tin thanh toán" : "Danh sách lấy hàng"}</h3>
+        {awb && trackingCode && ["PROCESSING", "SHIPPED"].includes(order.status) && <PrintPackingSlip order={order} trackingCode={trackingCode} pickupLabel={parcel?.pickup_label} />}
       </div>
-      {order.items?.length ? (
+      {(awb || admin) && order.items?.length ? (
+        <OrderItemsTable items={order.items} images={images} label={admin ? "Sản phẩm trong đơn" : "Danh sách lấy hàng"} />
+      ) : order.items?.length ? (
         order.items.map((item, index) => (
           <article
             className="boot-card"
@@ -271,6 +331,7 @@ export function OrderPackingSheet({ order, showPayment = true, awb = false }: { 
         <p>Chưa tải được sản phẩm. Làm mới đơn trước khi lấy hàng.</p>
       )}
       {showPayment && <p>{collectionInstruction(order)}</p>}
+      {children}
     </section>
   );
 }
@@ -330,12 +391,25 @@ export function OrderProgressTracker({ order }: { order: Order }) {
     return <OrderClosureDetails order={order} />;
   }
 
+  const reached = (...statuses: string[]) => {
+    const at = order.timeline?.find(event => statuses.includes(event.status))?.occurred_at;
+    return at && new Date(at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+  };
+  const notes = [
+    order.created_at && new Date(order.created_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" }),
+    reached("CONFIRMED", "PROCESSING"),
+    reached("SHIPPED"),
+    reached("COMPLETED"),
+  ].map((note, index) => index <= currentStep ? note || undefined : undefined);
+
   return (
     <div className="order-stepper-container bg-white border border-slate-200 rounded-xl p-4 sm:p-6 my-4 shadow-sm">
       <ProgressSteps
         steps={steps}
         current={currentStep}
         label="Tiến trình đơn hàng"
+        icons={[ClipboardList, PackageOpen, Truck, PackageCheck]}
+        notes={notes}
       />
     </div>
   );

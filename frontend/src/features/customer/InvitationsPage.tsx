@@ -110,7 +110,7 @@ function Invitations() {
           {differentStore && <p>Tài khoản hiện đang tham gia Store khác; lời mời này không thay đổi Store hiện hành.</p>}
         </article>;
       })}
-      <fieldset disabled={busy || loading}><legend>Trang lời mời</legend><Pagination page={page} size={data.size} total={data.total} onPage={setPage}/></fieldset>
+      {(page > 1 || data.total > data.size) && <fieldset disabled={busy || loading}><legend>Trang lời mời</legend><Pagination page={page} size={data.size} total={data.total} onPage={setPage}/></fieldset>}
     </>}
   </section>;
 }

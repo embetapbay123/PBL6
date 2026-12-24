@@ -11,7 +11,7 @@ export function CatalogPriceFilter({ min, max, onApply }: Props) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid(prices.min) || !valid(prices.max)) {
-      setError('Nhập giá bằng chữ số từ 0 đến 9, tối đa 9.007.199.254.740.991 ₫.');
+      setError('Nhập giá bằng chữ số từ 0 đến 9, tối đa 9.007.199.254.740.991₫.');
       return;
     }
     if (prices.min && prices.max && Number(prices.min) > Number(prices.max)) {

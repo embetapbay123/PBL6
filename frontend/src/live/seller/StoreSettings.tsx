@@ -4,7 +4,7 @@ import { AddressSuggestions } from "../../components/AddressSuggestions";
 import { ProductImage } from "../../components/ProductImage";
 import { FormEvent, useId, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Store, Pencil } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { callOperation } from "../../api/operations";
 import { ApiError, isUncertainMutation } from "../../api/client";
 import type { OperationOutputs } from "../../api/operations.generated";
@@ -48,7 +48,7 @@ export function StoreSettings() {
     );
   return (
     <section className="store-settings-page">
-      <SellerPageHeader title="Hồ sơ Shop" actions={<Link className="ui-button ui-button-secondary" to="/seller/storefront">Trang trí Shop</Link>} />
+      <SellerPageHeader title="Hồ sơ Shop" description="Xem tình trạng Shop và cập nhật hồ sơ Shop của bạn" />
       {state.error ? (
         <ErrorView
           error={state.error}
@@ -170,61 +170,69 @@ function StoreSettingsForm({
   if (!editing || editing === 'shipping')
     return (
       <section
-        className="boot-card store-settings-form"
+        className="boot-card shop-profile-panel"
         aria-label="Thông tin gian hàng hiện tại"
       >
-        <div className="seller-store-identity">{store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}<div><strong>{store.name}</strong><p>Shop của bạn</p><UiButton variant="ghost" size="sm" style={{ justifyContent: 'flex-start', paddingLeft: 0, width: 'auto' }} onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</UiButton></div></div>
-        <UiButton variant="secondary" type="button" onClick={() => setEditing('all')}><Pencil size={15} aria-hidden="true" /> Chỉnh sửa gian hàng</UiButton>
-        <dl className="read-only-fields">
-          <div>
-            <dt>Tên Shop</dt>
-            <dd>{store.name}</dd>
-            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('name')}>Sửa tên gian hàng</UiButton>
+        <header className="shop-profile-head">
+          <h2>Thông tin cơ bản</h2>
+          <UiButton variant="primary" type="button" onClick={() => setEditing('all')}>Chỉnh sửa</UiButton>
+        </header>
+        <div className="shop-profile">
+          <div className="shop-profile-card">
+            <div className="shop-profile-cover">
+              {store.logo_url ? <span className="seller-store-avatar"><ProductImage src={store.logo_url} name={store.name} alt={'Ảnh đại diện '+store.name}/></span> : <span className="seller-store-avatar" aria-hidden="true">{store.name.trim().charAt(0).toLocaleUpperCase('vi-VN') || 'S'}</span>}
+              <div>
+                <strong>{store.name}</strong>
+                <button type="button" aria-label="Sửa ảnh đại diện" onClick={()=>setEditing('logo')}>Sửa ảnh đại diện</button>
+              </div>
+            </div>
+            <ul>
+              <li><span>Trạng thái</span><span className={'seller-status '+(store.status==='ACTIVE'?'is-active':'is-inactive')}>{store.status === "ACTIVE" ? "Đang hoạt động" : store.status==='LOCKED'?"Đã khóa":store.status}</span></li>
+              <li><Link to="/seller/products"><span>Sản phẩm</span><ChevronRight size={14} aria-hidden="true" /></Link></li>
+              <li><Link to="/seller/storefront"><span>Trang trí Shop</span><ChevronRight size={14} aria-hidden="true" /></Link></li>
+              <li><Link to={"/stores/" + store.id}><span>Xem Shop của tôi</span><ChevronRight size={14} aria-hidden="true" /></Link></li>
+            </ul>
           </div>
-          <div>
-            <dt>Trạng thái</dt>
-            <dd><span className={'seller-status '+(store.status==='ACTIVE'?'is-active':'is-inactive')}>{store.status === "ACTIVE" ? "Đang hoạt động" : store.status==='LOCKED'?"Đã khóa":store.status}</span></dd>
-          </div>
-          <div>
-            <dt>Phí giao hàng</dt>
-            <dd>
-              <strong className="store-fee">{store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}</strong>
-              <p className="text-xs text-slate-500 m-0 mt-0.5">Phí cố định cho đơn cùng tỉnh với Shop; đơn khác tỉnh cộng thêm phụ phí. Shop cần bàn giao hàng trong 72 giờ sau khi xác nhận đơn.</p>
-            </dd>
-            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('shipping')}>Sửa phí giao hàng</UiButton>
-          </div>
-          <div>
-            <dt>Địa chỉ nhận hàng trả</dt>
-            <dd>
-              {store.return_address ? (
-                <>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="shopee-done-badge">Địa chỉ hoàn trả mặc định</span>
-                  </div>
-                  <strong>
-                    {store.return_address.recipient_name} ·{" "}
-                    {store.return_address.phone}
-                  </strong>
-                  <br />
-                  <span className="text-slate-600">
-                    {[
-                      store.return_address.line1,
-                      store.return_address.ward,
-                      store.return_address.district,
-                      store.return_address.city,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </span>
-                  <p className="text-xs text-slate-500 m-0 mt-1">Nơi tiếp nhận các kiện hàng hoàn trả hoặc giao không thành công từ đơn vị vận chuyển.</p>
-                </>
-              ) : (
-                <span className="text-rose-600 font-medium">Chưa hoàn thiện. Cần bổ sung trước khi nhận đơn mới.</span>
-              )}
-            </dd>
-            <UiButton variant="secondary" size="sm" onClick={()=>setEditing('address')}>Sửa địa chỉ nhận trả</UiButton>
-          </div>
-        </dl>
+          <dl className="shop-profile-fields">
+            <div>
+              <dt>Tên Shop</dt>
+              <dd>{store.name}</dd>
+              <button type="button" aria-label="Sửa tên gian hàng" onClick={()=>setEditing('name')}>Sửa</button>
+            </div>
+            <div>
+              <dt>Phí giao hàng</dt>
+              <dd>
+                {store.shipping_fee_vnd===undefined?'Chưa có dữ liệu':formatMoney(store.shipping_fee_vnd)}
+                <small>Phí cố định cho đơn cùng tỉnh với Shop; đơn khác tỉnh cộng thêm phụ phí. Shop cần bàn giao hàng trong 72 giờ sau khi xác nhận đơn.</small>
+              </dd>
+              <button type="button" aria-label="Sửa phí giao hàng" onClick={()=>setEditing('shipping')}>Sửa</button>
+            </div>
+            <div>
+              <dt>Địa chỉ nhận hàng trả</dt>
+              <dd>
+                {store.return_address ? (
+                  <>
+                    <span>{store.return_address.recipient_name} · {store.return_address.phone}</span><br />
+                    <span>
+                      {[
+                        store.return_address.line1,
+                        store.return_address.ward,
+                        store.return_address.district,
+                        store.return_address.city,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                    <small>Nơi nhận hàng hoàn trả và kiện giao không thành công.</small>
+                  </>
+                ) : (
+                  <span className="shop-profile-missing">Chưa hoàn thiện. Cần bổ sung trước khi nhận đơn mới.</span>
+                )}
+              </dd>
+              <button type="button" aria-label="Sửa địa chỉ nhận trả" onClick={()=>setEditing('address')}>Sửa</button>
+            </div>
+          </dl>
+        </div>
         {command.notice && <p role="status">{command.notice}</p>}
         {editing === 'shipping' && (
           <Modal labelledBy={feeTitle} onClose={closeFee} busy={command.busy}>

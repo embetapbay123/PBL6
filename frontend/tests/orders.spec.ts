@@ -185,7 +185,7 @@ test('D-280 a late carrier collection stays separate from cancelled payment in l
  for(const path of ['/customer/orders','/customer/orders/'+id]){
   await page.goto(path);
   const payment=page.locator(path.endsWith('/orders')?'.order-microcopy-hint':'#payment').filter({hasText:'Hãng báo'});
-  await expect(payment).toContainText('Hãng báo đã thu 120.000 ₫');
+  await expect(payment).toContainText('Hãng báo đã thu 120.000₫');
   await expect(payment).toContainText('đang đối soát');
   await expect(payment).not.toContainText('không thu tiền');
  }
@@ -214,7 +214,7 @@ test('D-335 cannot save the unchanged delivery address and add opens its editor'
  current.address_snapshot=address;
  await page.route('**/api/v1/me/addresses**',r=>r.fulfill({json:{items:[address],total:1,size:100,page:1}}));
  await page.goto('/customer/orders/'+id);
- await page.getByRole('link',{name:'Thêm địa chỉ mới'}).click();
+ await page.getByRole('link',{name:'Thêm địa chỉ'}).click();
  await expect(page).toHaveURL(u=>u.searchParams.get('add')==='1'&&u.searchParams.get('returnTo')==='/customer/orders/'+id);
  await expect(page.getByLabel('Tên người nhận',{exact:true})).toBeVisible();
 });

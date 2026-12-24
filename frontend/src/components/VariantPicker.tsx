@@ -3,7 +3,7 @@ import type {OperationOutputs} from '../api/operations.generated';
 import {variantCanOrder} from './variant-availability';
 import {variantLabel} from './variant-identity';
 type Variant=NonNullable<OperationOutputs['getProduct']['variants']>[number];
-export function VariantPicker({productTitle,variants,axes,value,disabled,onChange}:{productTitle?:string;variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string, partial?:Record<string,unknown>)=>void}){
+export function VariantPicker({productTitle,images,variants,axes,value,disabled,onChange}:{productTitle?:string;images?:OperationOutputs['getProduct']['images'];variants:Variant[];axes?:{code:string;name:string}[];value:string;disabled:boolean;onChange:(id:string, partial?:Record<string,unknown>)=>void}){
  const [pending,setPending]=useState<{values:Record<string,unknown>;hint:string}|null>(null);
  if (variants.length <= 1) {
   // One variant needs no choice, but its size or color is still what the customer buys.
@@ -36,7 +36,9 @@ export function VariantPicker({productTitle,variants,axes,value,disabled,onChang
     const hint=dropped.map(a=>{const left=[...new Set(available.map(v=>String(v.variant_values[a.code])))];return `${option} hết ${a.name.toLowerCase()} ${String(sel[a.code])}. Chọn ${left.join(' hoặc ')}.`;}).join(' ');
     setPending({values:kept,hint});onChange('',kept);
    };
-   return <button type="button" key={option} aria-pressed={sel[axis.code]!==undefined&&String(sel[axis.code])===option} aria-label={axis.name+' '+option+(!available.length?' · Hết hàng':'')} disabled={disabled||!available.length} title={!available.length?'Phân loại này hiện hết hàng':undefined} onClick={choose}>{option}{!available.length&&<small>Hết hàng</small>}</button>;
+   // Only the first axis (usually colour) carries a photo, and only when the shop tied one to that variant.
+   const photo=index===0?images?.find(image=>image.variant_id&&candidates.some(v=>v.id===image.variant_id))?.image_url:undefined;
+   return <button type="button" key={option} aria-pressed={sel[axis.code]!==undefined&&String(sel[axis.code])===option} aria-label={axis.name+' '+option+(!available.length?' · Hết hàng':'')} disabled={disabled||!available.length} title={!available.length?'Phân loại này hiện hết hàng':undefined} onClick={choose}>{photo&&<img src={photo} alt="" width={24} height={24} loading="lazy"/>}{option}{!available.length&&<small>Hết hàng</small>}</button>;
   })}</div></fieldset>;
  })}{!current&&pending?.hint&&<p role="alert" className="variant-picker-hint">{pending.hint}</p>}</div>;
 }
