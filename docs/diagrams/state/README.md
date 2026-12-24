@@ -1,6 +1,6 @@
 # Vòng đời Order, Payment và tồn kho
 
-Đọc trạng thái từ [Business Rules](../../business-rules.md) và [bảng chuyển trạng thái](../../state-transitions.md) trước khi dùng các hình này. Mũi tên trên sơ đồ chỉ **chuyển trạng thái hợp lệ**, không biểu diễn thời gian thực tế. Một Order, Payment, PaymentAttempt, Reservation và Refund có vòng đời riêng; hủy Order không có nghĩa Refund đã thành công.
+Đọc trạng thái từ [Business Rules](../../business-rules.md) và [bảng chuyển trạng thái](../../state-transitions.md) trước khi dùng các hình này. Mũi tên trên sơ đồ chỉ **chuyển trạng thái hợp lệ**, không biểu diễn thời gian thực tế. Một Order, Payment, PaymentAttempt, Reservation và Refund có vòng đời riêng; hủy Order không có nghĩa Refund đã thành công. Hình 01 và 04 vẽ theo bản thiết kế, chưa có các nhánh hủy từ PROCESSING và SHIPPED; hình hiện hành nằm ở [Luồng nghiệp vụ](../../business-flows.md).
 
 | Sơ đồ | Câu hỏi chính |
 | --- | --- |

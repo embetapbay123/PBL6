@@ -90,6 +90,8 @@ quote_id trỏ bản báo giá tạm trong cache TTL ngắn để giao diện x�
 | OneTimeToken.token_hash | varchar | Không | — | Dữ liệu nghiệp vụ; chỉ lưu hash, hạn chế log |
 | OneTimeToken.expires_at | timestamptz | Không | — | Dữ liệu nghiệp vụ |
 | OneTimeToken.consumed_at | timestamptz | Có | — | Dữ liệu nghiệp vụ |
+| OneTimeToken.pending_password_hash | varchar | Có | — | Hash mật khẩu của lần đăng ký lại; xóa khi xác minh |
+| OneTimeToken.pending_display_name | varchar | Có | — | Tên của lần đăng ký lại; xóa khi xác minh |
 | OneTimeToken.created_at | timestamptz | Không | now() | Dữ liệu nghiệp vụ |
 | M3Audit.id | uuid | Không | gen_random_uuid() | PK |
 | M3Audit.actor_user_id | uuid | Có | — | FK nội bộ |

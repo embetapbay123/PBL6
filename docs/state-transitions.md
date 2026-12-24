@@ -1,6 +1,6 @@
 # Vòng đời Order, Payment, tồn và hoàn tiền — 2.1 Draft
 
-Checkout là hoạt động tính quote và xác nhận giỏ, **không có trạng thái entity CheckoutSession**. Một lần xác nhận tạo toàn bộ Order của các Store trong một transaction M2; các Order có chung purchase_group_id nhưng Payment và trạng thái riêng. [Quy tắc nghiệp vụ](business-rules.md) là nguồn bất biến; [sáu state diagram](diagrams/state/) và [sequence](diagrams/sequence/) minh họa luồng.
+Checkout là hoạt động tính quote và xác nhận giỏ, **không có trạng thái entity CheckoutSession**. Một lần xác nhận tạo toàn bộ Order của các Store trong một transaction M2; các Order có chung purchase_group_id nhưng Payment và trạng thái riêng. [Quy tắc nghiệp vụ](business-rules.md) là nguồn bất biến, [Luồng nghiệp vụ](business-flows.md) đi từng bước theo vai trò; [sáu state diagram](diagrams/state/) và [sequence](diagrams/sequence/) minh họa luồng.
 
 ## Tạo nhóm Order
 
@@ -20,9 +20,13 @@ Checkout là hoạt động tính quote và xác nhận giỏ, **không có tr�
 | AWAITING_PAYMENT → RECOVERING → PENDING | Payment Success nhưng consume lỗi | Worker retry cùng operation ID, không tạo Attempt/thu tiền mới | Khi không thể phục hồi, Refund riêng Order và Order EXPIRED |
 | AWAITING_PAYMENT → EXPIRED | Hết hạn, đối soát provider xác nhận chưa Success | Release reservation, Payment CANCELLED/FAILED | Callback Success đến muộn sau release: ghi nhận thu, Payment REFUND_PENDING và tạo Refund riêng Order; Order vẫn EXPIRED |
 | COD PREPARING → PENDING | M1 consume reservation của Order COD thành công | Ghi nghĩa vụ CODCollection, Order sẵn sàng Seller xử lý | Command lỗi giữ PREPARING, retry không trừ tồn hai lần |
-| PENDING → CONFIRMED → PROCESSING → SHIPPED | Seller/Owner đúng Store, version đúng | OrderStatusHistory và Shipment mô phỏng | Cạnh sai/version cũ trả 409 |
-| SHIPPED → COMPLETED | Sandbox: Seller xác nhận giao; COD: Seller xác nhận giao và thu đủ chính Order | CODCollection/Payment của Order SUCCEEDED, phát OrderCompleted | Order khác cùng nhóm không đổi |
-| AWAITING_PAYMENT/PENDING/CONFIRMED → CANCELLED | Customer sở hữu hoặc Seller/Owner đúng Store có lý do | Chưa consume thì release, đã consume thì restock; sandbox đã trả tạo Refund, COD hủy nghĩa vụ | Version cũ trả 409; operation kho/refund chống lặp |
+| PENDING → CONFIRMED → PROCESSING | Seller/Owner đúng Store, version đúng; giao diện làm cả hai bước trong một lần Chuẩn bị hàng rồi đặt vận đơn | OrderStatusHistory; vận đơn CREATING chờ mã | Cạnh sai/version cũ trả 409; thử lại không tạo vận đơn thứ hai |
+| PROCESSING → SHIPPED | Đơn vị giao xác nhận đã lấy hàng | Yêu cầu hủy còn chờ bị từ chối | Store tự chuyển trả CARRIER_MANAGED_ORDER |
+| SHIPPED → COMPLETED | Đơn vị giao báo giao thành công; COD phải thu đủ chính Order | CODCollection/Payment của Order SUCCEEDED, phát OrderCompleted | Order khác cùng nhóm không đổi |
+| AWAITING_PAYMENT/PENDING → CANCELLED | Customer sở hữu, hoặc Seller/Owner đúng Store có lý do; PENDING quá 48 giờ thì hệ thống hủy | Chưa consume thì release, đã consume thì restock; sandbox đã trả tạo Refund, COD hủy nghĩa vụ | Version cũ trả 409; operation kho/refund chống lặp |
+| CONFIRMED → CANCELLED | Seller/Owner có lý do; yêu cầu hủy của Customer được đồng ý; quá 72 giờ chưa bàn giao | Như trên. Store hủy vì "Sản phẩm hết hàng" thì không restock | Customer gọi hủy trực tiếp nhận CANCEL_NEEDS_STORE |
+| PROCESSING → CANCELLED | Yêu cầu hủy được đồng ý hoặc quá 72 giờ chưa bàn giao; Seller/Owner không tự hủy | Đã có vận đơn thì chờ đơn vị giao hủy kiện rồi mới hoàn tiền, trả tồn | Kiện đã bị lấy trước thì giữ nguyên Order và giao tiếp |
+| SHIPPED → CANCELLED | Hồ sơ giao không thành công được Store kiểm hàng và đối chiếu xong | Chỉ cộng tồn món bán lại được; đã trả online thì hoàn đủ | Hồ sơ đã SETTLING thì không sửa biên bản |
 
 ## Payment, Attempt và Refund
 

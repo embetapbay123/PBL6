@@ -18,7 +18,7 @@ Bộ tài liệu thiết kế cho marketplace nhiều Store: Customer chọn san
 
 ## Đọc theo thứ tự
 
-1. [Phạm vi và thuật ngữ](scope.md) → [SRS](srs.md) → [FR/NFR](functional-requirements.md) → [quy tắc nghiệp vụ](business-rules.md) → [bảng chuyển trạng thái chi tiết](state-transitions.md).
+1. [Phạm vi và thuật ngữ](scope.md) → [SRS](srs.md) → [FR/NFR](functional-requirements.md) → [luồng nghiệp vụ theo vai trò](business-flows.md) → [quy tắc nghiệp vụ](business-rules.md) → [bảng chuyển trạng thái chi tiết](state-transitions.md).
 2. [RBAC](rbac.md) → [User Stories](user-stories.md) → [Use Case và phân rã](use-cases.md). Có [một sơ đồ tổng quan và 12 sơ đồ nhóm](diagrams/use-case/).
 3. [Kiến trúc](architecture.md) → [hướng dẫn đọc từng ERD](diagrams/erd/README.md) → [từ điển dữ liệu](data-dictionary.md) → [8 sequence dễ đọc](diagrams/sequence/README.md), [2 activity dễ đọc](diagrams/activity/README.md) và [sáu state](diagrams/state/). Bản sequence/activity kỹ thuật được giữ riêng trong [technical](diagrams/technical/README.md).
 4. [API contract](api-spec.md) và [OpenAPI 3.0 JSON](contracts/openapi.json) → [contract tích hợp](integration-contract.md) → [bảo mật/riêng tư/audit](security-privacy.md) → [thiết kế AI](ai-design.md) và [kế hoạch đánh giá AI](ai-evaluation.md).

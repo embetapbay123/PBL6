@@ -139,6 +139,19 @@ Lấy nội dung JSON gốc của callback tương ứng từ nguồn đối so�
 compose exec -T m2 node dist/commerce-service/src/payment/reconcile-topups.js replay < callback.json
 ```
 
+### Thay toàn bộ dữ liệu demo
+
+Backend phải được đưa lên trước, rồi chạy từ gốc dự án:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/reset-demo-showcase.ps1 -Yes
+```
+
+- Demo tạm dừng khoảng 7 phút. Script chỉ chạy khi mọi tài khoản đều là tài khoản mẫu `@pbl6.test`.
+- Cơ sở dữ liệu cũ của M1, M2, M3 và giao nhận được đổi tên, thêm đuôi thời gian. Nạp hỏng thì script tự đổi tên về như cũ. M4 giữ nguyên.
+- Nội dung nằm ở `data/marketplace-showcase.cjs`. Thử trên máy bằng `node .claude/skills/pbl6-flows/scripts/stack.mjs up full`.
+- Đơn chờ xác nhận tự hủy sau 48 giờ, đơn chờ giao cho vận chuyển sau 72 giờ. Trước buổi demo, chạy cùng script với `-Open` thay cho `-Yes` để thêm đơn đang mở; demo không bị dừng.
+
 ## 4. Dựng lại trên máy chủ khác
 
 1. Cài Docker Engine và Compose plugin trên Debian, nối Tailscale, cấp SSH key và xác minh như mục 1. Dùng alias riêng `pbl6-demo-next` trong lúc dựng máy đích. Cập nhật alias `pbl6-demo` sau khi kiểm tra public thành công trên máy mới. [Docker Engine trên Debian](https://docs.docker.com/engine/install/debian/).

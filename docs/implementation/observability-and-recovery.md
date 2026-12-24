@@ -29,6 +29,6 @@ Mỗi DB backup không bảo đảm snapshot cùng thời điểm xuyên SOA. Re
 
 ## Local và HTTPS demo
 
-Local mặc định localhost:8080 HTTP, COOKIE_SECURE=false. Để dùng domain demo: chỉnh SITE_ADDRESS thành domain, WEB_ORIGIN=https://domain, COOKIE_SECURE=true, bind HTTP80 của host; DNS/firewall cho80/443 để Caddy cấp TLS. Gateway có volume cert/config. Không expose DB/service/broker. Private key/secret demo khác local, seed phát triển không dùng ở demo có người thật. Cấu hình này chưa được triển khai trên host/domain thật.
+Local mặc định localhost:8080 HTTP, COOKIE_SECURE=false. Để dùng domain demo: chỉnh SITE_ADDRESS thành domain, WEB_ORIGIN=https://domain, COOKIE_SECURE=true, bind HTTP80 của host; DNS/firewall cho80/443 để Caddy cấp TLS. Gateway có volume cert/config. Không expose DB/service/broker. Private key/secret demo khác local, seed phát triển không dùng ở demo có người thật. Bản đang chạy công khai: xem [deploy trên debian2](demo-debian2-deployment.md).
 
 Trước deploy: migrate trên bản backup có kiểm tra, build/test, xác nhận secret/origin/provider Test Mode và chạy smoke qua HTTPS. Rollback code không rollback migration destructive; ưu tiên migration tương thích, kế hoạch restore/đối soát riêng. `npm run infra:down` dừng nhưng giữ volume; không xóa volume có dữ liệu cần giữ.

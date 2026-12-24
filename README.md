@@ -1,4 +1,4 @@
-# PBL6 — khung triển khai SOA 4 service
+# PBL6 Marketplace
 
 **Nền để bắt đầu code:** [contract, DTO runtime, adapter/fixture và mẫu chạy được](docs/implementation/foundation-handoff.md).
 
@@ -10,7 +10,7 @@
 
 [![Scaffold checks](https://github.com/embetapbay123/PBL6/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/embetapbay123/PBL6/actions/workflows/ci.yml)
 
-Đây là **khung có code mẫu chạy thật** để thành viên hoàn thiện. Chưa phải marketplace hoàn chỉnh. Thiết kế nghiệp vụ nằm trong [docs](docs/README.md), phần bàn giao code nằm trong [implementation](docs/implementation/README.md).
+Marketplace nhiều cửa hàng: mua sắm, đơn hàng, ví/thanh toán, đổi trả, giao hàng và trợ lý AI. Phần còn thiếu ghi trong các tài liệu bàn giao. Thiết kế nghiệp vụ nằm trong [docs](docs/README.md), phần bàn giao code nằm trong [implementation](docs/implementation/README.md).
 
 | Phần | Công nghệ | Người hoàn thiện |
 | --- | --- | --- |
@@ -18,6 +18,8 @@
 | M2 Commerce | NestJS / TypeORM / PostgreSQL | Hoa: Cart, Order, Voucher, report; Công: Payment, Refund |
 | M3 Identity & Store | NestJS / TypeORM / PostgreSQL | Trí + Admin Web |
 | M4 AI | FastAPI / SQLAlchemy / pgvector | Công |
+| Delivery (hãng giao hàng demo) | Node.js / PostgreSQL | Công |
+| Edge guard (tùy chọn) | Lọc request trước gateway, xem `infrastructure/compose.edge-guard.yaml` | Công |
 | Customer Web | React / TypeScript / TanStack Query | Hatsaphone |
 | Customer Android | Flutter / Riverpod / Dio | Hoa |
 
@@ -58,9 +60,9 @@ Toàn bộ **71 task của5 member** đã giao trước trên [bảng tổng Kan
 | Thịnh | INV-02: reserve/consume/release; tiếp inventory/Catalog | M1 và Seller Web |
 | Hoa | ORDER-01/02: quote thật rồi confirm/quota, phối hợp COD | M2 Cart/Order/Voucher/report và Customer Android |
 | Trí | AUTH-01/02/03: Auth/token/session; tiếp RBAC/Store | M3 và Admin Web |
+| Hatsaphone | Chốt WEB-01, detail/Profile/Address/Cart theo Week 2 | Customer Web theo từng màn và API bàn giao |
 
 AUTH-01/AUTH-02 and affected RBAC completion claims remain pending. Registration/reset email delivery is unavailable until a real adapter is configured and verified; see [endpoint status](docs/implementation/endpoint-status.md).
-| Hatsaphone | Chốt WEB-01, detail/Profile/Address/Cart theo Week 2 | Customer Web theo từng màn và API bàn giao |
 
 Clone repo và tạo branch theo task, ví dụ cho ID-01:
 
@@ -108,6 +110,6 @@ Sau khi sửa backend: build image `m1` rồi `npm run infra:up`; M1/M2/M3/worke
 
 ## Giới hạn bàn giao
 
-54 entity nghiệp vụ, migration, DTO type, controller stub và điểm mở rộng service/repository đã có. Đây là nền móng; member vẫn phải bổ sung validation, constraint, state transition và test cho nghiệp vụ mình. Checkout nhiều Store, kho, SePay Test Mode, refund/reconciliation, RAG/ALS, consent/tracking và UI nghiệp vụ chưa hoàn thiện.
+Đây là đồ án chạy ở chế độ demo: thanh toán dùng môi trường thử, hãng giao hàng là dịch vụ mô phỏng, đánh giá AI trên dữ liệu hành vi thật chưa có.
 
-[Bảo mật](docs/implementation/security.md), [chịu tải](docs/implementation/performance-and-capacity.md), [phục hồi](docs/implementation/observability-and-recovery.md) phân biệt phần đã có với phần phải làm. Chưa có benchmark 100 user hoặc đánh giá AI thật. Xem [biên bản kiểm tra khung](docs/implementation/validation-record.md).
+[Bảo mật](docs/implementation/security.md), [chịu tải](docs/implementation/performance-and-capacity.md), [phục hồi](docs/implementation/observability-and-recovery.md) phân biệt phần đã có với phần phải làm. Đã đo tải hỗn hợp 100 client nhưng chưa đạt mục tiêu lỗi dưới 1%. Xem [biên bản kiểm tra khung](docs/implementation/validation-record.md).

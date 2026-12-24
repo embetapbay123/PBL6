@@ -35,7 +35,7 @@ Mỗi Order sandbox ban đầu AWAITING_PAYMENT và có payment_expires_at; Cust
 
 Callback chứa provider_event_id/reference, kết quả, chữ ký. M2 dedup PaymentEvent, kiểm tra Attempt của đúng Order. Success consume tồn; lỗi tạm đưa chính Order đó vào RECOVERING để retry, không tạo Payment mới. Trước khi EXPIRED/release, M2 đối soát gateway; Success đến sau release tạo Refund cho Order đã EXPIRED, không tự mở lại Order. Các Order khác cùng group không thay đổi.
 
-PATCH /store/orders/{id}/status và POST cancel dùng expected_version. AWAITING_PAYMENT/PENDING/CONFIRMED được hủy, PROCESSING trở đi bị từ chối. Chưa trả tiền thì release reservation và không Refund; đã trả thì Refund mock theo payable snapshot gồm phí. Refund có order_id/payment_id bắt buộc và hai ID phải khớp. COD hủy xóa nghĩa vụ thu, không Refund. Response Order tách order.status, payment_status, refund_status.
+PATCH /store/orders/{id}/status và POST cancel dùng expected_version. Store hủy được AWAITING_PAYMENT/PENDING/CONFIRMED, Customer hủy được AWAITING_PAYMENT/PENDING; PROCESSING trở đi bị từ chối. Từ CONFIRMED, Customer gửi yêu cầu hủy. Chưa trả tiền thì release reservation và không Refund; đã trả thì Refund mock theo payable snapshot gồm phí. Refund có order_id/payment_id bắt buộc và hai ID phải khớp. COD hủy xóa nghĩa vụ thu, không Refund. Response Order tách order.status, payment_status, refund_status.
 
 Voucher sàn được tính trên tập Store tại xác nhận, phân bổ cố định xuống Order; lượt dùng đếm một lần theo purchase_group_id dù mỗi Order có redemption snapshot. Một Order hết hạn/hủy sau tạo không tính lại giảm giá Order còn lại. Xem [Business Rules](business-rules.md), [Data Dictionary](data-dictionary.md) và [Integration Contract](integration-contract.md) để đối chiếu.
 

@@ -594,7 +594,7 @@ Luồng thay thế/ngoại lệ:
 
 - **Actor chính:** Customer. **Actor phụ:** không có actor ngoài hệ thống. **Phạm vi:** PBL6 Marketplace. **Nền tảng:** Web/Mobile. **Service:** M2.
 - **Mục tiêu:** Hủy một Order còn cho phép. **Trigger:** Customer mở Order của mình ở AWAITING_PAYMENT/Pending.
-- **Tiền điều kiện:** Customer sở hữu Order ở AWAITING_PAYMENT/PENDING; Order CONFIRMED cần Shop hủy (BR-44). **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
+- **Tiền điều kiện:** Customer sở hữu Order ở AWAITING_PAYMENT/PENDING; từ CONFIRMED, Customer gửi yêu cầu hủy và Shop trả lời trong 24 giờ (BR-44, BR-49). **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
 - **Hậu điều kiện thành công:** Chỉ Order được chọn bị CANCELLED; release/hoàn kho và Refund nếu đã trả online. **Bảo đảm khi thất bại:** Giữ trạng thái/operation ID để retry hoặc đối soát đúng Order; không tạo đơn, thu tiền hay hoàn tiền lặp.
 - **Dữ liệu vào/ra:** order_id, expected_version → Order và Refund nếu có. **Yêu cầu:** FR-ORDER-04,FR-ORDER-05,FR-PAY-05. **Story:** US-ORDER-05, US-REFUND-01. **Quy tắc:** BR-24/25/26/39. **OpenAPI operationId:** cancelOwnOrder. **Dữ liệu:** Order. **AC:** tiêu chí Given–When–Then ở [User Stories](user-stories.md) và các test nhóm ORDER trong [Test Plan](test-plan.md).
 
@@ -603,13 +603,13 @@ Luồng chính:
 1. Customer mở Order của mình ở AWAITING_PAYMENT/Pending.
 2. M2 kiểm tra ownership, status và version.
 3. M2 đổi CANCELLED; nếu chưa trả tiền release tồn, nếu đã consume thì hoàn kho chống lặp.
-4. Sandbox đã trả tiền tạo Refund mock theo payable snapshot của Order; COD xóa nghĩa vụ thu.
+4. Order đã trả online được hoàn vào ví PBL6 theo payable snapshot; COD xóa nghĩa vụ thu.
 5. Các Order khác cùng purchase_group_id giữ nguyên số tiền/trạng thái.
 
 Luồng thay thế/ngoại lệ:
 
 - Tại bước 2, user bị khóa hoặc tài nguyên không thuộc Customer hiện hành: trả 403/404, không lộ dữ liệu người khác.
-- Tại bước 2, PROCESSING trở đi hoặc version cũ: từ chối; Order khác cùng nhóm giữ nguyên.
+- Tại bước 2, CONFIRMED/PROCESSING chưa bàn giao: chuyển sang yêu cầu hủy. Đơn vị giao đã lấy hàng hoặc version cũ: từ chối; Order khác cùng nhóm giữ nguyên.
 
 <a id="uc-refund-track"></a>
 ### UC-REFUND-TRACK — Xem trạng thái hoàn tiền mock
@@ -1243,16 +1243,16 @@ Luồng thay thế/ngoại lệ:
 - **Actor chính:** Seller/Owner. **Actor phụ:** không có actor ngoài hệ thống. **Phạm vi:** PBL6 Marketplace. **Nền tảng:** Portal. **Service:** M2.
 - **Mục tiêu:** Chuyển trạng thái và xác nhận giao đơn. **Trigger:** Seller/Owner mở Order thuộc Store và chọn bước trạng thái kế tiếp.
 - **Tiền điều kiện:** Seller/Owner có quyền; Order ở trạng thái chuyển hợp lệ. **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
-- **Hậu điều kiện thành công:** Order chuyển trạng thái với version và lịch sử; COD chỉ Completed khi thu đủ. **Bảo đảm khi thất bại:** Không ghi thay đổi nghiệp vụ của UC này; trả lỗi có mã và giữ dữ liệu đã chốt trước đó.
+- **Hậu điều kiện thành công:** Order ở Processing, có vận đơn chờ lấy, version và lịch sử; COD chỉ Completed khi thu đủ. **Bảo đảm khi thất bại:** Không ghi thay đổi nghiệp vụ của UC này; trả lỗi có mã và giữ dữ liệu đã chốt trước đó.
 - **Dữ liệu vào/ra:** order_id, status, version → Order/lịch sử. **Yêu cầu:** FR-SORDER-02,FR-SORDER-03. **Story:** US-SORDER-03. **Quy tắc:** BR-24/39. **OpenAPI operationId:** transitionStoreOrder. **Dữ liệu:** Order. **AC:** tiêu chí Given–When–Then ở [User Stories](user-stories.md) và các test nhóm SORDER trong [Test Plan](test-plan.md).
 
 Luồng chính:
 
 1. Seller/Owner mở Order thuộc Store và chọn bước trạng thái kế tiếp.
 2. M2 kiểm tra membership, version và cạnh chuyển trạng thái hợp lệ.
-3. Actor xác nhận Pending → Confirmed → Processing → Shipped; với sandbox xác nhận giao thành công để chuyển Completed.
-4. M2 ghi Shipment/OrderStatusHistory, thời điểm và actor trong transaction.
-5. Order COD chuyển Completed qua UC-SORDER-COD sau khi ghi nhận thu đủ; version cũ trả 409.
+3. Actor bấm Chuẩn bị hàng: Pending → Confirmed → Processing, rồi đặt vận đơn với ngày lấy hàng và cỡ kiện.
+4. M2 ghi OrderStatusHistory, thời điểm và actor trong transaction; hệ thống nhận mã vận đơn.
+5. Đơn vị giao xác nhận lấy hàng thì Order chuyển Shipped; giao thành công và đủ tiền thì chuyển Completed (BR-43); version cũ trả 409.
 
 Luồng thay thế/ngoại lệ:
 
@@ -1264,7 +1264,7 @@ Luồng thay thế/ngoại lệ:
 
 - **Actor chính:** Seller/Owner. **Actor phụ:** không có actor ngoài hệ thống. **Phạm vi:** PBL6 Marketplace. **Nền tảng:** Portal. **Service:** M2.
 - **Mục tiêu:** Hủy đơn chưa xử lý có lý do. **Trigger:** Seller/Owner mở Order AWAITING_PAYMENT/Pending/Confirmed thuộc Store và nhập lý do hủy.
-- **Tiền điều kiện:** Seller/Owner có quyền; Order ở PENDING/CONFIRMED. **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
+- **Tiền điều kiện:** Seller/Owner có quyền; Order ở AWAITING_PAYMENT/PENDING/CONFIRMED. Ở PROCESSING, Order chỉ hủy qua yêu cầu của Customer hoặc quá hạn bàn giao. **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
 - **Hậu điều kiện thành công:** Order bị hủy có lý do; kho/Refund hoặc nghĩa vụ COD được xử lý riêng. **Bảo đảm khi thất bại:** Giữ trạng thái/operation ID để retry hoặc đối soát đúng Order; không tạo đơn, thu tiền hay hoàn tiền lặp.
 - **Dữ liệu vào/ra:** order_id, reason, version → Order/Refund nếu có. **Yêu cầu:** FR-SORDER-02,FR-ORDER-05. **Story:** US-SORDER-03. **Quy tắc:** BR-24/25/26/39. **OpenAPI operationId:** cancelStoreOrder. **Dữ liệu:** Order. **AC:** tiêu chí Given–When–Then ở [User Stories](user-stories.md) và các test nhóm SORDER trong [Test Plan](test-plan.md).
 
@@ -1285,6 +1285,7 @@ Luồng thay thế/ngoại lệ:
 ### UC-SORDER-COD — Ghi nhận thu đủ COD theo Order
 
 - **Actor chính:** Seller/Owner. **Actor phụ:** không có actor ngoài hệ thống. **Phạm vi:** PBL6 Marketplace. **Nền tảng:** Portal. **Service:** M2.
+- **Áp dụng:** chỉ cho đơn LEGACY_MANUAL cũ. Với đơn giao qua nền tảng, đơn vị giao thu tiền và API trả CARRIER_MANAGED_COD (BR-43).
 - **Mục tiêu:** Ghi nhận thu đủ COD theo Order. **Trigger:** Seller/Owner mở Order COD của Store ở Shipped.
 - **Tiền điều kiện:** Seller/Owner có quyền; Order COD đã giao. **Quyền:** kiểm tra User và quyền hiệu lực trong phạm vi thao tác.
 - **Hậu điều kiện thành công:** Ghi thu đủ đúng số tiền Order; Payment COD SUCCEEDED và Order có thể Completed. **Bảo đảm khi thất bại:** Không ghi thay đổi nghiệp vụ của UC này; trả lỗi có mã và giữ dữ liệu đã chốt trước đó.

@@ -1,6 +1,6 @@
 # Quy tắc nghiệp vụ — 2.1 Draft
 
-Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơn được cập nhật theo quyết định trả tiền riêng từng Order. Checkout là bước xác nhận giỏ, không phải entity nghiệp vụ. [Test Plan](test-plan.md) ghi kịch bản kiểm tra.
+Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơn được cập nhật theo quyết định trả tiền riêng từng Order. Checkout là bước xác nhận giỏ, không phải entity nghiệp vụ. Từng bước theo vai trò xem ở [Luồng nghiệp vụ](business-flows.md). [Test Plan](test-plan.md) ghi kịch bản kiểm tra.
 
 | Mã | Quy tắc | Test |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-21 | Một địa chỉ được snapshot trên từng Order; M2 tạo toàn bộ Order/Payment của nhóm trong một transaction. Sandbox bắt đầu AWAITING_PAYMENT; COD bắt đầu PREPARING rồi PENDING sau consume tồn. | TC-COD-01 |
 | BR-22 | Payment sandbox thành công nhưng consume tồn lỗi: chỉ Order đó RECOVERING; retry cùng operation ID, không thu thêm tiền. | TC-CHK-05 |
 | BR-23 | Order AWAITING_PAYMENT hết hạn chỉ EXPIRED/release tồn sau khi đối soát Attempt chưa Success. Success đến muộn sau release tạo Refund cho Order đó, không mở lại Order. | TC-CHK-06 |
-| BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING. Từ CONFIRMED, Seller/Owner hủy kèm lý do, còn Customer gửi yêu cầu hủy theo BR-49. Sau khi đơn vị giao đã lấy hàng thì không hủy. | TC-ORD-01 |
+| BR-24 | Customer tự hủy Order AWAITING_PAYMENT/PENDING. Seller/Owner tự hủy kèm lý do ở AWAITING_PAYMENT/PENDING/CONFIRMED. Từ CONFIRMED, Customer gửi yêu cầu hủy theo BR-49. Ở PROCESSING, Order chỉ hủy qua yêu cầu đó hoặc quá hạn bàn giao (BR-47). Sau khi đơn vị giao đã lấy hàng thì không hủy; giao không thành công xử lý bằng hồ sơ hoàn hàng. | TC-ORD-01 |
 | BR-25 | Order đã trả tiền bị hủy tạo Refund đúng payable snapshot gồm phí, hoàn ngay vào ví; Order chưa trả hoặc COD chưa thu bị hủy không tạo Refund. | TC-ORD-02 |
 | BR-26 | Order, Payment và Refund có trạng thái riêng; Order hủy không đồng nghĩa tiền đã hoàn. | TC-ORD-02 |
 | BR-27 | Mỗi Order tối đa một voucher Store; mỗi purchase_group_id tối đa một voucher sàn. Owner quản lý voucher Store, Admin quản lý voucher sàn. Voucher `ACTIVE` chỉ áp dụng trong khoảng hiệu lực và khi còn lượt; `STOPPED` là ngừng thủ công, không đổi Redemption đã chốt. | TC-VCH-01 |
@@ -55,18 +55,28 @@ Các mã BR-01–41 được giữ để truy vết; nội dung thanh toán/đơ
 | BR-49 | Từ CONFIRMED tới trước khi bàn giao, Customer gửi yêu cầu hủy kèm lý do; mỗi Order có tối đa một yêu cầu đang chờ. Store đồng ý (hủy như BR-25/BR-30) hoặc từ chối kèm lý do trong CANCEL_REQUEST_RESPONSE_HOURS (mặc định 24 giờ); quá hạn thì hệ thống đồng ý, trừ khi hàng đã được lấy. | TC-ORD-01 |
 | BR-50 | Phí giao của mỗi Order = phí cố định của Store, cộng SHIPPING_INTERPROVINCE_SURCHARGE_VND (mặc định 15.000 ₫) khi tỉnh nhận hàng khác tỉnh của địa chỉ nhận trả của Store. Customer đổi địa chỉ được khi Order còn AWAITING_PAYMENT/PENDING và phí giao không đổi; nếu phí khác thì hủy và đặt lại. | TC-ORD-01 |
 | BR-51 | Địa chỉ theo mô hình 34 tỉnh: tỉnh/thành và phường/xã phải có trong danh sách chuẩn (không phân biệt dấu), không còn cấp quận/huyện; số điện thoại 10 chữ số bắt đầu bằng 0 (chấp nhận +84). Địa chỉ cũ giữ nguyên tới khi sửa. | TC-ORD-01 |
+| BR-52 | Chủ Store đặt khung giờ lấy hàng và chế độ tạm nghỉ. Khi tạm nghỉ, Customer vẫn xem sản phẩm nhưng checkout bị từ chối với STORE_PAUSED; đơn đã đặt giữ nguyên mọi hạn. Có ngày mở lại thì tới ngày đó Store tự mở. | Integration `store-order-handling` |
+| BR-53 | Store chọn ngày lấy hàng trong các ngày hệ thống đưa ra: từ hôm nay (hoặc ngày mai nếu đã hết khung giờ) và trước ngày hết hạn bàn giao của BR-47. Ngày ngoài danh sách bị từ chối với PICKUP_DATE_NOT_AVAILABLE. | Integration `store-order-handling` |
+| BR-54 | Mỗi Order có một ghi chú nội bộ của Store, tối đa 500 ký tự. Chỉ nhân sự Store có quyền đơn hàng đọc và sửa; Customer không thấy. | Integration `store-order-handling` |
+| BR-55 | Store được khiếu nại lên Admin trong 48 giờ sau khi kiện trả của Customer giao về kho, khi yêu cầu còn APPROVED/RECEIVED và chưa có phán quyết. Yêu cầu tạm dừng tới khi Admin kết luận. | Integration `store-order-handling` |
+| BR-56 | Customer và Store ghim hoặc tắt thông báo từng hội thoại độc lập với nhau. Hội thoại ghim đứng đầu danh sách; hội thoại tắt thông báo vẫn hiện số tin chưa đọc của riêng nó nhưng không cộng vào tổng chưa đọc. Customer xóa hội thoại thì hai lựa chọn này trở về mặc định. | Unit `messaging` |
+| BR-57 | Mỗi Store có tối đa 20 tin nhắn mẫu dùng chung cho nhân sự, không để trống, không trùng nhau. Hai người sửa cùng lúc thì người lưu sau nhận VERSION_CONFLICT và phải tải lại. | Unit `messaging` |
 
 ## Bảng trạng thái
 
 | Đối tượng | Chuyển trạng thái | Actor, tác động và lặp |
 | --- | --- | --- |
-| Order sandbox | PREPARING → AWAITING_PAYMENT → PENDING → CONFIRMED → PROCESSING → SHIPPED → COMPLETED; AWAITING_PAYMENT → EXPIRED/CANCELLED; PENDING/CONFIRMED → CANCELLED; AWAITING_PAYMENT → RECOVERING → PENDING hoặc EXPIRED | M2 tạo Order trước thanh toán; Customer trả Payment riêng Order. RECOVERING chỉ khi Payment Success mà consume lỗi; khi không thể phục hồi, Order EXPIRED và Refund xử lý độc lập. Không chuyển EXPIRED trước khi đối soát Attempt. |
-| Order COD | PREPARING → PENDING → CONFIRMED → PROCESSING → SHIPPED → COMPLETED; PENDING/CONFIRMED → CANCELLED | M1 consume tại PREPARING; Seller/Owner chỉ xử lý sau PENDING. SHIPPED → COMPLETED đòi thu đủ COD của Order. |
+| Order sandbox | PREPARING → AWAITING_PAYMENT → PENDING → CONFIRMED → PROCESSING → SHIPPED → COMPLETED; AWAITING_PAYMENT → EXPIRED/CANCELLED; PENDING/CONFIRMED/PROCESSING → CANCELLED; SHIPPED → CANCELLED khi hàng giao hỏng đã về và kiểm xong; AWAITING_PAYMENT → RECOVERING → PENDING hoặc EXPIRED | M2 tạo Order trước thanh toán; Customer trả Payment riêng Order. SHIPPED và COMPLETED do đơn vị giao báo (BR-43). RECOVERING chỉ khi Payment Success mà consume lỗi; khi không thể phục hồi, Order EXPIRED và Refund xử lý độc lập. Không chuyển EXPIRED trước khi đối soát Attempt. |
+| Order COD | PREPARING → PENDING → CONFIRMED → PROCESSING → SHIPPED → COMPLETED; hủy như Order sandbox | M1 consume tại PREPARING; Seller/Owner chỉ xử lý sau PENDING. SHIPPED → COMPLETED đòi đơn vị giao thu đủ COD của Order. |
 | Payment sandbox | PENDING → SUCCEEDED/FAILED/CANCELLED; FAILED → PENDING khi thử lại còn hạn; CANCELLED → SUCCEEDED nếu provider xác nhận Success muộn; SUCCEEDED → REFUND_PENDING → REFUNDED/REFUND_FAILED | Callback đã xác minh, dedup theo provider_event_id; Success muộn của Order EXPIRED phải hoàn tiền, không mở lại Order. Refund không đổi trạng thái Order. |
 | Payment COD | PENDING → SUCCEEDED hoặc CANCELLED | SUCCEEDED khi CODCollection của chính Order thu đủ; hủy trước thu thành CANCELLED. Không có PARTIALLY_COLLECTED của nhóm. |
 | PaymentAttempt | CREATED → PENDING → SUCCEEDED/FAILED/EXPIRED; EXPIRED → SUCCEEDED nếu provider xác nhận muộn | Tối đa một Attempt Success/Payment; callback trùng không ghi hai lần. |
 | Reservation | ACTIVE → CONSUMED/RELEASED/EXPIRED | M1 theo order_id; chỉ consume sau Payment Success của sandbox hoặc Order COD tạo thành công. |
-| Refund | REQUESTED → PROCESSING → SUCCEEDED/FAILED; FAILED → PROCESSING | M2/mock gateway; cùng operation ID không hoàn hai lần. |
+| Refund | REQUESTED → SUCCEEDED khi cộng vào ví (mặc định); REQUESTED → PROCESSING → SUCCEEDED/FAILED khi `REFUND_DESTINATION=provider` | Mỗi Order chỉ được cộng ví một lần; cùng operation ID không hoàn hai lần. |
+| Yêu cầu hủy | REQUESTED → ACCEPTED/REJECTED; REQUESTED → CANCELLING → ACCEPTED/REJECTED khi đã có vận đơn | Store hoặc hệ thống sau 24 giờ. CANCELLING chờ đơn vị giao hủy kiện; kiện đã bị lấy thì REJECTED. |
+| Vận đơn | CREATING → READY_FOR_PICKUP → PICKED_UP → IN_TRANSIT → OUT_FOR_DELIVERY → DELIVERED; OUT_FOR_DELIVERY → DELIVERY_ATTEMPT_FAILED → IN_TRANSIT (giao lại) hoặc RETURNING → RETURNED; READY_FOR_PICKUP → CANCELLED; CREATING → CREATE_FAILED/CREATE_UNKNOWN | Đơn vị giao cập nhật; Store chỉ yêu cầu hủy, giao lại hoặc chuyển hoàn. Có ba chặng: giao hàng, lấy hàng trả, giao hàng đổi. |
+| Yêu cầu đổi trả | REQUESTED → APPROVED/REJECTED; APPROVED → RECEIVED → COMPLETED; RECEIVED → EXCHANGE_SENT → COMPLETED (đổi hàng); REJECTED → REQUESTED khi Customer mở tranh chấp | Không đổi trạng thái Order. Tranh chấp ghi ở bên chịu lỗi `DISPUTED`, giữ tiền tới khi Admin phân xử. |
+| Hồ sơ giao không thành công | OPEN → RECEIVED → SETTLING → CLOSED | Mở khi kiện chuyển hoàn; Store kiểm hàng rồi đối chiếu. CLOSED chuyển Order sang CANCELLED. |
 
 ## Ví dụ và đối soát
 
