@@ -111,8 +111,16 @@ async function payment(token) {
   const before = await stock();
   const payload = event(attempt, result.payable_total_vnd, 99001);
   await callback(payload, 401, false);
-  await callback({ ...payload, transferAmount: payload.transferAmount + 1 }, 422);
-  check('Rejected callbacks have no persisted receipt', (await row('M2', 'SELECT count(*)::int AS n FROM payment_callback_receipt')).n === 0);
+  check('Unsigned callback leaves no receipt', (await row('M2', 'SELECT count(*)::int AS n FROM payment_callback_receipt')).n === 0);
+  // The bank already holds a mismatched transfer: keep its receipt for reconciliation, credit nothing.
+  // Each bank transaction has its own id, so the correct transfer below is a different event.
+  await callback(event(attempt, result.payable_total_vnd + 1, 99000), 422);
+  const mismatched = await query('M2', 'SELECT event_id,disposition,attempt_id FROM payment_callback_receipt');
+  check('Amount mismatch keeps one receipt for reconciliation', mismatched.length === 1 && mismatched[0].event_id === '99000' &&
+    mismatched[0].disposition === 'AMOUNT_MISMATCH_RECONCILE_REQUIRED' && mismatched[0].attempt_id === null);
+  const unpaid = await row('M2', 'SELECT status,collected_vnd FROM payment WHERE order_id=$1', [id]);
+  check('Amount mismatch credits nothing', unpaid.status !== 'SUCCEEDED' && unpaid.collected_vnd === '0' &&
+    (await order(id)).status === 'AWAITING_PAYMENT');
   await control({ path: '/internal/inventory/consume', order_id: id, mode: 'reject' });
   await Promise.all([callback(payload), callback(payload), callback(payload)]);
   await wait('recovering after actual inventory outage', () => order(id), o => o.status === 'RECOVERING');

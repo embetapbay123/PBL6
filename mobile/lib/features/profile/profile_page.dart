@@ -392,7 +392,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Container(
+                  SizedBox(
                     width: 48,
                     height: 48,
 
@@ -592,7 +592,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
               children: [
-                Container(
+                SizedBox(
                   width: 36,
                   height: 36,
 
@@ -657,7 +657,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
             child: Row(
               children: [
-                Container(
+                SizedBox(
                   width: 36,
                   height: 36,
 
@@ -881,7 +881,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       color: Colors.transparent,
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-        leading: Container(
+        leading: SizedBox(
           width: 38,
           height: 38,
 

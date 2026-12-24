@@ -512,7 +512,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     if (stock != null && _quantity > stock) {
       AppNoticeDialog.show(
         context,
-        message: 'Chỉ còn lại ' + stock.toString() + ' sản phẩm cho mặt hàng này',
+        message: 'Chỉ còn lại $stock sản phẩm cho mặt hàng này',
       );
       return null;
     }
@@ -653,7 +653,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   : 'Phân loại tiêu chuẩn',
               'unit_price_vnd': price,
               'quantity': _quantity,
-              if (firstImage != null) 'image_url': firstImage,
+              'image_url': ?firstImage,
             },
           ],
         ),
@@ -2586,7 +2586,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                               const SizedBox(width: 4),
                               ],
                               Text(
-                                soldLabel('$pSoldStr'),
+                                soldLabel(pSoldStr),
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: Colors.grey.shade500,

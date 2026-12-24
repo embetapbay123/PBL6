@@ -810,7 +810,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   : ListView.separated(
                       shrinkWrap: true,
                       itemCount: _invitations.length,
-                      separatorBuilder: (_, __) => const Divider(),
+                      separatorBuilder: (_, _) => const Divider(),
                       itemBuilder: (_, idx) {
                         final inv = _invitations[idx];
                         final id = inv['id']?.toString() ?? '';

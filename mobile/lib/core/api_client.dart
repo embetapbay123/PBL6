@@ -1641,7 +1641,7 @@ class ApiClient {
   }) async {
     final payload = <String, dynamic>{
       'expected_version': expectedVersion,
-      if (rating != null) 'rating': rating,
+      'rating': ?rating,
       if (body != null) 'body': body.trim(),
     };
     final res = await patch('/me/reviews/$reviewId', data: payload);

@@ -379,7 +379,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                   child: Image.network(
                     imageUrl,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => Container(
+                    errorBuilder: (_, _, _) => Container(
                       color: Colors.white,
                       padding: const EdgeInsets.all(32),
                       child: const Icon(Icons.broken_image, size: 64, color: Colors.grey),
@@ -496,7 +496,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                 ? Image.network(
                                     imageUrl,
                                     fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) => const Center(
+                                    errorBuilder: (_, _, _) => const Center(
                                       child: Icon(Icons.shopping_bag_outlined, color: Colors.grey, size: 32),
                                     ),
                                   )
@@ -512,7 +512,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                           child: Container(
                             padding: const EdgeInsets.all(3),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.4),
+                              color: Colors.black.withValues(alpha: 0.4),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(

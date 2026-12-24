@@ -59,7 +59,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   List<Map<String, dynamic>> _suggestedVouchers = [];
   bool _loadingVouchers = false;
   bool _triedAutomaticVouchers = false;
-  bool _validatingVouchers = false;
+  final bool _validatingVouchers = false;
   String? _voucherOptimality;
   int? _suggestedDiscountTotalVnd;
   int? _suggestedNetGoodsTotalVnd;

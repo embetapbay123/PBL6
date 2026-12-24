@@ -177,8 +177,9 @@ export async function startDeliveryServer() {
     running = true;
     try {
       // Gửi hết hàng chờ trong một lượt; dừng khi bên nhận lỗi, chờ lượt sau.
-      for (let failed = false, more = true; more && !failed; ) {
-        const { rows } = await pool.query(`UPDATE delivery_event SET lease_until=now()+interval '30 seconds' WHERE id IN (
+      for (let failed = false, more = true; more && !failed;) {
+        const { rows } =
+          await pool.query(`UPDATE delivery_event SET lease_until=now()+interval '30 seconds' WHERE id IN (
           SELECT id FROM delivery_event WHERE delivered_at IS NULL AND next_attempt_at<=now() AND (lease_until IS NULL OR lease_until<now()) ORDER BY created_at,id FOR UPDATE SKIP LOCKED LIMIT 5) RETURNING *`);
         // UPDATE … RETURNING không giữ thứ tự, mà PBL6 bỏ qua mốc cũ hơn mốc đã nhận.
         rows.sort((a, b) => a.created_at - b.created_at);

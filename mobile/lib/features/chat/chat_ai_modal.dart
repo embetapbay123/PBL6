@@ -723,7 +723,7 @@ class _ChatCenterViewState extends ConsumerState<ChatCenterView>
               'text': answerText,
               if (suggestions.isNotEmpty) 'suggestions': suggestions,
               if (assistantAtts.isNotEmpty) 'attachments': assistantAtts,
-              if (mediaAnalysis != null) 'media_analysis': mediaAnalysis,
+              'media_analysis': ?mediaAnalysis,
               'scope': ChatMediaScope.ai,
               'targetId': sessionId,
             });

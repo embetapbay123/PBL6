@@ -1519,7 +1519,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         const SizedBox(width: 6),
                       ],
                       Text(
-                        soldLabel('$sold'),
+                        soldLabel(sold),
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,

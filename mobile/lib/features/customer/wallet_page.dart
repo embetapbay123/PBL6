@@ -475,7 +475,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: filtered.length,
-              separatorBuilder: (_, __) =>
+              separatorBuilder: (_, _) =>
                   const Divider(height: 16, color: Color(0xFFF1F5F9)),
               itemBuilder: (context, index) => _buildTxTile(filtered[index]),
             ),
@@ -1056,7 +1056,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                   width: 210,
                                   height: 210,
                                   fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const SizedBox(
+                                  errorBuilder: (_, _, _) => const SizedBox(
                                     width: 210,
                                     height: 210,
                                     child: Icon(Icons.qr_code_2_rounded,
