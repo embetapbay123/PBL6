@@ -12,11 +12,13 @@ class AddressListPage extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sổ địa chỉ nhận hàng'),
+        title: const Text('Địa chỉ nhận hàng'),
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         onPressed: () async {
           final created = await Navigator.pushNamed(context, '/address-form');
           if (created == true && context.mounted) {
@@ -131,7 +133,7 @@ class AddressListPage extends ConsumerWidget {
                         : Colors.grey.shade200,
                     width: isDefault ? 1.5 : 1.0,
                   ),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
@@ -166,7 +168,7 @@ class AddressListPage extends ConsumerWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(
                                 'Mặc định',

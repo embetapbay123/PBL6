@@ -111,7 +111,7 @@ class _AppNoticeDialogState extends State<AppNoticeDialog> {
                   padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 22),
                   decoration: BoxDecoration(
                     color: const Color(0xEB262626), // dark charcoal translucent
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(4),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withOpacity(0.25),

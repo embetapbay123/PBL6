@@ -121,7 +121,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
       setState(() {
         _loading = false;
         _isForbidden = true;
-        _error = 'Vui lòng đăng nhập tài khoản chủ gian hàng để chỉnh sửa.';
+        _error = 'Vui lòng đăng nhập tài khoản chủ Shop để chỉnh sửa.';
       });
       return;
     }
@@ -135,14 +135,14 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
       unawaited(_hydrateMetadata());
     } catch (e) {
       if (!mounted) return;
-      final msg = errorMessage(e);
+      final msg = '${apiErrorCode(e) ?? ''} ${errorMessage(e)}'.trim();
       setState(() {
         _loading = false;
         _isForbidden = msg.toLowerCase().contains('chủ gian hàng') ||
             msg.contains('403') ||
             msg.toUpperCase().contains('FORBIDDEN') ||
             msg.contains('OWNER_REQUIRED');
-        _error = msg;
+        _error = errorMessage(e);
       });
     }
   }
@@ -287,7 +287,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
           setState(() {
             _notice = _pending?.kind == 'save'
                 ? 'Bản nháp đã được lưu.'
-                : 'Trang gian hàng đã được xuất bản.';
+                : 'Trang Shop đã được xuất bản.';
           });
         } else if (value.version == _pending!.version) {
           setState(() {
@@ -355,16 +355,16 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
       setState(() {
         _notice = intent.kind == 'save'
             ? 'Đã lưu nháp. Trang công khai giữ bản đã xuất bản.'
-            : 'Đã xuất bản trang gian hàng.';
+            : 'Đã xuất bản trang Shop.';
       });
       if (_saved != null) {
         ref.invalidate(publicStorefrontProvider(_saved!.storeId));
       }
     } catch (e) {
       if (!mounted) return;
-      final msg = errorMessage(e);
+      final msg = '${apiErrorCode(e) ?? ''} ${errorMessage(e)}'.trim();
       setState(() {
-        _error = msg;
+        _error = errorMessage(e);
         if (msg.contains('409') ||
             msg.contains('VERSION_CONFLICT') ||
             msg.contains('500') ||
@@ -460,7 +460,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
           ? _content.banner!.copyWith(assetId: assetId)
           : StorefrontBanner(
               assetId: assetId,
-              title: 'Khám phá bộ sưu tập của gian hàng',
+              title: 'Khám phá bộ sưu tập của Shop',
               linkType: 'ALL_PRODUCTS',
             );
 
@@ -512,7 +512,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         title: const Text(
-          'Trang gian hàng (CMS)',
+          'Trang trí Shop',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -559,7 +559,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Column(
@@ -569,7 +569,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                   size: 44, color: AppColors.primary),
               const SizedBox(height: 12),
               Text(
-                _error ?? 'Chỉ chủ gian hàng được sửa trang gian hàng.',
+                _error ?? 'Chỉ chủ Shop được sửa trang Shop.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 14,
@@ -598,7 +598,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_error ?? 'Không tải được cấu hình gian hàng.',
+            Text(_error ?? 'Không tải được cấu hình trang Shop.',
                 textAlign: TextAlign.center),
             const SizedBox(height: 12),
             FilledButton(onPressed: _loadInitial, child: const Text('Thử lại')),
@@ -627,7 +627,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Column(
@@ -707,7 +707,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: const Color(0xFFFEF2F2),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: const Color(0xFFFECACA)),
             ),
             child: Text(
@@ -725,7 +725,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
               color: _pending != null
                   ? const Color(0xFFFFFBEB)
                   : const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: _pending != null
                     ? const Color(0xFFFDE68A)
@@ -783,7 +783,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
         Material(
           color: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             side: const BorderSide(color: Color(0xFFE2E8F0)),
           ),
           clipBehavior: Clip.antiAlias,
@@ -794,7 +794,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                 ? null
                 : (val) => _updateContent(_content.copyWith(enabled: val)),
             title: const Text(
-              'Hiển thị nội dung trên trang gian hàng',
+              'Hiển thị nội dung trên trang Shop',
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             subtitle: const Text(
@@ -835,7 +835,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: const Color(0xFFCBD5E1)),
             ),
             child: Column(
@@ -844,7 +844,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                 const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: Text(
-                    'Xem trước trang gian hàng',
+                    'Xem trước trang Shop',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
@@ -886,7 +886,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -902,7 +902,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
-                  'Banner trang gian hàng',
+                  'Banner trang Shop',
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -958,7 +958,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
             const SizedBox(height: 10),
             if (_bannerBytes != null)
               ClipRRect(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
                 child: AspectRatio(
                   aspectRatio: 16 / 6,
                   child: Image.memory(_bannerBytes!, fit: BoxFit.cover),
@@ -1008,7 +1008,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
               items: const [
                 DropdownMenuItem(
                   value: 'ALL_PRODUCTS',
-                  child: Text('Danh sách sản phẩm của gian hàng',
+                  child: Text('Danh sách sản phẩm của Shop',
                       style: TextStyle(fontSize: 13)),
                 ),
                 DropdownMenuItem(
@@ -1066,7 +1066,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1131,7 +1131,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                   ? campaign.voucherId
                   : null,
               decoration: InputDecoration(
-                labelText: 'Mã ưu đãi của gian hàng',
+                labelText: 'Mã voucher của Shop',
                 hintText: _loadingVouchers
                     ? 'Đang tải danh sách mã...'
                     : 'Chọn mã đang hoạt động',
@@ -1282,7 +1282,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
     return Material(
       color: Colors.white,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         side: const BorderSide(color: Color(0xFFE2E8F0)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -1312,7 +1312,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                             StorefrontGroup(
                               id: generateUuidV4(),
                               kind: 'CURATED',
-                              title: 'Gian hàng gợi ý',
+                              title: 'Shop gợi ý',
                               productIds: const [],
                             ),
                           );
@@ -1364,7 +1364,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
@@ -1421,7 +1421,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
             items: const [
               DropdownMenuItem(
                 value: 'CURATED',
-                child: Text('Gian hàng chọn tay', style: TextStyle(fontSize: 13)),
+                child: Text('Shop chọn', style: TextStyle(fontSize: 13)),
               ),
               DropdownMenuItem(
                 value: 'NEW',
@@ -1444,7 +1444,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                             ? 'Mới lên kệ'
                             : (val == 'BEST_SELLING'
                                 ? 'Bán chạy 30 ngày'
-                                : 'Gian hàng gợi ý'),
+                                : 'Shop gợi ý'),
                       ),
                     );
                   },
@@ -1458,7 +1458,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Row(
@@ -1544,7 +1544,7 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
@@ -1621,10 +1621,10 @@ class _StorefrontCmsPageState extends ConsumerState<StorefrontCmsPage> {
                   TextField(
                     controller: searchCtrl,
                     decoration: InputDecoration(
-                      hintText: 'Tìm sản phẩm trong gian hàng...',
+                      hintText: 'Tìm sản phẩm trong Shop',
                       prefixIcon: const Icon(Icons.search),
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                          borderRadius: BorderRadius.circular(4)),
                       isDense: true,
                     ),
                     onSubmitted: (q) => load(q.trim()),

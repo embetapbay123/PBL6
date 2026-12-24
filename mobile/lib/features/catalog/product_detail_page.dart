@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
 import '../chat/chat_ai_modal.dart';
@@ -613,7 +614,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         '';
     final storeName = _storeData?['name']?.toString() ??
         _product?['store_name']?.toString() ??
-        'Gian hàng đối tác';
+        'Shop';
     final images = (_product?['images'] as List?) ?? [];
     final firstImage = images.isNotEmpty
         ? (images.first is Map
@@ -636,7 +637,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           buyNow: {
             'product_id': productId,
             'variant_id': variantId,
-            'quantity': _quantity.clamp(1, 19),
+            'quantity': _quantity,
           },
           initialSelectedItems: [
             {
@@ -647,9 +648,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               'store_name': storeName,
               'title': _product?['title']?.toString() ?? 'Sản phẩm',
               'sku': sku,
-              'variant_text': variantValues.isNotEmpty ? variantValues : sku,
+              'variant_text': variantValues.isNotEmpty
+                  ? variantValues
+                  : 'Phân loại tiêu chuẩn',
               'unit_price_vnd': price,
-              'quantity': _quantity.clamp(1, 19),
+              'quantity': _quantity,
               if (firstImage != null) 'image_url': firstImage,
             },
           ],
@@ -722,9 +725,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     final attributes = (product['attributes'] as Map?) ?? {};
     final variants = (product['variants'] as List?) ?? [];
     final storeId = product['store_id']?.toString() ?? '';
-    final storeName = attributes['brand']?.toString() ??
-        product['store_name']?.toString() ??
-        'PBL6 Store';
+    final storeName = product['store_name']?.toString() ?? 'Shop';
 
     Map<String, dynamic>? activeVariant;
     if (_selectedVariantIndex >= 0 &&
@@ -735,13 +736,15 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
       );
     }
 
-    final firstVariantMap =
-        variants.isNotEmpty && variants.first is Map ? variants.first as Map : null;
-    final priceStr = activeVariant != null
-        ? activeVariant['price_vnd']?.toString() ?? '100000'
-        : (firstVariantMap != null
-            ? firstVariantMap['price_vnd']?.toString() ?? '100000'
-            : '100000');
+    final variantPrices = [
+      for (final v in activeVariant != null ? [activeVariant] : variants)
+        if (v is Map) ?int.tryParse('${v['price_vnd']}'),
+    ]..sort();
+    final priceStr = variantPrices.isEmpty
+        ? ''
+        : variantPrices.first == variantPrices.last
+            ? formatVnd(variantPrices.first)
+            : '${formatVnd(variantPrices.first)} - ${formatVnd(variantPrices.last)}';
 
     final cartCount = ref.watch(cartBadgeCountProvider);
 
@@ -789,16 +792,16 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             icon: const Icon(Icons.share_outlined, size: 22, color: Color(0xFF374151)),
             tooltip: 'Chia sẻ',
             onPressed: () {
-              final apiUri = Uri.tryParse(ref.read(apiProvider).baseUrl);
-              final origin = (apiUri != null && apiUri.hasScheme && apiUri.host.isNotEmpty)
-                  ? '${apiUri.scheme}://${apiUri.host}${apiUri.hasPort ? ':${apiUri.port}' : ''}'
-                  : 'https://demo.congnguyen.me';
               Clipboard.setData(
-                ClipboardData(text: '$origin/products/${widget.productId}'),
+                ClipboardData(
+                  text: ref
+                      .read(apiProvider)
+                      .webLink('/products/${widget.productId}'),
+                ),
               );
               AppNoticeDialog.show(
                 context,
-                message: 'Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!',
+                message: 'Đã sao chép liên kết sản phẩm.',
               );
             },
           ),
@@ -854,7 +857,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
                     decoration: BoxDecoration(
                       color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
                     child: Text(
@@ -884,15 +887,13 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             _buildHeroImageGallery(),
 
             // 2. Main Product Info Card (Price, Rating, Sold, Title, Trust Badges)
-            Transform.translate(
-              offset: const Offset(0, -16),
-              child: Container(
+            Container(
                 width: double.infinity,
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(24),
-                    bottom: Radius.circular(16),
+                    top: Radius.circular(4),
+                    bottom: Radius.circular(4),
                   ),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 16.0),
@@ -906,39 +907,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       children: [
                         // Price
                         Text(
-                          '$priceStr ₫',
+                          priceStr,
                           style: const TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w900,
                             color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF1F0),
-                            borderRadius: const BorderRadius.horizontal(
-                              left: Radius.circular(10),
-                              right: Radius.circular(10),
-                            ),
-                            border: Border.all(color: Colors.white, width: 1.2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withAlpha(8),
-                                blurRadius: 2,
-                                offset: const Offset(0, 0.5),
-                              ),
-                            ],
-                          ),
-                          child: const Text(
-                            'Giá Sau Voucher',
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                              height: 1.1,
-                            ),
                           ),
                         ),
                         const Spacer(),
@@ -946,10 +919,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            if (revAvg > 0) ...[
                             const Icon(Icons.star_rounded, color: AppColors.star, size: 16),
                             const SizedBox(width: 2),
                             Text(
-                              revAvg > 0 ? revAvg.toStringAsFixed(1) : '0',
+                              revAvg.toStringAsFixed(1),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.bold,
@@ -957,8 +931,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                               ),
                             ),
                             const SizedBox(width: 6),
+                            ],
                             Text(
-                              '• Đã bán ${_formatSales(_getProductSold(product))}',
+                              soldLabel(_formatSales(_getProductSold(product))),
                               style: const TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF6B7280),
@@ -998,12 +973,12 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                           onAddToCart: () => _addToCart(navigateToCart: false),
                         );
                       },
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFBF9F5),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(color: const Color(0xFFE4DDD3), width: 1),
                         ),
                         child: const Row(
@@ -1046,7 +1021,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   ],
                 ),
               ),
-            ),
+            const SizedBox(height: 8),
 
             // Content cards on light grey background
             Padding(
@@ -1079,7 +1054,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
                     ),
                     padding: const EdgeInsets.all(16),
@@ -1230,7 +1205,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.black.withAlpha(140),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     '${currentIndex + 1}/${imageList.length}',
@@ -1269,21 +1244,21 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                           );
                         }
                       },
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       child: Container(
                         width: 56,
                         height: 56,
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(
                             color: isSelected ? AppColors.primary : const Color(0xFFE2E8F0),
                             width: isSelected ? 2 : 1,
                           ),
                         ),
                         child: ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(4),
                           child: (thumbUrl.isNotEmpty && thumbUrl.startsWith('http'))
                               ? Image.network(thumbUrl, fit: BoxFit.cover)
                               : const Icon(Icons.image_outlined, size: 24, color: Colors.grey),
@@ -1305,7 +1280,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
@@ -1313,21 +1288,15 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildPolicyItem(
-            icon: Icons.local_shipping_outlined,
-            title: 'Giao hàng toàn quốc',
-            subtitle: 'Đồng giá từ 30.000 đ',
-          ),
-          Container(height: 28, width: 1, color: Colors.grey.shade300),
-          _buildPolicyItem(
             icon: Icons.cached_rounded,
-            title: 'Đổi trả dễ dàng',
-            subtitle: 'Hỗ trợ trong 7 ngày',
+            title: 'Trả hàng',
+            subtitle: 'Trong 7 ngày sau khi nhận',
           ),
           Container(height: 28, width: 1, color: Colors.grey.shade300),
           _buildPolicyItem(
-            icon: Icons.verified_user_outlined,
-            title: 'Hàng chính hãng',
-            subtitle: 'Đảm bảo chất lượng',
+            icon: Icons.payments_outlined,
+            title: 'Thanh toán',
+            subtitle: 'Khi nhận hàng, ví hoặc QR',
           ),
         ],
       ),
@@ -1454,7 +1423,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
       ),
       padding: const EdgeInsets.all(16),
@@ -1480,7 +1449,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: const Color(0xFFF9FAFB),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: const Color(0xFFF3F4F6)),
               ),
               child: const Text.rich(
@@ -1513,24 +1482,24 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               children: List.generate(variants.length, (idx) {
                 final v = variants[idx] as Map<String, dynamic>;
                 final vSku = v['sku']?.toString() ?? 'SKU-${idx + 1}';
-                final vPrice = v['price_vnd']?.toString() ?? '';
+                final vPrice = int.tryParse('${v['price_vnd']}');
                 final isSelected = _selectedVariantIndex == idx;
 
                 return InkWell(
                   onTap: () => _selectVariantIndex(idx, variants),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: isSelected ? const Color(0xFFFFF6EE) : Colors.white,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(
                         color: isSelected ? AppColors.primary : const Color(0xFFDDD7CD),
                         width: isSelected ? 1.5 : 1,
                       ),
                     ),
                     child: Text(
-                      vPrice.isNotEmpty ? '$vSku ($vPrice ₫)' : vSku,
+                      vPrice != null ? '$vSku (${formatVnd(vPrice)})' : vSku,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
@@ -1580,13 +1549,13 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   // Minus button
                   InkWell(
                     onTap: _quantity > 1 ? () => setState(() => _quantity--) : null,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(4),
                     child: Container(
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Icon(
@@ -1621,13 +1590,13 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                       }
                       setState(() => _quantity++);
                     },
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(4),
                     child: Container(
                       width: 32,
                       height: 32,
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: const Icon(
@@ -1794,7 +1763,8 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
   Widget _buildStoreProfileCard(String storeName, String storeId) {
     final finalStoreName = _storeData?['name']?.toString() ?? storeName;
     final shippingFee = _storeData?['shipping_fee_vnd'];
-    final feeStr = shippingFee != null ? '$shippingFee ₫' : '30.000 ₫';
+    final feeStr =
+        shippingFee is num ? formatVnd(shippingFee) : 'Xem ở bước thanh toán';
     final storeLogo = _storeData?['logo_url']?.toString() ??
         _storeData?['avatar_url']?.toString() ??
         (_product?['store'] is Map
@@ -1816,7 +1786,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
       ),
       padding: const EdgeInsets.all(14),
@@ -1875,38 +1845,6 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          const SizedBox(width: 5),
-                          const Icon(
-                            Icons.verified_rounded,
-                            color: AppColors.primary,
-                            size: 16,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFECFDF5),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: const Text(
-                              'Store Xác Thực',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFF059669),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.star_rounded, color: AppColors.star, size: 14),
-                          const Text(
-                            ' 4.9',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
-                          ),
                         ],
                       ),
                     ],
@@ -1949,7 +1887,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
       ),
       padding: const EdgeInsets.all(16),
@@ -2088,7 +2026,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFFFF6F4),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFFFD4D4), width: 1),
       ),
       padding: const EdgeInsets.all(12),
@@ -2131,12 +2069,12 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
           ),
           InkWell(
             onTap: () => ChatAiModal.show(context, productContext: product, ref: ref),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 gradient: AppColors.redGradient,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -2190,7 +2128,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
             ),
             child: const Center(
@@ -2209,7 +2147,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
               ),
               child: Column(
@@ -2421,7 +2359,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
               final p = item['price_vnd'] ?? item['min_price_vnd'];
               if (p is num) pPriceInt = p.toInt();
               if (p is String) pPriceInt = int.tryParse(p);
-              pPriceInt ??= 100000;
+              pPriceInt ??= 0;
             }
 
             int? pDiscountPercent = (item['discount_percent'] as num?)?.toInt() ??
@@ -2441,7 +2379,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                 ? rawRating.toStringAsFixed(1)
                 : (rawRating is String && (double.tryParse(rawRating) ?? 0) > 0
                     ? double.parse(rawRating).toStringAsFixed(1)
-                    : '4.8');
+                    : '0');
 
             // Sales from actual server quantity
             final soldCount = _getProductSold(item);
@@ -2459,11 +2397,11 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                   ),
                 );
               },
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFF3F4F6), width: 1),
                   boxShadow: const [
                     BoxShadow(
@@ -2479,7 +2417,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     // Image Stack with Discount Badge and Favorite Heart Button
                     Expanded(
                       child: ClipRRect(
-                        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -2604,7 +2542,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                             textBaseline: TextBaseline.alphabetic,
                             children: [
                               Text(
-                                _formatPrice(pPriceInt),
+                                priceLabel(pPriceInt),
                                 style: const TextStyle(
                                   color: AppColors.primary,
                                   fontWeight: FontWeight.bold,
@@ -2632,6 +2570,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                           // Rating & Sold Row
                           Row(
                             children: [
+                              if (pRatingStr != '0') ...[
                               const Icon(Icons.star_rounded, size: 13, color: AppColors.star),
                               const SizedBox(width: 2),
                               Text(
@@ -2643,8 +2582,9 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 ),
                               ),
                               const SizedBox(width: 4),
+                              ],
                               Text(
-                                '• Đã bán $pSoldStr',
+                                soldLabel('$pSoldStr'),
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: Colors.grey.shade500,
@@ -2684,7 +2624,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 ),
                                 minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                                 shape: WidgetStatePropertyAll(
-                                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                 ),
                               ),
                               onPressed: () => _quickAddToCartRelated(item),
@@ -2759,7 +2699,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     ChatAiModal.show(context, productContext: _product, ref: ref);
                   }
                 },
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   child: Column(
@@ -2781,7 +2721,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                                 padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                                 decoration: BoxDecoration(
                                   color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(4),
                                   border: Border.all(color: Colors.white, width: 1.2),
                                 ),
                                 constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
@@ -2837,7 +2777,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                         width: 1.2,
                       ),
                       backgroundColor: isUnavailable ? const Color(0xFFF3F4F6) : Colors.white,
-                      shape: const StadiumBorder(),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       padding: EdgeInsets.zero,
                     ),
                   ),
@@ -2857,7 +2797,7 @@ class _ProductDetailPageState extends ConsumerState<ProductDetailPage> {
                     style: FilledButton.styleFrom(
                       backgroundColor: isUnavailable ? const Color(0xFFE5E7EB) : AppColors.primary,
                       foregroundColor: isUnavailable ? const Color(0xFF9CA3AF) : Colors.white,
-                      shape: const StadiumBorder(),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                       padding: EdgeInsets.zero,
                     ),
                     child: const Text(

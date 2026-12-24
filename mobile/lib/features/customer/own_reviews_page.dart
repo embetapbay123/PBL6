@@ -121,7 +121,7 @@ class _OwnReviewsPageState extends ConsumerState<OwnReviewsPage>
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (_) => _OwnReviewFormSheet(
         isEdit: isEdit,
@@ -234,7 +234,7 @@ class _OwnReviewsPageState extends ConsumerState<OwnReviewsPage>
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
-            decoration: AppDecorations.card(radius: 14),
+            decoration: AppDecorations.card(radius: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -336,7 +336,7 @@ class _OwnReviewsPageState extends ConsumerState<OwnReviewsPage>
           return Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
-            decoration: AppDecorations.card(radius: 14),
+            decoration: AppDecorations.card(radius: 4),
             child: Row(
               children: [
                 Expanded(
@@ -381,6 +381,28 @@ class _OwnReviewsPageState extends ConsumerState<OwnReviewsPage>
     );
   }
 }
+
+/// Reviews one item of a completed order. True when it was sent.
+Future<bool> showCreateReviewSheet(
+  BuildContext context, {
+  required String productId,
+  required String orderItemId,
+  required String title,
+}) async =>
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (_) => _OwnReviewFormSheet(
+        isEdit: false,
+        productId: productId,
+        orderItemId: orderItemId,
+        title: title,
+        initialRating: 5,
+        initialBody: '',
+      ),
+    ) ==
+    true;
 
 class _OwnReviewFormSheet extends ConsumerStatefulWidget {
   const _OwnReviewFormSheet({
@@ -508,7 +530,6 @@ class _OwnReviewFormSheetState extends ConsumerState<_OwnReviewFormSheet> {
                           );
                         } else {
                           await client.createReview(
-                            productId: widget.productId,
                             orderItemId: widget.orderItemId,
                             rating: _rating,
                             comment: _bodyCtrl.text,

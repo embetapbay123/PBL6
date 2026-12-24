@@ -6,14 +6,12 @@ import '../store_model.dart';
 
 class StoreHeaderView extends ConsumerWidget {
   final StoreProfile profile;
-  final bool isFollowing;
-  final VoidCallback? onToggleFollow;
+  final bool showRating;
 
   const StoreHeaderView({
     super.key,
     required this.profile,
-    this.isFollowing = false,
-    this.onToggleFollow,
+    this.showRating = false,
   });
 
   @override
@@ -78,16 +76,10 @@ class StoreHeaderView extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.verified,
-                        color: Colors.white,
-                        size: 16,
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  Row(
+                  if (showRating) const SizedBox(height: 4),
+                  if (showRating) Row(
                     children: [
                       const Icon(
                         Icons.star,
@@ -104,15 +96,6 @@ class StoreHeaderView extends ConsumerWidget {
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${profile.positiveFeedbackRate}% phản hồi tích cực',
-                    style: TextStyle(
-                      color: Colors.white.withAlpha(235),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
                   ),
                 ],
               ),
@@ -143,7 +126,7 @@ class StoreHeaderView extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 minimumSize: const Size(0, 34),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),
@@ -155,7 +138,7 @@ class StoreHeaderView extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
           decoration: BoxDecoration(
             color: Colors.black.withAlpha(25),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -163,8 +146,6 @@ class StoreHeaderView extends ConsumerWidget {
               _buildStatItem(profile.productCount, 'Sản phẩm', isLight: true),
               _buildDivider(isLight: true),
               _buildStatItem(profile.reviewCount, 'Đánh giá', isLight: true),
-              _buildDivider(isLight: true),
-              _buildStatItem(profile.activeDuration, 'Hoạt động', isLight: true),
             ],
           ),
         ),

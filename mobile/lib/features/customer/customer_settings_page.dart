@@ -30,12 +30,12 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
   SettingsTab _activeTab = SettingsTab.privacy;
 
   // Quyền riêng tư (Consent state)
+  bool _consentKnown = false;
   bool _consentLoading = true;
   bool _consentBusy = false;
   bool _granted = true;
   int _consentVersion = 1;
   String? _consentError;
-  bool _showTechInfo = false;
 
   // Lời mời Store state
   bool _invitationsLoading = false;
@@ -64,6 +64,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       if (mounted) {
         setState(() {
           _granted = res['status'] == 'GRANTED';
+          _consentKnown = true;
           _consentVersion = (res['version'] as num?)?.toInt() ?? 1;
           _consentLoading = false;
         });
@@ -73,8 +74,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
         setState(() {
           _consentError = errorMessage(e);
           _consentLoading = false;
-          _granted = true;
-          _consentVersion = 1;
+          _consentKnown = false;
         });
       }
     }
@@ -149,7 +149,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       if (mounted) {
         AppNoticeDialog.show(
           context,
-          message: 'Đã chấp nhận lời mời tham gia gian hàng và cập nhật quyền!',
+          message: 'Đã nhận lời mời.',
         );
         _loadInvitations();
       }
@@ -212,7 +212,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Trung tâm Khách hàng & Cài đặt',
+          'Cài đặt',
           style: TextStyle(
             color: Color(0xFF0F172A),
             fontSize: 17,
@@ -229,25 +229,6 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         children: [
-          // Tiêu đề & mô tả chuẩn Web
-          const Text(
-            'Trung tâm Khách hàng & Cài đặt',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF0F172A),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Quản lý quyền riêng tư, sự đồng ý và các tiện ích tài khoản.',
-            style: TextStyle(
-              fontSize: 14,
-              color: Color(0xFF64748B),
-            ),
-          ),
-          const SizedBox(height: 18),
-
           // 3 Mục điều hướng chính giống hệt trên Web: Quyền riêng tư | Bảo mật | Bán hàng
           _buildNavTabs(),
           const SizedBox(height: 18),
@@ -264,7 +245,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       padding: const EdgeInsets.all(6),
@@ -310,12 +291,12 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
           _activeTab = tab;
         });
       },
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
         decoration: BoxDecoration(
           color: isSelected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           border: isSelected
               ? Border.all(color: const Color(0xFFE2E8F0))
               : null,
@@ -335,7 +316,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
             Icon(
               icon,
               size: 16,
-              color: isSelected ? const Color(0xFFC2410C) : const Color(0xFF64748B),
+              color: isSelected ? const Color(0xFFEE4D2D) : const Color(0xFF64748B),
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -346,7 +327,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? const Color(0xFFC2410C) : const Color(0xFF64748B),
+                  color: isSelected ? const Color(0xFFEE4D2D) : const Color(0xFF64748B),
                 ),
               ),
             ),
@@ -373,7 +354,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
@@ -398,11 +379,11 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   color: Color(0xFF0F172A),
                 ),
               ),
-              Container(
+              if (_consentKnown) Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   _granted ? 'Đang bật' : 'Đang tắt',
@@ -449,13 +430,15 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
             )
           else
             OutlinedButton(
-              onPressed: _consentBusy ? null : _toggleConsent,
+              onPressed: _consentBusy
+                  ? null
+                  : (_consentKnown ? _toggleConsent : _loadConsent),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
                 backgroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
               child: _consentBusy
@@ -472,7 +455,9 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                       ],
                     )
                   : Text(
-                      _granted ? 'Tắt cá nhân hóa' : 'Cho phép cá nhân hóa',
+                      !_consentKnown
+                          ? 'Thử lại'
+                          : (_granted ? 'Tắt cá nhân hóa' : 'Cho phép cá nhân hóa'),
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
@@ -486,94 +471,6 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
             Text(_consentError!, style: const TextStyle(color: Colors.red, fontSize: 13)),
           ],
 
-          const SizedBox(height: 20),
-
-          // Thông tin kỹ thuật (collapsible dropdown giống web)
-          InkWell(
-            onTap: () {
-              setState(() {
-                _showTechInfo = !_showTechInfo;
-              });
-            },
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  _showTechInfo ? Icons.arrow_drop_down : Icons.arrow_right,
-                  size: 20,
-                  color: const Color(0xFF0F172A),
-                ),
-                const SizedBox(width: 4),
-                const Text(
-                  'Thông tin kỹ thuật',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF0F172A),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_showTechInfo) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Trạng thái',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE2E8F0),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          _granted ? 'GRANTED' : 'WITHDRAWN',
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0F172A),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Phiên bản',
-                        style: TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-                      ),
-                      Text(
-                        '$_consentVersion',
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -585,7 +482,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
@@ -607,13 +504,6 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Quản lý mật khẩu truy cập và bảo vệ an toàn cho tài khoản.',
-            style: TextStyle(
-              fontSize: 13.5,
-              color: Color(0xFF64748B),
-            ),
-          ),
           const SizedBox(height: 18),
           Wrap(
             spacing: 12,
@@ -626,7 +516,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   backgroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 child: const Text(
@@ -655,7 +545,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                     backgroundColor: const Color(0xFFFEF2F2),
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                 ),
@@ -704,7 +594,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
@@ -727,7 +617,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'Trang gian hàng (CMS)',
+                  'Trang trí Shop',
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
@@ -744,7 +634,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text(
-                    'Chủ gian hàng',
+                    'Chủ Shop',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -757,8 +647,8 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
           const SizedBox(height: 6),
           Text(
             isStoreOwner
-                ? 'Tùy chỉnh banner, chiến dịch voucher và tối đa 4 nhóm sản phẩm nổi bật hiển thị trên trang gian hàng công khai.'
-                : 'Dành cho chủ gian hàng (STORE_OWNER) để thiết kế banner, chiến dịch và nhóm sản phẩm công khai.',
+                ? 'Sửa banner, voucher và tối đa 4 nhóm sản phẩm trên trang Shop.'
+                : 'Chỉ chủ Shop sửa được trang Shop.',
             style: const TextStyle(
               fontSize: 13,
               color: Color(0xFF64748B),
@@ -777,11 +667,11 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   backgroundColor: AppColors.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 icon: const Icon(Icons.edit_note_rounded, size: 18),
-                label: const Text('Quản lý Trang gian hàng (CMS)'),
+                label: const Text('Trang trí Shop'),
               ),
               if (activeStoreId != null && activeStoreId.isNotEmpty)
                 OutlinedButton.icon(
@@ -800,11 +690,11 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                       width: 1.2,
                     ),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                   icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                  label: const Text('Xem trang công khai'),
+                  label: const Text('Xem Shop'),
                 ),
             ],
           ),
@@ -818,7 +708,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
         boxShadow: const [
           BoxShadow(
@@ -841,7 +731,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Theo dõi hồ sơ mở Store hoặc nhận lời mời làm nhân viên từ chủ cửa hàng.',
+            'Đăng ký mở Shop hoặc nhận lời mời làm nhân viên.',
             style: TextStyle(
               fontSize: 13.5,
               color: Color(0xFF64748B),
@@ -861,11 +751,11 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   backgroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 child: const Text(
-                  'Hồ sơ mở Store',
+                  'Đăng ký bán hàng',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -880,11 +770,11 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   backgroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 child: const Text(
-                  'Xem lời mời Store',
+                  'Lời mời làm nhân viên',
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -903,7 +793,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Lời mời tham gia Store'),
+        title: const Text('Lời mời làm nhân viên'),
         content: SizedBox(
           width: double.maxFinite,
           child: _invitationsLoading
@@ -912,7 +802,7 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                   ? const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text(
-                        'Không có lời mời nào từ các chủ gian hàng.',
+                        'Chưa có lời mời nào.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Color(0xFF64748B)),
                       ),
@@ -924,18 +814,15 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                       itemBuilder: (_, idx) {
                         final inv = _invitations[idx];
                         final id = inv['id']?.toString() ?? '';
-                        final storeName = inv['store_name']?.toString() ?? 'Gian hàng';
+                        final storeName = inv['store_name']?.toString() ?? 'Shop';
                         final status = inv['status']?.toString().toUpperCase() ?? 'PENDING';
-                        final perms = (inv['permissions'] as List?)?.join(', ') ?? '';
                         final role = inv['role']?.toString() ?? 'STAFF';
 
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(storeName, style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(
-                            perms.isNotEmpty
-                                ? 'Trạng thái: $status • Quyền: $perms'
-                                : 'Vai trò: $role • Trạng thái: $status',
+                            role == 'OWNER' ? 'Chủ Shop' : 'Nhân viên',
                           ),
                           trailing: status == 'PENDING' && id.isNotEmpty
                               ? FilledButton(
@@ -947,7 +834,13 @@ class _CustomerSettingsPageState extends ConsumerState<CustomerSettingsPage> {
                                   child: const Text('Chấp nhận'),
                                 )
                               : Text(
-                                  status,
+                                  const {
+                                        'PENDING': 'Đang chờ',
+                                        'ACCEPTED': 'Đã nhận',
+                                        'REVOKED': 'Đã thu hồi',
+                                        'EXPIRED': 'Hết hạn',
+                                      }[status] ??
+                                      '',
                                   style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,

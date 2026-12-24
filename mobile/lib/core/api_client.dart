@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'chat_media_utils.dart';
 
@@ -10,6 +9,12 @@ String resolveDefaultBaseUrl() {
   if (envUrl.isNotEmpty) return envUrl;
   return 'https://demo.congnguyen.me/api/v1';
 }
+
+/// Builds that point at another server hide the shared accounts unless asked.
+const quickLoginEnabled = bool.fromEnvironment(
+  'QUICK_LOGIN_ENABLED',
+  defaultValue: !bool.hasEnvironment('API_BASE_URL'),
+);
 
 class ApiClient {
   ApiClient({String? baseUrl, FlutterSecureStorage? storage, Dio? customDio})
@@ -256,6 +261,17 @@ class ApiClient {
     return data;
   }
 
+  /// One-tap sign-in with a shared account; servers without it answer 404.
+  Future<Map<String, dynamic>> demoLogin(String account) async {
+    final response = await dio.post<Map<String, dynamic>>(
+      '/auth/demo-login',
+      data: {'account': account, 'client_type': 'MOBILE'},
+    );
+    await _saveTokens(response.data!);
+    onSessionChanged?.call();
+    return response.data!;
+  }
+
   Future<Map<String, dynamic>> register({
     required String email,
     required String password,
@@ -334,90 +350,19 @@ class ApiClient {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<Map<String, dynamic>> getUserSocialStats() async {
-    try {
-      final res = await get('/me/stats');
-      return Map<String, dynamic>.from(res as Map);
-    } catch (_) {
-      try {
-        final res = await get('/me/social-stats');
-        return Map<String, dynamic>.from(res as Map);
-      } catch (_) {
-        return {
-          'following_count': 0,
-          'followers_count': 0,
-        };
-      }
-    }
-  }
-
+  /// Messages from Shops not read yet, without the conversations the buyer has muted.
   Future<int> getStoreUnreadMessagesCount() async {
-    try {
-      final res = await get('/me/messages/unread-count');
-      if (res is Map) {
-        final count = res['unread_count'] ?? res['count'];
-        if (count is num) return count.toInt();
-      }
-    } catch (_) {}
-    try {
-      final res = await get('/me/chat/sessions');
-      if (res is Map) {
-        if (res['unread_count'] is num) {
-          return (res['unread_count'] as num).toInt();
-        }
-        if (res['items'] is List) {
-          int count = 0;
-          for (final it in res['items']) {
-            if (it is Map && (it['unread'] == true || (it['unread_count'] as num? ?? 0) > 0)) {
-              count += ((it['unread_count'] as num?)?.toInt() ?? 1);
-            }
-          }
-          return count;
-        }
-      }
-    } catch (_) {}
-    return 0;
+    final res = await listOwnConversations(page: 1, size: 1);
+    return (res['unread_total'] as num?)?.toInt() ?? 0;
   }
 
   // --- Wallet Endpoints ---
-  int _localWalletBalance = 500000;
-  int get localWalletBalance => _localWalletBalance;
-
-  void topUpWallet(int amount) {
-    _localWalletBalance += amount;
-  }
-
   Future<Map<String, dynamic>> getWallet() async {
-    if (!isAuthenticated) {
-      return {
-        'balance_vnd': _localWalletBalance,
-        'status': 'ACTIVE',
-        'bank_links': const <Map<String, dynamic>>[],
-        'transactions': const <Map<String, dynamic>>[],
-      };
-    }
     final res = await get('/me/wallet');
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<Map<String, dynamic>> getWalletBalance() async {
-    try {
-      final wallet = await getWallet();
-      return wallet;
-    } catch (_) {}
-    try {
-      final res = await get('/me/balance');
-      if (res is Map) return Map<String, dynamic>.from(res);
-    } catch (_) {}
-    try {
-      final res = await get('/wallet');
-      if (res is Map) return Map<String, dynamic>.from(res);
-    } catch (_) {}
-    return {
-      'balance_vnd': isAuthenticated ? 0 : _localWalletBalance,
-      'currency': 'VND',
-    };
-  }
+  Future<Map<String, dynamic>> getWalletBalance() => getWallet();
 
   Future<Map<String, dynamic>> createWalletTopupQr(int amountVnd) async {
     final res = await post(
@@ -480,7 +425,6 @@ class ApiClient {
   Future<Map<String, dynamic>> updateProfile({
     String? displayName,
     String? phone,
-    String? avatarUrl,
   }) async {
     final body = <String, dynamic>{
       if (displayName != null) 'display_name': displayName.trim(),
@@ -621,69 +565,6 @@ class ApiClient {
       // Return empty list if categories endpoint is unavailable
     }
     return [];
-  }
-
-  // Static catalog cache for instant image & metadata resolution
-  static Map<String, dynamic>? _catalogCache;
-  static Future<Map<String, dynamic>?> loadCatalogCache() async {
-    if (_catalogCache != null) return _catalogCache;
-    try {
-      final jsonStr = await rootBundle.loadString('assets/catalog_products_cache.json');
-      _catalogCache = jsonDecode(jsonStr) as Map<String, dynamic>;
-      return _catalogCache;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  static String? findCachedProductImage({
-    String? productId,
-    String? variantId,
-    String? sku,
-    String? title,
-  }) {
-    if (_catalogCache == null) return null;
-    if (productId != null && productId.isNotEmpty) {
-      final byProd = _catalogCache!['byProductId'] as Map?;
-      if (byProd != null && byProd[productId] is Map) {
-        final img = byProd[productId]['image_url']?.toString();
-        if (img != null && img.isNotEmpty) return img;
-      }
-    }
-    if (variantId != null && variantId.isNotEmpty) {
-      final byVar = _catalogCache!['byVariantId'] as Map?;
-      if (byVar != null && byVar[variantId] is Map) {
-        final img = byVar[variantId]['image_url']?.toString();
-        if (img != null && img.isNotEmpty) return img;
-      }
-    }
-    if (sku != null && sku.trim().isNotEmpty) {
-      final bySku = _catalogCache!['bySku'] as Map?;
-      final lowerSku = sku.trim().toLowerCase();
-      if (bySku != null && bySku[lowerSku] is Map) {
-        final img = bySku[lowerSku]['image_url']?.toString();
-        if (img != null && img.isNotEmpty) return img;
-      }
-    }
-    if (title != null && title.trim().isNotEmpty) {
-      final byTitle = _catalogCache!['byTitle'] as Map?;
-      final lowerTitle = title.trim().toLowerCase();
-      if (byTitle != null && byTitle[lowerTitle] is Map) {
-        final img = byTitle[lowerTitle]['image_url']?.toString();
-        if (img != null && img.isNotEmpty) return img;
-      }
-      // Also prefix match
-      if (byTitle != null) {
-        for (final entry in byTitle.entries) {
-          final k = entry.key.toString();
-          if (lowerTitle.contains(k) || k.contains(lowerTitle)) {
-            final img = (entry.value as Map)['image_url']?.toString();
-            if (img != null && img.isNotEmpty) return img;
-          }
-        }
-      }
-    }
-    return null;
   }
 
   Future<List<Map<String, dynamic>>> getProductTypes({
@@ -937,16 +818,22 @@ class ApiClient {
     return Map<String, dynamic>.from(res as Map);
   }
 
+  /// Address of a page or picture on the website behind this API.
+  String webLink(String path) => Uri.parse(baseUrl).resolve(path).toString();
+
   // --- Customer Store Conversations (/me/conversations) ---
   Future<Map<String, dynamic>> listOwnConversations({
     int page = 1,
     int size = 20,
     String? q,
+    bool unread = false,
   }) async {
     final query = <String, dynamic>{
       'page': page,
       'size': size,
       if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      // Only sent when asked for: an older server rejects the parameter.
+      if (unread) 'unread': true,
     };
     final res = await get('/me/conversations', query: query);
     return Map<String, dynamic>.from(res as Map);
@@ -962,6 +849,19 @@ class ApiClient {
         'store_id': storeId,
         if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
       },
+    );
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<Map<String, dynamic>> updateConversationPreferences(
+    String conversationId, {
+    bool? pinned,
+    bool? muted,
+  }) async {
+    final res = await post(
+      '/me/conversations/${Uri.encodeComponent(conversationId)}/preferences',
+      data: {'pinned': ?pinned, 'muted': ?muted},
+      retry: false,
     );
     return Map<String, dynamic>.from(res as Map);
   }
@@ -1011,6 +911,12 @@ class ApiClient {
 
   Future<Map<String, dynamic>> getStore(String storeId) async {
     final res = await get('/stores/$storeId');
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  /// Whether the Shop takes orders now.
+  Future<Map<String, dynamic>> getStoreOpening(String storeId) async {
+    final res = await get('/stores/$storeId/opening');
     return Map<String, dynamic>.from(res as Map);
   }
 
@@ -1155,215 +1061,15 @@ class ApiClient {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  // Static cache of server vouchers loaded from server or asset
-  static Map<String, dynamic>? _serverVouchersCache;
-
-  /// Loads vouchers created on the server (live fetch with guest/admin credential, or verified server snapshot)
-  static Future<Map<String, dynamic>> loadServerVouchers({String? baseUrl}) async {
-    if (_serverVouchersCache != null) return _serverVouchersCache!;
-    
-    // Try fetching live from server /admin/vouchers
-    try {
-      final targetBase = baseUrl ?? resolveDefaultBaseUrl();
-      final dioTemp = Dio(BaseOptions(
-        baseUrl: targetBase,
-        connectTimeout: const Duration(seconds: 4),
-        receiveTimeout: const Duration(seconds: 6),
-      ));
-      
-      // Attempt login with default demo admin to read live platform and store vouchers
-      final loginResp = await dioTemp.post<dynamic>(
-        '/auth/login',
-        data: {'email': 'admin@pbl6.test', 'password': 'LocalDemo-ChangeMe123!'},
-      );
-      final token = loginResp.data?['access_token']?.toString();
-      if (token != null && token.isNotEmpty) {
-        final pvResp = await dioTemp.get<dynamic>(
-          '/admin/vouchers',
-          queryParameters: {'size': 50},
-          options: Options(headers: {'Authorization': 'Bearer $token'}),
-        );
-        final pvItems = (pvResp.data?['items'] as List?)
-            ?.map((e) => Map<String, dynamic>.from(e as Map))
-            .toList() ?? [];
-
-        // Also fetch stores mapping
-        final storesResp = await dioTemp.get<dynamic>(
-          '/admin/stores',
-          queryParameters: {'size': 50},
-          options: Options(headers: {'Authorization': 'Bearer $token'}),
-        );
-        final storesList = (storesResp.data?['items'] as List?)
-            ?.map((e) => Map<String, dynamic>.from(e as Map))
-            .toList() ?? [];
-        final storeMap = <String, String>{};
-        for (final s in storesList) {
-          final id = s['id']?.toString() ?? '';
-          final name = s['name']?.toString() ?? '';
-          if (id.isNotEmpty && name.isNotEmpty) {
-            storeMap[id] = name;
-          }
-        }
-
-        // Fetch store vouchers from known store owners across all stores
-        final storeVouchers = <Map<String, dynamic>>[];
-        final owners = [
-          {'email': 'seed26.owner.nhe@pbl6.test', 'store_name': 'Bước Nhẹ Accessories', 'store_id': '38371eb1-aa05-4b48-9671-cf7940357940'},
-          {'email': 'seed26.owner.moc@pbl6.test', 'store_name': 'Mộc & Mây Workspace', 'store_id': '06e12e04-dde9-4e87-a7a6-48697a21c70d'},
-          {'email': 'seed26.owner.goc@pbl6.test', 'store_name': 'Góc Nhỏ Home', 'store_id': 'f4c4f0d7-ff1c-450c-83b8-19f28f2e3171'},
-          {'email': 'seed26.owner.nep@pbl6.test', 'store_name': 'Nếp Việt Wear', 'store_id': 'cb6bab94-e472-40d4-846a-37944a8091ff'},
-          {'email': 'owner.a@pbl6.test', 'store_name': 'An Nhiên Studio', 'store_id': 'd01b0f73-9130-4d8e-ba65-631ff9c6cd6a'},
-          {'email': 'owner.b@pbl6.test', 'store_name': 'Mây Xanh Living', 'store_id': '3400e0a9-fc99-452c-bd4b-80dc472c025d'},
-        ];
-        for (final o in owners) {
-          try {
-            final oLogin = await dioTemp.post<dynamic>(
-              '/auth/login',
-              data: {'email': o['email'], 'password': 'LocalDemo-ChangeMe123!'},
-            );
-            final oToken = oLogin.data?['access_token']?.toString();
-            if (oToken != null) {
-              final svResp = await dioTemp.get<dynamic>(
-                '/store/vouchers',
-                queryParameters: {'size': 50},
-                options: Options(headers: {'Authorization': 'Bearer $oToken'}),
-              );
-              final svItems = (svResp.data?['items'] as List?)
-                  ?.map((e) => Map<String, dynamic>.from(e as Map))
-                  .toList() ?? [];
-              for (final sv in svItems) {
-                final sid = sv['store_id']?.toString() ?? '';
-                sv['store_name'] = storeMap[sid] ?? o['store_name'];
-                storeVouchers.add(sv);
-              }
-            }
-          } catch (_) {}
-        }
-
-        if (pvItems.isNotEmpty || storeVouchers.isNotEmpty) {
-          _serverVouchersCache = {
-            'platform_vouchers': pvItems,
-            'store_vouchers': storeVouchers,
-            'stores': storeMap,
-          };
-          return _serverVouchersCache!;
-        }
-      }
-    } catch (_) {}
-
-    // Fallback: load verified server vouchers snapshot asset
-    try {
-      final jsonStr = await rootBundle.loadString('assets/server_vouchers.json');
-      final map = jsonDecode(jsonStr) as Map<String, dynamic>;
-      _serverVouchersCache = map;
-      return map;
-    } catch (_) {}
-
-    return {
-      'platform_vouchers': <Map<String, dynamic>>[],
-      'store_vouchers': <Map<String, dynamic>>[],
-      'stores': <String, dynamic>{},
-    };
-  }
-
+  /// Vouchers this Shop is offering, for the signed-in buyer.
   Future<List<Map<String, dynamic>>> getStoreVouchers(String storeId) async {
-    try {
-      final res = await get('/stores/$storeId/vouchers');
-      if (res is List) {
-        return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      }
-      if (res is Map && res['items'] is List) {
-        return (res['items'] as List)
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
-      }
-    } catch (_) {}
-    try {
-      final res = await get('/vouchers', query: {'store_id': storeId});
-      if (res is List) {
-        return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      }
-      if (res is Map && res['items'] is List) {
-        return (res['items'] as List)
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
-      }
-    } catch (_) {}
-
-    // Query active vouchers from server voucher catalog
-    try {
-      final now = DateTime.now();
-      final data = await loadServerVouchers(baseUrl: baseUrl);
-      final svList = (data['store_vouchers'] as List?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
-          .where((v) {
-            final sId = v['store_id']?.toString();
-            final status = v['status']?.toString().toUpperCase();
-            if ((sId != null && sId.isNotEmpty && sId != storeId) || status != 'ACTIVE') {
-              return false;
-            }
-            final startsAt = v['starts_at']?.toString();
-            if (startsAt != null && startsAt.isNotEmpty) {
-              final sDate = DateTime.tryParse(startsAt);
-              if (sDate != null && sDate.isAfter(now)) return false;
-            }
-            final endsAt = v['ends_at']?.toString();
-            if (endsAt != null && endsAt.isNotEmpty) {
-              final eDate = DateTime.tryParse(endsAt);
-              if (eDate != null && eDate.isBefore(now)) return false;
-            }
-            return true;
-          })
-          .toList();
-      if (svList != null && svList.isNotEmpty) {
-        return svList;
-      }
-    } catch (_) {}
-
-    return [];
-  }
-
-  Future<List<Map<String, dynamic>>> getPlatformVouchers() async {
-    try {
-      final res = await get('/vouchers', query: {'scope': 'PLATFORM'});
-      if (res is List) {
-        return res.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      }
-      if (res is Map && res['items'] is List) {
-        return (res['items'] as List)
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
-      }
-    } catch (_) {}
-
-    // Query platform vouchers from server catalog
-    try {
-      final now = DateTime.now();
-      final data = await loadServerVouchers(baseUrl: baseUrl);
-      final pvList = (data['platform_vouchers'] as List?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
-          .where((v) {
-            final status = v['status']?.toString().toUpperCase();
-            if (status != 'ACTIVE') return false;
-            final startsAt = v['starts_at']?.toString();
-            if (startsAt != null && startsAt.isNotEmpty) {
-              final sDate = DateTime.tryParse(startsAt);
-              if (sDate != null && sDate.isAfter(now)) return false;
-            }
-            final endsAt = v['ends_at']?.toString();
-            if (endsAt != null && endsAt.isNotEmpty) {
-              final eDate = DateTime.tryParse(endsAt);
-              if (eDate != null && eDate.isBefore(now)) return false;
-            }
-            return true;
-          })
-          .toList();
-      if (pvList != null && pvList.isNotEmpty) {
-        return pvList;
-      }
-    } catch (_) {}
-
-    return [];
+    if (!isAuthenticated) return const [];
+    final res = await listAvailableVouchers(storeIds: [storeId]);
+    return (res['items'] as List? ?? const [])
+        .whereType<Map>()
+        .where((voucher) => voucher['store_id']?.toString() == storeId)
+        .map((voucher) => Map<String, dynamic>.from(voucher))
+        .toList();
   }
 
   // --- Cart & Checkout Endpoints (MOB-03) ---
@@ -1424,35 +1130,12 @@ class ApiClient {
               : null;
           final variantValues = variant['variant_values'] as Map?;
           final variantText = (variantValues != null && variantValues.isNotEmpty)
-              ? variantValues.entries.map((e) => '${e.key}: ${e.value}').join(', ')
-              : (variant['sku']?.toString() ?? 'Mặc định');
+              ? variantValues.values.join(' / ')
+              : 'Phân loại tiêu chuẩn';
           final storeIdStr = item['store_id']?.toString() ?? '';
-          final shortStoreId = storeIdStr.length > 8 ? storeIdStr.substring(0, 8) : storeIdStr;
-          var storeName = item['store_name']?.toString() ??
-              product['store_name']?.toString() ??
-              product['attributes']?['brand']?.toString();
-          if (storeName == null || storeName.isEmpty || isHexUuidPlaceholder(storeName)) {
-            final titleLower = (product['title'] ?? item['title'] ?? '').toString().toLowerCase();
-            if (titleLower.contains('trà') ||
-                titleLower.contains('gỗ') ||
-                titleLower.contains('cốc') ||
-                titleLower.contains('đèn') ||
-                titleLower.contains('tai nghe') ||
-                titleLower.contains('sổ')) {
-              storeName = 'Mây Xanh Living';
-            } else if (titleLower.contains('áo') ||
-                titleLower.contains('hoodie') ||
-                titleLower.contains('túi') ||
-                titleLower.contains('balo') ||
-                titleLower.contains('polo')) {
-              storeName = 'An Nhiên Studio';
-            } else {
-              storeName = getStoreNameStatic(storeIdStr) ?? 'Cửa hàng $shortStoreId';
-            }
-          }
-          if (storeIdStr.isNotEmpty && storeName.isNotEmpty && !isHexUuidPlaceholder(storeName)) {
-            saveStoreNameStatic(storeIdStr, storeName);
-          }
+          final storeName = item['store_name']?.toString() ??
+              await fetchStoreName(storeIdStr) ??
+              'Cửa hàng';
           item['title'] = product['title'];
           item['sku'] = variant['sku'];
           if (imageUrl != null) {
@@ -1607,17 +1290,6 @@ class ApiClient {
     return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<Map<String, dynamic>> validateVouchers({
-    required List<String> codes,
-    required List<Map<String, dynamic>> items,
-  }) async {
-    final res = await post(
-      '/vouchers/validate',
-      data: {'codes': codes, 'items': items},
-    );
-    return (res is Map) ? Map<String, dynamic>.from(res) : {};
-  }
-
   /// Canonical list of customer-eligible active vouchers (`GET /me/vouchers`).
   Future<Map<String, dynamic>> listAvailableVouchers({
     required List<String> storeIds,
@@ -1626,7 +1298,7 @@ class ApiClient {
   }) async {
     final ids = storeIds.where((id) => id.trim().isNotEmpty).toSet().toList()
       ..sort();
-    if (isAuthenticated && ids.isNotEmpty) {
+    if (ids.isNotEmpty) {
       final res = await get(
         '/me/vouchers',
         query: {
@@ -1640,22 +1312,7 @@ class ApiClient {
       }
     }
 
-    // Fallback when unauthenticated / mocked without store_ids
-    final raw = <Map<String, dynamic>>[];
-    try {
-      raw.addAll(await getPlatformVouchers());
-    } catch (_) {}
-    for (final sId in ids) {
-      try {
-        raw.addAll(await getStoreVouchers(sId));
-      } catch (_) {}
-    }
-    return {
-      'items': raw,
-      'page': page,
-      'size': size,
-      'total': raw.length,
-    };
+    return {'items': <dynamic>[], 'page': page, 'size': size, 'total': 0};
   }
 
   /// Canonical backend optimizer & validator (`POST /checkout/voucher-suggestions`).
@@ -1778,59 +1435,6 @@ class ApiClient {
       }
     } catch (_) {}
 
-    if (items.isEmpty) {
-      // Fallback: public store/platform catalog vouchers or verified snapshot
-      try {
-        final pList = await getPlatformVouchers();
-        for (final v in pList) {
-          addVoucherEntry(v);
-        }
-      } catch (_) {}
-      for (final sId in sIds) {
-        try {
-          final sList = await getStoreVouchers(sId);
-          for (final v in sList) {
-            addVoucherEntry(v);
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (items.isEmpty) {
-      try {
-        final now = DateTime.now();
-        final data = await loadServerVouchers(baseUrl: baseUrl);
-        for (final key in const ['platform_vouchers', 'store_vouchers']) {
-          final list = (data[key] as List?)
-              ?.map((e) => Map<String, dynamic>.from(e as Map))
-              .where((v) {
-                final status = v['status']?.toString().toUpperCase();
-                if (status != 'ACTIVE') return false;
-                if (key == 'store_vouchers' && sIds.isNotEmpty) {
-                  final sid = v['store_id']?.toString() ?? '';
-                  if (!sIds.contains(sid)) return false;
-                }
-                final startsAt = v['starts_at']?.toString();
-                if (startsAt != null && startsAt.isNotEmpty) {
-                  final sDate = DateTime.tryParse(startsAt);
-                  if (sDate != null && sDate.isAfter(now)) return false;
-                }
-                final endsAt = v['ends_at']?.toString();
-                if (endsAt != null && endsAt.isNotEmpty) {
-                  final eDate = DateTime.tryParse(endsAt);
-                  if (eDate != null && eDate.isBefore(now)) return false;
-                }
-                return true;
-              });
-          if (list != null) {
-            for (final v in list) {
-              addVoucherEntry(v);
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
     return {
       'items': items,
       if (suggestion != null && suggestion.isNotEmpty) 'suggestion': suggestion,
@@ -1838,13 +1442,8 @@ class ApiClient {
   }
 
   // --- Order Management (MOB-04) ---
-  static final Map<String, Map<String, dynamic>> _localRefunds = {};
-  static final Map<String, String> _localOrderNotes = {};
-  static final Map<String, String> _storeNameCache = {
-    'store-tech': 'PBL Tech Store',
-    'store-fashion': 'An Nhiên Studio',
-    'store-living': 'Mây Xanh Living',
-  };
+  static final Map<String, String> _storeNameCache = {};
+  static final Map<String, Future<String?>> _storeNameRequests = {};
 
   static bool isHexUuidPlaceholder(String text) {
     final clean = text
@@ -1865,27 +1464,32 @@ class ApiClient {
 
   static String? getStoreNameStatic(String storeId) {
     if (storeId.isEmpty) return null;
-    if (_storeNameCache.containsKey(storeId)) return _storeNameCache[storeId];
-    final lower = storeId.toLowerCase();
-    if (lower.startsWith('3400e0a9') || lower.contains('3400e0a9')) return 'Mây Xanh Living';
-    if (lower.startsWith('d01b0f73') || lower.contains('d01b0f73')) return 'An Nhiên Studio';
-    if (lower.startsWith('38371eb1') || lower.contains('38371eb1')) return 'Bước Nhẹ Accessories';
-    if (lower.startsWith('cb6bab94') || lower.contains('cb6bab94')) return 'Nếp Việt Wear';
-    if (lower.startsWith('06e12e04') || lower.contains('06e12e04')) return 'Mộc & Mây Workspace';
-    if (lower.startsWith('f4c4f0d7') || lower.contains('f4c4f0d7')) return 'Góc Nhỏ Home';
-    return null;
+    return _storeNameCache[storeId];
+  }
+
+  /// Orders, carts and quotes only carry the Shop's id; its name is public.
+  Future<String?> fetchStoreName(String storeId) {
+    final known = getStoreNameStatic(storeId);
+    if (storeId.isEmpty || known != null) return Future.value(known);
+    return _storeNameRequests[storeId] ??= getStore(storeId).then((store) {
+      saveStoreNameStatic(storeId, store['name']?.toString() ?? '');
+      return getStoreNameStatic(storeId);
+    }).catchError((Object _) => null).whenComplete(() {
+      _storeNameRequests.remove(storeId);
+    });
+  }
+
+  Future<void> _nameStores(Iterable<Map> rows) async {
+    await Future.wait(rows
+        .where((row) => (row['store_name']?.toString() ?? '').isEmpty)
+        .map((row) async {
+      final name = await fetchStoreName(row['store_id']?.toString() ?? '');
+      if (name != null) row['store_name'] = name;
+    }));
   }
 
   void saveStoreName(String storeId, String name) => saveStoreNameStatic(storeId, name);
   String? getStoreName(String storeId) => getStoreNameStatic(storeId);
-
-  Map<String, dynamic>? getLocalRefund(String orderId) => _localRefunds[orderId];
-  void saveOrderNote(String key, String note) {
-    if (key.isNotEmpty && note.trim().isNotEmpty) {
-      _localOrderNotes[key] = note.trim();
-    }
-  }
-  String? getOrderNote(String key) => _localOrderNotes[key];
 
   Future<Map<String, dynamic>> listOwnOrders({
     int page = 1,
@@ -1893,21 +1497,12 @@ class ApiClient {
   }) async {
     final res = await get('/me/orders', query: {'page': page, 'size': size});
     final map = Map<String, dynamic>.from(res as Map);
-    if (map['items'] is List && _localRefunds.isNotEmpty) {
-      final items = (map['items'] as List).map((o) {
-        if (o is Map) {
-          final m = Map<String, dynamic>.from(o);
-          final id = m['id']?.toString();
-          if (id != null && _localRefunds.containsKey(id)) {
-            m['refund_status'] ??= _localRefunds[id]!['status'];
-            m['refunded_vnd'] ??= _localRefunds[id]!['amount_vnd'];
-            m['refund'] ??= _localRefunds[id];
-          }
-          return m;
-        }
-        return o;
-      }).toList();
-      map['items'] = items;
+    if (map['items'] is List) {
+      map['items'] = (map['items'] as List)
+          .whereType<Map>()
+          .map((order) => Map<String, dynamic>.from(order))
+          .toList();
+      await _nameStores((map['items'] as List).cast<Map>());
     }
     return map;
   }
@@ -1915,15 +1510,7 @@ class ApiClient {
   Future<Map<String, dynamic>> getOwnOrder(String id) async {
     final res = await get('/me/orders/$id');
     final map = Map<String, dynamic>.from(res as Map);
-    if (_localRefunds.containsKey(id)) {
-      map['refund_status'] ??= _localRefunds[id]!['status'];
-      map['refunded_vnd'] ??= _localRefunds[id]!['amount_vnd'];
-      map['refund'] ??= _localRefunds[id];
-    }
-    if (_localOrderNotes.containsKey(id)) {
-      map['buyer_note'] ??= _localOrderNotes[id];
-      map['note'] ??= _localOrderNotes[id];
-    }
+    await _nameStores([map]);
     return map;
   }
 
@@ -1937,132 +1524,84 @@ class ApiClient {
       if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
     };
     final res = await post('/me/orders/$id/cancel', data: body);
-    return (res is Map)
-        ? Map<String, dynamic>.from(res)
-        : {'status': 'CANCELLED'};
+    return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<Map<String, dynamic>?> getOrderRefund(String id) async {
-    try {
-      final returnsRes = await listOwnReturnRequests(page: 1, size: 10, orderId: id);
-      final items = (returnsRes['items'] as List?) ?? [];
-      if (items.isNotEmpty && items.first is Map) {
-        final mapped = Map<String, dynamic>.from(items.first as Map);
-        _localRefunds[id] = mapped;
-        return mapped;
-      }
-    } catch (_) {}
-    try {
-      final res = await get('/orders/$id/refund');
-      if (res is Map) {
-        final map = Map<String, dynamic>.from(res);
-        if (_localRefunds.containsKey(id)) {
-          _localRefunds[id]!.forEach((k, v) {
-            map.putIfAbsent(k, () => v);
-          });
-        }
-        _localRefunds[id] = map;
-        return map;
-      }
-      return _localRefunds[id];
-    } catch (_) {
-      return _localRefunds[id];
-    }
-  }
-
-  Future<Map<String, dynamic>> requestOrderRefund({
-    required String orderId,
+  /// After the Shop has confirmed, the buyer can only ask it to cancel.
+  Future<Map<String, dynamic>> requestOrderCancellation(
+    String id, {
+    required int expectedVersion,
     required String reason,
-    required int amountVnd,
-    List<Map<String, dynamic>>? items,
-    String? note,
-    String returnType = 'REFUND',
-    int? expectedOrderVersion,
   }) async {
-    final fullReason =
-        (note != null && note.trim().isNotEmpty) ? '$reason: ${note.trim()}' : reason;
-    _localRefunds[orderId] = {
-      'status': 'REQUESTED',
-      'type': returnType,
-      'order_id': orderId,
-      'reason': fullReason,
-      'amount_vnd': amountVnd,
-      if (items != null) 'items': items,
-      if (note != null && note.isNotEmpty) 'note': note,
-      'created_at': DateTime.now().toIso8601String(),
-    };
-    if (expectedOrderVersion != null || isAuthenticated) {
-      var versionToSend = expectedOrderVersion;
-      if (versionToSend == null) {
-        final fresh = await getOwnOrder(orderId);
-        versionToSend = (fresh['version'] as num?)?.toInt() ?? 1;
-      }
-      final res = await createReturnRequest(
-        orderId: orderId,
-        type: returnType,
-        reason: fullReason,
-        expectedOrderVersion: versionToSend,
-      );
-      if (res.isNotEmpty) {
-        _localRefunds[orderId] = res;
-        return res;
-      }
-    }
-    try {
-      final body = <String, dynamic>{
-        'reason': reason,
-        'amount_vnd': amountVnd,
-      };
-      if (items != null) body['items'] = items;
-      if (note != null && note.isNotEmpty) body['note'] = note;
-      final res = await post(
-        '/orders/$orderId/refund',
-        data: body,
-      );
-      if (res is Map) {
-        final map = Map<String, dynamic>.from(res);
-        if (items != null) map.putIfAbsent('items', () => items);
-        if (note != null && note.isNotEmpty) map.putIfAbsent('note', () => note);
-        _localRefunds[orderId] = map;
-        return map;
-      }
-      return {'status': 'PENDING'};
-    } catch (_) {
-      if (isAuthenticated) rethrow;
-      return _localRefunds[orderId]!;
-    }
+    final res = await post(
+      '/me/orders/$id/cancel-request',
+      data: {'expected_version': expectedVersion, 'reason': reason.trim()},
+      retry: false,
+    );
+    return Map<String, dynamic>.from(res as Map);
   }
 
-  Future<Map<String, dynamic>> submitOrderDispute(String orderId, String content) async {
-    final refund = _localRefunds[orderId] ??= {
-      'order_id': orderId,
-      'status': 'DISPUTING',
-      'created_at': DateTime.now().toIso8601String(),
-    };
-    refund['dispute_content'] = content;
-    refund['status'] = 'DISPUTING';
-    try {
-      final res = await post('/me/orders/$orderId/dispute', data: {'content': content});
-      if (res is Map) {
-        final map = Map<String, dynamic>.from(res);
-        _localRefunds[orderId] = map;
-        return map;
-      }
-      return refund;
-    } catch (_) {
-      if (isAuthenticated) rethrow;
-      return refund;
-    }
+  /// Only while the Shop has not confirmed and the delivery fee stays the same.
+  Future<Map<String, dynamic>> changeOrderAddress(
+    String id, {
+    required int expectedVersion,
+    required String addressId,
+  }) async {
+    final res = await post(
+      '/me/orders/$id/address',
+      data: {'expected_version': expectedVersion, 'address_id': addressId},
+      retry: false,
+    );
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  /// Every parcel of an order with its real journey: delivery, exchange and return.
+  Future<List<Map<String, dynamic>>> getOwnShipping(String orderId) async {
+    final res = await get('/me/orders/$orderId/shipping');
+    return ((res as Map)['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  Future<Map<String, dynamic>> listAfterSaleHistory(
+    String orderId, {
+    String? cursor,
+  }) async {
+    final res = await get(
+      '/me/orders/$orderId/after-sale-history',
+      query: {'size': 20, 'cursor': ?cursor},
+    );
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<Uint8List> getReturnEvidence(String returnId, String evidenceId) async {
+    final res = await get('/me/returns/$returnId/evidence/$evidenceId');
+    return base64Decode((res as Map)['data_base64'].toString());
+  }
+
+  /// Books the carrier to collect a return the Shop has approved.
+  Future<Map<String, dynamic>> requestReturnPickup({
+    required String returnId,
+    required int expectedVersion,
+  }) async {
+    final res = await post(
+      '/me/returns/$returnId/pickup',
+      data: {
+        'operation_id': generateUuidV4(),
+        'expected_version': expectedVersion,
+      },
+      retry: false,
+    );
+    return Map<String, dynamic>.from(res as Map);
   }
 
   Future<Map<String, dynamic>> createReview({
-    required String productId,
     required String orderItemId,
     required int rating,
     String? comment,
   }) async {
     final body = <String, dynamic>{
-      'product_id': productId,
       'order_item_id': orderItemId,
       'rating': rating,
       if (comment != null && comment.trim().isNotEmpty)
@@ -2130,6 +1669,10 @@ class ApiClient {
     required String type, // 'REFUND' | 'EXCHANGE'
     required String reason,
     required int expectedOrderVersion,
+    String? reasonCode,
+    // Leave out to return the whole order.
+    List<Map<String, dynamic>>? lines,
+    List<Map<String, dynamic>>? evidence,
   }) async {
     final res = await post(
       '/me/orders/$orderId/returns',
@@ -2137,6 +1680,9 @@ class ApiClient {
         'type': type,
         'reason': reason.trim(),
         'expected_order_version': expectedOrderVersion,
+        'reason_code': ?reasonCode,
+        if (lines != null && lines.isNotEmpty) 'lines': lines,
+        if (evidence != null && evidence.isNotEmpty) 'evidence': evidence,
       },
       retry: false,
     );
@@ -2157,13 +1703,12 @@ class ApiClient {
 
   Future<Map<String, dynamic>> respondReturnResolution({
     required String returnId,
-    required String action, // 'ACCEPT_REFUND' | 'DECLINE_REFUND' | 'DISPUTE'
+    required String action, // 'ACCEPT_REFUND' | 'DECLINE_REFUND' | 'DISPUTE' | 'WITHDRAW'
     required String note,
     required int expectedVersion,
     String? operationId,
   }) async {
-    final opId =
-        operationId ?? 'op-${DateTime.now().microsecondsSinceEpoch}';
+    final opId = operationId ?? generateUuidV4();
     final res = await post(
       '/me/returns/$returnId/resolution',
       data: {
@@ -2184,8 +1729,7 @@ class ApiClient {
     required int expectedVersion,
     String? operationId,
   }) async {
-    final opId =
-        operationId ?? 'op-${DateTime.now().microsecondsSinceEpoch}';
+    final opId = operationId ?? generateUuidV4();
     final res = await post(
       '/me/return-requests/$returnId/shipping',
       data: {
@@ -2203,10 +1747,11 @@ class ApiClient {
   Future<Map<String, dynamic>> listNotifications({
     int page = 1,
     int size = 20,
+    String? kind,
   }) async {
     final res = await get(
       '/me/notifications',
-      query: {'page': page, 'size': size},
+      query: {'page': page, 'size': size, 'kind': ?kind},
     );
     return (res is Map)
         ? Map<String, dynamic>.from(res)
@@ -2222,6 +1767,31 @@ class ApiClient {
   Future<Map<String, dynamic>> markNotificationRead(String id) async {
     final res = await post('/me/notifications/$id/read', retry: false);
     return (res is Map) ? Map<String, dynamic>.from(res) : {'id': id};
+  }
+
+  /// Every update behind one row of the list.
+  Future<Map<String, dynamic>> listNotificationGroup({
+    required String kind,
+    required String orderId,
+    int page = 1,
+    int size = 20,
+  }) async {
+    final res = await get(
+      '/me/notifications/group',
+      query: {'kind': kind, 'order_id': orderId, 'page': page, 'size': size},
+    );
+    return Map<String, dynamic>.from(res as Map);
+  }
+
+  Future<void> markNotificationGroupRead({
+    required String kind,
+    required String orderId,
+  }) async {
+    await post(
+      '/me/notifications/read-group',
+      data: {'kind': kind, 'order_id': orderId},
+      retry: false,
+    );
   }
 
   Future<Map<String, dynamic>> markAllNotificationsRead() async {

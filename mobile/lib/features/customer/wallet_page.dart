@@ -77,7 +77,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         title: const Text(
-          'Ví điện tử & Số dư',
+          'Ví số dư',
           style: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
@@ -86,7 +86,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
         ),
         actions: [
           IconButton(
-            tooltip: 'Làm mới dữ liệu',
+            tooltip: 'Tải lại',
             onPressed: wallet.isLoading
                 ? null
                 : () => ref.read(walletProvider.notifier).reload(),
@@ -101,12 +101,12 @@ class _WalletPageState extends ConsumerState<WalletPage>
         ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFF6D28D9),
+          labelColor: const Color(0xFFEE4D2D),
           unselectedLabelColor: const Color(0xFF64748B),
-          indicatorColor: const Color(0xFF6D28D9),
+          indicatorColor: const Color(0xFFEE4D2D),
           labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           tabs: [
-            const Tab(text: 'Số dư & Giao dịch'),
+            const Tab(text: 'Số dư'),
             Tab(text: 'Ngân hàng (${wallet.bankLinks.length})'),
           ],
         ),
@@ -138,7 +138,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFFFEF2F2),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: const Color(0xFFFECACA)),
               ),
               child: Row(
@@ -162,45 +162,6 @@ class _WalletPageState extends ConsumerState<WalletPage>
 
           // 1. Gradient E-Wallet Card matching Web WalletPage
           _buildWalletHeroCard(wallet),
-          const SizedBox(height: 14),
-
-          // 2. COD Auto-refund Info Highlight
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF5F3FF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFDDD6FE)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Row(
-                  children: [
-                    Icon(Icons.auto_awesome, size: 16, color: Color(0xFF6D28D9)),
-                    SizedBox(width: 6),
-                    Text(
-                      'Tự động hóa hoàn tiền COD',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF4C1D95),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Khi người bán xác nhận nhận lại hàng trả, tiền hoàn được ghi có tự động trực tiếp vào CSDL Ví của bạn để thanh toán đơn mới hoặc rút về ngân hàng.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF475569),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 12),
 
           // 3. Linked banks preview card
@@ -216,99 +177,24 @@ class _WalletPageState extends ConsumerState<WalletPage>
 
   Widget _buildWalletHeroCard(WalletState wallet) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF312E81), Color(0xFF581C87), Color(0xFF0F172A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4C1D95).withValues(alpha: 0.25),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: Color(0xFFE9D5FF),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Text(
-                      'VÍ SỐ DƯ PBL6',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.6,
-                        color: Color(0xFFE9D5FF),
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Đã kết nối SePay & CSDL',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF6EE7B7),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.verified_user_outlined,
-                        size: 13, color: Color(0xFF6EE7B7)),
-                    SizedBox(width: 4),
-                    Text(
-                      'Bảo mật',
-                      style: TextStyle(fontSize: 11, color: Color(0xFFE9D5FF)),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
               const Text(
-                'Số dư khả dụng:',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFFE9D5FF)),
+                'Số dư khả dụng',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFFFFFFFF)),
               ),
               const SizedBox(width: 6),
               InkWell(
                 onTap: () => setState(() => _showBalance = !_showBalance),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
                   child: Icon(
@@ -316,7 +202,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         ? Icons.visibility_off_outlined
                         : Icons.visibility_outlined,
                     size: 16,
-                    color: const Color(0xFFD8B4FE),
+                    color: const Color(0xFFFFFFFF),
                   ),
                 ),
               ),
@@ -346,16 +232,16 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   child: ElevatedButton.icon(
                     onPressed: () => _openTopupSheet(),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF7C3AED),
-                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
                     icon: const Icon(Icons.qr_code_2_rounded, size: 18),
                     label: const Text(
-                      'Nạp tiền SePay',
+                      'Nạp tiền',
                       style:
                           TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                     ),
@@ -372,7 +258,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                           color: Colors.white.withValues(alpha: 0.25)),
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                     ),
                     icon: const Icon(Icons.account_balance_outlined, size: 17),
@@ -396,7 +282,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
@@ -406,7 +292,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
             children: [
               const Expanded(
                 child: Text(
-                  'Tài khoản ngân hàng liên kết',
+                  'Tài khoản ngân hàng',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -422,11 +308,11 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 child: Text(
-                  'Quản lý (${wallet.bankLinks.length}) →',
+                  'Quản lý',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF6D28D9),
+                    color: Color(0xFFEE4D2D),
                   ),
                 ),
               ),
@@ -435,7 +321,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
           const SizedBox(height: 8),
           if (wallet.bankLinks.isEmpty)
             const Text(
-              'Bạn chưa liên kết tài khoản ngân hàng nào. Hãy liên kết để rút tiền nhanh chóng.',
+              'Thêm tài khoản ngân hàng để rút tiền.',
               style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
             )
           else
@@ -447,13 +333,13 @@ class _WalletPageState extends ConsumerState<WalletPage>
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: const Color(0xFFE2E8F0)),
                   ),
                   child: Row(
                     children: [
                       const Icon(Icons.account_balance,
-                          size: 16, color: Color(0xFF6D28D9)),
+                          size: 16, color: Color(0xFFEE4D2D)),
                       const SizedBox(width: 8),
                       Text(
                         link.bankCode,
@@ -475,15 +361,15 @@ class _WalletPageState extends ConsumerState<WalletPage>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3E8FF),
-                            borderRadius: BorderRadius.circular(6),
+                            color: const Color(0xFFFFF1EE),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: const Text(
                             'Mặc định',
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF6D28D9),
+                              color: Color(0xFFEE4D2D),
                             ),
                           ),
                         ),
@@ -503,17 +389,17 @@ class _WalletPageState extends ConsumerState<WalletPage>
   ) {
     const filters = [
       ('ALL', 'Tất cả'),
-      ('TOPUP', 'Nạp tiền (+)'),
-      ('REFUND', 'Hoàn tiền (+)'),
-      ('PAYMENT', 'Chi tiêu (-)'),
-      ('WITHDRAW', 'Rút tiền (-)'),
+      ('TOPUP', 'Nạp tiền'),
+      ('REFUND', 'Hoàn tiền'),
+      ('PAYMENT', 'Thanh toán'),
+      ('WITHDRAW', 'Rút tiền'),
     ];
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Column(
@@ -525,7 +411,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   size: 18, color: Color(0xFF475569)),
               const SizedBox(width: 6),
               const Text(
-                'Lịch sử giao dịch ví',
+                'Lịch sử giao dịch',
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
@@ -555,16 +441,16 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         fontWeight:
                             active ? FontWeight.w700 : FontWeight.w500,
                         color: active
-                            ? const Color(0xFF6D28D9)
+                            ? const Color(0xFFEE4D2D)
                             : const Color(0xFF475569),
                       ),
                     ),
                     selected: active,
-                    selectedColor: const Color(0xFFF3E8FF),
+                    selectedColor: const Color(0xFFFFF1EE),
                     backgroundColor: const Color(0xFFF1F5F9),
                     side: BorderSide(
                       color: active
-                          ? const Color(0xFFC4B5FD)
+                          ? const Color(0xFFFFB3A3)
                           : Colors.transparent,
                     ),
                     onSelected: (_) => setState(() => _txFilter = f.$1),
@@ -579,7 +465,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
               padding: EdgeInsets.symmetric(vertical: 28),
               child: Center(
                 child: Text(
-                  'Chưa có giao dịch nào trong danh mục này.',
+                  'Chưa có giao dịch nào.',
                   style: TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
                 ),
               ),
@@ -608,8 +494,8 @@ class _WalletPageState extends ConsumerState<WalletPage>
         iconFg = const Color(0xFF047857);
         break;
       case 'TOPUP':
-        iconBg = const Color(0xFFF3E8FF);
-        iconFg = const Color(0xFF6D28D9);
+        iconBg = const Color(0xFFFFF1EE);
+        iconFg = const Color(0xFFEE4D2D);
         break;
       case 'PAYMENT':
         iconBg = const Color(0xFFFFE4E6);
@@ -733,7 +619,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
           child: Column(
@@ -746,7 +632,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Tài khoản ngân hàng đã liên kết',
+                          'Tài khoản ngân hàng',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
@@ -755,7 +641,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         ),
                         SizedBox(height: 3),
                         Text(
-                          'Dùng để rút tiền từ Ví Số Dư về tài khoản thực tế.',
+                          'Dùng để nhận tiền rút từ ví.',
                           style: TextStyle(
                             fontSize: 12,
                             color: Color(0xFF64748B),
@@ -767,7 +653,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   FilledButton.icon(
                     onPressed: _openAddBankSheet,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF6D28D9),
+                      backgroundColor: const Color(0xFFEE4D2D),
                     ),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Thêm', style: TextStyle(fontSize: 12.5)),
@@ -781,7 +667,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: const Color(0xFFCBD5E1)),
                   ),
                   child: Column(
@@ -790,13 +676,13 @@ class _WalletPageState extends ConsumerState<WalletPage>
                           size: 36, color: Color(0xFF94A3B8)),
                       const SizedBox(height: 8),
                       const Text(
-                        'Bạn chưa liên kết tài khoản ngân hàng nào.',
+                        'Bạn chưa thêm tài khoản ngân hàng nào.',
                         style: TextStyle(
                             fontSize: 13, color: Color(0xFF475569)),
                       ),
                       TextButton(
                         onPressed: _openAddBankSheet,
-                        child: const Text('+ Liên kết tài khoản đầu tiên'),
+                        child: const Text('Thêm tài khoản'),
                       ),
                     ],
                   ),
@@ -809,7 +695,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
                       child: Column(
@@ -822,7 +708,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                     horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(4),
                                   border: Border.all(
                                       color: const Color(0xFFE2E8F0)),
                                 ),
@@ -831,7 +717,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF6D28D9),
+                                    color: Color(0xFFEE4D2D),
                                   ),
                                 ),
                               ),
@@ -851,15 +737,15 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFF3E8FF),
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: const Color(0xFFFFF1EE),
+                                    borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: const Text(
                                     'Mặc định',
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF6D28D9),
+                                      color: Color(0xFFEE4D2D),
                                     ),
                                   ),
                                 ),
@@ -907,9 +793,9 @@ class _WalletPageState extends ConsumerState<WalletPage>
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hủy liên kết ngân hàng?'),
+        title: const Text('Xóa tài khoản ngân hàng?'),
         content: Text(
-          'Bạn có chắc muốn hủy liên kết ${link.bankCode} (${link.accountNumber})?',
+          'Xóa ${link.bankCode} (${link.accountNumber})?',
         ),
         actions: [
           TextButton(
@@ -953,7 +839,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => _SheetLifecycleHost(
         onDispose: () {
@@ -1039,11 +925,11 @@ class _WalletPageState extends ConsumerState<WalletPage>
                     Row(
                       children: [
                         const Icon(Icons.qr_code_2_rounded,
-                            color: Color(0xFF6D28D9)),
+                            color: Color(0xFFEE4D2D)),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
-                            'Nạp tiền qua SePay VietQR',
+                            'Nạp tiền',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,
@@ -1067,7 +953,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFEF2F2),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(color: const Color(0xFFFECACA)),
                         ),
                         child: Text(
@@ -1079,7 +965,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                     ],
                     if (qrData == null) ...[
                       const Text(
-                        'Chọn mệnh giá muốn nạp:',
+                        'Số tiền nạp',
                         style: TextStyle(
                             fontSize: 13, fontWeight: FontWeight.w600),
                       ),
@@ -1100,7 +986,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                               ),
                             ),
                             selected: active,
-                            selectedColor: const Color(0xFF6D28D9),
+                            selectedColor: const Color(0xFFEE4D2D),
                             onSelected: (_) {
                               setSheetState(() {
                                 selectedPreset = amt;
@@ -1115,10 +1001,10 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         controller: customController,
                         keyboardType: TextInputType.number,
                         decoration: InputDecoration(
-                          labelText: 'Hoặc nhập số tiền tùy ý (VNĐ)',
+                          labelText: 'Nhập số tiền khác',
                           hintText: 'Ví dụ: 350000',
                           border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           isDense: true,
                         ),
@@ -1127,11 +1013,11 @@ class _WalletPageState extends ConsumerState<WalletPage>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF5F3FF),
-                          borderRadius: BorderRadius.circular(10),
+                          color: const Color(0xFFFFF1EE),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text(
-                          'Sau khi tạo mã, mở app ngân hàng quét mã VietQR. Webhook SePay sẽ tự động cộng tiền vào ví ngay khi nhận được chuyển khoản.',
+                          'Quét mã QR bằng ứng dụng ngân hàng. Tiền vào ví sau khi nhận được chuyển khoản.',
                           style: TextStyle(
                               fontSize: 11.5, color: Color(0xFF475569)),
                         ),
@@ -1142,13 +1028,13 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         child: FilledButton(
                           onPressed: submitting ? null : generateQr,
                           style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF6D28D9),
+                            backgroundColor: const Color(0xFFEE4D2D),
                             padding: const EdgeInsets.symmetric(vertical: 13),
                           ),
                           child: Text(
                             submitting
-                                ? 'Đang tạo mã VietQR...'
-                                : 'Tạo mã VietQR SePay',
+                                ? 'Đang tạo mã QR...'
+                                : 'Tạo mã QR',
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -1159,7 +1045,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(4),
                             border: Border.all(color: const Color(0xFFE2E8F0)),
                           ),
                           child: Column(
@@ -1179,7 +1065,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                 ),
                               const SizedBox(height: 6),
                               const Text(
-                                'Mã VietQR điền sẵn số tiền & nội dung',
+                                'Mã đã có sẵn số tiền và nội dung chuyển khoản',
                                 style: TextStyle(
                                     fontSize: 11.5, color: Color(0xFF64748B)),
                               ),
@@ -1202,7 +1088,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                             qrData!.amountVnd.toString(), 'số tiền nạp'),
                       ),
                       _qrDetailRow(
-                        'Nội dung CK:',
+                        'Nội dung:',
                         qrData!.referenceCode,
                         onCopy: () => _copyText(
                             qrData!.referenceCode, 'nội dung chuyển khoản'),
@@ -1216,7 +1102,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                 pollTimer?.cancel();
                                 setSheetState(() => qrData = null);
                               },
-                              child: const Text('← Số tiền khác'),
+                              child: const Text('Đổi số tiền'),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -1230,7 +1116,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                                 if (!ctx.mounted || !mounted) return;
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Đã làm mới số dư ví từ máy chủ.'),
+                                    content: Text('Đã cập nhật số dư.'),
                                   ),
                                 );
                               },
@@ -1260,8 +1146,8 @@ class _WalletPageState extends ConsumerState<WalletPage>
       padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 10),
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFF5F3FF),
-        borderRadius: BorderRadius.circular(8),
+        color: const Color(0xFFFFF1EE),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         children: [
@@ -1286,7 +1172,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
             InkWell(
               onTap: onCopy,
               child: const Icon(Icons.copy_rounded,
-                  size: 15, color: Color(0xFF6D28D9)),
+                  size: 15, color: Color(0xFFEE4D2D)),
             ),
           ],
         ],
@@ -1307,7 +1193,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => _SheetLifecycleHost(
         onDispose: () {
@@ -1321,7 +1207,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
             final holder = accHolderCtrl.text.trim().toUpperCase();
             if (num.isEmpty || holder.isEmpty) {
               setSheetState(() {
-                err = 'Vui lòng nhập đầy đủ số tài khoản và họ tên chủ thẻ.';
+                err = 'Nhập số tài khoản và họ tên chủ tài khoản.';
               });
               return;
             }
@@ -1359,7 +1245,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Thêm tài khoản ngân hàng liên kết',
+                  'Thêm tài khoản ngân hàng',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 12),
@@ -1370,7 +1256,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(err!,
                         style: const TextStyle(
@@ -1410,7 +1296,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   controller: accHolderCtrl,
                   textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
-                    labelText: 'Họ và tên chủ tài khoản (Không dấu)',
+                    labelText: 'Họ và tên chủ tài khoản (không dấu)',
                     hintText: 'Ví dụ: NGUYEN VAN A',
                     border: OutlineInputBorder(),
                     isDense: true,
@@ -1433,11 +1319,11 @@ class _WalletPageState extends ConsumerState<WalletPage>
                   child: FilledButton(
                     onPressed: saving ? null : submit,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF6D28D9),
+                      backgroundColor: const Color(0xFFEE4D2D),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                     child: Text(
-                      saving ? 'Đang lưu...' : 'Lưu liên kết',
+                      saving ? 'Đang lưu...' : 'Lưu',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -1465,7 +1351,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => _SheetLifecycleHost(
         onDispose: amountCtrl.dispose,
@@ -1531,20 +1417,20 @@ class _WalletPageState extends ConsumerState<WalletPage>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5F3FF),
-                    borderRadius: BorderRadius.circular(10),
+                    color: const Color(0xFFFFF1EE),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Số dư khả dụng:',
+                      const Text('Số dư khả dụng',
                           style: TextStyle(fontSize: 12.5)),
                       Text(
                         formatWalletVnd(wallet.balanceVnd),
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF4C1D95),
+                          color: Color(0xFF333333),
                         ),
                       ),
                     ],
@@ -1558,7 +1444,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(err!,
                         style: const TextStyle(
@@ -1570,14 +1456,14 @@ class _WalletPageState extends ConsumerState<WalletPage>
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFFDE68A)),
                     ),
                     child: Row(
                       children: [
                         const Expanded(
                           child: Text(
-                            'Chưa có tài khoản liên kết. Vui lòng thêm ngân hàng trước khi rút tiền.',
+                            'Thêm tài khoản ngân hàng trước khi rút tiền.',
                             style: TextStyle(
                                 fontSize: 12, color: Color(0xFF92400E)),
                           ),
@@ -1644,7 +1530,7 @@ class _WalletPageState extends ConsumerState<WalletPage>
                         ? null
                         : submit,
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF6D28D9),
+                      backgroundColor: const Color(0xFFEE4D2D),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                     ),
                     child: Text(

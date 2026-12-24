@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../customer/favorites_page.dart';
@@ -23,8 +24,8 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'customer.a@pbl6.test');
-  final _passwordController = TextEditingController(text: 'LocalDemo-ChangeMe123!');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   bool _busy = false;
   bool _obscurePassword = true;
   String? _errorMessage;
@@ -38,21 +39,26 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    await _signIn(
+      (client) => client.login(
+        _emailController.text.trim(),
+        _passwordController.text,
+      ),
+    );
+  }
+
+  Future<void> _signIn(Future<Object?> Function(ApiClient client) run) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _errorMessage = null;
     });
 
     try {
-      final client = ref.read(apiProvider);
-      await client.login(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
+      await run(ref.read(apiProvider));
       if (!mounted) return;
       ref.invalidate(profileProvider);
       ref.invalidate(userProfileProvider);
-      ref.invalidate(userSocialStatsProvider);
       ref.invalidate(authContextProvider);
       ref.invalidate(walletBalanceProvider);
       ref.invalidate(walletProvider);
@@ -184,7 +190,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: Colors.red.shade50,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: Colors.red.shade200),
                   ),
                   child: Text(
@@ -211,8 +217,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     : const Text('Đăng nhập', style: TextStyle(fontSize: 16)),
               ),
               const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   const Text('Chưa có tài khoản?'),
                   TextButton(
@@ -221,6 +228,55 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   ),
                 ],
               ),
+              if (quickLoginEnabled) ...[
+                const Divider(height: 32),
+                const Text(
+                  'Đăng nhập nhanh',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Tài khoản dùng chung, đừng nhập thông tin cá nhân.',
+                  style: TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+                const SizedBox(height: 12),
+                for (final (account, name, note) in const [
+                  ('customerA', 'Khách hàng A', 'Đơn hàng tại An Nhiên'),
+                  ('customerB', 'Khách hàng B', 'Đơn hàng tại Mây Xanh'),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: OutlinedButton(
+                      key: Key('quick-login-$account'),
+                      onPressed: _busy
+                          ? null
+                          : () => _signIn((client) => client.demoLogin(account)),
+                      style: OutlinedButton.styleFrom(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name),
+                          Text(
+                            note,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ],
           ),
         ),

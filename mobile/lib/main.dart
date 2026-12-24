@@ -44,7 +44,6 @@ final Provider<ApiClient> apiProvider = Provider<ApiClient>((ref) {
   client.onSessionChanged = () {
     ref.invalidate(profileProvider);
     ref.invalidate(userProfileProvider);
-    ref.invalidate(userSocialStatsProvider);
     ref.invalidate(authContextProvider);
     ref.invalidate(walletBalanceProvider);
     ref.invalidate(walletProvider);
@@ -398,11 +397,6 @@ final productThumbnailProvider =
     }
   }
 
-  // Fast resolution from cached catalog snapshot (supports offline / instant load)
-  await ApiClient.loadCatalogCache();
-  final cached = ApiClient.findCachedProductImage(productId: productId);
-  if (cached != null && cached.isNotEmpty) return cached;
-
   try {
     final client = ref.read(apiProvider);
     final p = await client.getProduct(productId);
@@ -709,22 +703,17 @@ class BootstrapApp extends StatelessWidget {
   }
 }
 
+/// What the user reads. Use [apiErrorCode] to branch on the error.
 String errorMessage(Object error) {
   if (error is DioException) {
     final data = error.response?.data;
     if (data is Map) {
-      final msg = data['message'] ?? 'Lỗi từ máy chủ.';
-      final code = data['code'];
-      final corrId = data['correlation_id'];
-      final buffer = StringBuffer(msg.toString());
-      if (code != null) buffer.write(' [$code]');
-      if (corrId != null) buffer.write('\nMã yêu cầu: $corrId');
-      return buffer.toString();
+      return data['message']?.toString() ?? 'Có lỗi xảy ra. Vui lòng thử lại.';
     }
     if (error.response?.statusCode == 401) {
       return 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.';
     }
-    return 'Không kết nối được API. Kiểm tra base URL và Gateway.';
+    return 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
   }
   return error
       .toString()

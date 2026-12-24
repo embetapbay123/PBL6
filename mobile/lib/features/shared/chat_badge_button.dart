@@ -34,7 +34,10 @@ class ChatBadgeButton extends ConsumerWidget {
         if (onPressed != null) {
           onPressed!();
         } else {
-          ChatAiModal.show(context, ref: ref).then((_) {
+          ChatAiModal.show(
+            context,
+            ref: ref,
+          ).then((_) {
             try {
               ref.invalidate(storeUnreadMessagesCountProvider);
             } catch (_) {}

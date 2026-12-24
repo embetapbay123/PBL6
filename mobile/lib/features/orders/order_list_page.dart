@@ -1,18 +1,22 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../main.dart';
 import '../catalog/shop_page.dart';
 import '../customer/wallet_provider.dart';
 import '../notifications/notifications_page.dart';
-import 'order_detail_page.dart';
-import 'order_refund_page.dart';
 import '../shared/chat_badge_button.dart';
+import 'order_detail_page.dart';
+import 'order_payment_sheet.dart';
+import 'order_refund_page.dart';
+import 'order_widgets.dart';
+import 'returns_page.dart';
+
+const _pageSize = 50;
 
 final customerOrdersProvider = FutureProvider<Map<String, dynamic>>((ref) async {
-  return await ref.read(apiProvider).listOwnOrders();
+  return await ref.read(apiProvider).listOwnOrders(page: 1, size: _pageSize);
 });
 
 class OrderListPage extends ConsumerStatefulWidget {
@@ -31,11 +35,17 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
   String _searchQuery = '';
   bool _isSearching = false;
 
+  // Older orders loaded after the first page.
+  final List<Map<String, dynamic>> _older = [];
+  int _page = 1;
+  bool _loadingMore = false;
+  String? _moreError;
+
   final List<Map<String, String>> _tabs = const [
     {'label': 'Tất cả', 'key': 'ALL'},
     {'label': 'Chờ xác nhận', 'key': 'PENDING'},
-    {'label': 'Đang xử lý', 'key': 'PROCESSING'},
-    {'label': 'Đang giao', 'key': 'SHIPPED'},
+    {'label': 'Chờ lấy hàng', 'key': 'PROCESSING'},
+    {'label': 'Chờ giao hàng', 'key': 'SHIPPED'},
     {'label': 'Hoàn thành', 'key': 'COMPLETED'},
     {'label': 'Đã hủy', 'key': 'CANCELLED'},
     {'label': 'Trả hàng/Hoàn tiền', 'key': 'RETURN_REFUND'},
@@ -44,11 +54,10 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
   @override
   void initState() {
     super.initState();
-    final safeIndex = widget.initialIndex.clamp(0, _tabs.length - 1);
     _tabController = TabController(
       length: _tabs.length,
       vsync: this,
-      initialIndex: safeIndex,
+      initialIndex: widget.initialIndex.clamp(0, _tabs.length - 1),
     );
     _searchController.addListener(() {
       setState(() => _searchQuery = _searchController.text.trim());
@@ -62,290 +71,44 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
     super.dispose();
   }
 
-  String _formatPrice(int price) {
-    final s = price.toString();
-    final buffer = StringBuffer();
-    int count = 0;
-    for (int i = s.length - 1; i >= 0; i--) {
-      buffer.write(s[i]);
-      count++;
-      if (count % 3 == 0 && i > 0) buffer.write('.');
-    }
-    return '${buffer.toString().split('').reversed.join('')} đ';
-  }
-
-  bool _hasRefund(Map<String, dynamic> order) {
-    final status = (order['status']?.toString() ?? '').toUpperCase();
-    final refundStatus = (order['refund_status']?.toString() ?? '').toUpperCase();
-    return (refundStatus.isNotEmpty && refundStatus != 'NONE') ||
-        (order['refunded_vnd'] != null && (order['refunded_vnd'] as num) > 0) ||
-        status == 'REFUNDED' ||
-        status == 'RETURNED' ||
-        status == 'RETURN_REQUESTED' ||
-        status == 'REFUND_REQUESTED' ||
-        order['refund'] != null ||
-        order['is_refund'] == true;
-  }
-
-  List<Map<String, dynamic>> _processOrdersWithSplits(
-    List<Map<String, dynamic>> orders,
-    dynamic apiClient,
-  ) {
-    final List<Map<String, dynamic>> result = [];
-
-    for (final order in orders) {
-      final orderId = (order['id'] ?? '').toString();
-      final itemsRaw = (order['items'] as List?) ?? [];
-      final items = itemsRaw
+  Future<void> _loadMore() async {
+    if (_loadingMore) return;
+    setState(() {
+      _loadingMore = true;
+      _moreError = null;
+    });
+    try {
+      final res = await ref
+          .read(apiProvider)
+          .listOwnOrders(page: _page + 1, size: _pageSize);
+      _older.addAll((res['items'] as List? ?? const [])
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
-
-      final localRefund = apiClient.getLocalRefund(orderId);
-      final refundObj = (order['refund'] as Map?) ?? localRefund;
-
-      final refundedQtyByItemId = <String, int>{};
-      final refundedItemIds = <String>{};
-      if (refundObj != null && refundObj['items'] is List) {
-        for (final it in (refundObj['items'] as List)) {
-          if (it is Map) {
-            final id = (it['order_item_id'] ?? it['id'] ?? it['variant_id'])?.toString();
-            final q = (it['quantity'] as num?)?.toInt() ?? 1;
-            if (id != null) {
-              refundedItemIds.add(id);
-              refundedQtyByItemId[id] = (refundedQtyByItemId[id] ?? 0) + q;
-            }
-            final varId = it['variant_id']?.toString();
-            if (varId != null) {
-              refundedItemIds.add(varId);
-              refundedQtyByItemId[varId] = (refundedQtyByItemId[varId] ?? 0) + q;
-            }
-          }
-        }
-      }
-      for (int i = 0; i < items.length; i++) {
-        final it = items[i];
-        final id = (it['id'] ?? 'item_$i').toString();
-        final varId = it['variant_id']?.toString();
-        if (it['refund_status'] != null ||
-            it['is_refunded'] == true ||
-            it['is_refund'] == true) {
-          final q = (it['refund_quantity'] as num?)?.toInt() ??
-              (it['quantity'] as num?)?.toInt() ??
-              1;
-          refundedItemIds.add(id);
-          refundedQtyByItemId[id] ??= q;
-          if (varId != null) {
-            refundedItemIds.add(varId);
-            refundedQtyByItemId[varId] ??= q;
-          }
-        }
-      }
-
-      // Split order if subset of items or partial quantities are refunded:
-      final refundedItems = <Map<String, dynamic>>[];
-      final remainingItems = <Map<String, dynamic>>[];
-
-      for (int i = 0; i < items.length; i++) {
-        final it = items[i];
-        final id = (it['id'] ?? 'item_$i').toString();
-        final varId = it['variant_id']?.toString();
-        final totalQty = (it['quantity'] as num?)?.toInt() ?? 1;
-
-        int? refundedQty;
-        if (refundedQtyByItemId.containsKey(id)) {
-          refundedQty = refundedQtyByItemId[id];
-        } else if (varId != null && refundedQtyByItemId.containsKey(varId)) {
-          refundedQty = refundedQtyByItemId[varId];
-        } else if (refundedItemIds.contains(id) ||
-            (varId != null && refundedItemIds.contains(varId))) {
-          refundedQty = totalQty;
-        }
-
-        if (refundedQty != null && refundedQty > 0) {
-          final clampedRefQty = refundedQty.clamp(1, totalQty);
-          final remQty = totalQty - clampedRefQty;
-
-          final refItem = Map<String, dynamic>.from(it);
-          refItem['quantity'] = clampedRefQty;
-          refundedItems.add(refItem);
-
-          if (remQty > 0) {
-            final remItem = Map<String, dynamic>.from(it);
-            remItem['quantity'] = remQty;
-            remainingItems.add(remItem);
-          }
-        } else {
-          remainingItems.add(it);
-        }
-      }
-
-      if (refundedItems.isNotEmpty && remainingItems.isNotEmpty) {
-        // 1. Don chua cac san pham tra hang/hoan tien dua ve muc Tra hang/Hoan tien
-        final refundEntry = Map<String, dynamic>.from(order);
-        refundEntry['is_split'] = true;
-        refundEntry['items'] = refundedItems;
-        refundEntry['is_refund'] = true;
-        refundEntry['refund_status'] =
-            refundObj?['status'] ?? order['refund_status'] ?? 'REQUESTED';
-        refundEntry['status'] = 'REFUND_REQUESTED';
-
-        int refundTotal = 0;
-        for (final it in refundedItems) {
-          final price = (it['price_vnd'] as num?)?.toInt() ??
-              (it['unit_price_vnd'] as num?)?.toInt() ??
-              0;
-          final qty = (it['quantity'] as num?)?.toInt() ?? 1;
-          refundTotal += price * qty;
-        }
-        if (refundObj != null && refundObj['amount_vnd'] != null) {
-          final declared = (refundObj['amount_vnd'] as num).toInt();
-          if (declared > 0) {
-            refundTotal = declared;
-          }
-        }
-
-        final existingAmounts = order['amounts'] as Map?;
-        refundEntry['amounts'] = {
-          ...?existingAmounts,
-          'payable_vnd': refundTotal,
-        };
-        refundEntry['payable_vnd'] = refundTotal;
-        refundEntry['refunded_vnd'] = refundTotal;
-
-        // 2. Don chua cac san pham con lai o muc Hoan thanh
-        final completedEntry = Map<String, dynamic>.from(order);
-        completedEntry['is_split'] = true;
-        completedEntry['items'] = remainingItems;
-        completedEntry['is_refund'] = false;
-        completedEntry['refund_status'] = null;
-        completedEntry['status'] = 'COMPLETED';
-
-        int origPayable = 0;
-        if (existingAmounts != null && existingAmounts['payable_vnd'] != null) {
-          origPayable = (existingAmounts['payable_vnd'] as num).toInt();
-        } else if (order['payable_vnd'] != null) {
-          origPayable = (order['payable_vnd'] as num).toInt();
-        }
-
-        int remainingItemTotal = 0;
-        for (final it in remainingItems) {
-          final price = (it['price_vnd'] as num?)?.toInt() ??
-              (it['unit_price_vnd'] as num?)?.toInt() ??
-              0;
-          final qty = (it['quantity'] as num?)?.toInt() ?? 1;
-          remainingItemTotal += price * qty;
-        }
-
-        int completedTotal = (origPayable > refundTotal)
-            ? (origPayable - refundTotal)
-            : remainingItemTotal;
-
-        completedEntry['amounts'] = {
-          ...?existingAmounts,
-          'payable_vnd': completedTotal,
-        };
-        completedEntry['payable_vnd'] = completedTotal;
-        completedEntry.remove('refunded_vnd');
-        completedEntry.remove('refund');
-
-        result.add(refundEntry);
-        result.add(completedEntry);
-        continue;
-      }
-
-      if (localRefund != null && order['refund'] == null) {
-        order['refund'] = localRefund;
-        order['is_refund'] = true;
-        order['refund_status'] = localRefund['status'] ?? 'REQUESTED';
-      }
-
-      result.add(order);
+          .map((order) => Map<String, dynamic>.from(order)));
+      _page++;
+    } catch (e) {
+      _moreError = apiFriendlyMessage(e);
     }
-
-    return result;
+    if (mounted) setState(() => _loadingMore = false);
   }
 
-
-  bool _matchesOrder(Map<String, dynamic> order, String filterKey) {
-    final status = (order['status']?.toString() ?? '').toUpperCase();
-    final hasRefund = _hasRefund(order);
-
-    switch (filterKey) {
-      case 'ALL':
-        return true;
-      case 'PENDING':
-        return (status == 'PENDING' ||
-                status == 'CREATED' ||
-                status == 'AWAITING_PAYMENT') &&
-            !hasRefund;
-      case 'PROCESSING':
-        return (status == 'PROCESSING' ||
-                status == 'CONFIRMED' ||
-                status == 'PREPARING' ||
-                status == 'RECOVERING') &&
-            !hasRefund;
-      case 'SHIPPED':
-        return status == 'SHIPPED' && !hasRefund;
-      case 'COMPLETED':
-        return (status == 'COMPLETED' || status == 'DELIVERED') && !hasRefund;
-      case 'CANCELLED':
-        return (status == 'CANCELLED' || status == 'EXPIRED') && !hasRefund;
-      case 'RETURN_REFUND':
-        return hasRefund;
-      default:
-        return true;
-    }
+  void _refresh() {
+    _older.clear();
+    _page = 1;
+    ref.invalidate(customerOrdersProvider);
   }
 
-  String _refundDisplayStatus(Map<String, dynamic> order) {
-    final refundStatus = (order['refund_status']?.toString() ?? '').toUpperCase();
-    final status = (order['status']?.toString() ?? '').toUpperCase();
-    if (['SUCCEEDED', 'COMPLETED', 'REFUNDED', 'RETURNED'].contains(refundStatus) ||
-        ['REFUNDED', 'RETURNED'].contains(status)) {
-      return 'Đã hoàn tiền';
-    }
-    return 'Yêu cầu hoàn tiền';
-  }
+  static bool _hasReturn(Map<String, dynamic> order) =>
+      order['has_return_request'] == true || order['refund_status'] != null;
 
-  String _statusDisplay(String status) {
-    final upper = status.toUpperCase();
-    switch (upper) {
-      case 'AWAITING_PAYMENT':
-        return 'Chờ thanh toán';
-      case 'CREATED':
-      case 'PENDING':
-        return 'Chờ xác nhận';
-      case 'CONFIRMED':
-      case 'PROCESSING':
-        return 'Đang xử lý';
-      case 'PREPARING':
-        return 'Đang chuẩn bị hàng';
-      case 'RECOVERING':
-        return 'Đang đối soát';
-      case 'SHIPPED':
-        return 'Đang giao';
-      case 'DELIVERED':
-        return 'Đã giao hàng';
-      case 'COMPLETED':
-        return 'Hoàn thành';
-      case 'EXPIRED':
-        return 'Hết hạn';
-      case 'CANCELLED':
-        return 'Đã hủy';
-      case 'RETURN_REQUESTED':
-      case 'REFUND_REQUESTED':
-        return 'Yêu cầu trả hàng';
-      case 'RETURNED':
-        return 'Đã trả hàng';
-      case 'REFUNDED':
-        return 'Đã hoàn tiền';
-      default:
-        return status;
-    }
-  }
-
-
+  bool _matches(Map<String, dynamic> order, String key) => switch (key) {
+        'PENDING' => ['AWAITING_PAYMENT', 'PENDING'].contains(order['status']),
+        'PROCESSING' => ['PREPARING', 'RECOVERING', 'CONFIRMED', 'PROCESSING']
+            .contains(order['status']),
+        'SHIPPED' || 'COMPLETED' => order['status'] == key,
+        'CANCELLED' => ['CANCELLED', 'EXPIRED'].contains(order['status']),
+        'RETURN_REFUND' => _hasReturn(order),
+        _ => true,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -386,7 +149,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                     color: AppColors.textPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Tìm theo tên, shop, SKU...',
+                    hintText: 'Tìm theo tên Shop, mã đơn, sản phẩm',
                     hintStyle: TextStyle(
                       fontSize: 14,
                       color: Colors.grey.shade400,
@@ -399,7 +162,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
               )
             : const Center(
                 child: Text(
-                  'Đơn hàng của tôi',
+                  'Đơn mua',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
@@ -492,7 +255,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                   ),
-                  onPressed: () => ref.invalidate(customerOrdersProvider),
+                  onPressed: _refresh,
                   child: const Text('Thử lại'),
                 ),
               ],
@@ -500,50 +263,65 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
           ),
         ),
         data: (data) {
-          final rawItems = (data['items'] as List?) ?? [];
-          final allRawOrders = rawItems
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-          final allOrders = _processOrdersWithSplits(allRawOrders, ref.read(apiProvider));
-
+          final seen = <String>{};
+          final orders = [
+            ...(data['items'] as List? ?? const [])
+                .whereType<Map>()
+                .map((order) => Map<String, dynamic>.from(order)),
+            ..._older,
+          ].where((order) => seen.add(order['id'].toString())).toList();
+          final total = (data['total'] as num?)?.toInt() ?? orders.length;
+          final query = _searchQuery.toLowerCase();
           return TabBarView(
             controller: _tabController,
             children: _tabs.map((tab) {
-              final tabKey = tab['key']!;
-              var filteredOrders = allOrders
-                  .where((o) => _matchesOrder(o, tabKey))
-                  .toList();
-
-              if (_searchQuery.isNotEmpty) {
-                final q = _searchQuery.toLowerCase();
-                filteredOrders = filteredOrders.where((o) {
-                  final id = o['id']?.toString().toLowerCase() ?? '';
-                  final store = o['store_name']?.toString().toLowerCase() ?? '';
-                  final items = (o['items'] as List?) ?? [];
-                  final hasMatchingItem = items.any((it) {
-                    final m = Map<String, dynamic>.from(it as Map);
-                    final t = _extractItemTitle(m).toLowerCase();
-                    final s = _extractItemSku(m).toLowerCase();
-                    return t.contains(q) || s.contains(q);
-                  });
-                  return id.contains(q) || store.contains(q) || hasMatchingItem;
-                }).toList();
-              }
-
-              if (filteredOrders.isEmpty) {
-                return _buildEmptyState(tab['label']!);
-              }
-
+              final rows = orders.where((order) {
+                if (!_matches(order, tab['key']!)) return false;
+                if (query.isEmpty) return true;
+                return [
+                  order['id'],
+                  order['store_name'],
+                  for (final item
+                      in (order['items'] as List? ?? const []).whereType<Map>())
+                    itemTitle(item),
+                ].any((text) =>
+                    (text ?? '').toString().toLowerCase().contains(query));
+              }).toList();
+              final more = orders.length < total;
+              if (rows.isEmpty && !more) return _buildEmptyState(tab['label']!);
               return RefreshIndicator(
                 color: AppColors.primary,
-                onRefresh: () async => ref.invalidate(customerOrdersProvider),
+                onRefresh: () async {
+                  _refresh();
+                  await ref.read(customerOrdersProvider.future);
+                },
                 child: ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredOrders.length,
-                  itemBuilder: (ctx, idx) {
-                    final order = filteredOrders[idx];
-                    return _buildOrderCard(order);
-                  },
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: rows.length + (more ? 1 : 0),
+                  itemBuilder: (_, index) => index < rows.length
+                      ? _buildOrderCard(rows[index])
+                      : Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            children: [
+                              if (_moreError != null)
+                                NoticeBox(_moreError!, error: true),
+                              Text(
+                                'Đã xem ${orders.length}/$total đơn',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _loadingMore ? null : _loadMore,
+                                child: Text(
+                                  _loadingMore ? 'Đang tải…' : 'Tải đơn cũ hơn',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                 ),
               );
             }).toList(),
@@ -601,7 +379,7 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
                   vertical: 12,
                 ),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
               onPressed: () {
@@ -623,665 +401,171 @@ class _OrderListPageState extends ConsumerState<OrderListPage>
     );
   }
 
+  Future<void> _openPage(Widget page) async {
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (mounted) _refresh();
+  }
+
+  Future<void> _cancel(Map<String, dynamic> order) async {
+    final direct = canCancelOrder(order);
+    final result = await showCancelOrderSheet(context, ref, order);
+    if (!mounted) return;
+    _refresh();
+    if (result == null) return;
+    ref.invalidate(walletBalanceProvider);
+    ref.invalidate(walletProvider);
+    ref.invalidate(serverNotificationsProvider);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(direct
+          ? 'Đã hủy đơn hàng.'
+          : 'Đã gửi yêu cầu hủy. Chờ Shop trả lời.'),
+    ));
+  }
+
   Widget _buildOrderCard(Map<String, dynamic> order) {
-    final orderId = order['id']?.toString() ?? '';
+    final id = order['id']?.toString() ?? '';
     final storeId = order['store_id']?.toString() ?? '';
-    final shortStoreId = storeId.length > 8 ? storeId.substring(0, 8) : storeId;
-    final cachedStoreName = ApiClient.getStoreNameStatic(storeId);
-    final rawStoreName = order['store_name']?.toString();
-    final storeName = (rawStoreName != null &&
-            rawStoreName.isNotEmpty &&
-            !ApiClient.isHexUuidPlaceholder(rawStoreName))
-        ? rawStoreName
-        : (cachedStoreName ?? 'Cửa hàng $shortStoreId');
-    final status = order['status']?.toString() ?? 'PENDING';
-    final hasRefund = _hasRefund(order);
-    final amounts = order['amounts'] as Map?;
-    final payableTotal = (amounts?['payable_vnd'] as num?)?.toInt() ?? 0;
-    final items = ((order['items'] as List?) ?? [])
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
-    final upperStatus = status.toUpperCase();
-    final isCancellable = upperStatus == 'CREATED' ||
-        upperStatus == 'AWAITING_PAYMENT' ||
-        upperStatus == 'PENDING' ||
-        upperStatus == 'CONFIRMED';
-    final totalProductQty = items.fold<int>(
-      0,
-      (sum, it) => sum + ((it['quantity'] as num?)?.toInt() ?? 1),
-    );
-    final productCount = totalProductQty > 0 ? totalProductQty : items.length;
+    final storeName = order['store_name']?.toString() ?? 'Shop';
+    final items =
+        (order['items'] as List? ?? const []).whereType<Map>().toList();
+    final payable =
+        ((order['amounts'] as Map?)?['payable_vnd'] as num?)?.toInt() ?? 0;
+    final count = items.fold<int>(0, (sum, item) => sum + itemQuantity(item));
+    final request = (order['cancel_request'] as Map?)?['status'];
+    final before = ['CONFIRMED', 'PROCESSING'].contains(order['status']);
+    final note = before && request == 'REQUESTED'
+        ? 'Đang chờ Shop trả lời yêu cầu hủy'
+        : before && request == 'CANCELLING'
+            ? 'Chờ hãng xác nhận hủy'
+            : order['refund_status'] != null
+                ? 'Hoàn tiền: ${refundStatusLabel(order['refund_status'].toString())}'
+                : null;
+    final reorder = ['COMPLETED', 'CANCELLED', 'EXPIRED'].contains(order['status']);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200, width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () async {
-            final res = await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => OrderDetailPage(orderId: orderId, initialOrder: order),
+    return InkWell(
+      onTap: () => _openPage(OrderDetailPage(orderId: id, initialOrder: order)),
+      child: OrderBlock(
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storefront_outlined, size: 18),
+              const SizedBox(width: 6),
+              Expanded(
+                child: InkWell(
+                  onTap: storeId.isEmpty
+                      ? null
+                      : () => _openPage(
+                            ShopPage(shopId: storeId, shopName: storeName),
+                          ),
+                  child: Text(
+                    storeName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               ),
-            );
-            if (res == true && mounted) {
-              ref.invalidate(customerOrdersProvider);
-              final returnRefundIndex = _tabs.indexWhere((t) => t['key'] == 'RETURN_REFUND');
-              if (returnRefundIndex != -1) {
-                _tabController.animateTo(returnRefundIndex);
-              }
-            }
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(14.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Store Header & Status Pill
-                Row(
-                  children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Center(
-                        child: Icon(
-                          Icons.storefront,
-                          size: 15,
-                          color: Colors.white,
-                        ),
-                      ),
+              const SizedBox(width: 10),
+              Text(
+                order['status'] == 'SHIPPED' &&
+                        order['shipping_delivered_at'] != null
+                    ? 'Đã giao'
+                    : orderStatusLabel(order['status']?.toString()),
+                style: const TextStyle(fontSize: 14, color: AppColors.primary),
+              ),
+            ],
+          ),
+          for (final item in items.take(2)) OrderItemRow(item: item),
+          if (items.length > 2)
+            Text(
+              'Còn ${items.length - 2} sản phẩm khác',
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text.rich(
+              TextSpan(
+                text: 'Thành tiền ($count sản phẩm): ',
+                style: const TextStyle(fontSize: 13),
+                children: [
+                  TextSpan(
+                    text: formatVnd(payable),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          if (storeId.isNotEmpty) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ShopPage(
-                                  shopId: storeId,
-                                  shopName: storeName,
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                        child: Text(
-                          storeName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                      hasRefund ? _refundDisplayStatus(order) : _statusDisplay(status),
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                const Divider(height: 18, color: Color(0xFFF1F3F5)),
-
-                // Items preview
-                if (items.isNotEmpty) ...[
-                  ...items.take(2).map((it) {
-                    final title = _extractItemTitle(it);
-                    final sku = _extractItemSku(it);
-                    final qty = (it['quantity'] as num?)?.toInt() ?? 1;
-                    final price = (it['price_vnd'] as num?)?.toInt() ??
-                        (it['unit_price_vnd'] as num?)?.toInt() ??
-                        0;
-                    final productId = it['product_id']?.toString() ?? '';
-                    final variantId = it['variant_id']?.toString() ?? '';
-                    final directImg = it['image_url']?.toString() ??
-                        (it['product_snapshot'] is Map
-                            ? (it['product_snapshot'] as Map)['image_url']?.toString()
-                            : null) ??
-                        ApiClient.findCachedProductImage(
-                          productId: productId,
-                          variantId: variantId,
-                          sku: sku,
-                          title: title,
-                        );
-
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4.0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Consumer(
-                            builder: (context, ref, _) {
-                              final liveImg = ref
-                                  .watch(productThumbnailProvider(productId))
-                                  .valueOrNull;
-                              final imgUrl = directImg ?? liveImg;
-                              return ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Container(
-                                  width: 56,
-                                  height: 56,
-                                  color: Colors.grey.shade100,
-                                  child: imgUrl != null && imgUrl.isNotEmpty
-                                      ? Image.network(
-                                          imgUrl,
-                                          fit: BoxFit.cover,
-                                          errorBuilder: (ctx, _, _) =>
-                                              const Center(
-                                            child: Icon(
-                                              Icons.shopping_bag_outlined,
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                        )
-                                      : const Center(
-                                          child: Icon(
-                                            Icons.shopping_bag_outlined,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                ),
-                              );
-                            },
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        'Phân loại: $sku',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: Colors.grey.shade500,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'x$qty',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      _formatPrice(price),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.textPrimary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
-                  if (items.length > 2)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4.0),
-                      child: Text(
-                        'Xem thêm ${items.length - 2} sản phẩm khác...',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: Colors.grey.shade500,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
-                    ),
+                  ),
                 ],
-
-                const Divider(height: 20, color: Color(0xFFF1F3F5)),
-
-                // Total and Action Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Thành tiền ($productCount sản phẩm): ',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    Text(
-                      _formatPrice(payableTotal),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
+              ),
+            ),
+          ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                note,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
                 ),
-                const SizedBox(height: 12),
-
-                // Button Actions
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    if (status.toUpperCase() == 'COMPLETED' && !hasRefund) ...[
-                      OutlinedButton(
-                        key: const ValueKey('refund_button'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF1F2937),
-                          side: const BorderSide(color: Color(0xFF1F2937), width: 1.0),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () async {
-                          final res = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => OrderRefundPage(order: order),
-                            ),
-                          );
-                          if (res == true && mounted) {
-                            ref.invalidate(customerOrdersProvider);
-                            final returnRefundIndex = _tabs.indexWhere((t) => t['key'] == 'RETURN_REFUND');
-                            if (returnRefundIndex != -1) {
-                              _tabController.animateTo(returnRefundIndex);
-                            }
-                          }
-                        },
-                        child: const Text(
-                          'Trả hàng/Hoàn tiền',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton(
-                        key: const ValueKey('reorder_button'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.primary, width: 1.2),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () => _handleReorder(order),
-                        child: const Text(
-                          'Mua lại',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      if (isCancellable) ...[
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.red,
-                            side: const BorderSide(color: Colors.red, width: 0.8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          onPressed: () => _showCancelOrderDialog(order),
-                          child: const Text(
-                            'Hủy đơn',
-                            style: TextStyle(fontSize: 12.5),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      if (hasRefund || status.toUpperCase() == 'CANCELLED') ...[
-                        OutlinedButton(
-                          key: const ValueKey('reorder_button'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.primary,
-                            side: const BorderSide(color: AppColors.primary, width: 1.2),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                          ),
-                          onPressed: () => _handleReorder(order),
-                          child: const Text(
-                            'Mua lại',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        onPressed: () async {
-                          final res = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => OrderDetailPage(
-                                orderId: orderId,
-                                initialOrder: order,
-                              ),
-                            ),
-                          );
-                          if (res == true && mounted) {
-                            ref.invalidate(customerOrdersProvider);
-                            final returnRefundIndex =
-                                _tabs.indexWhere((t) => t['key'] == 'RETURN_REFUND');
-                            if (returnRefundIndex != -1) {
-                              _tabController.animateTo(returnRefundIndex);
-                            }
-                          }
-                        },
-                        child: const Text(
-                          'Chi tiết',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              ),
+            ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                if (canCancelOrder(order) || canRequestOrderCancel(order))
+                  OutlinedButton(
+                    onPressed: () => _cancel(order),
+                    child: Text(
+                      canCancelOrder(order) ? 'Hủy đơn' : 'Yêu cầu hủy',
+                    ),
+                  ),
+                if (order['has_return_request'] == true)
+                  OutlinedButton(
+                    onPressed: () => _openPage(ReturnsPage(initialOrderId: id)),
+                    child: const Text('Xem hồ sơ trả hàng'),
+                  )
+                else if (canRequestReturn(order))
+                  OutlinedButton(
+                    key: const ValueKey('refund_button'),
+                    onPressed: () => _openPage(OrderRefundPage(order: order)),
+                    child: const Text('Trả hàng/Hoàn tiền'),
+                  ),
+                if (reorder)
+                  FilledButton(
+                    key: const ValueKey('reorder_button'),
+                    onPressed: () => performOrderReorder(
+                      context: context,
+                      ref: ref,
+                      rawItems: order['items'] as List? ?? const [],
+                    ),
+                    child: const Text('Mua lại'),
+                  ),
+                if (canPayOrder(order))
+                  FilledButton(
+                    onPressed: () async {
+                      await showOrderPaymentSheet(context, order);
+                      if (mounted) _refresh();
+                    },
+                    child: const Text('Thanh toán ngay'),
+                  ),
               ],
             ),
           ),
-        ),
+        ],
       ),
     );
-  }
-
-  Future<void> _showCancelOrderDialog(Map<String, dynamic> order) async {
-    final orderId = order['id']?.toString() ?? '';
-    final version = (order['version'] as num?)?.toInt() ?? 0;
-    String selectedReason = 'Đổi ý, không muốn mua nữa';
-
-    final reasons = [
-      'Đổi ý, không muốn mua nữa',
-      'Tôi muốn cập nhật địa chỉ / số điện thoại nhận hàng',
-      'Tôi muốn thay đổi sản phẩm (màu sắc, kích cỡ, số lượng)',
-      'Tôi muốn đổi phương thức thanh toán',
-      'Tìm thấy giá tốt hơn ở nơi khác',
-    ];
-
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text(
-                          'Lý do hủy đơn hàng',
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                          ),
-                        ),
-                        const Spacer(),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx, false),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Bạn có chắc chắn muốn hủy đơn hàng này? Thao tác này không thể hoàn tác.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    ...reasons.map((r) {
-                      final isSelected = r == selectedReason;
-                      return InkWell(
-                        onTap: () => setModalState(() => selectedReason = r),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 8.0,
-                            horizontal: 4.0,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                isSelected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : Colors.grey,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  r,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.normal,
-                                    color: isSelected
-                                        ? AppColors.textPrimary
-                                        : Colors.grey.shade800,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.primary),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Giữ lại đơn'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: const Text(
-                              'Xác nhận hủy',
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (confirmed != true) return;
-
-    try {
-      final client = ref.read(apiProvider);
-      await client.cancelOwnOrder(
-        orderId,
-        expectedVersion: version,
-        reason: selectedReason,
-      );
-      if (!mounted) return;
-      ref.invalidate(customerOrdersProvider);
-      ref.invalidate(walletBalanceProvider);
-      ref.invalidate(walletProvider);
-      ref.invalidate(serverNotificationsProvider);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã hủy đơn hàng thành công.'),
-          backgroundColor: Color(0xFF4B5563),
-        ),
-      );
-    } catch (e) {
-      final errText = errorMessage(e);
-      if (!mounted) return;
-      if (errText.contains('VERSION_CONFLICT') || errText.contains('409')) {
-        ref.invalidate(customerOrdersProvider);
-      }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(errText),
-          backgroundColor: const Color(0xFF4B5563),
-        ),
-      );
-    }
-  }
-
-  String _extractItemTitle(Map<String, dynamic> it) {
-    final snapshot = it['product_snapshot'];
-    if (snapshot is Map && snapshot['title'] != null) {
-      return snapshot['title'].toString();
-    }
-    if (snapshot is String && snapshot.isNotEmpty) {
-      try {
-        final decoded = jsonDecode(snapshot);
-        if (decoded is Map && decoded['title'] != null) {
-          return decoded['title'].toString();
-        }
-      } catch (_) {}
-    }
-    final direct = it['product_title'] ?? it['title'] ?? it['name'];
-    if (direct != null && direct.toString().trim().isNotEmpty) {
-      return direct.toString().trim();
-    }
-    return 'Sản phẩm';
-  }
-
-  Future<void> _handleReorder(Map<String, dynamic> order) async {
-    final rawItems = (order['items'] as List?) ?? [];
-    await performOrderReorder(context: context, ref: ref, rawItems: rawItems);
-  }
-
-  String _extractItemSku(Map<String, dynamic> it) {
-    final sku = it['sku_snapshot'] ?? it['sku'] ?? it['variant_sku'] ?? it['variant_title'];
-    if (sku != null && sku.toString().trim().isNotEmpty) {
-      return sku.toString().trim();
-    }
-    return 'Mặc định';
   }
 }

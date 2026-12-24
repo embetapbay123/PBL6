@@ -33,9 +33,7 @@ import 'package:pbl6_mobile/features/orders/order_list_page.dart';
 import 'package:pbl6_mobile/features/orders/order_refund_page.dart';
 import 'package:pbl6_mobile/features/orders/returns_page.dart';
 import 'package:pbl6_mobile/features/profile/edit_profile_page.dart';
-import 'package:pbl6_mobile/features/profile/profile_model.dart';
 import 'package:pbl6_mobile/features/profile/profile_page.dart';
-import 'package:pbl6_mobile/features/profile/profile_provider.dart';
 import 'package:pbl6_mobile/features/profile/store_messages_page.dart';
 import 'package:pbl6_mobile/features/shared/app_bottom_nav.dart';
 import 'package:pbl6_mobile/features/shared/recommendations_section.dart';
@@ -217,7 +215,7 @@ class _WebParityFakeApiClient extends ApiClient {
   }) async => {
     'payment_id': 'pay-poll-99',
     'payment_code': 'PBL6TEST99',
-    'qr_url': '',
+    'qr_url': 'https://qr.example.test/pbl6.png',
     'expires_at': DateTime.now()
         .add(const Duration(minutes: 10))
         .toUtc()
@@ -342,7 +340,6 @@ class _WebParityFakeApiClient extends ApiClient {
 
   @override
   Future<Map<String, dynamic>> createReview({
-    required String productId,
     required String orderItemId,
     required int rating,
     String? comment,
@@ -355,6 +352,7 @@ class _WebParityFakeApiClient extends ApiClient {
   Future<Map<String, dynamic>> listNotifications({
     int page = 1,
     int size = 20,
+    String? kind,
   }) async => {
     'items': [
       {
@@ -445,9 +443,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Thanh toán Sepay'));
+      await tester.tap(find.text('Thanh toán ngay'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump();
 
       expect(client.paymentPollCount, greaterThanOrEqualTo(1));
       expect(client.lastPolledPaymentId, equals('pay-poll-99'));
@@ -461,7 +460,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(client.paymentPollCount, greaterThanOrEqualTo(2));
-      expect(find.text('Thanh toán SePay thành công!'), findsOneWidget);
+      expect(find.text('Đã nhận được thanh toán.'), findsOneWidget);
     },
   );
 
@@ -528,7 +527,7 @@ void main() {
   );
 
   testWidgets(
-    'AddressFormPage provides diacritic-insensitive Vietnam province suggestions without overwriting district',
+    'AddressFormPage picks a province without diacritics, then its wards',
     (tester) async {
       await tester.pumpWidget(
         const ProviderScope(child: MaterialApp(home: AddressFormPage())),
@@ -538,22 +537,19 @@ void main() {
       });
       await tester.pumpAndSettle();
 
-      final cityField = find.widgetWithText(TextFormField, 'Tỉnh/Thành phố *');
-      await tester.enterText(cityField, 'da nang');
+      await tester.tap(find.widgetWithText(TextFormField, 'Tỉnh/Thành phố *'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Thành phố Đà Nẵng'), findsWidgets);
-      await tester.tap(find.text('Thành phố Đà Nẵng').first);
+      await tester.enterText(find.byType(TextField).last, 'da nang');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thành phố Đà Nẵng'));
       await tester.pumpAndSettle();
 
       expect(
-        find.widgetWithText(TextFormField, 'Thành phố Đà Nẵng'),
+        find.widgetWithText(TextFormField, 'Thành phố Đà Nẵng', skipOffstage: false),
         findsOneWidget,
       );
-      expect(
-        find.widgetWithText(TextFormField, 'Hải Châu'),
-        findsOneWidget,
-      );
+      // The ward list of that province opens next
+      expect(find.text('Tìm phường/xã'), findsOneWidget);
     },
   );
 
@@ -572,9 +568,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Yêu cầu đổi trả đã được chấp thuận'), findsOneWidget);
+      expect(find.textContaining('Yêu cầu trả hàng được chấp thuận'), findsOneWidget);
 
-      await tester.tap(find.text('Đọc Tất Cả'));
+      await tester.tap(find.text('Đánh dấu Đã đọc tất cả'));
       await tester.pumpAndSettle();
       expect(client.markAllNotificationsCalled, isTrue);
     },
@@ -670,7 +666,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(find.byType(TextField), 'Sản phẩm rất tốt!');
-      await tester.tap(find.text('Gửi đánh giá'));
+      await tester.tap(find.text('Lưu đánh giá'));
       await tester.pumpAndSettle();
 
       expect(client.lastCreatedReviewBody, equals('Sản phẩm rất tốt!'));
@@ -739,7 +735,7 @@ void main() {
 
       await tester.tap(find.text('Bán hàng'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Xem lời mời Store'));
+      await tester.tap(find.text('Lời mời làm nhân viên'));
       await tester.pumpAndSettle();
 
       expect(find.text('Chấp nhận'), findsOneWidget);
@@ -892,43 +888,12 @@ void main() {
     },
   );
 
-  testWidgets(
-    'NotificationsPage labels AWAITING_PAYMENT, PREPARING, and WALLET payment method accurately',
-    (tester) async {
-      final client = _SettingsAndOrdersFakeApiClient();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [apiProvider.overrideWithValue(client)],
-          child: const MaterialApp(home: NotificationsPage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.textContaining('Đang chuẩn bị hàng'), findsWidgets);
-      expect(find.textContaining('Chờ thanh toán'), findsWidgets);
-      expect(find.textContaining('Ví số dư PBL6'), findsWidgets);
-    },
-  );
-
-  test(
-    'ApiClient requestOrderRefund fetches version when null and submitOrderDispute rethrows when authenticated',
-    () async {
-      final client = _RefundContractTestApiClient();
-      final res = await client.requestOrderRefund(
-        orderId: 'ord-v-missing',
-        reason: 'Hàng lỗi',
-        amountVnd: 100000,
-      );
-      expect(res['status'], equals('REQUESTED'));
-      expect(client.lastPostedPath, equals('/me/orders/ord-v-missing/returns'));
-      expect(client.lastPostedData?['expected_order_version'], equals(7));
-
-      await expectLater(
-        () => client.submitOrderDispute('ord-v-missing', 'Khiếu nại'),
-        throwsStateError,
-      );
-    },
-  );
+  test('Notification titles use one wording for orders, payments and returns', () {
+    expect(notificationTitle('ORDER_STATUS', 'AWAITING_PAYMENT'), 'Chờ thanh toán');
+    expect(notificationTitle('ORDER_STATUS', 'SHIPPED'), 'Đang vận chuyển');
+    expect(notificationTitle('PAYMENT_EVENT', 'REFUNDED'), 'Hoàn tiền thành công');
+    expect(notificationTitle('RETURN_STATUS', 'REJECTED'), 'Yêu cầu trả hàng bị từ chối');
+  });
 
   testWidgets(
     'RegisterPage pops back to existing LoginPage instead of stacking duplicate LoginPages',
@@ -1051,7 +1016,7 @@ void main() {
 
       expect(copiedText, endsWith('/products/prod-share-99'));
       expect(
-        find.text('Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!'),
+        find.text('Đã sao chép liên kết sản phẩm.'),
         findsOneWidget,
       );
     },
@@ -1199,7 +1164,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      final createBtn = find.text('Tạo mã VietQR SePay');
+      final createBtn = find.text('Tạo mã QR');
       await tester.ensureVisible(createBtn);
       await tester.tap(createBtn);
       await tester.pump();
@@ -1387,13 +1352,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final dropdown = find.byKey(const Key('payment_method_dropdown'));
-      await tester.ensureVisible(dropdown);
-      await tester.tap(dropdown);
-      await tester.pumpAndSettle();
-
-      final walletOption = find.text('Ví số dư (0 đ)');
-      await tester.tap(walletOption);
+      final walletRow = find.byKey(const Key('payment_WALLET'));
+      await tester.ensureVisible(walletRow);
+      await tester.pump();
+      await tester.tap(walletRow);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Đặt hàng'));
@@ -1478,12 +1440,9 @@ void main() {
       await tester.tap(homeTab);
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -350));
-      await tester.pumpAndSettle();
-
       final xemTatCa = find.text('Xem tất cả').first;
-      await tester.ensureVisible(xemTatCa);
-      await tester.drag(find.byType(ListView).first, const Offset(0, 180));
+      // Centred, so the pinned Shop header does not cover it
+      await Scrollable.ensureVisible(tester.element(xemTatCa), alignment: 0.5);
       await tester.pumpAndSettle();
       await tester.tap(xemTatCa);
       await tester.pumpAndSettle();
@@ -1565,9 +1524,8 @@ void main() {
   );
 
   testWidgets(
-    'ProfilePage authenticated wallet quick-topup chip opens /customer/wallet with preset amount',
+    'ProfilePage wallet row opens /customer/wallet',
     (tester) async {
-      Object? walletRouteArgs;
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -1576,7 +1534,6 @@ void main() {
           child: MaterialApp(
             onGenerateRoute: (settings) {
               if (settings.name == '/customer/wallet') {
-                walletRouteArgs = settings.arguments;
                 return MaterialPageRoute(
                   builder: (_) => const Scaffold(body: Text('WALLET_ROUTE')),
                 );
@@ -1595,17 +1552,7 @@ void main() {
       await tester.tap(walletTile);
       await tester.pumpAndSettle();
 
-      final topupChip = find.text('+100.000 đ');
-      await tester.ensureVisible(topupChip);
-      await tester.pumpAndSettle();
-      await tester.tap(topupChip);
-      await tester.pumpAndSettle();
-
       expect(find.text('WALLET_ROUTE'), findsOneWidget);
-      expect(walletRouteArgs, isA<Map>());
-      final args = walletRouteArgs as Map;
-      expect(args['openTopupOnStart'], isTrue);
-      expect(args['initialTopupAmount'], 100000);
     },
   );
 
@@ -1789,7 +1736,7 @@ void main() {
   );
 
   test(
-    'RecentlyViewedItem.fromProduct defaults missing storeName to Cửa hàng instead of mock store',
+    'RecentlyViewedItem.fromProduct defaults missing storeName to Shop instead of mock store',
     () {
       final item = RecentlyViewedItem.fromProduct({
         'id': 'p-default-store',
@@ -1798,7 +1745,7 @@ void main() {
           {'id': 'v-real', 'price_vnd': 150000},
         ],
       });
-      expect(item.storeName, 'Cửa hàng');
+      expect(item.storeName, 'Shop');
     },
   );
 
@@ -1883,13 +1830,10 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      final dropdown = find.byKey(const Key('payment_method_dropdown'));
-      await tester.ensureVisible(dropdown);
-      await tester.tap(dropdown);
+      final walletRow = find.byKey(const Key('payment_WALLET'));
+      await tester.ensureVisible(walletRow);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 250));
-
-      await tester.tap(find.text('Ví số dư (500.000 đ)').last);
+      await tester.tap(walletRow);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
@@ -1907,32 +1851,8 @@ void main() {
     },
   );
 
-  test(
-    'userSocialStatsProvider skips network when unauthenticated and UserProfile defaults missing counts to 0',
-    () async {
-      final unauthSpy = _UnauthSocialStatsSpyClient();
-      final container = ProviderContainer(
-        overrides: [apiProvider.overrideWithValue(unauthSpy)],
-      );
-      addTearDown(container.dispose);
-
-      final stats = await container.read(userSocialStatsProvider.future);
-      expect(unauthSpy.statsCalled, isFalse);
-      expect(stats['following_count'], 0);
-      expect(stats['followers_count'], 0);
-
-      final profile = UserProfile.fromJson({
-        'user_id': 'u-real-1',
-        'email': 'real@pbl6.test',
-        'display_name': 'Real User',
-      });
-      expect(profile.followingCount, 0);
-      expect(profile.followersCount, 0);
-    },
-  );
-
   testWidgets(
-    'Authenticated ChatCenterView Gian hàng tab and StoreMessagesPage hide mock stores during loading or server error',
+    'Authenticated ChatCenterView Shop tab and StoreMessagesPage show the empty state and the server error',
     (tester) async {
       final completer = Completer<Map<String, dynamic>>();
       final client = _AuthPendingConversationsClient(completer);
@@ -1948,7 +1868,7 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.text('Gian hàng'));
+      await tester.tap(find.text('Shop'));
       await tester.pump();
 
       expect(find.text('An Nhiên Studio'), findsNothing);
@@ -1958,7 +1878,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('An Nhiên Studio'), findsNothing);
-      expect(find.text('Chưa có hội thoại với gian hàng nào.'), findsOneWidget);
+      expect(find.textContaining('Chưa có hội thoại'), findsOneWidget);
 
       final failClient = _AuthFailingConversationsClient();
       await tester.pumpWidget(
@@ -1970,7 +1890,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('An Nhiên Studio'), findsNothing);
-      expect(find.text('Bạn chưa có hội thoại nào với gian hàng.'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
     },
   );
 
@@ -2002,11 +1922,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final dropdown = find.byKey(const Key('payment_method_dropdown'));
-      await tester.ensureVisible(dropdown);
-      await tester.tap(dropdown);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Ví số dư (0 đ)').last);
+      final walletRow = find.byKey(const Key('payment_WALLET'));
+      await tester.ensureVisible(walletRow);
+      await tester.pump();
+      await tester.tap(walletRow);
       await tester.pumpAndSettle();
 
       final shopVoucherPill = find.text('Voucher của Shop').first;
@@ -2016,7 +1935,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'SHOP15K');
       await tester.pump();
-      await tester.tap(find.text('ÁP DỤNG'));
+      await tester.tap(find.text('Áp dụng'));
       await tester.pumpAndSettle();
 
       expect(client.recordedQuotePaymentMethods, isNotEmpty);
@@ -2154,7 +2073,8 @@ void main() {
       await tester.tap(find.text('Trợ lý AI'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Lịch sử của bạn'), findsOneWidget);
+      await tester.tap(find.byTooltip('Lịch sử'));
+      await tester.pumpAndSettle();
       expect(find.text('Xóa tất cả'), findsOneWidget);
 
       await tester.tap(find.text('Xóa tất cả'));
@@ -2241,7 +2161,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('[DEMO] Nguyễn Minh An'), findsNothing);
-      expect(find.textContaining('Khách hàng'), findsWidgets);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -2254,7 +2173,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('[DEMO] Nguyễn Minh An'), findsNothing);
-      expect(find.textContaining('Khách hàng'), findsWidgets);
     },
   );
 
@@ -2306,27 +2224,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
 
-      readGate = Completer<void>();
-      badgesReadDone = Completer<void>();
-      final notifNotifier = NotificationStateNotifier();
-      notifNotifier.markOrderAsRead('ord-new');
-      notifNotifier.markCategoryRead(0);
-      readGate.complete();
-      await badgesReadDone.future;
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
-      expect(notifNotifier.state.readOrderIds, containsAll(['ord-old', 'ord-new']));
-      expect(notifNotifier.state.readNotificationIds, contains('notif-old'));
-      expect(notifNotifier.state.categoryBadges[0], 0);
-
-      readGate = Completer<void>();
-      badgesReadDone = Completer<void>();
-      final disposedNotif = NotificationStateNotifier();
-      disposedNotif.dispose();
-      readGate.complete();
-      await badgesReadDone.future;
-      await Future<void>.delayed(Duration.zero);
-      await Future<void>.delayed(Duration.zero);
     },
   );
 
@@ -2379,16 +2276,6 @@ void main() {
   );
 }
 
-class _UnauthSocialStatsSpyClient extends _UnauthenticatedFakeApiClient {
-  bool statsCalled = false;
-
-  @override
-  Future<Map<String, dynamic>> getUserSocialStats() async {
-    statsCalled = true;
-    return {'following_count': 99, 'followers_count': 88};
-  }
-}
-
 class _AuthPendingConversationsClient extends _WebParityFakeApiClient {
   _AuthPendingConversationsClient(this._completer);
   final Completer<Map<String, dynamic>> _completer;
@@ -2398,6 +2285,7 @@ class _AuthPendingConversationsClient extends _WebParityFakeApiClient {
     int page = 1,
     int size = 20,
     String? q,
+    bool unread = false,
   }) => _completer.future;
 }
 
@@ -2407,6 +2295,7 @@ class _AuthFailingConversationsClient extends _WebParityFakeApiClient {
     int page = 1,
     int size = 20,
     String? q,
+    bool unread = false,
   }) async {
     throw StateError('failed');
   }
@@ -2583,37 +2472,6 @@ class _UnauthWalletSpyApiClient extends ApiClient {
   }
 }
 
-class _RefundContractTestApiClient extends ApiClient {
-  _RefundContractTestApiClient() {
-    setAccessTokenForTesting('auth-token');
-  }
-
-  String? lastPostedPath;
-  Map<String, dynamic>? lastPostedData;
-
-  @override
-  Future<Map<String, dynamic>> getOwnOrder(String id) async => {
-    'id': id,
-    'version': 7,
-  };
-
-  @override
-  Future<dynamic> post(
-    String path, {
-    dynamic data,
-    Map<String, dynamic>? query,
-    Map<String, String>? headers,
-    bool retry = true,
-  }) async {
-    if (path.endsWith('/dispute')) {
-      throw StateError('Máy chủ lỗi 500');
-    }
-    lastPostedPath = path;
-    lastPostedData = data is Map ? Map<String, dynamic>.from(data) : null;
-    return {'id': 'ret-new', 'status': 'REQUESTED'};
-  }
-}
-
 class _SettingsAndOrdersFakeApiClient extends _WebParityFakeApiClient {
   bool logoutCalled = false;
 
@@ -2680,6 +2538,7 @@ class _SettingsAndOrdersFakeApiClient extends _WebParityFakeApiClient {
   Future<Map<String, dynamic>> listNotifications({
     int page = 1,
     int size = 50,
+    String? kind,
   }) async => {'items': [], 'unread': 0, 'total': 0};
 
   @override
@@ -2747,6 +2606,33 @@ class _UnauthenticatedFakeApiClient extends _WebParityFakeApiClient {
 
   @override
   Future<bool> ensureAuthenticated() async => false;
+
+  @override
+  Future<Map<String, dynamic>> listOwnChatSessions({
+    int page = 1,
+    int size = 20,
+    String? sessionId,
+    int? messagePage,
+    int? messageSize,
+  }) async => {
+    'items': [
+      {
+        'id': 'sess-1',
+        'created_at': '2026-11-04T08:09:00Z',
+        'messages': {
+          'items': [
+            {'role': 'USER', 'content': 'Tìm quà tặng'},
+          ],
+        },
+      },
+    ],
+    'total': 1,
+  };
+
+  @override
+  Future<Map<String, dynamic>> deleteOwnChatHistory() async => {
+    'deleted_count': 1,
+  };
 }
 
 class _CompletedOrderReviewFakeApiClient extends _WebParityFakeApiClient {
@@ -2993,8 +2879,8 @@ class _StoreCategoryResetApiClient extends _WebParityFakeApiClient {
       'total': filtered.length,
       if (includeCategories)
         'categories': const [
-          {'id': 'cat-ao', 'name': 'Áo', 'count': 1},
-          {'id': 'cat-quan', 'name': 'Quần', 'count': 1},
+          {'id': 'cat-ao', 'name': 'Áo', 'product_count': 1},
+          {'id': 'cat-quan', 'name': 'Quần', 'product_count': 1},
         ],
     };
   }

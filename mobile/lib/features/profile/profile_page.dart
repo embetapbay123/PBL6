@@ -66,8 +66,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 email: '',
                 displayName: 'Đăng nhập / Đăng ký',
                 tier: 'Chưa đăng nhập',
-                followingCount: 0,
-                followersCount: 0,
               ),
               isUnauthenticated: true,
             )
@@ -153,7 +151,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         if (!isUnauthenticated) {
           ref.invalidate(profileProvider);
           ref.invalidate(userProfileProvider);
-          ref.invalidate(userSocialStatsProvider);
           await ref.read(userProfileProvider.future);
         }
       },
@@ -254,10 +251,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
 
     return Container(
-      decoration: AppDecorations.card(radius: 16),
+      decoration: AppDecorations.card(radius: 4),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -268,7 +265,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    'Đơn hàng của tôi',
+                    'Đơn mua',
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -287,7 +284,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         );
                       }
                     },
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     child: const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                       child: Row(
@@ -315,46 +312,46 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               ),
               const SizedBox(height: 16),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildOrderStatusItem(
+                  Expanded(child: _buildOrderStatusItem(
                     context,
                     initialIndex: 1,
                     icon: Icons.receipt_long_outlined,
                     label: 'Chờ xác nhận',
                     badgeCount: isUnauthenticated ? null : (pendingCount ?? 0),
                     isUnauthenticated: isUnauthenticated,
-                  ),
-                  _buildOrderStatusItem(
+                  )),
+                  Expanded(child: _buildOrderStatusItem(
                     context,
                     initialIndex: 2,
                     icon: Icons.inventory_2_outlined,
-                    label: 'Đang xử lý',
+                    label: 'Chờ lấy hàng',
                     badgeCount: isUnauthenticated ? null : (processingCount ?? 0),
                     isUnauthenticated: isUnauthenticated,
-                  ),
-                  _buildOrderStatusItem(
+                  )),
+                  Expanded(child: _buildOrderStatusItem(
                     context,
                     initialIndex: 3,
                     icon: Icons.local_shipping_outlined,
-                    label: 'Đang giao',
+                    label: 'Chờ giao hàng',
                     badgeCount: isUnauthenticated ? null : (shippedCount ?? 0),
                     isUnauthenticated: isUnauthenticated,
-                  ),
-                  _buildOrderStatusItem(
+                  )),
+                  Expanded(child: _buildOrderStatusItem(
                     context,
                     initialIndex: 4,
                     icon: Icons.check_circle_outline_rounded,
                     label: 'Hoàn thành',
                     isUnauthenticated: isUnauthenticated,
-                  ),
-                  _buildOrderStatusItem(
+                  )),
+                  Expanded(child: _buildOrderStatusItem(
                     context,
                     initialIndex: 5,
                     icon: Icons.cancel_outlined,
                     label: 'Đã hủy',
                     isUnauthenticated: isUnauthenticated,
-                  ),
+                  )),
                 ],
               ),
             ],
@@ -386,7 +383,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             );
           }
         },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
           child: Column(
@@ -398,10 +395,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   Container(
                     width: 48,
                     height: 48,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFFFF0F0),
-                      shape: BoxShape.circle,
-                    ),
+
                     child: Center(
                       child: Icon(
                         icon,
@@ -418,7 +412,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                         decoration: BoxDecoration(
                           color: AppColors.primary,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(4),
                           border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
@@ -516,7 +510,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               child: _buildActivityCard(
                 context,
                 icon: Icons.favorite_border_rounded,
-                title: 'Đã lưu',
+                title: 'Yêu thích',
                 onTap: () {
                   if (isUnauthenticated) {
                     Navigator.pushNamed(context, '/login');
@@ -535,7 +529,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               child: _buildActivityCard(
                 context,
                 icon: Icons.assignment_return_outlined,
-                title: 'Đổi trả',
+                title: 'Trả hàng',
                 onTap: () {
                   if (isUnauthenticated) {
                     Navigator.pushNamed(context, '/login');
@@ -570,7 +564,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             if (isUnauthenticated) {
               Navigator.pushNamed(context, '/login');
             } else {
-              _showWalletBottomSheet(context, ref, balance);
+              Navigator.pushNamed(context, '/customer/wallet').then((_) {
+                if (mounted) ref.invalidate(walletBalanceProvider);
+              });
             }
           },
         ),
@@ -585,10 +581,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }) {
     return Container(
       width: double.infinity,
-      decoration: AppDecorations.card(radius: 14),
+      decoration: AppDecorations.card(radius: 4),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -599,10 +595,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFF0F0),
-                    shape: BoxShape.circle,
-                  ),
+
                   child: const Center(
                     child: Icon(
                       Icons.account_balance_wallet_outlined,
@@ -645,176 +638,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
-  void _showWalletBottomSheet(BuildContext context, WidgetRef ref, int currentBalance) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final client = ref.read(apiProvider);
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF0F0),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: AppColors.primary,
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Ví số dư PBL6',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.primary,
-                      AppColors.primary.withAlpha(200),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Số dư khả dụng',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.white70,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _formatPrice(currentBalance),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Dùng để thanh toán đơn hàng & nhận tiền hoàn đổi trả.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Colors.white70,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Nạp nhanh số dư (Demo Sepay)',
-                style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [50000, 100000, 200000, 500000].map((amount) {
-                  return ActionChip(
-                    backgroundColor: const Color(0xFFFFF0F0),
-                    side: BorderSide(color: AppColors.primary.withAlpha(60)),
-                    label: Text(
-                      '+${_formatPrice(amount)}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      if (client.isAuthenticated) {
-                        Navigator.pushNamed(
-                          context,
-                          '/customer/wallet',
-                          arguments: {
-                            'openTopupOnStart': true,
-                            'initialTopupAmount': amount,
-                          },
-                        ).then((_) {
-                          if (mounted) ref.invalidate(walletBalanceProvider);
-                        });
-                        return;
-                      }
-                      client.topUpWallet(amount);
-                      ref.invalidate(walletBalanceProvider);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Đã nạp thành công ${_formatPrice(amount)} vào ví số dư!'),
-                          backgroundColor: const Color(0xFF4B5563),
-                        ),
-                      );
-                    },
-                  );
-                }).toList()..add(ActionChip(backgroundColor: const Color(0xFF6D28D9), label: const Text('Mở Ví Điện Tử (Nạp QR / Rút tiền / Lịch sử) →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)), onPressed: () { Navigator.pop(ctx); Navigator.pushNamed(context, '/customer/wallet').then((_) { if (mounted) ref.invalidate(walletBalanceProvider); }); })),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Đóng'),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildActivityCard(
     BuildContext context, {
     required IconData icon,
@@ -823,10 +646,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     required VoidCallback onTap,
   }) {
     return Container(
-      decoration: AppDecorations.card(radius: 14),
+      decoration: AppDecorations.card(radius: 4),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -837,10 +660,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFF0F0),
-                    shape: BoxShape.circle,
-                  ),
+
                   child: Center(
                     child: Icon(
                       icon,
@@ -916,10 +736,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
         const SizedBox(height: 10),
         Container(
-          decoration: AppDecorations.card(radius: 16),
+          decoration: AppDecorations.card(radius: 4),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
@@ -954,7 +774,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 _buildMenuTile(
                   icon: Icons.location_on_outlined,
                   title: 'Địa chỉ nhận hàng',
-                  subtitle: 'Sổ địa chỉ nhận hàng',
                   onTap: () {
                     if (isUnauthenticated) {
                       Navigator.pushNamed(context, '/login');
@@ -967,7 +786,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 _buildMenuTile(
                   icon: Icons.lock_outline_rounded,
                   title: 'Đổi mật khẩu',
-                  subtitle: 'Cập nhật mật khẩu bảo mật',
                   onTap: () {
                     if (isUnauthenticated) {
                       Navigator.pushNamed(context, '/login');
@@ -1003,25 +821,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         ),
         const SizedBox(height: 10),
         Container(
-          decoration: AppDecorations.card(radius: 16),
+          decoration: AppDecorations.card(radius: 4),
           child: Material(
             color: Colors.transparent,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(4),
             clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 _buildMenuTile(
                   icon: Icons.tune_rounded,
-                  title: 'Trung tâm Khách hàng & Cài đặt',
-                  subtitle: 'Quyền riêng tư, bảo mật và bán hàng',
+                  title: 'Cài đặt',
                   onTap: () =>
                       Navigator.pushNamed(context, '/customer/settings'),
                 ),
                 const Divider(height: 1, indent: 56, endIndent: 16),
                 _buildMenuTile(
                   icon: Icons.storefront_outlined,
-                  title: 'Đăng ký mở gian hàng',
-                  subtitle: 'Trở thành nhà bán hàng trên sàn PBL6',
+                  title: 'Đăng ký bán hàng',
                   onTap: () {
                     if (isUnauthenticated) {
                       Navigator.pushNamed(context, '/login');
@@ -1034,31 +850,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 _buildMenuTile(
                   icon: Icons.notifications_none_rounded,
                   title: 'Thông báo',
-                  subtitle: 'Xem các thông báo khuyến mãi & đơn hàng',
                   onTap: () => Navigator.pushNamed(context, '/notifications'),
                 ),
                 const Divider(height: 1, indent: 56, endIndent: 16),
                 _buildMenuTile(
                   icon: Icons.description_outlined,
                   title: 'Điều khoản và quyền riêng tư',
-                  subtitle: 'Chính sách bảo mật & quyền cá nhân hóa AI',
                   onTap: () => Navigator.pushNamed(
                     context,
                     '/customer/settings',
                     arguments: {'tab': SettingsTab.privacy},
                   ),
-                ),
-                const Divider(height: 1, indent: 56, endIndent: 16),
-
-                _buildMenuTile(
-                  icon: Icons.help_outline_rounded,
-                  title: 'Trợ giúp',
-                  subtitle: 'Trung tâm hỗ trợ và câu hỏi thường gặp',
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Trung tâm trợ giúp CSKH 24/7.')),
-                    );
-                  },
                 ),
               ],
             ),
@@ -1082,10 +884,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         leading: Container(
           width: 38,
           height: 38,
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            shape: BoxShape.circle,
-          ),
+
           child: Center(
             child: Icon(
               icon,
@@ -1121,7 +920,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFE2E8F0)),
                 ),
                 child: Text(

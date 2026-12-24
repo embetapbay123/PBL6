@@ -80,7 +80,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text(
-          'Đăng ký mở gian hàng',
+          'Đăng ký bán hàng',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
         ),
         backgroundColor: Colors.white,
@@ -97,7 +97,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.grey.shade200, width: 0.8),
                 boxShadow: [
                   BoxShadow(
@@ -117,7 +117,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFF0F0),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Icon(
                           Icons.storefront_rounded,
@@ -155,14 +155,14 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Gửi hồ sơ đăng ký gian hàng lên ban quản trị marketplace để kinh doanh sản phẩm của bạn.',
+                    'Quản trị viên duyệt hồ sơ trước khi Shop được mở.',
                     style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
                   ),
                   const SizedBox(height: 18),
 
                   // Field 1: Proposed Name
                   const Text(
-                    'Tên cửa hàng dự kiến *',
+                    'Tên Shop *',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -218,7 +218,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                       onPressed: _submitting ? null : _submit,
@@ -268,7 +268,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Column(
                   children: [
@@ -292,7 +292,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: Colors.grey.shade200, width: 0.8),
                     ),
                     child: Column(
@@ -327,7 +327,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: Colors.grey.shade200, width: 0.8),
                       ),
                       child: Row(
@@ -338,7 +338,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
                             height: 38,
                             decoration: BoxDecoration(
                               color: Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: const Center(
                               child: Icon(
@@ -432,7 +432,7 @@ class _StoreApplicationPageState extends ConsumerState<StoreApplicationPage> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         label,

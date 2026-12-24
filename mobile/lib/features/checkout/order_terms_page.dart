@@ -68,7 +68,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(
                         color: AppColors.primary.withOpacity(0.25),
                         width: 1,
@@ -111,15 +111,15 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                   // Section 2
                   _buildSection(
                     step: '2',
-                    title: 'Báo giá & Thời hạn giữ giá (Quote Expiry)',
+                    title: 'Báo giá & Thời hạn giữ giá',
                     content:
-                        'Giá trị đơn hàng, phí vận chuyển và số tiền giảm giá từ Voucher được hệ thống tính toán theo thời gian thực (Real-time Quote) và có giá trị hiệu lực trong vòng 15 phút. Nếu báo giá hết hạn trước khi xác nhận đặt hàng, hệ thống sẽ tự động cập nhật lại theo mức giá và tồn kho thực tế mới nhất.',
+                        'Giá trị đơn hàng, phí vận chuyển và số tiền giảm giá từ Voucher được hệ thống tính toán theo thời gian thực và có giá trị hiệu lực trong vòng 15 phút. Nếu báo giá hết hạn trước khi xác nhận đặt hàng, hệ thống sẽ tự động cập nhật lại theo mức giá và tồn kho thực tế mới nhất.',
                   ),
 
                   // Section 3
                   _buildSection(
                     step: '3',
-                    title: 'Đơn hàng đa cửa hàng (Multi-Store)',
+                    title: 'Đơn hàng đa cửa hàng',
                     content:
                         'Đối với giỏ hàng gồm sản phẩm từ nhiều Cửa hàng khác nhau, đơn hàng sẽ được phân chia độc lập theo từng Cửa hàng. Mỗi Cửa hàng có trách nhiệm chuẩn bị hàng, đóng gói và gửi hàng riêng biệt. Thời gian giao hàng có thể khác nhau giữa các cửa hàng.',
                   ),
@@ -129,7 +129,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                     step: '4',
                     title: 'Phương thức thanh toán & Đảm bảo an toàn',
                     content:
-                        '• Thanh toán khi nhận hàng (COD): Quý khách thanh toán tiền mặt trực tiếp cho nhân viên bưu tá khi nhận kiện hàng.\n• Thanh toán trực tuyến (Sepay / Cổng thanh toán): Khoản tiền được tạm giữ an toàn trong hệ thống và chỉ được quyết toán cho Cửa hàng sau khi đơn hàng được giao thành công hoặc hết hạn khiếu nại.',
+                        '• Thanh toán khi nhận hàng (COD): Quý khách thanh toán tiền mặt trực tiếp cho nhân viên bưu tá khi nhận kiện hàng.\n• Thanh toán trực tuyến bằng chuyển khoản QR hoặc ví: Khoản tiền được tạm giữ an toàn trong hệ thống và chỉ được quyết toán cho Cửa hàng sau khi đơn hàng được giao thành công hoặc hết hạn khiếu nại.',
                   ),
 
                   // Section 5
@@ -161,7 +161,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                     step: '8',
                     title: 'Bảo mật thông tin & Hỗ trợ khiếu nại',
                     content:
-                        'Thông tin cá nhân và dữ liệu thanh toán của quý khách được bảo mật tuyệt đối theo tiêu chuẩn mã hóa dữ liệu. Nếu có bất kỳ thắc mắc hoặc sự cố phát sinh, vui lòng liên hệ Trung tâm Trợ giúp PBL6 hoặc chat trực tiếp với Cửa hàng để được hỗ trợ kịp thời.',
+                        'Thông tin cá nhân và dữ liệu thanh toán của quý khách chỉ dùng để xử lý đơn hàng. Nếu có bất kỳ thắc mắc hoặc sự cố phát sinh, vui lòng chat với Shop.',
                   ),
 
                   const SizedBox(height: 8),
@@ -169,7 +169,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                   // Checkbox Tôi đã hiểu và đồng ý
                   InkWell(
                     onTap: () => setState(() => _agreed = !_agreed),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
                       child: Row(
@@ -234,7 +234,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
                     disabledBackgroundColor: Colors.grey.shade300,
                     disabledForegroundColor: Colors.grey.shade500,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                   onPressed: _agreed
@@ -266,7 +266,7 @@ class _OrderTermsPageState extends State<OrderTermsPage> {
       padding: const EdgeInsets.all(14.0),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Colors.grey.shade200, width: 0.8),
         boxShadow: [
           BoxShadow(

@@ -8,15 +8,8 @@ final storeProfileProvider = FutureProvider.family<StoreProfile, (String, String
   (ref, args) async {
     final (storeId, defaultName) = args;
     final client = ref.read(apiProvider);
-    try {
-      final data = await client.getStore(storeId);
-      return StoreProfile.fromJson(data, defaultName: defaultName);
-    } catch (_) {
-      return StoreProfile(
-        id: storeId,
-        name: defaultName,
-      );
-    }
+    final data = await client.getStore(storeId);
+    return StoreProfile.fromJson(data, defaultName: defaultName);
   },
 );
 
@@ -24,14 +17,10 @@ final storeProfileProvider = FutureProvider.family<StoreProfile, (String, String
 final storeProductsListProvider = FutureProvider.family<List<Map<String, dynamic>>, String>(
   (ref, storeId) async {
     final client = ref.read(apiProvider);
-    try {
-      final res = await client.getStoreProducts(storeId, page: 1, size: 100);
-      final items = res['items'] as List?;
-      if (items != null && items.isNotEmpty) {
-        return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-      }
-    } catch (_) {}
-    return [];
+    final res = await client.getStoreProducts(storeId, page: 1, size: 100);
+    return (res['items'] as List? ?? const [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
   },
 );
 
@@ -70,6 +59,12 @@ final storeVouchersListProvider = FutureProvider.family<List<StoreVoucherItem>, 
     } catch (_) {}
     return const [];
   },
+);
+
+/// Whether the Shop is taking orders now (`GET /stores/:id/opening`).
+final storeOpeningProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>, String>(
+  (ref, storeId) => ref.read(apiProvider).getStoreOpening(storeId),
 );
 
 /// Auth context provider returning roles & store_membership from `/me/context`.

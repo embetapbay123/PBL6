@@ -4,11 +4,8 @@ class StoreProfile {
   final String? logoUrl;
   final String slogan;
   final double rating;
-  final int followersCount;
-  final int positiveFeedbackRate;
   final String productCount;
   final String reviewCount;
-  final String activeDuration;
   final int? shippingFee;
 
   const StoreProfile({
@@ -17,12 +14,9 @@ class StoreProfile {
     this.logoUrl,
     this.slogan = '',
     this.rating = 0.0,
-    this.followersCount = 0,
-    this.positiveFeedbackRate = 98,
     this.productCount = '0',
     this.reviewCount = '0',
-    this.activeDuration = '0',
-    this.shippingFee = 30000,
+    this.shippingFee,
   });
 
   StoreProfile copyWith({
@@ -31,11 +25,8 @@ class StoreProfile {
     String? logoUrl,
     String? slogan,
     double? rating,
-    int? followersCount,
-    int? positiveFeedbackRate,
     String? productCount,
     String? reviewCount,
-    String? activeDuration,
     int? shippingFee,
   }) {
     return StoreProfile(
@@ -44,21 +35,10 @@ class StoreProfile {
       logoUrl: logoUrl ?? this.logoUrl,
       slogan: slogan ?? this.slogan,
       rating: rating ?? this.rating,
-      followersCount: followersCount ?? this.followersCount,
-      positiveFeedbackRate: positiveFeedbackRate ?? this.positiveFeedbackRate,
       productCount: productCount ?? this.productCount,
       reviewCount: reviewCount ?? this.reviewCount,
-      activeDuration: activeDuration ?? this.activeDuration,
       shippingFee: shippingFee ?? this.shippingFee,
     );
-  }
-
-  String get formattedFollowers {
-    if (followersCount >= 1000) {
-      final k = (followersCount / 1000).toStringAsFixed(1).replaceAll('.', ',');
-      return '${k}K người theo dõi';
-    }
-    return '$followersCount người theo dõi';
   }
 
   factory StoreProfile.fromJson(Map<String, dynamic> json, {String? defaultName}) {
@@ -66,26 +46,8 @@ class StoreProfile {
     final name = (defaultName != null && defaultName.isNotEmpty)
         ? defaultName
         : (serverName.isNotEmpty ? serverName : 'Cửa hàng');
-    String slogan = '';
-    if (json['slogan'] != null && json['slogan'].toString().isNotEmpty) {
-      slogan = json['slogan'].toString();
-    } else if (json['description'] != null && json['description'].toString().isNotEmpty) {
-      final desc = json['description'].toString();
-      if (desc.toLowerCase().contains('công nghệ chính hãng')) {
-        slogan = 'Công nghệ chính hãng';
-      } else {
-        slogan = desc;
-      }
-    }
-    if (slogan.isEmpty) {
-      if (name.toLowerCase().contains('mây xanh')) {
-        slogan = 'Đồ dùng cho góc nhà và bàn làm việc. Mây Xanh Living mang tới không gian sống xanh, tối giản và tiện ích.';
-      } else if (name.toLowerCase().contains('an nhiên')) {
-        slogan = 'Thời trang thiết kế trẻ trung, chất liệu organic thoáng mát.';
-      } else if (name.toLowerCase().contains('techzone')) {
-        slogan = 'Công nghệ chính hãng';
-      }
-    }
+    final slogan =
+        (json['slogan'] ?? json['description'] ?? '').toString().trim();
     final logoUrl = json['logo_url']?.toString() ??
         json['avatar_url']?.toString() ??
         json['image_url']?.toString();
@@ -95,18 +57,6 @@ class StoreProfile {
     final rawRating = json['rating'] ?? json['avg_rating'] ?? json['rating_average'];
     if (rawRating is num) rating = rawRating.toDouble();
     if (rawRating is String) rating = double.tryParse(rawRating) ?? 0.0;
-
-    // Followers
-    int followers = 0;
-    final rawFollowers = json['followers_count'] ?? json['followers'];
-    if (rawFollowers is num) followers = rawFollowers.toInt();
-    if (rawFollowers is String) followers = int.tryParse(rawFollowers) ?? 0;
-
-    // Positive feedback %
-    int positive = 98;
-    final rawPositive = json['positive_feedback_pct'] ?? json['positive_response_rate'];
-    if (rawPositive is num) positive = rawPositive.toInt();
-    if (rawPositive is String) positive = int.tryParse(rawPositive.replaceAll('%', '').trim()) ?? 98;
 
     // Product count
     String pCount = '0';
@@ -130,26 +80,7 @@ class StoreProfile {
       rCount = rawRCount;
     }
 
-    // Active duration
-    String active = '0';
-    final rawActive = json['active_duration'] ?? json['active_years'] ?? json['active_time'];
-    if (rawActive != null && rawActive.toString().isNotEmpty) {
-      active = rawActive.toString();
-    } else if (json['created_at'] != null) {
-      try {
-        final created = DateTime.parse(json['created_at'].toString());
-        final diffDays = DateTime.now().difference(created).inDays;
-        final years = (diffDays / 365).floor();
-        if (years >= 1) {
-          active = '$years năm';
-        } else {
-          final months = (diffDays / 30).floor();
-          active = '${months > 0 ? months : 1} tháng';
-        }
-      } catch (_) {}
-    }
-
-    final fee = json['shipping_fee_vnd'] is num ? (json['shipping_fee_vnd'] as num).toInt() : 30000;
+    final fee = json['shipping_fee_vnd'] is num ? (json['shipping_fee_vnd'] as num).toInt() : null;
 
     return StoreProfile(
       id: json['id']?.toString() ?? '',
@@ -157,11 +88,8 @@ class StoreProfile {
       logoUrl: logoUrl,
       slogan: slogan,
       rating: rating,
-      followersCount: followers,
-      positiveFeedbackRate: positive,
       productCount: pCount,
       reviewCount: rCount,
-      activeDuration: active,
       shippingFee: fee,
     );
   }
@@ -182,8 +110,8 @@ class StoreVoucherItem {
     required this.condition,
     required this.expiry,
     this.code,
-    this.discountVnd = 50000,
-    this.minOrderVnd = 500000,
+    this.discountVnd = 0,
+    this.minOrderVnd = 0,
   });
 
   static String _formatNum(int n) {
@@ -210,7 +138,10 @@ class StoreVoucherItem {
     String title = json['title']?.toString() ?? json['name']?.toString() ?? '';
     if (title.isEmpty) {
       if (discountType == 'PERCENT') {
-        title = 'Giảm $discountVal%';
+        final cap = (json['max_discount_vnd'] as num?)?.toInt();
+        title = cap == null || cap <= 0
+            ? 'Giảm $discountVal%'
+            : 'Giảm $discountVal%, tối đa ${_formatNum(cap)} đ';
       } else if (discountVal > 0) {
         title = 'Giảm ${_formatNum(discountVal)} đ';
       } else {
@@ -233,7 +164,6 @@ class StoreVoucherItem {
         expiry = 'HSD: $d/$m/$y';
       }
     }
-    if (expiry.isEmpty) expiry = 'HSD: 31/12/2026';
 
     return StoreVoucherItem(
       id: json['id']?.toString() ?? json['code']?.toString() ?? '',
@@ -616,7 +546,7 @@ String? validateStorefrontContent(StorefrontContent content) {
     return 'Chọn sản phẩm đích cho banner.';
   }
   if (content.groups.length > 4) {
-    return 'Tối đa 4 nhóm sản phẩm trên trang gian hàng.';
+    return 'Tối đa 4 nhóm sản phẩm trên trang Shop.';
   }
   if (content.groups.any((g) => g.title.trim().isEmpty)) {
     return 'Nhập tên nhóm sản phẩm.';

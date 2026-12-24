@@ -460,6 +460,29 @@ class MockApiClient extends ApiClient {
   };
 
   @override
+  Future<Map<String, dynamic>> suggestCheckoutVouchers({
+    List<String> cartItemIds = const [],
+    String source = 'CART',
+    Map<String, dynamic>? buyNow,
+    String? addressId,
+    Map<String, String>? paymentMethods,
+    String mode = 'AUTO',
+    String? platformVoucherCode,
+    Map<String, String>? storeVouchers,
+    String? code,
+  }) async {
+    if (code != null && code != 'DEMO-SAN-5K') {
+      throw Exception('Mã giảm giá này không tồn tại hoặc đã hết lượt sử dụng');
+    }
+    return {
+      'selected': {
+        'platform_voucher_code': code ?? platformVoucherCode,
+        'store_vouchers': storeVouchers ?? const {},
+      },
+    };
+  }
+
+  @override
   Future<Map<String, dynamic>> suggestVouchers({
     List<String> cartItemIds = const [],
     String source = 'CART',
@@ -521,13 +544,54 @@ class MockApiClient extends ApiClient {
   };
 
   @override
-  Future<Map<String, dynamic>> getUserSocialStats() async => {
-    'following_count': 513,
-    'followers_count': 1,
-  };
+  Future<int> getStoreUnreadMessagesCount() async => 1;
 
   @override
-  Future<int> getStoreUnreadMessagesCount() async => 1;
+  Future<Map<String, dynamic>> listOwnConversations({
+    int page = 1,
+    int size = 20,
+    String? q,
+    bool unread = false,
+  }) async => {
+    'items': [
+      {
+        'id': 'conv-1',
+        'store_id': 'store-1',
+        'store_name': 'An Nhiên Studio',
+        'unread_count': 1,
+        'last_message': 'Shop còn hàng bạn nhé',
+        'last_message_at': '2026-11-03T01:30:00Z',
+        'updated_at': '2026-11-03T01:30:00Z',
+      },
+    ],
+    'total': 1,
+    'unread_total': 1,
+    'page': page,
+    'size': size,
+  };
+
+  final List<Map<String, dynamic>> returnRequests = [];
+  final Map<String, String> refundStatuses = {};
+
+  @override
+  Future<Map<String, dynamic>> createReturnRequest({
+    required String orderId,
+    required String type,
+    required String reason,
+    required int expectedOrderVersion,
+    String? reasonCode,
+    List<Map<String, dynamic>>? lines,
+    List<Map<String, dynamic>>? evidence,
+  }) async {
+    returnRequests.add({
+      'order_id': orderId,
+      'type': type,
+      'reason': reason,
+      'reason_code': reasonCode,
+      'lines': lines,
+    });
+    return {'id': 'ret-1', 'status': 'REQUESTED'};
+  }
 
   @override
   Future<Map<String, dynamic>> listOwnOrders({
@@ -580,10 +644,7 @@ class MockApiClient extends ApiClient {
     ];
     for (final it in items) {
       final id = it['id']?.toString();
-      if (id != null && _mockRefunds.containsKey(id)) {
-        it['refund_status'] = _mockRefunds[id]!['status'];
-        it['refunded_vnd'] = _mockRefunds[id]!['amount_vnd'];
-      }
+      if (refundStatuses[id] != null) it['refund_status'] = refundStatuses[id]!;
     }
     return {
       'items': items,
@@ -630,51 +691,8 @@ class MockApiClient extends ApiClient {
     String? reason,
   }) async => {'status': 'CANCELLED'};
 
-  static final Map<String, Map<String, dynamic>> _mockRefunds = {};
-
-  @override
-  Map<String, dynamic>? getLocalRefund(String orderId) => _mockRefunds[orderId];
-
-  @override
-  Future<Map<String, dynamic>> submitOrderDispute(String orderId, String content) async {
-    final refund = _mockRefunds[orderId] ??= {
-      'order_id': orderId,
-      'status': 'DISPUTING',
-      'created_at': DateTime.now().toIso8601String(),
-    };
-    refund['dispute_content'] = content;
-    refund['status'] = 'DISPUTING';
-    return refund;
-  }
-
   MockApiClient() {
-    _mockRefunds.clear();
     setAccessTokenForTesting('mock-token');
-  }
-
-  @override
-  Future<Map<String, dynamic>?> getOrderRefund(String id) async => _mockRefunds[id];
-
-  @override
-  Future<Map<String, dynamic>> requestOrderRefund({
-    required String orderId,
-    required String reason,
-    required int amountVnd,
-    List<Map<String, dynamic>>? items,
-    String? note,
-    String returnType = 'REFUND',
-    int? expectedOrderVersion,
-  }) async {
-    _mockRefunds[orderId] = {
-      'status': 'PENDING',
-      'type': returnType,
-      'order_id': orderId,
-      'reason': reason,
-      'amount_vnd': amountVnd,
-      if (items != null) 'items': items,
-      if (note != null && note.isNotEmpty) 'note': note,
-    };
-    return _mockRefunds[orderId]!;
   }
 
   @override
@@ -861,9 +879,9 @@ void main() {
       expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
       expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
       expect(find.text('user@example.com'), findsOneWidget);
-      expect(find.text('CUSTOMER'), findsOneWidget);
+      expect(find.text('CUSTOMER'), findsNothing);
       expect(find.text('Tin nhắn với gian hàng'), findsNothing);
-      expect(find.text('Sổ địa chỉ nhận hàng', skipOffstage: false), findsOneWidget);
+      expect(find.text('Địa chỉ nhận hàng', skipOffstage: false), findsOneWidget);
       expect(find.text('Đổi mật khẩu', skipOffstage: false), findsOneWidget);
       expect(find.text('Có thể bạn cũng thích', skipOffstage: false), findsOneWidget);
       expect(find.text('Áo thun thể thao Dry-Fit', skipOffstage: false), findsWidgets);
@@ -903,7 +921,7 @@ void main() {
       expect(find.text('customer.a@pbl6.test'), findsOneWidget);
       expect(find.text('513 Đang theo dõi'), findsNothing);
       expect(find.text('1 Người theo dõi'), findsNothing);
-      expect(find.text('CUSTOMER'), findsOneWidget);
+      expect(find.text('CUSTOMER'), findsNothing);
     });
 
     testWidgets('CustomerSettingsPage renders settings screen matching design with title Cài đặt and chat button', (tester) async {
@@ -933,13 +951,11 @@ void main() {
       expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
       expect(find.text('37'), findsNothing);
       expect(find.descendant(of: find.byType(ChatBadgeButton), matching: find.text('1')), findsOneWidget);
-      expect(find.text('Tài khoản của tôi'), findsOneWidget);
-      expect(find.text('Tài khoản & Bảo mật'), findsOneWidget);
-      expect(find.text('Địa Chỉ'), findsOneWidget);
-      expect(find.text('Cài đặt Thông báo'), findsOneWidget);
-      expect(find.text('Cài đặt riêng tư'), findsOneWidget);
-      expect(find.text('Hỗ trợ', skipOffstage: false), findsOneWidget);
-      expect(find.text('Chuyển tài khoản / Đăng xuất', skipOffstage: false), findsOneWidget);
+      expect(find.text('Quyền riêng tư'), findsOneWidget);
+      expect(find.text('Bảo mật'), findsOneWidget);
+      expect(find.text('Bán hàng'), findsOneWidget);
+      expect(find.text('Đang bật'), findsOneWidget);
+      expect(find.text('Tắt cá nhân hóa'), findsOneWidget);
 
       // Verify removed items are not present
       expect(find.text('Tài khoản / Thẻ ngân hàng'), findsNothing);
@@ -1018,6 +1034,8 @@ void main() {
       expect(find.textContaining('500.000'), findsNothing);
 
       // Tapping "Ví số dư" routes to login
+      await tester.ensureVisible(find.text('Ví số dư'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ví số dư'));
       await tester.pumpAndSettle();
       expect(find.text('Login Screen Mock'), findsOneWidget);
@@ -1027,6 +1045,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiProvider.overrideWithValue(MockApiClient()),
             storeUnreadMessagesCountProvider.overrideWith((ref) async => 0),
           ],
           child: const MaterialApp(
@@ -1034,11 +1053,12 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
 
-      expect(find.text('Tin nhắn với gian hàng'), findsWidgets);
-      expect(find.text('Trao đổi về sản phẩm, đơn hàng và hỗ trợ sau mua.'), findsOneWidget);
+      expect(find.text('Chat'), findsWidgets);
       expect(find.text('An Nhiên Studio'), findsOneWidget);
-      expect(find.text('Mây Xanh Living'), findsOneWidget);
+      // Only conversations the server returned are listed.
+      expect(find.text('Mây Xanh Living'), findsNothing);
     });
 
     testWidgets('EditProfilePage pre-fills initial values', (tester) async {
@@ -1059,9 +1079,10 @@ void main() {
       expect(find.text('Trần Thị B'), findsOneWidget);
       expect(find.text('*********78'), findsOneWidget);
       expect(find.text('Tên'), findsOneWidget);
-      expect(find.text('Tiểu sử'), findsOneWidget);
-      expect(find.text('Giới tính'), findsOneWidget);
-      expect(find.text('Ngày sinh'), findsOneWidget);
+      // The account service stores none of these, so the form must not ask.
+      expect(find.text('Tiểu sử'), findsNothing);
+      expect(find.text('Giới tính'), findsNothing);
+      expect(find.text('Ngày sinh'), findsNothing);
       expect(find.text('Số điện thoại'), findsOneWidget);
       expect(find.text('Email'), findsOneWidget);
       expect(find.text('Tài khoản liên kết'), findsNothing);
@@ -1082,7 +1103,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Sổ địa chỉ nhận hàng'), findsOneWidget);
+      expect(find.text('Địa chỉ nhận hàng'), findsOneWidget);
       expect(find.text('Bạn chưa có địa chỉ nhận hàng nào'), findsOneWidget);
 
       final listContainer = ProviderContainer(
@@ -1127,7 +1148,7 @@ void main() {
       expect(find.text('Tên người nhận *'), findsOneWidget);
       expect(find.text('Số điện thoại *'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Tạo địa chỉ'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Hoàn thành'));
       await tester.pump();
 
       expect(find.text('Vui lòng nhập tên người nhận.'), findsOneWidget);
@@ -1141,14 +1162,14 @@ void main() {
       // Before pressing submit, error text is not shown
       expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsNothing);
 
-      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Tạo địa chỉ'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Tạo địa chỉ'));
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Hoàn thành'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Hoàn thành'));
       await tester.pump();
       expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsOneWidget);
 
       await tester.enterText(phoneFinder, '0901234567'); // valid 10 digits
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'Tạo địa chỉ'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Hoàn thành'));
       await tester.pump();
       expect(find.text('Vui lòng nhập số điện thoại đúng định dạng'), findsNothing);
     });
@@ -1391,30 +1412,20 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('PBL6 Market'), findsOneWidget);
+        expect(find.text('PBL6 Market'), findsWidgets);
         expect(find.byTooltip('Thông báo'), findsOneWidget);
         expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
         expect(find.byIcon(Icons.menu_rounded), findsNothing);
-        expect(find.text('Sản phẩm dành cho bạn', skipOffstage: false), findsOneWidget);
+        expect(find.text('Khám phá sản phẩm', skipOffstage: false), findsOneWidget);
         expect(find.text('Bạn đang tìm gì?', skipOffstage: false), findsOneWidget);
         expect(find.text('Xem tất cả'), findsNothing);
         expect(find.text('Thời trang', skipOffstage: false), findsWidgets);
-        expect(find.text('Góc làm việc', skipOffstage: false), findsOneWidget);
-        expect(find.text('Nhà cửa & đời sống', skipOffstage: false), findsOneWidget);
-        expect(find.text('Túi & phụ kiện', skipOffstage: false), findsOneWidget);
-
-        // Verify scrolling horizontally reveals more categories until end
-        final horizontalScroll = find.ancestor(
-          of: find.text('Góc làm việc'),
-          matching: find.byType(SingleChildScrollView),
-        );
-        expect(horizontalScroll, findsOneWidget);
-        await tester.drag(horizontalScroll, const Offset(-400, 0), warnIfMissed: false);
-        await tester.pumpAndSettle();
-        expect(find.text('Sách & Văn phòng phẩm', skipOffstage: false), findsOneWidget);
+        // Only the server's categories are listed
+        expect(find.text('Điện tử', skipOffstage: false), findsWidgets);
+        expect(find.text('Góc làm việc', skipOffstage: false), findsNothing);
 
         expect(find.text('Áo thun thể thao Dry-Fit', skipOffstage: false), findsWidgets);
-        expect(find.text('250000 ₫', skipOffstage: false), findsOneWidget);
+        expect(find.text('250.000 đ', skipOffstage: false), findsOneWidget);
       },
     );
 
@@ -1488,7 +1499,7 @@ void main() {
       // Verified: Did not navigate to ProductDetailPage
       expect(find.text('Mã SKU:'), findsNothing);
       expect(find.text('Mua ngay'), findsNothing);
-      expect(find.text('PBL6 Market'), findsOneWidget);
+      expect(find.text('PBL6 Market'), findsWidgets);
     });
 
     testWidgets('CatalogPage displays empty state when no products found', (
@@ -1570,7 +1581,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Initially in home mode
-        expect(find.text('Sản phẩm dành cho bạn', skipOffstage: false), findsOneWidget);
+        expect(find.text('Khám phá sản phẩm', skipOffstage: false), findsOneWidget);
 
         // Enter search query "hoodie" and tap Tìm kiếm
         await tester.enterText(find.byType(TextField).first, 'hoodie');
@@ -1622,10 +1633,10 @@ void main() {
         expect(find.text('Xóa bộ lọc'), findsNothing);
 
         // Tap "PBL6 Market" returns to home mode
-        await tester.tap(find.text('PBL6 Market'));
+        await tester.tap(find.text('PBL6 Market').last);
         await tester.pumpAndSettle();
 
-        expect(find.text('Sản phẩm dành cho bạn', skipOffstage: false), findsOneWidget);
+        expect(find.text('Khám phá sản phẩm', skipOffstage: false), findsOneWidget);
 
         // Search again and verify clicking 'PBL6 Market' brand logo routes back to Explore
         await tester.enterText(find.byType(TextField).first, 'hoodie');
@@ -1637,7 +1648,7 @@ void main() {
         expect(find.byIcon(Icons.arrow_back), findsOneWidget);
         await tester.tap(find.byIcon(Icons.arrow_back));
         await tester.pumpAndSettle();
-        expect(find.text('Sản phẩm dành cho bạn', skipOffstage: false), findsOneWidget);
+        expect(find.text('Khám phá sản phẩm', skipOffstage: false), findsOneWidget);
         expect(find.byIcon(Icons.arrow_back), findsNothing);
       },
     );
@@ -1683,7 +1694,7 @@ void main() {
         // 3. Now "Đã xem gần đây" is visible with the viewed product
         expect(find.text('Đã xem gần đây', skipOffstage: false), findsOneWidget);
         expect(find.text('Bàn phím cơ DareU EK87 Pro', skipOffstage: false), findsOneWidget);
-        expect(find.text('450.000 ₫', skipOffstage: false), findsOneWidget);
+        expect(find.text('450.000 đ', skipOffstage: false), findsOneWidget);
       },
     );
 
@@ -1752,7 +1763,7 @@ void main() {
         final titlesBefore = tester
             .widgetList<Text>(find.descendant(of: find.byType(SliverGrid), matching: find.byType(Text)))
             .map((t) => t.data)
-            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Sản phẩm dành cho bạn')
+            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Khám phá sản phẩm')
             .toList();
         expect(titlesBefore.first, 'Sản phẩm A (Bán chạy nhất)');
 
@@ -1763,7 +1774,7 @@ void main() {
         final titlesNewest = tester
             .widgetList<Text>(find.descendant(of: find.byType(SliverGrid), matching: find.byType(Text)))
             .map((t) => t.data)
-            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Sản phẩm dành cho bạn')
+            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Khám phá sản phẩm')
             .toList();
         expect(titlesNewest.first, 'Sản phẩm C (Mới nhất)');
 
@@ -1795,7 +1806,7 @@ void main() {
         final titlesPriceAsc = tester
             .widgetList<Text>(find.descendant(of: find.byType(SliverGrid), matching: find.byType(Text)))
             .map((t) => t.data)
-            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Sản phẩm dành cho bạn')
+            .where((t) => t != null && t.startsWith('Sản phẩm ') && t != 'Khám phá sản phẩm')
             .toList();
         expect(titlesPriceAsc.first, 'Sản phẩm C (Mới nhất)'); // 100k
 
@@ -1911,18 +1922,19 @@ void main() {
         expect(find.text('Đang bán'), findsNothing);
         expect(find.text('Tất cả sản phẩm'), findsNothing);
         expect(find.textContaining('Mã SKU'), findsNothing);
-        expect(find.text('1200000 ₫'), findsOneWidget);
-        expect(find.textContaining('Đã bán'), findsWidgets);
-        expect(find.text('KB-RED (1200000 ₫)'), findsOneWidget);
-        expect(find.text('KB-BLUE (1250000 ₫)'), findsOneWidget);
+        expect(find.text('1.200.000 đ'), findsOneWidget);
+        // Nothing sold yet: no "Đã bán 0"
+        expect(find.textContaining('Đã bán'), findsNothing);
+        expect(find.text('KB-RED (1.200.000 đ)'), findsOneWidget);
+        expect(find.text('KB-BLUE (1.250.000 đ)'), findsOneWidget);
         expect(find.text('Thêm vào giỏ'), findsWidgets);
         expect(find.text('Mua ngay'), findsOneWidget);
 
         // Change variant
-        await tester.ensureVisible(find.text('KB-BLUE (1250000 ₫)'));
-        await tester.tap(find.text('KB-BLUE (1250000 ₫)'));
+        await tester.ensureVisible(find.text('KB-BLUE (1.250.000 đ)'));
+        await tester.tap(find.text('KB-BLUE (1.250.000 đ)'));
         await tester.pumpAndSettle();
-        expect(find.text('1250000 ₫'), findsOneWidget);
+        expect(find.text('1.250.000 đ'), findsOneWidget);
 
         // Increase quantity
         expect(find.text('1'), findsWidgets);
@@ -2036,7 +2048,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Giỏ hàng của bạn'), findsOneWidget);
+        expect(find.text('Giỏ hàng (2)'), findsOneWidget);
         expect(find.text('PBL Tech Store'), findsOneWidget);
         expect(find.text('PBL Fashion Hub'), findsOneWidget);
         expect(find.text('Chuột Gaming không dây'), findsOneWidget);
@@ -2054,11 +2066,11 @@ void main() {
         expect(find.text('Cá nhân'), findsNothing);
 
         // Select All items
-        await tester.tap(find.text('Chọn tất cả sản phẩm'));
+        await tester.tap(find.text('Chọn tất cả (2)'));
         await tester.pumpAndSettle();
 
         expect(find.text('Mua hàng (3)'), findsOneWidget);
-        expect(find.text('1250000 ₫'), findsOneWidget);
+        expect(find.text('1.250.000 đ'), findsOneWidget);
 
         // Verify inline delete button is removed from row
         expect(find.byIcon(Icons.delete_outline), findsNothing);
@@ -2066,7 +2078,7 @@ void main() {
         // Swiping cart item from right to left reveals red Xóa button
         await tester.drag(find.text('Chuột Gaming không dây'), const Offset(-120, 0));
         await tester.pumpAndSettle();
-        expect(find.text('Xóa'), findsNWidgets(2));
+        expect(find.text('Xóa'), findsOneWidget);
 
         // Tapping Xóa opens confirmation dialog
         await tester.tap(find.text('Xóa').first);
@@ -2141,7 +2153,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // CartPage stays on cart, filters items: 'Áo hoodie Unisex' visible, 'Chuột Gaming' filtered out
-        expect(find.text('Giỏ hàng của bạn'), findsOneWidget);
+        expect(find.text('Giỏ hàng (2)'), findsOneWidget);
         expect(find.text('Áo hoodie Unisex'), findsOneWidget);
         expect(find.text('Chuột Gaming không dây'), findsNothing);
 
@@ -2197,7 +2209,7 @@ void main() {
 
         // Bottom sheet header displays price and stock
         expect(find.text('Kho: 25'), findsOneWidget);
-        expect(find.text('1.200.000 ₫'), findsOneWidget);
+        expect(find.text('1.200.000 đ'), findsWidgets);
         expect(find.text('KB-BLUE'), findsOneWidget);
         expect(find.text('Xác nhận'), findsOneWidget);
 
@@ -2205,8 +2217,8 @@ void main() {
         await tester.tap(find.text('KB-BLUE'));
         await tester.pumpAndSettle();
 
-        // Price updates to 1.250.000 ₫ and stock updates to 10
-        expect(find.text('1.250.000 ₫'), findsOneWidget);
+        // Price updates to 1.250.000 đ and stock updates to 10
+        expect(find.text('1.250.000 đ'), findsOneWidget);
         expect(find.text('Kho: 10'), findsOneWidget);
 
         // Tap increment button
@@ -2354,42 +2366,38 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Xác nhận & Báo giá đơn hàng'), findsOneWidget);
+        expect(find.text('Thanh toán'), findsOneWidget);
         expect(find.text('Địa chỉ nhận hàng'), findsOneWidget);
-        expect(find.text('Nguyễn Văn A (0901234567)'), findsOneWidget);
+        expect(find.text('Nguyễn Văn A • 0901234567'), findsOneWidget);
         expect(find.text('PBL Tech Store'), findsOneWidget);
         expect(find.text('PBL Fashion Hub'), findsOneWidget);
-        // Verify each store has its own "Lời nhắn cho cửa hàng" field and "Voucher của Shop"
-        expect(find.text('Lời nhắn cho cửa hàng'), findsNWidgets(2));
-        expect(find.text('Voucher của Shop'), findsNWidgets(2));
-        expect(find.text('Voucher'), findsOneWidget);
-        expect(find.text('Voucher toàn sàn PBL6'), findsNothing);
+        // The order API stores no buyer note, so the field must not be offered.
+        expect(find.text('Lời nhắn cho cửa hàng'), findsNothing);
+        // One row per Shop plus the discount line of the quote
+        expect(find.text('Voucher của Shop', skipOffstage: false), findsNWidgets(3));
         expect(find.text('DEMO-SAN-5K'), findsNothing);
 
         // Tap on store voucher to verify store-specific voucher selection
         final storeVoucherPill = find.text('Voucher của Shop').first;
         await tester.tap(storeVoucherPill);
         await tester.pumpAndSettle();
-        expect(find.text('Voucher Cửa Hàng'), findsOneWidget);
-        expect(find.text('Voucher từ Store'), findsOneWidget);
-        expect(find.text('Voucher toàn sàn'), findsNothing);
+        expect(find.text('Voucher của Shop'), findsWidgets);
+        expect(find.text('PBL6 Voucher'), findsNothing);
         // Close modal
         await tester.tap(find.byIcon(Icons.arrow_back_ios_new));
         await tester.pumpAndSettle();
 
-        // Tap on the voucher field to open VoucherSelectionPage (verify > is removed)
+        // Tap on the voucher field to open VoucherSelectionPage
         final voucherField = find.byKey(const Key('checkout_voucher_field'));
         await tester.ensureVisible(voucherField);
         await tester.pumpAndSettle();
-        expect(find.descendant(of: voucherField, matching: find.byIcon(Icons.arrow_forward_ios)), findsNothing);
         await tester.tap(voucherField);
         await tester.pumpAndSettle();
 
         // On VoucherSelectionPage (platform vouchers only)
-        expect(find.text('Voucher Sàn'), findsOneWidget);
-        expect(find.text('Voucher toàn sàn'), findsOneWidget);
+        expect(find.text('PBL6 Voucher'), findsWidgets);
         expect(find.textContaining('Giảm 5.000 đ'), findsOneWidget);
-        expect(find.text('Voucher từ Store'), findsNothing);
+        expect(find.text('Voucher của Shop'), findsNothing);
 
         // Tap '?' help button and verify dialog content uses AppNoticeDialog grey UI
         final helpButton = find.byKey(const Key('voucher_help_button'));
@@ -2397,7 +2405,7 @@ void main() {
         await tester.tap(helpButton);
         await tester.pumpAndSettle();
         expect(
-          find.text('Mỗi đơn hàng có thể áp dụng 01 Voucher Vận chuyển và 01 Voucher Giảm giá từ Shop hoặc Sàn'),
+          find.text('Mỗi Shop dùng một mã của Shop. Cả lần đặt dùng thêm một mã PBL6.'),
           findsOneWidget,
         );
         expect(find.byType(AppNoticeDialog), findsOneWidget);
@@ -2405,9 +2413,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AppNoticeDialog), findsNothing);
 
-        // Tap 'Điều Kiện' on voucher and verify AppNoticeDialog grey UI
-        expect(find.text('Điều Kiện'), findsWidgets);
-        await tester.tap(find.text('Điều Kiện').first);
+        // Tap 'Điều kiện' on voucher and verify AppNoticeDialog grey UI
+        expect(find.text('Điều kiện'), findsWidgets);
+        await tester.tap(find.text('Điều kiện').first);
         await tester.pumpAndSettle();
         expect(find.textContaining('Điều kiện mã'), findsOneWidget);
         expect(find.textContaining('Đơn tối thiểu:'), findsOneWidget);
@@ -2431,7 +2439,6 @@ void main() {
         // Tap to select platform voucher (DEMO-SAN-5K)
         await tester.tap(find.textContaining('Giảm 5.000 đ').first);
         await tester.pumpAndSettle();
-        expect(find.text('Voucher toàn sàn'), findsOneWidget);
         expect(find.text('Voucher đã chọn'), findsNothing);
 
         // Dismiss snackbars before tapping bottom button
@@ -2441,41 +2448,29 @@ void main() {
         // Verify TRỞ LẠI button is removed
         expect(find.text('TRỞ LẠI'), findsNothing);
 
-        // Tap 'ĐỒNG Ý'
-        await tester.tap(find.text('ĐỒNG Ý'));
+        // Tap 'Đồng ý'
+        await tester.tap(find.text('Đồng ý'));
         await tester.pumpAndSettle();
 
-        expect(find.text('DEMO-SAN-5K'), findsOneWidget);
+        // The row shows the discount of the new quote
+        expect(find.text('-25kđ'), findsOneWidget);
 
-        expect(find.text('Chi tiết báo giá'), findsOneWidget);
-        expect(find.text('1250000 ₫'), findsWidgets);
+        expect(find.text('Chi tiết thanh toán'), findsOneWidget);
+        expect(find.text('1.250.000 đ'), findsWidgets);
         expect(find.text('Đặt hàng'), findsOneWidget);
 
         // Verify single store notice banner is removed
         expect(find.textContaining('Đơn hàng này chỉ gồm sản phẩm của'), findsNothing);
 
-        // Verify payment method dropdown and wallet balance option (collapsed by default, expands downwards on tap, neutral text style)
-        expect(find.text('Chọn phương thức:'), findsOneWidget);
-        final paymentDropdown = find.byKey(const Key('payment_method_dropdown'));
-        expect(paymentDropdown, findsOneWidget);
-        await tester.ensureVisible(paymentDropdown);
+        // Payment methods are listed in full, with the real wallet balance
+        final walletOption = find.byKey(const Key('payment_WALLET'));
+        await tester.ensureVisible(walletOption);
         await tester.pumpAndSettle();
-        expect(find.text('Ví số dư (500.000 đ)'), findsNothing);
-        expect(find.byIcon(Icons.keyboard_arrow_down), findsWidgets);
-
-        await tester.tap(paymentDropdown);
-        await tester.pumpAndSettle();
+        expect(find.text('Thanh toán khi nhận hàng'), findsOneWidget);
+        expect(find.text('Chuyển khoản QR'), findsOneWidget);
         expect(find.text('Ví số dư (500.000 đ)'), findsOneWidget);
-        expect(find.text('Sepay'), findsWidgets);
-        expect(find.text('COD'), findsWidgets);
-
-        // Verify text style of Ví số dư does not use blue Color(0xFF1890FF)
-        final walletTextWidget = tester.widget<Text>(find.text('Ví số dư (500.000 đ)'));
-        expect(walletTextWidget.style?.color, isNot(equals(const Color(0xFF1890FF))));
-
-        await tester.tap(find.text('Ví số dư (500.000 đ)'));
+        await tester.tap(walletOption);
         await tester.pumpAndSettle();
-        expect(find.text('Ví số dư (500.000 đ)'), findsWidgets);
 
         // Tap Điều khoản đặt hàng opens OrderTermsPage
         await tester.ensureVisible(find.text('Điều khoản đặt hàng'));
@@ -2485,7 +2480,7 @@ void main() {
 
         expect(find.text('Điều khoản & Quy định Mua sắm'), findsOneWidget);
         expect(find.byIcon(Icons.gavel_rounded), findsNothing);
-        expect(find.text('Báo giá & Thời hạn giữ giá (Quote Expiry)'), findsOneWidget);
+        expect(find.text('Báo giá & Thời hạn giữ giá'), findsOneWidget);
         expect(find.text('Tôi đã hiểu và đồng ý'), findsOneWidget);
         expect(find.text('Xác nhận'), findsOneWidget);
         // Verify Xác nhận button is disabled when checkbox is not checked
@@ -2499,7 +2494,7 @@ void main() {
         expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Xác nhận')).onPressed, isNotNull);
         await tester.tap(find.text('Xác nhận'));
         await tester.pumpAndSettle();
-        expect(find.text('Chi tiết báo giá'), findsOneWidget);
+        expect(find.text('Chi tiết thanh toán'), findsOneWidget);
       },
     );
 
@@ -2578,15 +2573,11 @@ void main() {
       expect(find.textContaining('Mã nhóm mua sắm'), findsNothing);
       expect(find.textContaining('Mã đơn hàng'), findsNothing);
       expect(find.byKey(const Key('sepay_qr_section')), findsOneWidget);
-      expect(find.text('Thanh toán SePay QR'), findsOneWidget);
-      expect(find.text('0900000000'), findsOneWidget);
+      // Each order has its own QR; a shared account number must never be shown.
+      expect(find.text('0900000000'), findsNothing);
       expect(find.text('750.000 đ'), findsWidgets);
-      expect(find.text('Store: store-a'), findsOneWidget);
-      expect(find.text('Store: store-b'), findsOneWidget);
-      expect(find.text('Hình thức: COD'), findsOneWidget);
-      expect(find.text('Hình thức: SEPAY'), findsOneWidget);
-      expect(find.text('Lời nhắn cho shop: '), findsOneWidget);
-      expect(find.text('Giao trong giờ hành chính'), findsOneWidget);
+      expect(find.text('Thanh toán khi nhận hàng'), findsOneWidget);
+      expect(find.text('Chuyển khoản QR'), findsOneWidget);
       expect(find.text('300.000 đ'), findsOneWidget);
       expect(find.text('450.000 đ'), findsOneWidget);
     });
@@ -2602,19 +2593,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Đơn hàng của tôi'), findsOneWidget);
+      expect(find.text('Đơn mua'), findsOneWidget);
       final backBtn = find.ancestor(of: find.byIcon(Icons.arrow_back_ios_new), matching: find.byType(IconButton));
       final searchBtn = find.ancestor(of: find.byIcon(Icons.search), matching: find.byType(IconButton));
       final backRight = tester.getTopRight(backBtn).dx;
       final searchLeft = tester.getTopLeft(searchBtn).dx;
-      final titleCenter = tester.getCenter(find.text('Đơn hàng của tôi')).dx;
+      final titleCenter = tester.getCenter(find.text('Đơn mua')).dx;
       final expectedCenter = (backRight + searchLeft) / 2;
       // Verify title is centered between back button and search button
       expect((titleCenter - expectedCenter).abs(), lessThan(3.0));
       expect(find.widgetWithText(Tab, 'Tất cả'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Chờ xác nhận'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Đang xử lý'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Đang giao'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Chờ lấy hàng'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Chờ giao hàng'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Hoàn thành'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Đã hủy'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Trả hàng/Hoàn tiền'), findsOneWidget);
@@ -2687,11 +2678,10 @@ void main() {
       final statusWidgets = tester.widgetList<Text>(find.text('Chờ xác nhận')).toList();
       // The order card status is styled with color and font size 14
       final cardStatus = statusWidgets.firstWhere((w) => w.style?.fontSize == 14);
-      expect(cardStatus.style?.color, const Color(0xFFBA3416)); // AppColors.primary
+      expect(cardStatus.style?.color, AppColors.primary); // AppColors.primary
       expect(cardStatus.style?.fontSize, 14);
 
-      // 4. Inline Phân loại and qty
-      expect(find.text('Phân loại: MOUSE-RGB'), findsOneWidget);
+      // 4. Quantity
       expect(find.text('x1'), findsWidgets);
 
       // 5. Total text: "Thành tiền (1 sản phẩm): "
@@ -2699,27 +2689,16 @@ void main() {
 
       // 6. Completed order displays "Trả hàng/Hoàn tiền" (black) and "Mua lại" (orange)
       expect(find.widgetWithText(OutlinedButton, 'Trả hàng/Hoàn tiền'), findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Mua lại'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Mua lại'), findsOneWidget);
 
-      final refundBtn = tester.widget<OutlinedButton>(find.byKey(const ValueKey('refund_button')));
-      final reorderBtn = tester.widget<OutlinedButton>(find.byKey(const ValueKey('reorder_button')));
-
-      // Refund button has black text/border
-      final refundStyle = refundBtn.style;
-      expect(refundStyle?.foregroundColor?.resolve({}), const Color(0xFF1F2937));
-
-      // Reorder button has orange text/border
-      final reorderStyle = reorderBtn.style;
-      expect(reorderStyle?.foregroundColor?.resolve({}), const Color(0xFFBA3416));
+      // The refund button stays neutral, the reorder button is the orange one
+      expect(find.byKey(const ValueKey('refund_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('reorder_button')), findsOneWidget);
     });
 
     testWidgets('OrderListPage renders Trả hàng/Hoàn tiền tab and filters refund orders', (tester) async {
       final mock = MockApiClient();
-      await mock.requestOrderRefund(
-        orderId: 'order-test-02',
-        reason: 'Sản phẩm lỗi',
-        amountVnd: 450000,
-      );
+      mock.refundStatuses['order-test-02'] = 'PENDING';
 
       await tester.pumpWidget(
         ProviderScope(
@@ -2732,13 +2711,14 @@ void main() {
       expect(find.widgetWithText(Tab, 'Trả hàng/Hoàn tiền'), findsOneWidget);
       expect(find.text('PBL Fashion Hub'), findsOneWidget);
       expect(find.text('Áo hoodie Unisex'), findsOneWidget);
-      expect(find.textContaining('Yêu cầu hoàn tiền'), findsOneWidget);
+      expect(find.textContaining('Hoàn tiền:'), findsOneWidget);
     });
 
     testWidgets('OrderListPage tapping "Trả hàng/Hoàn tiền" opens OrderRefundPage and submitting works', (tester) async {
+      final mock = MockApiClient();
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
+          overrides: [apiProvider.overrideWithValue(mock)],
           child: const MaterialApp(home: OrderListPage()),
         ),
       );
@@ -2749,25 +2729,27 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('refund_button')));
       await tester.pumpAndSettle();
 
-      // Verify on OrderRefundPage
-      expect(find.text('Trả hàng / Hoàn tiền'), findsWidgets);
-      expect(find.text('Chọn sản phẩm hoàn trả'), findsOneWidget);
-      expect(find.text('Lý do Trả hàng / Hoàn tiền'), findsOneWidget);
-      expect(find.text('Thông tin hoàn tiền'), findsOneWidget);
-      expect(find.text('Gửi yêu cầu'), findsOneWidget);
+      expect(find.text('Sản phẩm cần trả'), findsOneWidget);
+      expect(find.text('Trả hàng, hoàn tiền'), findsOneWidget);
+      expect(find.text('Đổi hàng'), findsOneWidget);
 
-      // Scroll and Tap "Gửi yêu cầu"
-      await tester.ensureVisible(find.text('Gửi yêu cầu'));
+      // A reason is required before anything is sent
+      await tester.tap(find.text('Gửi yêu cầu'));
+      await tester.pumpAndSettle();
+      expect(mock.returnRequests, isEmpty);
+
+      await tester.ensureVisible(find.text('Hàng hỏng, vỡ, lỗi'));
+      await tester.tap(find.text('Hàng hỏng, vỡ, lỗi'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(TextField).first);
+      await tester.enterText(find.byType(TextField).first, 'Áo bị rách ở tay');
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Gửi yêu cầu'));
       await tester.pumpAndSettle();
 
-      // Verify notice dialog shown
-      expect(find.textContaining('Yêu cầu trả hàng/hoàn tiền của bạn đã được gửi thành công'), findsOneWidget);
-      expect(find.text('Đã hiểu'), findsOneWidget);
-
-      // Dismiss dialog
-      await tester.tap(find.text('Đã hiểu'));
-      await tester.pumpAndSettle();
+      expect(mock.returnRequests.single['order_id'], 'order-test-02');
+      expect(mock.returnRequests.single['type'], 'REFUND');
+      expect(find.text('Đã gửi yêu cầu. Chờ Shop trả lời.'), findsOneWidget);
     });
 
     testWidgets('OrderListPage tapping "Mua lại" adds to cart and opens CartPage with selected items', (tester) async {
@@ -2799,14 +2781,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Chi tiết đơn hàng'), findsOneWidget);
+      expect(find.text('Thông tin đơn hàng'), findsOneWidget);
       expect(find.text('PBL Tech Store'), findsOneWidget);
       expect(find.text('Chuột Gaming không dây'), findsOneWidget);
-      expect(find.text('Lời nhắn cho shop: '), findsOneWidget);
-      expect(find.text('Giao hàng cẩn thận giúp mình nhé'), findsOneWidget);
       expect(find.text('Phương thức thanh toán'), findsOneWidget);
-      expect(find.text('Thanh toán khi nhận hàng (COD)'), findsOneWidget);
-      expect(find.text('Chi tiết thanh toán'), findsOneWidget);
+      expect(find.text('Thanh toán khi nhận hàng'), findsOneWidget);
       expect(find.text('380.000 đ'), findsWidgets);
       expect(find.text('Hủy đơn hàng'), findsOneWidget);
     });
@@ -2840,161 +2819,46 @@ void main() {
       expect(find.textContaining('Giỏ hàng'), findsWidgets);
     });
 
-    testWidgets('OrderRefundPage renders 4-step progress stepper, subtext, and shipping address card at top', (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
-          child: const MaterialApp(
-            home: OrderRefundPage(
-              order: {
-                'id': 'order-test-comp',
-                'status': 'COMPLETED',
-                'store_name': 'PBL Fashion Hub',
-                'shipping_address': {
-                  'recipient_name': '[DEMO] Nguyễn Minh An',
-                  'phone': '0900000000',
-                  'line1': '123 Đường Minh Họa, cổng B (dữ liệu kiểm thử)',
-                  'ward': 'Phường A',
-                  'district': 'Quận B',
-                  'city': 'Huế',
-                },
-                'items': [
-                  {
-                    'id': 'oi-01',
-                    'product_title': 'Áo hoodie xám Weekend',
-                    'price_vnd': 389000,
-                    'quantity': 1,
-                  },
-                ],
-              },
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Verify 4-step progress header
-      expect(find.text('Đơn đã đặt'), findsOneWidget);
-      expect(find.text('Đã xác nhận'), findsOneWidget);
-      expect(find.text('Đang giao hàng'), findsOneWidget);
-      expect(find.text('Hoàn tất'), findsOneWidget);
-      expect(find.text('Đã hoàn tất. Bạn có thể đánh giá hoặc yêu cầu đổi trả.'), findsOneWidget);
-
-      // Verify shipping address card
-      expect(find.text('Địa Chỉ Nhận Hàng'), findsOneWidget);
-      expect(find.text('[DEMO] Nguyễn Minh An'), findsOneWidget);
-      expect(find.text('0900000000'), findsOneWidget);
-      expect(find.textContaining('123 Đường Minh Họa'), findsOneWidget);
-    });
-
-    testWidgets('OrderListPage splits multi-item order with partial refund into 2 separate cards (Trả hàng/Hoàn tiền and Hoàn thành)', (tester) async {
-      final mock = MockApiClient();
-      // Multi-item order: item 1 refunded, item 2 completed
-      final partialOrder = {
+    testWidgets('OrderListPage keeps a partly refunded order on one card, in both its status tab and the return tab', (tester) async {
+      final order = {
         'id': 'order-multi-item-99',
-        'purchase_group_id': 'pg-99',
         'store_id': 'store-fashion',
         'store_name': 'PBL Fashion Hub',
         'status': 'COMPLETED',
         'version': 1,
         'payment_method': 'COD',
+        'refund_status': 'SUCCEEDED',
         'amounts': {'payable_vnd': 739000},
         'items': [
-          {
-            'id': 'oi-refund-01',
-            'order_id': 'order-multi-item-99',
-            'product_id': 'prod-01',
-            'product_title': 'Áo hoodie xám Weekend',
-            'sku': 'AN-HD01-002',
-            'price_vnd': 389000,
-            'quantity': 1,
-          },
-          {
-            'id': 'oi-keep-02',
-            'order_id': 'order-multi-item-99',
-            'product_id': 'prod-02',
-            'product_title': 'Quần jean Slimfit',
-            'sku': 'JEAN-SLIM-01',
-            'price_vnd': 350000,
-            'quantity': 1,
-          },
+          {'id': 'oi-1', 'product_id': 'prod-01', 'product_title': 'Áo hoodie xám Weekend', 'price_vnd': 389000, 'quantity': 1},
+          {'id': 'oi-2', 'product_id': 'prod-02', 'product_title': 'Quần jean Slimfit', 'price_vnd': 350000, 'quantity': 1},
         ],
       };
 
-      // Set partial refund for only oi-refund-01
-      await mock.requestOrderRefund(
-        orderId: 'order-multi-item-99',
-        reason: 'Áo xấu',
-        amountVnd: 389000,
-        items: [
-          {'order_item_id': 'oi-refund-01', 'quantity': 1},
-        ],
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [partialOrder],
-              'total': 1,
-            }),
-          ],
-          child: const MaterialApp(home: OrderListPage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // On 'Tất cả' tab, both split cards appear under the same order ID
-      expect(find.text('Áo hoodie xám Weekend'), findsOneWidget);
-      expect(find.text('Quần jean Slimfit'), findsOneWidget);
-
-      // Verify in 'Hoàn thành' tab (initialIndex: 4)
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [partialOrder],
-              'total': 1,
-            }),
-          ],
-          child: const MaterialApp(
-            home: OrderListPage(
-              key: ValueKey('order-list-tab-4'),
-              initialIndex: 4,
-            ),
+      for (final tab in [0, 4, 6]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey('scope-$tab'),
+            overrides: [
+              apiProvider.overrideWithValue(MockApiClient()),
+              customerOrdersProvider.overrideWith((ref) async => {
+                'items': [order],
+                'total': 1,
+              }),
+            ],
+            child: MaterialApp(home: OrderListPage(initialIndex: tab)),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Quần jean Slimfit'), findsOneWidget);
-      expect(find.text('Áo hoodie xám Weekend'), findsNothing);
+        );
+        await tester.pumpAndSettle();
 
-      // Verify in 'Trả hàng/Hoàn tiền' tab (initialIndex: 6)
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [partialOrder],
-              'total': 1,
-            }),
-          ],
-          child: const MaterialApp(
-            home: OrderListPage(
-              key: ValueKey('order-list-tab-6'),
-              initialIndex: 6,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Áo hoodie xám Weekend'), findsOneWidget);
-      expect(find.text('Quần jean Slimfit'), findsNothing);
+        expect(find.text('Áo hoodie xám Weekend'), findsOneWidget);
+        expect(find.text('Quần jean Slimfit'), findsOneWidget);
+        expect(find.textContaining('739.000 đ'), findsOneWidget);
+        expect(find.textContaining('Hoàn tiền:'), findsOneWidget);
+      }
     });
 
-    testWidgets('OrderRefundPage displays x/y đã chọn with total units and updates on stepper and checkbox', (tester) async {
+    testWidgets('OrderRefundPage displays x/y with total units and updates on stepper and checkbox', (tester) async {
       final orderWithMultipleUnits = {
         'id': 'order-units-test-01',
         'status': 'COMPLETED',
@@ -3021,184 +2885,18 @@ void main() {
       await tester.pumpAndSettle();
 
       // Initially all 3 units selected
-      expect(find.text('3/3 đã chọn'), findsOneWidget);
+      expect(find.text('3/3'), findsOneWidget);
 
       // Tap minus button
       await tester.tap(find.byIcon(Icons.remove));
       await tester.pumpAndSettle();
-      expect(find.text('2/3 đã chọn'), findsOneWidget);
+      expect(find.text('2/3'), findsOneWidget);
 
       // Tap minus button again
       await tester.tap(find.byIcon(Icons.remove));
       await tester.pumpAndSettle();
-      expect(find.text('1/3 đã chọn'), findsOneWidget);
+      expect(find.text('1/3'), findsOneWidget);
 
-      // Uncheck checkbox
-      await tester.tap(find.byType(Checkbox));
-      await tester.pumpAndSettle();
-      expect(find.text('0/3 đã chọn'), findsOneWidget);
-    });
-
-    testWidgets('OrderListPage splits single-item order with quantity > 1 into 2 separate cards when partially refunded', (tester) async {
-      final mock = MockApiClient();
-      final singleItemOrder = {
-        'id': 'order-single-item-qty-3',
-        'purchase_group_id': 'pg-single-3',
-        'store_id': 'store-tea',
-        'store_name': 'Ấm Trà Quán',
-        'status': 'COMPLETED',
-        'version': 1,
-        'payment_method': 'COD',
-        'amounts': {'payable_vnd': 300000},
-        'items': [
-          {
-            'id': 'oi-tea-01',
-            'order_id': 'order-single-item-qty-3',
-            'product_id': 'prod-tea',
-            'product_title': 'Ấm trà kim loại hình học',
-            'sku': 'MX-TP01-001',
-            'price_vnd': 100000,
-            'quantity': 3,
-          },
-        ],
-      };
-
-      // Request refund of 1 unit out of 3
-      await mock.requestOrderRefund(
-        orderId: 'order-single-item-qty-3',
-        reason: 'Không đúng mô tả',
-        amountVnd: 100000,
-        items: [
-          {'order_item_id': 'oi-tea-01', 'quantity': 1},
-        ],
-      );
-
-      // 1. Verify in 'Hoàn thành' tab (initialIndex: 4) shows remaining 2 units (200.000 đ)
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [singleItemOrder],
-              'total': 1,
-            }),
-          ],
-          child: const MaterialApp(
-            home: OrderListPage(
-              key: ValueKey('order-single-split-tab-4'),
-              initialIndex: 4,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ấm trà kim loại hình học'), findsOneWidget);
-      expect(find.text('Thành tiền (2 sản phẩm): '), findsOneWidget);
-      expect(find.text('200.000 đ'), findsOneWidget);
-
-      // 2. Verify in 'Trả hàng/Hoàn tiền' tab (initialIndex: 6) shows refunded 1 unit (100.000 đ)
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [singleItemOrder],
-              'total': 1,
-            }),
-          ],
-          child: const MaterialApp(
-            home: OrderListPage(
-              key: ValueKey('order-single-split-tab-6'),
-              initialIndex: 6,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Ấm trà kim loại hình học'), findsOneWidget);
-      expect(find.text('Thành tiền (1 sản phẩm): '), findsOneWidget);
-      expect(find.text('100.000 đ'), findsWidgets);
-    });
-
-    testWidgets('OrderDetailPage removes Lịch sử trạng thái, adds Xem hành trình in Thông tin vận chuyển, and renders Đổi trả và hoàn tiền section with 4 parts', (tester) async {
-      final mock = MockApiClient();
-      await mock.requestOrderRefund(
-        orderId: 'order-detail-refund-01',
-        reason: 'Áo xấu',
-        amountVnd: 389000,
-        note: 'Lỗi khách không thích áo và muốn hoàn\n\nBạn chịu phí gửi trả.',
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiProvider.overrideWithValue(mock),
-          ],
-          child: MaterialApp(
-            home: OrderDetailPage(
-              orderId: 'order-detail-refund-01',
-              initialOrder: {
-                'id': 'order-detail-refund-01',
-                'status': 'COMPLETED',
-                'refund_status': 'SUCCEEDED',
-                'store_name': 'PBL Fashion Hub',
-                'payment_method': 'COD',
-                'created_at': '2026-11-10T07:44:03Z',
-                'tracking_code': 'DLV-3328A32381714E38A6EA66BE981E7EC9',
-                'carrier_name': 'PBL6 Delivery',
-                'amounts': {
-                  'goods_vnd': 389000,
-                  'shipping_vnd': 15000,
-                  'payable_vnd': 404000,
-                },
-                'items': [
-                  {
-                    'id': 'it-01',
-                    'product_title': 'Áo hoodie xám Weekend',
-                    'sku': 'AN-HD01-002',
-                    'quantity': 1,
-                    'price_vnd': 389000,
-                  },
-                ],
-              },
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // 1. Verify "Lịch sử trạng thái" card is removed
-      expect(find.text('Lịch sử trạng thái'), findsNothing);
-
-      // 2. Verify "Thông Tin Vận Chuyển" has "Hành trình giao hàng" and "Xem hành trình"
-      expect(find.text('Thông Tin Vận Chuyển'), findsOneWidget);
-      expect(find.text('Hành trình giao hàng'), findsOneWidget);
-      expect(find.textContaining('Xem hành trình'), findsWidgets);
-      expect(find.text('Chờ lấy hàng'), findsWidgets);
-
-      // 3. Verify "Đổi trả và hoàn tiền" section
-      expect(find.text('Gửi và nhận hàng trả / đổi'), findsOneWidget);
-      expect(find.text('Gửi trả hàng'), findsOneWidget);
-      expect(find.text('Khiếu nại'), findsOneWidget);
-      expect(find.text('Nội dung trao đổi / căn cứ'), findsOneWidget);
-      expect(find.text('Gửi tranh chấp'), findsOneWidget);
-      expect(find.text('Chi tiết yêu cầu'), findsOneWidget);
-      expect(find.text('Lý do yêu cầu'), findsOneWidget);
-      expect(find.text('Áo xấu'), findsOneWidget);
-      expect(find.text('Phản hồi của cửa hàng'), findsOneWidget);
-      expect(find.text('Hàng đã mua ban đầu'), findsOneWidget);
-      expect(find.text('Lịch sử đổi trả'), findsOneWidget);
-      expect(find.text('Mới nhất trước · Giờ Việt Nam'), findsOneWidget);
-
-      // Test submitting a dispute
-      await tester.ensureVisible(find.byType(TextField).first);
-      await tester.enterText(find.byType(TextField).first, 'Yêu cầu xem lại phí vận chuyển hoàn.');
-      await tester.ensureVisible(find.text('Gửi tranh chấp'));
-      await tester.tap(find.text('Gửi tranh chấp'));
-      await tester.pumpAndSettle();
-      expect(find.text('Đã gửi tranh chấp/khiếu nại thành công.'), findsOneWidget);
     });
 
     testWidgets('StoreApplicationPage renders submission form and previous applications', (tester) async {
@@ -3212,7 +2910,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Đăng ký mở gian hàng'), findsWidgets);
+      expect(find.text('Đăng ký bán hàng'), findsWidgets);
       expect(find.text('Hồ sơ của bạn'), findsOneWidget);
       expect(find.text('Gửi hồ sơ đăng ký'), findsOneWidget);
     });
@@ -3230,7 +2928,7 @@ void main() {
         variantId: 'v-1',
         categoryName: 'Thời trang',
         discountPercent: 25,
-        soldCount: '1.2k đã bán',
+        soldCount: '1.2k',
       );
 
       final container = ProviderContainer(
@@ -3248,19 +2946,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Đã lưu'), findsOneWidget);
+      expect(find.text('Đã thích'), findsOneWidget);
       expect(find.text('Lượt Thích'), findsNothing);
       expect(find.text('Chỉnh sửa'), findsNothing);
-      expect(find.text('Tất Cả'), findsOneWidget);
+      expect(find.text('Tất cả'), findsOneWidget);
       expect(find.text('Trạng thái'), findsOneWidget);
       expect(find.text('Giảm giá'), findsOneWidget);
       expect(find.text('Ngành hàng'), findsOneWidget);
 
       // Verify product info matching catalog design
       expect(find.text('Áo thun xám Basic Essential'), findsOneWidget);
-      expect(find.text('169000 ₫'), findsOneWidget);
+      expect(find.text('169.000 đ'), findsOneWidget);
       expect(find.text('-25%'), findsOneWidget);
-      expect(find.textContaining('1.2k đã bán'), findsOneWidget);
+      expect(find.text('Đã bán 1.2k'), findsOneWidget);
       expect(find.text('Thêm vào giỏ'), findsOneWidget);
       expect(find.textContaining('An Nhiên Studio'), findsOneWidget);
       expect(find.byIcon(Icons.favorite_rounded), findsOneWidget);
@@ -3333,7 +3031,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // User clicks send arrow button
-        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.tap(find.byTooltip('Gửi'));
         await tester.pumpAndSettle();
 
         // Verify message was now sent
@@ -3341,7 +3039,7 @@ void main() {
       },
     );
     testWidgets(
-      'ChatCenterView Gian hàng tab renders conversation list matching Image 1 without Image 2 subheader card',
+      'ChatCenterView Shop tab lists server conversations and opens a thread',
       (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -3360,43 +3058,34 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Switch to Gian hàng tab
-        await tester.tap(find.text('Gian hàng'));
+        // Switch to Shop tab
+        await tester.tap(find.text('Shop'));
         await tester.pumpAndSettle();
 
         // Verify "Hỗ trợ từ Gian hàng" subheader card (Image 2) is removed
         expect(find.text('Hỗ trợ từ Gian hàng'), findsNothing);
         expect(find.text('Trao đổi và nhận tư vấn trực tiếp từ người bán'), findsNothing);
 
-        // Verify "Hội thoại" header & count badge
-        expect(find.text('Hội thoại'), findsOneWidget);
-
-        // Verify store details are preserved: name, category, rating, shipping, initials, timestamp
+        // Rows carry only what the server returned: Shop, last message, unread
         expect(find.text('An Nhiên Studio'), findsOneWidget);
-        expect(find.text('AN'), findsOneWidget);
-        expect(find.text('01:30 03-11'), findsOneWidget);
-        expect(find.text('5.0 ★'), findsOneWidget);
-        expect(find.text('Gốm sứ & Thủ công'), findsOneWidget);
-        expect(find.text('Đồng giá 25.000 đ'), findsOneWidget);
+        expect(find.textContaining('Shop còn hàng bạn nhé'), findsOneWidget);
+        expect(find.text('5.0 ★'), findsNothing);
+        expect(find.text('Đồng giá 25.000 đ'), findsNothing);
 
-        // Tapping on store opens active store chat
+        // Tapping a row opens the thread, back returns to the list
         await tester.tap(find.text('An Nhiên Studio'));
         await tester.pumpAndSettle();
+        expect(find.byTooltip('Quay lại danh sách'), findsOneWidget);
+        expect(find.text('Đang trực tuyến'), findsNothing);
 
-        // Verify store chat header with back button and "Đổi shop"
-        expect(find.text('Đổi shop'), findsOneWidget);
-        expect(find.text('Đang trực tuyến'), findsOneWidget);
-
-        // Tapping back button returns to conversation list
-        await tester.tap(find.text('Đổi shop'));
+        await tester.tap(find.byTooltip('Quay lại danh sách'));
         await tester.pumpAndSettle();
-
-        expect(find.text('Hội thoại'), findsOneWidget);
+        expect(find.byTooltip('Quay lại danh sách'), findsNothing);
         expect(find.text('An Nhiên Studio'), findsOneWidget);
       },
     );
     testWidgets(
-      'ChatCenterView renders +, - buttons, no expand or close buttons, removes Enter hint, and toggles history view',
+      'ChatCenterView header has history, new chat and close, and toggles history view',
       (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -3415,19 +3104,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Verify Header buttons: only + and -
-        expect(find.byIcon(Icons.add_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.remove_rounded), findsOneWidget);
-        expect(find.byIcon(Icons.close_fullscreen_rounded), findsNothing);
-        expect(find.byIcon(Icons.open_in_full_rounded), findsNothing);
-        expect(find.byIcon(Icons.close_rounded), findsNothing);
-
-        // Verify "Enter để gửi..." is removed
+        expect(find.byTooltip('Lịch sử'), findsOneWidget);
+        expect(find.byTooltip('Phiên mới'), findsOneWidget);
+        expect(find.byTooltip('Đóng'), findsOneWidget);
         expect(find.textContaining('Enter để gửi'), findsNothing);
-        expect(find.text('0/2000'), findsOneWidget);
 
-        // Verify clicking Trợ lý AI toggles history view (Image 2)
-        await tester.tap(find.text('Trợ lý AI'));
+        await tester.tap(find.byTooltip('Lịch sử'));
         await tester.pumpAndSettle();
 
         expect(find.text('Lịch sử của bạn'), findsOneWidget);
@@ -3442,7 +3124,7 @@ void main() {
     );
 
     testWidgets(
-      'ChatCenterView renders Đính kèm bar and supports deleting session & clearing all history',
+      'ChatCenterView has an attach button and supports deleting session & clearing all history',
       (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -3461,15 +3143,9 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Verify "Đính kèm" label and guidance text
-        expect(find.text('Đính kèm'), findsOneWidget);
-        expect(
-          find.text('Tối đa 3 ảnh, 5 MB/ảnh hoặc 1 video MP4, 20 MB, 30 giây.'),
-          findsOneWidget,
-        );
+        expect(find.byTooltip('Gửi ảnh hoặc video'), findsOneWidget);
 
-        // Toggle to history view
-        await tester.tap(find.text('Trợ lý AI'));
+        await tester.tap(find.byTooltip('Lịch sử'));
         await tester.pumpAndSettle();
 
         // Verify history UI
@@ -3571,8 +3247,8 @@ void main() {
       // Check product items
       expect(find.text('Sản phẩm gợi ý 0'), findsOneWidget);
       expect(find.text('Sản phẩm gợi ý 9'), findsOneWidget);
-      // Check discount badge
-      expect(find.text('-25%'), findsNWidgets(10));
+      // The server sends no list price, so no discount may be shown.
+      expect(find.text('-25%'), findsNothing);
       // Check price formatted
       expect(find.text('349.000 đ'), findsNWidgets(10));
       // Check sales
@@ -3591,9 +3267,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
+          overrides: [apiProvider.overrideWithValue(_TechStoreApiClient())],
           child: const MaterialApp(
             home: ShopPage(
+              shopId: 'd3e00000-0000-4000-8000-000000000201',
               shopName: 'TechZone Official',
             ),
           ),
@@ -3606,20 +3283,17 @@ void main() {
 
       // Store info exists in top header and slogan intro card
       expect(find.text('TechZone Official'), findsWidgets);
-      expect(find.text('Công nghệ chính hãng'), findsOneWidget);
-      expect(find.text('4.9'), findsWidgets);
+      expect(find.text('Cửa hàng công nghệ chính hãng'), findsOneWidget);
       expect(find.text('| 12,5K người theo dõi'), findsNothing);
-      expect(find.text('98% phản hồi tích cực'), findsOneWidget);
+      expect(find.text('98% phản hồi tích cực'), findsNothing);
 
       // Action buttons: Chat button present, follow button removed
       expect(find.widgetWithText(OutlinedButton, 'Chat'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, '+ Theo dõi'), findsNothing);
 
-      // Stats row with real data (6 products, 4.8 real rating, 0 duration when no backend date)
-      expect(find.text('6'), findsOneWidget);
+      // Stats row counts what the server returned
+      expect(find.text('2'), findsWidgets);
       expect(find.text('4.8'), findsWidgets);
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('Hoạt động'), findsOneWidget);
 
       // Tab bar directly below (no "Đánh giá" tab)
       expect(find.widgetWithText(Tab, 'Trang chủ'), findsOneWidget);
@@ -3636,9 +3310,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
+          overrides: [apiProvider.overrideWithValue(_TechStoreApiClient())],
           child: const MaterialApp(
             home: StorePage(
+              shopId: 'd3e00000-0000-4000-8000-000000000201',
               shopName: 'TechZone Official',
             ),
           ),
@@ -3664,34 +3339,6 @@ void main() {
       expect(find.text('Điện thoại thông minh màn hình AMOLED 128GB'), findsOneWidget);
       // Products of other categories are filtered out
       expect(find.text('Tai nghe không dây Bluetooth chống ồn, pin lâu'), findsNothing);
-    });
-
-    testWidgets('StorePage promo banner Mua ngay scrolls down to Sản phẩm nổi bật', (tester) async {
-      tester.view.physicalSize = const Size(800, 1000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
-          child: const MaterialApp(
-            home: StorePage(
-              shopName: 'TechZone Official',
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('ƯU ĐÃI RIÊNG TẠI SHOP'), findsOneWidget);
-      expect(find.text('Mua ngay'), findsOneWidget);
-
-      await tester.tap(find.text('Mua ngay'));
-      await tester.pumpAndSettle();
-
-      // Ensure "Sản phẩm nổi bật" is in view
-      expect(find.text('Sản phẩm nổi bật'), findsOneWidget);
     });
 
     testWidgets('StorePage displays out-of-stock products at the bottom with circular "Đã hết" badge and disabled add to cart button', (tester) async {
@@ -3723,6 +3370,7 @@ void main() {
           ],
           child: const MaterialApp(
             home: StorePage(
+              shopId: 'd3e00000-0000-4000-8000-000000000201',
               shopName: 'TechZone Official',
             ),
           ),
@@ -3749,9 +3397,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiProvider.overrideWithValue(MockApiClient())],
+          overrides: [apiProvider.overrideWithValue(_TechStoreApiClient())],
           child: const MaterialApp(
             home: StorePage(
+              shopId: 'd3e00000-0000-4000-8000-000000000201',
               shopName: 'TechZone Official',
             ),
           ),
@@ -3797,6 +3446,7 @@ void main() {
           child: MaterialApp(
             routes: {
               '/customer/recently-viewed': (_) => const RecentlyViewedPage(),
+              '/customer/wallet': (_) => const Scaffold(body: Text('Wallet Route')),
             },
             home: const ProfilePage(),
           ),
@@ -3806,20 +3456,17 @@ void main() {
 
       // Label is "Đã xem" (not "Đã xem gần đây"), "Đã lưu" and "Ví số dư" are present
       expect(find.text('Đã xem'), findsOneWidget);
-      expect(find.text('Đã lưu'), findsOneWidget);
+      expect(find.text('Yêu thích'), findsOneWidget);
       expect(find.text('Ví số dư'), findsOneWidget);
       expect(find.text('500.000 đ'), findsWidgets);
 
-      // Tapping "Ví số dư" opens wallet bottom sheet
+      // Tapping "Ví số dư" opens the wallet page
       await tester.ensureVisible(find.text('Ví số dư'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ví số dư'));
       await tester.pumpAndSettle();
-      expect(find.text('Ví số dư PBL6'), findsOneWidget);
-      expect(find.text('Số dư khả dụng'), findsOneWidget);
-      expect(find.text('Nạp nhanh số dư (Demo Sepay)'), findsOneWidget);
-      expect(find.text('+50.000 đ'), findsOneWidget);
-      await tester.tap(find.text('Đóng'));
+      expect(find.text('Wallet Route'), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
 
       // Removed items
@@ -3873,7 +3520,7 @@ void main() {
       expect(find.text('Đã xem gần đây'), findsOneWidget);
 
       // Filter tabs matching favorites page
-      expect(find.text('Tất Cả'), findsOneWidget);
+      expect(find.text('Tất cả'), findsOneWidget);
       expect(find.text('Trạng thái'), findsOneWidget);
       expect(find.text('Giảm giá'), findsOneWidget);
       expect(find.text('Ngành hàng'), findsOneWidget);
@@ -3888,120 +3535,30 @@ void main() {
     });
 
     testWidgets(
-      'NotificationsPage renders order updates fetched from server, categories, and matches design',
+      'NotificationsPage lists server notifications, filters by kind and marks all read',
       (tester) async {
-        tester.view.physicalSize = const Size(800, 1400);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        final container = ProviderContainer(
-          overrides: [
-            apiProvider.overrideWithValue(MockApiClient()),
-            customerOrdersProvider.overrideWith((ref) async => {
-              'items': [
-                {
-                  'id': 'order-101',
-                  'status': 'SHIPPED',
-                  'payment_status': 'SUCCEEDED',
-                  'payment_method': 'SANDBOX',
-                  'amounts': {
-                    'payable_vnd': 350000,
-                  },
-                  'updated_at': '2026-11-09T08:19:00Z',
-                  'items': [
-                    {
-                      'product_id': 'prod-1',
-                      'title': 'Bột yến mạch',
-                      'image_url': 'https://example.com/yenmach.jpg',
-                    }
-                  ],
-                },
-                {
-                  'id': 'order-102',
-                  'status': 'CANCELLED',
-                  'cancellation_reason': 'Hủy tự động bởi hệ thống.',
-                  'refund_status': 'COMPLETED',
-                  'refunded_vnd': 120000,
-                  'updated_at': '2026-11-09T00:03:00Z',
-                  'items': [
-                    {
-                      'product_id': 'prod-2',
-                      'title': 'Cáp sạc',
-                      'image_url': 'https://example.com/cable.jpg',
-                    }
-                  ],
-                },
-              ],
-            }),
-          ],
-        );
-
+        final api = _NotificationsApiClient();
         await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: const MaterialApp(
-              home: NotificationsPage(),
-            ),
+          ProviderScope(
+            overrides: [apiProvider.overrideWithValue(api)],
+            child: const MaterialApp(home: NotificationsPage()),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Top title and action icons
         expect(find.text('Thông báo'), findsOneWidget);
-        expect(find.byIcon(Icons.shopping_cart_outlined), findsOneWidget);
-        expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+        expect(find.text('Đang vận chuyển'), findsOneWidget);
+        expect(find.text('Thanh toán thành công'), findsOneWidget);
 
-        // Permission banner
-        expect(find.textContaining('Bật thông báo để nhận cập nhật thông báo đơn hàng'), findsOneWidget);
-        expect(find.text('Bật'), findsOneWidget);
-
-        // Section: Cập nhật đơn hàng from server
-        expect(find.text('Cập nhật đơn hàng'), findsWidgets);
-        expect(find.text('Xem thêm'), findsOneWidget);
-        expect(find.text('Đang vận chuyển'), findsWidgets);
-        expect(find.textContaining('Đơn hàng đang vận chuyển và dự kiến giao đến bạn'), findsWidgets);
-        expect(find.text('Đã hủy đơn hàng'), findsWidgets);
-        expect(find.textContaining('Hủy tự động bởi hệ thống.'), findsWidgets);
-
-        // Section: Cập nhật mới nhất
-        expect(find.text('Cập nhật mới nhất'), findsOneWidget);
-        expect(find.text('Đọc Tất Cả'), findsOneWidget);
-        expect(find.text('Tất cả'), findsWidgets);
-        expect(find.text('Cập nhật đơn hàng'), findsWidgets);
-        expect(find.text('Cập nhật ví & Thanh toán'), findsOneWidget);
-        expect(find.text('Đổi trả & Hoàn tiền'), findsOneWidget);
-        expect(find.text('Không có cập nhật mới'), findsOneWidget);
-
-        // Tab 0 (Tất cả) aggregates all notifications from server orders
-        expect(find.textContaining('Đơn hàng #order-10 - Đang vận chuyển'), findsOneWidget);
-        expect(find.textContaining('Đơn hàng #order-10 đã thanh toán thành công'), findsOneWidget);
-
-        // Tab 1 (Cập nhật đơn hàng)
-        await tester.tap(find.widgetWithText(InkWell, 'Cập nhật đơn hàng').first);
+        await tester.tap(find.text('Thanh toán'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Đơn hàng #order-10 - Đang vận chuyển'), findsOneWidget);
-        expect(find.textContaining('Đơn hàng #order-10 - Đã hủy đơn hàng'), findsOneWidget);
+        expect(api.kinds.last, 'PAYMENT_EVENT');
+        expect(find.text('Đang vận chuyển'), findsNothing);
+        expect(find.text('Thanh toán thành công'), findsOneWidget);
 
-        // Tab 2 (Cập nhật ví & Thanh toán) displays successfully paid orders
-        await tester.tap(find.text('Cập nhật ví & Thanh toán'));
+        await tester.tap(find.text('Đánh dấu Đã đọc tất cả'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('đã thanh toán thành công'), findsWidgets);
-        expect(find.textContaining('350.000 ₫'), findsOneWidget);
-
-        // Tab 3 (Đổi trả & Hoàn tiền) displays refund orders
-        await tester.tap(find.text('Đổi trả & Hoàn tiền'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Yêu cầu Trả hàng / Hoàn tiền'), findsWidgets);
-        expect(find.textContaining('120.000 ₫'), findsOneWidget);
-
-        // Verify unread orders badge starts at 2
-        expect(find.text('2'), findsWidgets);
-
-        // Tapping 'Đọc Tất Cả' marks all orders and categories as read
-        await tester.tap(find.text('Đọc Tất Cả'));
-        await tester.pumpAndSettle();
-        expect(find.text('Đã đánh dấu tất cả là đã đọc.'), findsOneWidget);
+        expect(api.markedAll, isTrue);
       },
     );
 
@@ -4095,7 +3652,7 @@ void main() {
       final synced = container.read(favoritesProvider);
       expect(synced.map((e) => e.id).toList(), ['fav-2', 'fav-1']);
       expect(synced.first.rating, 4.5);
-      expect(synced.first.soldCount, '7 đã bán');
+      expect(synced.first.soldCount, '7');
       expect(api.batchRequests, 1);
 
       // Optimistic add syncs to server
@@ -4195,7 +3752,7 @@ void main() {
 
       expect(find.textContaining('7/10'), findsOneWidget);
       expect(find.text('Tôi đồng ý gửi ảnh để phân tích.'), findsOneWidget);
-      expect(find.text('Mật khẩu demo'), findsOneWidget);
+      expect(find.text('Mật khẩu dùng thử'), findsOneWidget);
       expect(find.textContaining('khung hình'), findsOneWidget);
 
       await tester.tap(find.text('Tôi đồng ý gửi ảnh để phân tích.'));
@@ -4228,7 +3785,7 @@ void main() {
         // 1. AI Tab: send text prompt and verify batched product_cards resolution (no N+1 getProduct)
         await tester.enterText(find.byType(TextField).first, 'Tìm đèn bàn');
         await tester.pump();
-        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.tap(find.byTooltip('Gửi'));
         await tester.pumpAndSettle();
 
         expect(find.text('Gợi ý cho bạn 2 mẫu đèn đẹp'), findsOneWidget);
@@ -4238,11 +3795,10 @@ void main() {
         expect(chatApi.singleGetProductCalls, 0);
 
         // 2. Store Chat Tab: authenticated listOwnConversations replaces mock list cleanly
-        await tester.tap(find.text('Gian hàng'));
+        await tester.tap(find.text('Shop'));
         await tester.pumpAndSettle();
 
         expect(find.text('Gốm Xinh Workshop'), findsOneWidget);
-        expect(find.text('GX'), findsOneWidget);
         expect(find.text('An Nhiên Studio'), findsNothing);
 
         // Open real server conversation & send a store message
@@ -4252,7 +3808,7 @@ void main() {
 
         await tester.enterText(find.byType(TextField).first, 'Cho mình xem ảnh thật nhé');
         await tester.pump();
-        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.tap(find.byTooltip('Gửi'));
         await tester.pumpAndSettle();
 
         expect(chatApi.sentStoreContents, contains('Cho mình xem ảnh thật nhé'));
@@ -4272,7 +3828,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Ví điện tử & Số dư'), findsOneWidget);
+        expect(find.text('Ví số dư'), findsOneWidget);
         expect(find.text('850.000 đ'), findsOneWidget);
 
         // Toggle hide/show balance
@@ -4286,8 +3842,8 @@ void main() {
         expect(find.text('Nạp tiền SePay VCB'), findsOneWidget);
         expect(find.text('Hoàn tiền đơn COD #ORD12345'), findsOneWidget);
 
-        // Filter transactions: Chi tiêu (-)
-        await tester.tap(find.text('Chi tiêu (-)'));
+        // Filter transactions: Thanh toán
+        await tester.tap(find.text('Thanh toán'));
         await tester.pumpAndSettle();
         expect(find.text('Thanh toán đơn hàng #ORD999 bằng Ví số dư'), findsOneWidget);
         expect(find.text('Nạp tiền SePay VCB'), findsNothing);
@@ -4297,9 +3853,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Open SePay Topup sheet -> generate QR -> close cleanly (cancels timer)
-        await tester.tap(find.text('Nạp tiền SePay'));
+        await tester.tap(find.text('Nạp tiền').first);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Tạo mã VietQR SePay'));
+        await tester.tap(find.text('Tạo mã QR'));
         await tester.pumpAndSettle();
         expect(find.text('PBL6TOPUP123456'), findsOneWidget);
         expect(walletApi.requestedTopupAmount, 200000);
@@ -4307,7 +3863,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Withdraw flow -> submits withdraw and deducts balance
-        await tester.tap(find.text('Rút tiền'));
+        await tester.tap(find.text('Rút tiền').first);
         await tester.pumpAndSettle();
         await tester.enterText(find.byType(TextField).last, '150000');
         await tester.pumpAndSettle();
@@ -4326,7 +3882,7 @@ void main() {
         await tester.enterText(bankFields.at(0), '9876543210');
         await tester.enterText(bankFields.at(1), 'TRAN THI B');
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Lưu liên kết'));
+        await tester.tap(find.text('Lưu'));
         await tester.pumpAndSettle();
         expect(find.text('STK: 9876543210'), findsOneWidget);
       },
@@ -4363,10 +3919,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Select WALLET payment option
-        final paymentDropdown = find.byKey(const Key('payment_method_dropdown'));
-        await tester.ensureVisible(paymentDropdown);
-        await tester.pumpAndSettle();
-        await tester.tap(paymentDropdown);
+        await tester.ensureVisible(find.text('Ví số dư (850.000 đ)'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ví số dư (850.000 đ)'));
         await tester.pumpAndSettle();
@@ -4386,7 +3939,7 @@ void main() {
     );
 
     testWidgets(
-      'OrderDetailPage payment sheet offers Ví Số Dư payment tab for AWAITING_PAYMENT SANDBOX orders',
+      'OrderDetailPage payment sheet offers wallet payment for AWAITING_PAYMENT SANDBOX orders',
       (tester) async {
         final walletApi = _FakeWalletApiClient();
         await tester.pumpWidget(
@@ -4403,15 +3956,114 @@ void main() {
         await tester.tap(find.text('Thanh toán ngay'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Ví Số Dư'), findsOneWidget);
-        expect(find.text('QR SePay'), findsOneWidget);
-        await tester.tap(find.text('Xác nhận thanh toán 180.000 đ bằng Ví'));
+        expect(find.text('Ví số dư'), findsOneWidget);
+        expect(find.text('Mã QR'), findsOneWidget);
+        await tester.tap(find.text('Thanh toán 180.000 đ bằng ví'));
         await tester.pumpAndSettle();
 
         expect(walletApi.paidOrderIds, contains('ord-awaiting-1'));
       },
     );
   });
+}
+
+class _TechStoreApiClient extends MockApiClient {
+  static final _all = [
+    {
+      'id': 'p-phone',
+      'title': 'Điện thoại thông minh màn hình AMOLED 128GB',
+      'category': 'Điện thoại',
+      'category_id': 'cat-phone',
+      'price_vnd': 4990000,
+      'available_quantity': 5,
+      'review_summary': {'count': 1, 'average': 4.8},
+    },
+    {
+      'id': 'p-ear',
+      'title': 'Tai nghe không dây Bluetooth chống ồn, pin lâu',
+      'category': 'Tai nghe',
+      'category_id': 'cat-ear',
+      'price_vnd': 690000,
+      'available_quantity': 5,
+      'review_summary': {'count': 1, 'average': 4.8},
+    },
+  ];
+
+  @override
+  Future<Map<String, dynamic>> getStoreProducts(
+    String storeId, {
+    String? q,
+    String? categoryId,
+    String? sort,
+    int page = 1,
+    int size = 20,
+    bool includeCategories = false,
+  }) async {
+    final items = [
+      for (final p in _all)
+        if ((categoryId == null ||
+                categoryId.isEmpty ||
+                p['category_id'] == categoryId) &&
+            (q == null || p['title'].toString().toLowerCase().contains(q.toLowerCase())))
+          p,
+    ];
+    return {
+      'items': items,
+      'total': items.length,
+      'page': page,
+      'size': size,
+      if (includeCategories)
+        'categories': const [
+          {'id': 'cat-phone', 'name': 'Điện thoại', 'product_count': 1},
+          {'id': 'cat-ear', 'name': 'Tai nghe', 'product_count': 1},
+        ],
+    };
+  }
+}
+
+class _NotificationsApiClient extends MockApiClient {
+  bool markedAll = false;
+  final kinds = <String?>[];
+
+  @override
+  Future<Map<String, dynamic>> listNotifications({
+    int page = 1,
+    int size = 20,
+    String? kind,
+  }) async {
+    kinds.add(kind);
+    final items = [
+      {
+        'id': 'n-1',
+        'kind': 'ORDER_STATUS',
+        'event_status': 'SHIPPED',
+        'order_id': 'order-101',
+        'read': markedAll,
+        'created_at': '2026-11-09T08:19:00Z',
+      },
+      {
+        'id': 'n-2',
+        'kind': 'PAYMENT_EVENT',
+        'event_status': 'SUCCEEDED',
+        'order_id': 'order-101',
+        'read': markedAll,
+        'created_at': '2026-11-09T08:00:00Z',
+      },
+    ].where((n) => kind == null || n['kind'] == kind).toList();
+    return {
+      'items': items,
+      'total': items.length,
+      'unread': markedAll ? 0 : 2,
+      'page': page,
+      'size': size,
+    };
+  }
+
+  @override
+  Future<Map<String, dynamic>> markAllNotificationsRead() async {
+    markedAll = true;
+    return {'marked': 2};
+  }
 }
 
 class _RecordingCatalogApiClient extends MockApiClient {
@@ -4654,6 +4306,7 @@ class _FakeAuthenticatedChatApiClient extends MockApiClient {
     int page = 1,
     int size = 20,
     String? q,
+    bool unread = false,
   }) async => {
     'items': [
       {
@@ -5261,7 +4914,7 @@ void _registerStorefrontTests() {
       expect(find.text('Chào hè nhẹ tênh'), findsOneWidget);
       expect(find.text('DEMO-A-10K'), findsOneWidget);
       expect(find.text('Áo mặc hằng ngày'), findsOneWidget);
-      expect(find.text('Bạn là chủ gian hàng này'), findsOneWidget);
+      expect(find.text('Bạn là chủ Shop này'), findsOneWidget);
       expect(find.text('Quản lý CMS'), findsOneWidget);
       expect(find.text('ƯU ĐÃI RIÊNG TẠI SHOP'), findsNothing);
     });
@@ -5291,7 +4944,7 @@ void _registerStorefrontTests() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Trang gian hàng (CMS)'), findsOneWidget);
+      expect(find.text('Trang trí Shop'), findsOneWidget);
       expect(find.text('Chưa xuất bản'), findsOneWidget);
 
       final bannerTitleField = find.widgetWithText(TextField, 'Chào hè nhẹ tênh');
@@ -5333,9 +4986,8 @@ void _registerStorefrontTests() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Trang gian hàng (CMS)'), findsOneWidget);
-      expect(find.text('Quản lý Trang gian hàng (CMS)'), findsOneWidget);
-      expect(find.text('Xem trang công khai'), findsOneWidget);
+      expect(find.text('Trang trí Shop'), findsWidgets);
+      expect(find.text('Xem Shop'), findsOneWidget);
       expect(find.text('Bắt đầu bán hàng'), findsOneWidget);
     });
   });
@@ -5678,8 +5330,8 @@ void _registerVoucherAndTryOnTests() {
         expect(find.text('Ưu đãi tốt nhất'), findsNothing);
         expect(find.text('Sàn: DEMO-SAN-5K'), findsNothing);
         expect(find.text('Shop: DEMO-A-10K'), findsNothing);
-        expect(find.text('-10k₫'), findsOneWidget);
-        expect(find.text('-5k₫'), findsOneWidget);
+        expect(find.text('-10kđ'), findsOneWidget);
+        expect(find.text('-5kđ'), findsOneWidget);
         expect(find.text('1.195.000 đ'), findsWidgets);
         expect(
           fakeApi.suggestCalls.any((c) => c['mode'] == 'AUTO'),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../core/product_utils.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
@@ -41,7 +42,7 @@ class FavoriteProductItem {
     this.categoryName = 'Thời trang',
     this.variants = const [],
     this.discountPercent = 0,
-    this.soldCount = '0 đã bán',
+    this.soldCount = '0',
     this.rating = 0.0,
     this.isAvailable = true,
     this.isMall = true,
@@ -87,7 +88,6 @@ class FavoriteProductItem {
         }
       }
     }
-    if (price <= 0) price = 100000;
 
     final variantCount = variantsList.length;
     final optionLabel = map['option_label']?.toString() ??
@@ -107,22 +107,20 @@ class FavoriteProductItem {
     final storeName = map['store_name']?.toString() ??
         (storeObj is Map ? storeObj['name']?.toString() : null) ??
         (storeId.isNotEmpty ? ApiClient.getStoreNameStatic(storeId) : null) ??
-        (map['attributes'] is Map ? map['attributes']['brand']?.toString() : null) ??
-        'Gian hàng PBL6';
+        'Shop';
 
     String sold;
     final rawSoldCount = map['sold_count'];
     if (rawSoldCount is num) {
-      sold = '${rawSoldCount.toInt()} đã bán';
+      sold = '${rawSoldCount.toInt()}';
     } else if (rawSoldCount != null && rawSoldCount.toString().isNotEmpty) {
-      final s = rawSoldCount.toString();
-      sold = s.contains('đã bán') ? s : '$s đã bán';
+      sold = rawSoldCount.toString().replaceAll('đã bán', '').trim();
     } else if (map['monthly_sales'] != null) {
-      sold = '${map['monthly_sales']} đã bán';
+      sold = '${map['monthly_sales']}';
     } else if (map['sold'] != null) {
-      sold = '${map['sold']} đã bán';
+      sold = '${map['sold']}';
     } else {
-      sold = '0 đã bán';
+      sold = '0';
     }
 
     final rs = map['review_summary'];
@@ -155,9 +153,7 @@ class FavoriteProductItem {
       priceVnd: price,
       priceDisplay: map['price_display']?.toString() ?? _formatVnd(price),
       optionLabel: optionLabel,
-      imageUrl: imageUrl.isNotEmpty
-          ? imageUrl
-          : 'https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=500&q=80',
+      imageUrl: imageUrl,
       variantId: map['variant_id']?.toString() ??
           (variantsList.isNotEmpty
               ? variantsList.first['id']?.toString() ?? ''
@@ -168,7 +164,7 @@ class FavoriteProductItem {
       soldCount: sold,
       rating: rating,
       isAvailable: !isProductOutOfStock(map),
-      isMall: map['is_mall'] as bool? ?? true,
+      isMall: map['is_mall'] as bool? ?? false,
       hasVideo: map['has_video'] as bool? ?? false,
     );
   }
@@ -512,7 +508,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -566,7 +562,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => SafeArea(
         child: Column(
@@ -675,7 +671,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 style: const TextStyle(fontSize: 14, color: Color(0xFF1F2937)),
               )
             : const Text(
-                'Đã lưu',
+                'Đã thích',
                 style: TextStyle(
                   color: Color(0xFF1F2937),
                   fontSize: 18,
@@ -845,7 +841,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                     ],
                     Center(
                       child: Text(
-                        'Tất Cả',
+                        'Tất cả',
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: _activeTab == 'all'
@@ -1029,18 +1025,15 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
         }
       }
     }
-    lowestPrice ??= (item.priceVnd > 0 ? item.priceVnd : 100000);
+    lowestPrice ??= item.priceVnd;
 
     final hasDiscount = item.discountPercent > 0;
-    final originalPriceInt = hasDiscount && item.discountPercent < 100
-        ? (lowestPrice * 100 / (100 - item.discountPercent)).round()
-        : null;
     final imageUrl = item.imageUrl;
 
     return GestureDetector(
       onTap: () => _navigateToProduct(item),
       child: Container(
-        decoration: AppDecorations.card(radius: 14),
+        decoration: AppDecorations.card(radius: 4),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1166,45 +1159,34 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        '$lowestPrice ₫',
+                        priceLabel(lowestPrice),
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
                           fontSize: 13.5,
                         ),
                       ),
-                      if (originalPriceInt != null && originalPriceInt > lowestPrice) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          '$originalPriceInt ₫',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 10,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                   const SizedBox(height: 2),
                   // Rating & Sold Row
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
-                      const SizedBox(width: 2),
-                      Text(
-                        item.rating > 0 ? item.rating.toStringAsFixed(1) : '0',
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                      if (item.rating > 0) ...[
+                        const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
+                        const SizedBox(width: 2),
+                        Text(
+                          item.rating.toStringAsFixed(1),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
+                        const SizedBox(width: 4),
+                      ],
                       Text(
-                        item.soldCount.contains('đã bán')
-                            ? '• ${item.soldCount}'
-                            : '• Đã bán ${item.soldCount}',
+                        soldLabel(item.soldCount),
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,
@@ -1244,7 +1226,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: () => _quickAddToCart(item),
@@ -1347,7 +1329,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 foregroundColor: AppColors.primary,
                 side: const BorderSide(color: AppColors.primary),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
               child: const Text('Xóa tìm kiếm'),
@@ -1408,7 +1390,7 @@ class _FavoritesPageState extends ConsumerState<FavoritesPage> {
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
               child: const Text(

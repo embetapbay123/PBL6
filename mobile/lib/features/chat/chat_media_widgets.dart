@@ -183,7 +183,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
           color: widget.isUserBubble
               ? Colors.white.withValues(alpha: 0.16)
               : const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: widget.isUserBubble
                 ? Colors.white30
@@ -195,7 +195,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
           children: [
             if (_bytes != null)
               ClipRRect(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(4),
                 child: Image.memory(
                   _bytes!,
                   width: 154,
@@ -211,7 +211,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
                   size: 16,
                   color: widget.isUserBubble
                       ? Colors.white
-                      : const Color(0xFFBA3416),
+                      : const Color(0xFFEE4D2D),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
@@ -241,7 +241,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
         height: 84,
         decoration: BoxDecoration(
           color: widget.isUserBubble ? Colors.white12 : const Color(0xFFF1F5F9),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: const Center(
           child: SizedBox(
@@ -260,7 +260,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             color: Colors.black12,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -287,7 +287,7 @@ class _ChatPrivateAttachmentViewState extends State<ChatPrivateAttachmentView> {
     return GestureDetector(
       onTap: _openFullImage,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
         child: Image.memory(
           _bytes!,
           width: 92,
@@ -335,7 +335,7 @@ class ChatDraftAttachmentTray extends StatelessWidget {
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: isError
                     ? const Color(0xFFFCA5A5)
@@ -345,7 +345,7 @@ class ChatDraftAttachmentTray extends StatelessWidget {
             child: Row(
               children: [
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                   child: Container(
                     width: 44,
                     height: 44,
@@ -356,7 +356,7 @@ class ChatDraftAttachmentTray extends StatelessWidget {
                             child: Icon(
                               Icons.videocam_rounded,
                               size: 22,
-                              color: Color(0xFFBA3416),
+                              color: Color(0xFFEE4D2D),
                             ),
                           ),
                   ),
@@ -395,7 +395,7 @@ class ChatDraftAttachmentTray extends StatelessWidget {
                         LinearProgressIndicator(
                           value: item.progress > 0 ? item.progress : null,
                           minHeight: 3,
-                          color: const Color(0xFFBA3416),
+                          color: const Color(0xFFEE4D2D),
                           backgroundColor: const Color(0xFFE2E8F0),
                         ),
                       ],
@@ -415,7 +415,7 @@ class ChatDraftAttachmentTray extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFBA3416),
+                        color: Color(0xFFEE4D2D),
                       ),
                     ),
                   ),
@@ -465,7 +465,7 @@ class AiMediaConsentCard extends StatelessWidget {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFFED7AA)),
       ),
       child: Column(
@@ -496,7 +496,7 @@ class AiMediaConsentCard extends StatelessWidget {
                   height: 20,
                   child: Checkbox(
                     value: consent,
-                    activeColor: const Color(0xFFBA3416),
+                    activeColor: const Color(0xFFEE4D2D),
                     onChanged: locked
                         ? null
                         : (val) => onConsentChanged(val ?? false),
@@ -524,7 +524,7 @@ class AiMediaConsentCard extends StatelessWidget {
               enabled: !locked,
               style: const TextStyle(fontSize: 12.5),
               decoration: InputDecoration(
-                labelText: 'Mật khẩu demo',
+                labelText: 'Mật khẩu dùng thử',
                 labelStyle: const TextStyle(fontSize: 12),
                 isDense: true,
                 contentPadding:
@@ -532,7 +532,7 @@ class AiMediaConsentCard extends StatelessWidget {
                 filled: true,
                 fillColor: Colors.white,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
                 ),
               ),

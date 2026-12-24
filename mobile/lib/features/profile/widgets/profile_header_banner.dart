@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../core/app_theme.dart';
 import '../../../main.dart';
 import '../profile_model.dart';
 import '../profile_provider.dart';
@@ -31,7 +30,7 @@ class ProfileHeaderBanner extends ConsumerWidget {
           ],
         ),
         borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(24),
+          bottom: Radius.circular(4),
         ),
       ),
       padding: EdgeInsets.fromLTRB(16, topPadding + 14, 8, 22),
@@ -162,31 +161,23 @@ class ProfileHeaderBanner extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
-                    const SizedBox(height: 6),
-                    // Badge (CUSTOMER > / Kim Cương > or Đăng nhập ngay)
+                    if (!isAuth) const SizedBox(height: 6),
+                    if (!isAuth)
                     InkWell(
                       onTap: () {
-                        if (!isAuth) {
-                          Navigator.pushNamed(context, '/login');
-                          return;
-                        }
-                        AppNoticeDialog.show(
-                          context,
-                          message: 'Hạng thành viên của bạn: ${profile.tier}',
-                          buttonText: 'Đã hiểu',
-                        );
+                        Navigator.pushNamed(context, '/login');
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
                         decoration: BoxDecoration(
                           color: const Color(0xFF1E293B).withAlpha(150),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(4),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              isAuth ? profile.tier : 'Đăng nhập ngay',
+                              'Đăng nhập ngay',
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 12.0,

@@ -106,7 +106,7 @@ class AppBottomNav extends ConsumerWidget {
     return Expanded(
       child: InkWell(
         onTap: () => onTap(index),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         splashColor: AppColors.primaryLight,
         highlightColor: Colors.transparent,
         child: Padding(

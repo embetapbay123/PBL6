@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../core/product_utils.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
@@ -18,7 +20,7 @@ import 'widgets/storefront_sections_view.dart';
 class StorePage extends ConsumerStatefulWidget {
   const StorePage({
     super.key,
-    this.shopId = 'd3e00000-0000-4000-8000-000000000201',
+    required this.shopId,
     this.shopName,
   });
 
@@ -35,113 +37,13 @@ typedef ShopPage = StorePage;
 class _StorePageState extends ConsumerState<StorePage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final ScrollController _nestedScrollController = ScrollController();
-  bool _isFollowing = false;
-  final Set<String> _savedVouchers = {};
   String? _selectedCategory;
   String? _selectedCategoryId;
   String _productSort = 'popular';
-  final GlobalKey _featuredProductsKey = GlobalKey();
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   bool _isSearching = false;
-
-  void _scrollToFeaturedProducts() {
-    // 1. Collapse the outer SliverAppBar (Store header) completely
-    if (_nestedScrollController.hasClients) {
-      _nestedScrollController.animateTo(
-        _nestedScrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 400),
-        curve: Curves.easeInOut,
-      );
-    }
-
-    // 2. Scroll the inner body ListView to the featured products section
-    final targetContext = _featuredProductsKey.currentContext;
-    if (targetContext != null) {
-      Scrollable.ensureVisible(
-        targetContext,
-        duration: const Duration(milliseconds: 500),
-        curve: Curves.easeInOut,
-        alignment: 0.0,
-      );
-    }
-  }
-
-  final List<Map<String, dynamic>> _featuredProductsFallback = [
-    {
-      'id': 'prod-phone-01',
-      'title': 'Điện thoại thông minh màn hình AMOLED 128GB',
-      'discount': '-25%',
-      'price_vnd': 5990000,
-      'original_price_vnd': 7990000,
-      'rating': 4.9,
-      'sold': '1,2K',
-      'icon': Icons.phone_android_rounded,
-      'color': Colors.indigo,
-      'category': 'Điện thoại',
-    },
-    {
-      'id': 'prod-earbuds-01',
-      'title': 'Tai nghe không dây Bluetooth chống ồn, pin lâu',
-      'discount': '-30%',
-      'price_vnd': 699000,
-      'original_price_vnd': 999000,
-      'rating': 4.8,
-      'sold': '2,1K',
-      'icon': Icons.headphones_rounded,
-      'color': Colors.grey,
-      'category': 'Tai nghe',
-    },
-    {
-      'id': 'prod-watch-01',
-      'title': 'Đồng hồ thông minh theo dõi sức khỏe đa năng',
-      'discount': '-20%',
-      'price_vnd': 1590000,
-      'original_price_vnd': 1990000,
-      'rating': 4.9,
-      'sold': '842',
-      'icon': Icons.watch_rounded,
-      'color': Colors.blueGrey,
-      'category': 'Đồng hồ',
-    },
-    {
-      'id': 'prod-powerbank-01',
-      'title': 'Sạc dự phòng 20000mAh sạc nhanh 22.5W',
-      'discount': '-35%',
-      'price_vnd': 390000,
-      'original_price_vnd': 599000,
-      'rating': 4.7,
-      'sold': '1,5K',
-      'icon': Icons.battery_charging_full_rounded,
-      'color': Colors.amber,
-      'category': 'Phụ kiện',
-    },
-    {
-      'id': 'prod-laptop-01',
-      'title': 'Laptop Pro 14 inch mỏng nhẹ hiệu năng cao',
-      'discount': '-15%',
-      'price_vnd': 18990000,
-      'original_price_vnd': 21990000,
-      'rating': 4.9,
-      'sold': '520',
-      'icon': Icons.laptop_mac_rounded,
-      'color': Colors.blue,
-      'category': 'Laptop',
-    },
-    {
-      'id': 'prod-camera-01',
-      'title': 'Camera an ninh Wifi góc siêu rộng 2K',
-      'discount': '-28%',
-      'price_vnd': 490000,
-      'original_price_vnd': 690000,
-      'rating': 4.8,
-      'sold': '930',
-      'icon': Icons.videocam_rounded,
-      'color': Colors.deepOrange,
-      'category': 'Camera',
-    },
-  ];
 
   @override
   void initState() {
@@ -300,7 +202,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     final profile = storeProfileAsync.valueOrNull ??
         StoreProfile(
           id: widget.shopId,
-          name: effectiveShopName.isNotEmpty ? effectiveShopName : 'Cửa hàng',
+          name: effectiveShopName.isNotEmpty ? effectiveShopName : 'Shop',
         );
 
     final storeVouchers = storeVouchersAsync.valueOrNull ?? const [];
@@ -325,7 +227,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
 
     final displayProducts = storeProducts.isNotEmpty
         ? storeProducts
-        : (catalogProducts.isNotEmpty ? catalogProducts : _featuredProductsFallback);
+        : catalogProducts;
 
     final List<Map<String, dynamic>> filteredDisplayProducts;
     if (storeProducts.isNotEmpty && storeQueriedAsync?.hasValue == true) {
@@ -354,8 +256,6 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     double sumRatings = 0.0;
     int ratedCount = 0;
     int totalReviews = 0;
-    int positiveCount = 0;
-    DateTime? earliestProductCreated;
 
     for (final p in displayProducts) {
       // Check review_summary: { count: int, average: num }
@@ -369,18 +269,12 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             sumRatings += avg * cnt;
             ratedCount += cnt;
           }
-          if (avg >= 4.0) {
-            positiveCount += cnt;
-          }
         }
       } else {
         final r = p['rating'] ?? p['avg_rating'] ?? p['rating_average'];
         if (r is num && r > 0) {
           sumRatings += r.toDouble();
           ratedCount++;
-          if (r >= 4.0) {
-            positiveCount++;
-          }
         }
         final rev = p['reviews_count'] ?? p['review_count'] ?? p['rating_count'];
         if (rev is num && rev > 0) {
@@ -388,14 +282,6 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
         }
       }
 
-      if (p['created_at'] != null) {
-        try {
-          final dt = DateTime.parse(p['created_at'].toString());
-          if (earliestProductCreated == null || dt.isBefore(earliestProductCreated)) {
-            earliestProductCreated = dt;
-          }
-        } catch (_) {}
-      }
     }
 
     final double storeRating = profile.rating > 0
@@ -408,49 +294,12 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             ? (totalReviews >= 1000
                 ? '${(totalReviews / 1000).toStringAsFixed(1).replaceAll('.', ',')}K'
                 : totalReviews.toString())
-            : (storeRating > 0 ? storeRating.toStringAsFixed(1) : '0'));
-
-    final int calculatedPositiveRate = totalReviews > 0
-        ? ((positiveCount / totalReviews) * 100).round()
-        : profile.positiveFeedbackRate;
-
-    String activeDurationStr = (profile.activeDuration != '0' && profile.activeDuration.isNotEmpty)
-        ? profile.activeDuration
-        : '';
-    if (activeDurationStr.isEmpty) {
-      if (earliestProductCreated != null) {
-        final diffDays = DateTime.now().difference(earliestProductCreated).inDays;
-        final years = (diffDays / 365).floor();
-        if (years >= 1) {
-          activeDurationStr = '$years năm';
-        } else {
-          final months = (diffDays / 30).floor();
-          activeDurationStr = '${months > 0 ? months : 1} tháng';
-        }
-      } else {
-        activeDurationStr = '0';
-      }
-    }
-
-    String storeSlogan = profile.slogan;
-    if (storeSlogan.isEmpty) {
-      final sName = effectiveShopName.toLowerCase();
-      if (sName.contains('mây xanh')) {
-        storeSlogan = 'Đồ dùng cho góc nhà và bàn làm việc. Mây Xanh Living mang tới không gian sống xanh, tối giản và tiện ích.';
-      } else if (sName.contains('an nhiên')) {
-        storeSlogan = 'Thời trang thiết kế trẻ trung, chất liệu organic thoáng mát.';
-      } else if (sName.contains('techzone')) {
-        storeSlogan = 'Công nghệ chính hãng';
-      }
-    }
+            : '0');
 
     final effectiveProfile = profile.copyWith(
       productCount: formattedProductCount,
       reviewCount: reviewCountStr,
-      activeDuration: activeDurationStr,
       rating: storeRating,
-      positiveFeedbackRate: calculatedPositiveRate,
-      slogan: storeSlogan,
     );
 
     // Prefer server-returned store categories; fall back to local extraction
@@ -533,7 +382,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                       height: 38,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(4),
                         boxShadow: const [
                           BoxShadow(
                             color: Colors.black12,
@@ -554,7 +403,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         ),
                         cursorColor: const Color(0xFFEE4D2D),
                         decoration: const InputDecoration(
-                          hintText: 'Tìm theo tên, shop, SKU...',
+                          hintText: 'Tìm trong Shop',
                           hintStyle: TextStyle(
                             fontSize: 13.5,
                             color: Color(0xFF9CA3AF),
@@ -607,7 +456,20 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                   ),
                   IconButton(
                     icon: const Icon(Icons.share_outlined, color: Colors.white),
-                    onPressed: () {},
+                    tooltip: 'Chia sẻ',
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(
+                          text: ref
+                              .read(apiProvider)
+                              .webLink('/stores/${widget.shopId}'),
+                        ),
+                      );
+                      AppNoticeDialog.show(
+                        context,
+                        message: 'Đã sao chép liên kết Shop.',
+                      );
+                    },
                   ),
                   Stack(
                     alignment: Alignment.center,
@@ -660,10 +522,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         padding: EdgeInsets.fromLTRB(16, topPadding + 48, 16, 8),
                         child: StoreHeaderView(
                           profile: effectiveProfile,
-                          isFollowing: _isFollowing,
-                          onToggleFollow: () {
-                            setState(() => _isFollowing = !_isFollowing);
-                          },
+                          showRating: totalReviews > 0,
                         ),
                       ),
                     ),
@@ -690,7 +549,29 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 ],
               ),
             ),
-            if (_tabController.index == 0)
+            if (ref.watch(storeOpeningProvider(widget.shopId)).valueOrNull
+                case {'paused': true} && final opening)
+              _buildPausedNotice(opening),
+            if (storeProductsAsync.hasError && displayProducts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Text(
+                      errorMessage(storeProductsAsync.error!),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: () => ref.invalidate(
+                        storeProductsListProvider(widget.shopId),
+                      ),
+                      child: const Text('Thử lại'),
+                    ),
+                  ],
+                ),
+              )
+            else if (_tabController.index == 0)
               ..._buildHomeTab(
                 effectiveProfile,
                 filteredDisplayProducts,
@@ -724,16 +605,30 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
     );
   }
 
-  Widget _buildVoucherCard(StoreVoucherItem voucher) {
-    final isSaved = _savedVouchers.contains(voucher.id);
-
+  Widget _buildPausedNotice(Map opening) {
+    final resume = opening['resume_on']?.toString() ?? '';
+    final note = opening['pause_note']?.toString().trim() ?? '';
     return Container(
-      width: 220,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      color: const Color(0xFFFFFBEB),
+      child: Text(
+        'Shop đang tạm nghỉ, chưa nhận đơn mới'
+        '${resume.isEmpty ? '' : '. Mở lại ngày ${resume.split('-').reversed.join('/')}'}.'
+        '${note.isEmpty ? '' : ' Lời nhắn: $note'}',
+        style: const TextStyle(fontSize: 13, color: Color(0xFF92400E)),
+      ),
+    );
+  }
+
+  Widget _buildVoucherCard(StoreVoucherItem voucher) {
+    return Container(
+      width: 290,
       margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.primary.withAlpha(50)),
       ),
       child: Row(
@@ -742,7 +637,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(Icons.confirmation_number_outlined, color: AppColors.primary, size: 22),
           ),
@@ -765,33 +660,24 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(
-                  voucher.expiry,
-                  style: const TextStyle(fontSize: 9.5, color: AppColors.textMuted),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                if (voucher.expiry.isNotEmpty)
+                  Text(
+                    voucher.expiry,
+                    style: const TextStyle(fontSize: 9.5, color: AppColors.textMuted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
           FilledButton(
-            onPressed: () {
-              setState(() {
-                if (isSaved) {
-                  _savedVouchers.remove(voucher.id);
-                } else {
-                  _savedVouchers.add(voucher.id);
-                }
-              });
-            },
+            onPressed: () => _tabController.animateTo(1),
             style: FilledButton.styleFrom(
-              backgroundColor: isSaved ? Colors.grey.shade300 : AppColors.primary,
-              foregroundColor: isSaved ? Colors.black87 : Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              minimumSize: Size.zero,
-              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 30),
+              visualDensity: VisualDensity.standard,
             ),
-            child: Text(isSaved ? 'Đã lưu' : 'Lưu', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+            child: const Text('Dùng ngay', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -822,7 +708,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF7ED),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: AppColors.primary.withAlpha(70)),
             ),
             child: Row(
@@ -831,7 +717,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
-                    'Bạn là chủ gian hàng này',
+                    'Bạn là chủ Shop này',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -864,7 +750,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: const Color(0xFFE5E7EB), width: 0.8),
             ),
             child: Text(
@@ -903,59 +789,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
               _tabController.animateTo(1);
             });
           },
-        )
-      else
-      // Shop Promo Banner
-      GestureDetector(
-        onTap: _scrollToFeaturedProducts,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: AppColors.aiBannerGradient,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'ƯU ĐÃI RIÊNG TẠI SHOP',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Giảm đến 40%',
-                      style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Mua ngay',
-                            style: TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
-                          ),
-                          Icon(Icons.chevron_right, color: AppColors.primary, size: 14),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 64),
-            ],
-          ),
         ),
-      ),
 
       const SizedBox(height: 16),
 
@@ -1018,7 +852,6 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
 
       // Featured Products Section
       Padding(
-        key: _featuredProductsKey,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(
           children: [
@@ -1307,12 +1140,12 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primary.withAlpha(20) : Colors.grey.shade100,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: isSelected ? AppColors.primary : Colors.grey.shade300,
           ),
@@ -1389,7 +1222,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   Widget _buildCategoryCircle(IconData icon, String label, {VoidCallback? onTap}) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(30),
+      borderRadius: BorderRadius.circular(4),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Column(
@@ -1422,22 +1255,22 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
   }
 
   Widget _buildProductCard(Map<String, dynamic> item) {
-    final id = item['id']?.toString() ?? 'prod-01';
+    final id = item['id']?.toString() ?? '';
     final title = item['title']?.toString() ?? '';
 
     // Price extraction
-    int priceInt = 100000;
+    int priceInt = 0;
     if (item['price_vnd'] != null) {
-      priceInt = int.tryParse(item['price_vnd'].toString()) ?? 100000;
+      priceInt = int.tryParse(item['price_vnd'].toString()) ?? 0;
     } else if (item['variants'] is List && (item['variants'] as List).isNotEmpty) {
       final firstVariant = (item['variants'] as List).first;
       if (firstVariant is Map && firstVariant['price_vnd'] != null) {
-        priceInt = int.tryParse(firstVariant['price_vnd'].toString()) ?? 100000;
+        priceInt = int.tryParse(firstVariant['price_vnd'].toString()) ?? 0;
       }
     }
     final originalPriceInt = item['original_price_vnd'] != null
         ? int.tryParse(item['original_price_vnd'].toString())
-        : (priceInt * 1.25).round();
+        : null;
 
     // Image extraction
     String? imageUrl;
@@ -1453,7 +1286,12 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
       imageUrl = item['image_url'].toString();
     }
 
-    final rating = item['rating']?.toString() ?? '4.8';
+    final summary = item['review_summary'];
+    final average =
+        summary is Map && ((summary['count'] as num?) ?? 0) > 0
+            ? (summary['average'] as num?)
+            : null;
+    final rating = average?.toStringAsFixed(1) ?? '';
     final rawSold = item['sold'] ??
         item['sold_count'] ??
         item['monthly_sales'] ??
@@ -1478,7 +1316,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
@@ -1497,7 +1335,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                 fit: StackFit.expand,
                 children: [
                   ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                     child: Container(
                       color: Colors.grey.shade50,
                       child: imageUrl != null && imageUrl.startsWith('http')
@@ -1521,6 +1359,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                             ),
                     ),
                   ),
+                  if (originalPriceInt != null && originalPriceInt > priceInt)
                   Positioned(
                     top: 8,
                     left: 8,
@@ -1528,10 +1367,10 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
-                        item['discount']?.toString() ?? '-20%',
+                        '-${((1 - priceInt / originalPriceInt) * 100).round()}%',
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -1666,19 +1505,21 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
-                      const SizedBox(width: 2),
-                      Text(
-                        rating,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                      if (rating.isNotEmpty) ...[
+                        const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
+                        const SizedBox(width: 2),
+                        Text(
+                          rating,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
+                        const SizedBox(width: 6),
+                      ],
                       Text(
-                        '• Đã bán $sold',
+                        soldLabel('$sold'),
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,
@@ -1721,7 +1562,7 @@ class _StorePageState extends ConsumerState<StorePage> with SingleTickerProvider
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: isOutOfStock ? null : () => _quickAddToCart(item),

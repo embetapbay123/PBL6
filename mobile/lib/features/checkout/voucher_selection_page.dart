@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 
@@ -126,16 +125,10 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
           'voucher': {
             'code': _selectedPlatformVoucher!,
             'scope': 'PLATFORM',
-            'discount_type': 'FIXED',
-            'discount_value': 5000,
-            'min_goods_vnd': 100000,
-            'usage_limit': 50,
-            'ends_at': '2027-11-02T14:32:00.000Z',
             'status': 'ACTIVE',
           },
           'eligible': true,
           'reason': 'Đã chọn',
-          'estimated_discount_vnd': 5000,
         });
       }
     }
@@ -155,16 +148,10 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
               'scope': 'STORE',
               'store_id': storeId,
               'store_name': sName,
-              'discount_type': 'FIXED',
-              'discount_value': 10000,
-              'min_goods_vnd': 100000,
-              'usage_limit': 50,
-              'ends_at': '2027-11-02T14:32:00.000Z',
               'status': 'ACTIVE',
             },
             'eligible': true,
             'reason': 'Đã chọn',
-            'estimated_discount_vnd': 10000,
           });
         }
       }
@@ -205,7 +192,6 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                     'voucher': v,
                     'eligible': true,
                     'reason': 'Có thể áp dụng',
-                    'estimated_discount_vnd': v['discount_value'] ?? 0,
                   });
           }
         }
@@ -216,49 +202,6 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
       }
     } catch (_) {}
 
-    if (_allVouchers.isNotEmpty) return;
-
-    try {
-      final data = await ApiClient.loadServerVouchers();
-      final items = <Map<String, dynamic>>[];
-      final sIds = widget.storeNames.keys.toList();
-
-      final pvList = (data['platform_vouchers'] as List?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
-          .where((v) => v['status']?.toString().toUpperCase() == 'ACTIVE')
-          .toList() ?? [];
-      for (final v in pvList) {
-        items.add({
-          'voucher': v,
-          'eligible': true,
-          'reason': 'Có thể áp dụng',
-          'estimated_discount_vnd': v['discount_value'] ?? 0,
-        });
-      }
-
-      final svList = (data['store_vouchers'] as List?)
-          ?.map((e) => Map<String, dynamic>.from(e as Map))
-          .where((v) {
-            final status = v['status']?.toString().toUpperCase();
-            if (status != 'ACTIVE') return false;
-            if (sIds.isEmpty) return true;
-            final sid = v['store_id']?.toString() ?? '';
-            return sIds.contains(sid);
-          })
-          .toList() ?? [];
-      for (final v in svList) {
-        items.add({
-          'voucher': v,
-          'eligible': true,
-          'reason': 'Có thể áp dụng',
-          'estimated_discount_vnd': v['discount_value'] ?? 0,
-        });
-      }
-
-      if (mounted && items.isNotEmpty) {
-        setState(() => _allVouchers = items);
-      }
-    } catch (_) {}
   }
 
   Future<Map<String, dynamic>?> _runCheckoutSuggestion({
@@ -399,9 +342,8 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
   }
 
   String _formatVoucherDate(String? isoString) {
-    if (isoString == null || isoString.isEmpty) return '2/11/2027';
-    final dt = DateTime.tryParse(isoString)?.toLocal();
-    if (dt == null) return '2/11/2027';
+    final dt = DateTime.tryParse(isoString ?? '')?.toLocal();
+    if (dt == null) return '';
     return '${dt.day}/${dt.month}/${dt.year}';
   }
 
@@ -519,16 +461,18 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
               'scope': scope,
               'store_id': effectiveStoreId,
               'store_name': sName,
-              'discount_type': result['discount_type'] ?? 'FIXED',
-              'discount_value': result['discount_value'] ?? 10000,
-              'min_goods_vnd': result['min_goods_vnd'] ?? 100000,
-              'usage_limit': 50,
-              'ends_at': result['ends_at'] ?? '2027-11-02T14:32:00.000Z',
+              for (final key in const [
+                'discount_type',
+                'discount_value',
+                'max_discount_vnd',
+                'min_goods_vnd',
+                'ends_at',
+              ])
+                if (result[key] != null) key: result[key],
               'status': 'ACTIVE',
             },
             'eligible': true,
             'reason': 'Có thể áp dụng',
-            'estimated_discount_vnd': result['discount_value'] ?? 10000,
           };
 
           setState(() {
@@ -574,7 +518,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
     AppNoticeDialog.show(
       context,
       title: 'Điều kiện mã $code',
-      message: '• Hạn sử dụng: ${_formatVoucherDate(endsAt)}\n• Đơn tối thiểu: ${_formatPrice(minGoods)}\n• Giới hạn 1 voucher cho mỗi loại đơn hàng hợp lệ.',
+      message: '• Hạn sử dụng: ${_formatVoucherDate(endsAt)}\n• Đơn tối thiểu: ${_formatPrice(minGoods)}',
       buttonText: 'Đóng',
       duration: const Duration(seconds: 5),
     );
@@ -584,7 +528,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
     AppNoticeDialog.show(
       context,
       title: 'Thông báo',
-      message: 'Mỗi đơn hàng có thể áp dụng 01 Voucher Vận chuyển và 01 Voucher Giảm giá từ Shop hoặc Sàn',
+      message: 'Mỗi Shop dùng một mã của Shop. Cả lần đặt dùng thêm một mã PBL6.',
       buttonText: 'Đã hiểu',
       duration: const Duration(seconds: 5),
     );
@@ -724,8 +668,8 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
       appBar: AppBar(
         title: Text(
           widget.targetStoreId != null
-              ? 'Voucher Cửa Hàng'
-              : (widget.onlyPlatform ? 'Voucher Sàn' : 'Chọn Voucher'),
+              ? 'Voucher của Shop'
+              : (widget.onlyPlatform ? 'PBL6 Voucher' : 'Chọn Voucher'),
           style: const TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.bold,
@@ -850,7 +794,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                             ),
                           )
                         : Text(
-                            'ÁP DỤNG',
+                            'Áp dụng',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.bold,
@@ -870,7 +814,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
               children: [
-                // Section 1: Voucher toàn sàn
+                // Section 1: PBL6 Voucher
                 if (platformVouchers.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10, top: 4),
@@ -878,7 +822,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: const [
                         Text(
-                          'Voucher toàn sàn',
+                          'PBL6 Voucher',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -899,7 +843,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                   const SizedBox(height: 16),
                 ],
 
-                // Section 2: Voucher từ Store
+                // Section 2: Voucher của Shop
                 if (storeVouchers.isNotEmpty) ...[
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10, top: 4),
@@ -907,7 +851,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: const [
                         Text(
-                          'Voucher từ Store',
+                          'Voucher của Shop',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
@@ -1033,7 +977,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                                   );
                                 },
                           child: const Text(
-                            'ĐỒNG Ý',
+                            'Đồng ý',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.bold,
@@ -1064,7 +1008,8 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
     final maxDiscount = (v['max_discount_vnd'] as num?)?.toInt();
     final minGoods = (v['min_goods_vnd'] as num?)?.toInt() ?? 0;
     final endsAt = v['ends_at']?.toString();
-    final usageLimit = (v['usage_limit'] as num?)?.toInt() ?? 50;
+    // How many times this buyer may use it; usage_limit is shared by everyone.
+    final perCustomer = (v['per_customer_limit'] as num?)?.toInt() ?? 1;
 
     final eligible = vItem['eligible'] != false;
     final reason = vItem['reason']?.toString() ?? '';
@@ -1080,7 +1025,8 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
         discountTitle += ' (Tối đa ${_formatPrice(maxDiscount)})';
       }
     } else {
-      discountTitle = 'Giảm ${_formatPrice(discountValue)}';
+      discountTitle =
+          discountValue > 0 ? 'Giảm ${_formatPrice(discountValue)}' : 'Mã $code';
     }
     if (minGoods > 0) {
       discountTitle += ' cho đơn từ ${_formatPrice(minGoods)}';
@@ -1156,13 +1102,13 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          isPlatform ? Icons.local_shipping_outlined : Icons.confirmation_number_outlined,
+                          Icons.confirmation_number_outlined,
                           color: Colors.white,
                           size: 26,
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          isPlatform ? 'PBL6 VIP' : 'STORE',
+                          isPlatform ? 'PBL6' : 'Shop',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -1172,7 +1118,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                           ),
                         ),
                         Text(
-                          isPlatform ? 'TOÀN SÀN' : 'VOUCHER',
+                          'Voucher',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white,
@@ -1211,14 +1157,14 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                                       ),
                                     ),
                                     const SizedBox(width: 4),
-                                    Container(
+                                    if (perCustomer > 1) Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                       decoration: BoxDecoration(
                                         color: isPlatform ? const Color(0xFFE8F8F5) : AppColors.primarySoft,
                                         borderRadius: BorderRadius.circular(2),
                                       ),
                                       child: Text(
-                                        'x$usageLimit',
+                                        'x$perCustomer',
                                         style: TextStyle(
                                           color: stubColor,
                                           fontSize: 11,
@@ -1257,7 +1203,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                                 Row(
                                   children: [
                                     Text(
-                                      'HSD: ${_formatVoucherDate(endsAt)}',
+                                      endsAt == null ? '' : 'HSD: ${_formatVoucherDate(endsAt)}',
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         color: Color(0xFF888888),
@@ -1267,7 +1213,7 @@ class _VoucherSelectionPageState extends ConsumerState<VoucherSelectionPage> {
                                     GestureDetector(
                                       onTap: () => _showTermsDialog(vItem),
                                       child: const Text(
-                                        'Điều Kiện',
+                                        'Điều kiện',
                                         style: TextStyle(
                                           fontSize: 11.5,
                                           color: Color(0xFF1890FF),

@@ -35,7 +35,7 @@ class ControlledCheckout extends MockApiClient {
         requestOptions: request,
         statusCode: priceChanged ? 409 : 501,
         data: {
-          'code': priceChanged ? 'PRICE_CHANGED' : 'NOT_IMPLEMENTED',
+          'code': priceChanged ? 'QUOTE_CHANGED' : 'NOT_IMPLEMENTED',
           'message': 'Checkout chưa hoàn thiện.',
         },
       ),
@@ -140,7 +140,7 @@ void main() {
       client.requests.last.complete(quote(150000));
       await tester.pump();
       await tester.pump();
-      expect(find.text('150000 ₫'), findsWidgets);
+      expect(find.text('150.000 đ'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -171,13 +171,11 @@ void main() {
       await open(tester, client);
       expect(client.requests.length, 1);
       await tester.scrollUntilVisible(
-        find.byKey(const Key('payment_method_dropdown')),
+        find.byKey(const Key('payment_SANDBOX')),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.byKey(const Key('payment_method_dropdown')));
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Sepay').last);
+      await tester.tap(find.byKey(const Key('payment_SANDBOX')));
       await tester.pump();
       expect(client.requests.length, 2);
       client.requests[1].complete(quote(150000));
@@ -186,8 +184,8 @@ void main() {
       client.requests[0].complete(quote(100000));
       await tester.pump();
       await tester.pump();
-      expect(find.text('150000 ₫'), findsWidgets);
-      expect(find.text('100000 ₫'), findsNothing);
+      expect(find.text('150.000 đ'), findsWidgets);
+      expect(find.text('100.000 đ'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

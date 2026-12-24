@@ -7,12 +7,14 @@ class HeroBannerCarousel extends StatefulWidget {
   final List<BannerItem> banners;
   final Function(String categoryName)? onCategoryTapped;
   final Function(BannerItem banner)? onBannerTapped;
+  final String Function(String path)? imageLink;
 
   const HeroBannerCarousel({
     super.key,
     this.banners = BannerRepository.defaultBanners,
     this.onCategoryTapped,
     this.onBannerTapped,
+    this.imageLink,
   });
 
   @override
@@ -99,7 +101,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
   Widget _buildBannerCard(BuildContext context, BannerItem banner) {
     return Material(
       color: banner.backgroundColor,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () {
@@ -109,7 +111,7 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
             widget.onCategoryTapped!(banner.categoryName);
           }
         },
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -175,12 +177,12 @@ class _HeroBannerCarouselState extends State<HeroBannerCarousel> {
               ),
               const SizedBox(width: 12),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: SizedBox(
                   width: 110,
                   height: 140,
                   child: Image.network(
-                    banner.imageUrl,
+                    widget.imageLink?.call(banner.imageUrl) ?? banner.imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (ctx, err, stack) => Container(
                       color: const Color(0xFFEFE8DE),

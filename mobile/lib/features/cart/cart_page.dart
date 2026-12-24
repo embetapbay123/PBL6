@@ -80,17 +80,17 @@ class _CartPageState extends ConsumerState<CartPage> {
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(
               color: isFocusedOrHovered
-                  ? const Color(0xFFBA3416)
+                  ? const Color(0xFFEE4D2D)
                   : const Color(0xFFD1D5DB),
               width: isFocusedOrHovered ? 1.5 : 1.2,
             ),
             boxShadow: _searchFocusNode.hasFocus
                 ? [
                     BoxShadow(
-                      color: const Color(0xFFBA3416).withValues(alpha: 0.08),
+                      color: const Color(0xFFEE4D2D).withValues(alpha: 0.08),
                       blurRadius: 6,
                       offset: const Offset(0, 1),
                     ),
@@ -104,7 +104,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                 child: Icon(
                   Icons.search,
                   color: isFocusedOrHovered
-                      ? const Color(0xFFBA3416)
+                      ? const Color(0xFFEE4D2D)
                       : const Color(0xFF6B7280),
                   size: 20,
                 ),
@@ -160,11 +160,11 @@ class _CartPageState extends ConsumerState<CartPage> {
                 padding: const EdgeInsets.all(4),
                 child: Material(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   child: Tooltip(
                     message: 'Tìm kiếm',
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       onTap: () => _handleSearch(_searchController.text),
                       child: const Padding(
                         padding: EdgeInsets.symmetric(
@@ -227,14 +227,6 @@ class _CartPageState extends ConsumerState<CartPage> {
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                     color: AppColors.textPrimary,
-                  ),
-                ),
-                const Text(
-                  'Giỏ hàng của bạn',
-                  style: TextStyle(
-                    fontSize: 0,
-                    height: 0,
-                    color: Colors.transparent,
                   ),
                 ),
               ],
@@ -350,7 +342,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                               vertical: 12,
                             ),
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                           ),
                           onPressed: () =>
@@ -446,7 +438,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                           ),
                           const SizedBox(height: 8),
                           const Text(
-                            'Hãy khám phá thêm hàng ngàn sản phẩm hấp dẫn trên PBL6 Marketplace!',
+                            'Chọn sản phẩm bạn thích để thêm vào giỏ.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: AppColors.textSecondary,
@@ -462,7 +454,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                 vertical: 12,
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(24),
+                                borderRadius: BorderRadius.circular(4),
                               ),
                             ),
                             onPressed: () => Navigator.pushNamedAndRemoveUntil(
@@ -642,7 +634,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color: Colors.grey.shade200,
                               width: 1,
@@ -669,7 +661,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                 child: InkWell(
                                   onTap: () =>
                                       _navigateToShop(storeId, storeName),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: BorderRadius.circular(4),
                                   child: Row(
                                     children: [
                                       Checkbox(
@@ -742,12 +734,6 @@ class _CartPageState extends ConsumerState<CartPage> {
                                       ),
                                       const SizedBox(width: 4),
                                       const Icon(
-                                        Icons.verified,
-                                        size: 15,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      const Icon(
                                         Icons.chevron_right,
                                         size: 18,
                                         color: Colors.grey,
@@ -772,18 +758,18 @@ class _CartPageState extends ConsumerState<CartPage> {
 
                                 final actionBorderRadius = isOnlyOne
                                     ? const BorderRadius.only(
-                                        topLeft: Radius.circular(12),
-                                        bottomLeft: Radius.circular(12),
-                                        bottomRight: Radius.circular(16),
+                                        topLeft: Radius.circular(4),
+                                        bottomLeft: Radius.circular(4),
+                                        bottomRight: Radius.circular(4),
                                       )
                                     : (isLast
                                           ? const BorderRadius.only(
-                                              topLeft: Radius.circular(12),
-                                              bottomLeft: Radius.circular(12),
-                                              bottomRight: Radius.circular(16),
+                                              topLeft: Radius.circular(4),
+                                              bottomLeft: Radius.circular(4),
+                                              bottomRight: Radius.circular(4),
                                             )
                                           : const BorderRadius.horizontal(
-                                              left: Radius.circular(12),
+                                              left: Radius.circular(4),
                                             ));
 
                                 final title =
@@ -893,7 +879,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                               },
                                               child: ClipRRect(
                                                 borderRadius:
-                                                    BorderRadius.circular(10),
+                                                    BorderRadius.circular(4),
                                                 child: Container(
                                                   width: 70,
                                                   height: 70,
@@ -979,9 +965,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                                                 item,
                                                               ),
                                                     borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
+                                                        BorderRadius.circular(4),
                                                     child: Container(
                                                       padding:
                                                           const EdgeInsets.symmetric(
@@ -993,9 +977,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                                           0xFFF3F4F6,
                                                         ),
                                                         borderRadius:
-                                                            BorderRadius.circular(
-                                                              6,
-                                                            ),
+                                                            BorderRadius.circular(4),
                                                       ),
                                                       child: Row(
                                                         mainAxisSize:
@@ -1068,9 +1050,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                                                                 width: 0.8,
                                                               ),
                                                               borderRadius:
-                                                                  BorderRadius.circular(
-                                                                    6,
-                                                                  ),
+                                                                  BorderRadius.circular(4),
                                                             ),
                                                             child: Row(
                                                               mainAxisSize:
@@ -1363,14 +1343,6 @@ class _CartPageState extends ConsumerState<CartPage> {
                       color: AppColors.textPrimary,
                     ),
                   ),
-                  const Text(
-                    'Chọn tất cả sản phẩm',
-                    style: TextStyle(
-                      fontSize: 0,
-                      height: 0,
-                      color: Colors.transparent,
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -1393,14 +1365,6 @@ class _CartPageState extends ConsumerState<CartPage> {
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
                       color: AppColors.primary,
-                    ),
-                  ),
-                  Text(
-                    '$selectedSubtotal ₫',
-                    style: const TextStyle(
-                      fontSize: 0,
-                      height: 0,
-                      color: Colors.transparent,
                     ),
                   ),
                 ],
@@ -1442,7 +1406,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                     vertical: 10,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 child: Text(
@@ -1468,7 +1432,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                     width: 1,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
@@ -1495,7 +1459,7 @@ class _CartPageState extends ConsumerState<CartPage> {
                     width: 1.2,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
@@ -1816,8 +1780,8 @@ class _SwipeableCartItemState extends State<_SwipeableCartItem>
 
         return Stack(
           children: [
-            // Background Delete Action (Red box with "Xóa" text matching design)
-            Positioned.fill(
+            // Only built while swiped: its edges showed through at rest.
+            if (_controller.value > 0) Positioned.fill(
               child: Align(
                 alignment: Alignment.centerRight,
                 child: Container(
@@ -1828,8 +1792,8 @@ class _SwipeableCartItemState extends State<_SwipeableCartItem>
                     borderRadius:
                         widget.borderRadius ??
                         const BorderRadius.horizontal(
-                          left: Radius.circular(12),
-                          right: Radius.circular(16),
+                          left: Radius.circular(4),
+                          right: Radius.circular(4),
                         ),
                   ),
                   clipBehavior: Clip.antiAlias,

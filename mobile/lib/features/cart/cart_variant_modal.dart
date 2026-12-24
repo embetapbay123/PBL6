@@ -286,7 +286,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
         variant['inventory_quantity'] != null) {
       return (variant['inventory_quantity'] as num).toInt();
     }
-    return 70; // Default fallback stock if API does not constrain
+    return 0;
   }
 
   int _getPrice(Map<String, dynamic>? variant) {
@@ -310,7 +310,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
       count++;
       if (count % 3 == 0 && i > 0) buffer.write('.');
     }
-    return '${buffer.toString().split('').reversed.join('')} ₫';
+    return '${buffer.toString().split('').reversed.join('')} đ';
   }
 
   void _onAttributeSelected(String attributeName, String value) {
@@ -374,7 +374,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
           children: [
             Center(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: InteractiveViewer(
                   child: Image.network(
                     imageUrl,
@@ -429,7 +429,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
   @override
   Widget build(BuildContext context) {
     final activePrice = _getPrice(_selectedVariant);
-    final originalPrice = (activePrice * 1.2).round();
+    final originalPrice = (_selectedVariant?['original_price_vnd'] as num?)?.toInt();
     final stock = _getStock(_selectedVariant);
 
     // Resolve Image Url
@@ -444,7 +444,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -483,14 +483,14 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                     child: Stack(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(4),
                           child: Container(
                             width: 108,
                             height: 108,
                             decoration: BoxDecoration(
                               color: const Color(0xFFF3F4F6),
                               border: Border.all(color: const Color(0xFFE5E7EB)),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(4),
                             ),
                             child: imageUrl != null && imageUrl.isNotEmpty
                                 ? Image.network(
@@ -548,7 +548,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                 letterSpacing: -0.2,
                               ),
                             ),
-                            if (originalPrice > activePrice) ...[
+                            if (originalPrice != null && originalPrice > activePrice) ...[
                               const SizedBox(width: 6),
                               Text(
                                 _formatPrice(originalPrice),
@@ -661,7 +661,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     decoration: BoxDecoration(
                                       color: const Color(0xFFF9FAFB),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(4),
                                       border: Border.all(color: const Color(0xFFF3F4F6)),
                                     ),
                                     child: const Text.rich(
@@ -736,7 +736,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                                         color: const Color(0xFFE5E7EB),
                                         width: 1,
                                       ),
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -854,7 +854,7 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
                         : AppColors.primary,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                   onPressed: (stock <= 0 || _isSubmitting || _isLoading)
@@ -894,13 +894,13 @@ class _CartVariantModalState extends ConsumerState<CartVariantModal> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(4),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? AppColors.primaryLight : const Color(0xFFF3F4F6),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: isSelected ? AppColors.primary : Colors.transparent,
             width: 1.2,

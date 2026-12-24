@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/labels.dart';
 import '../../catalog/product_detail_page.dart';
 import '../store_model.dart';
 
@@ -73,7 +74,7 @@ class StorefrontSectionsView extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         color: const Color(0xFF1E293B),
         boxShadow: [
           BoxShadow(
@@ -225,7 +226,7 @@ class StorefrontSectionsView extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFFFFF7ED),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFFED7AA)),
       ),
       child: Row(
@@ -294,13 +295,13 @@ class StorefrontSectionsView extends StatelessWidget {
                           ),
                         );
                       },
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     border: Border.all(color: const Color(0xFFFDBA74)),
                   ),
                   child: Row(
@@ -450,7 +451,7 @@ class StorefrontSectionsView extends StatelessWidget {
       width: 146,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -515,7 +516,7 @@ class StorefrontSectionsView extends StatelessWidget {
                   if (sold > 0) ...[
                     const SizedBox(height: 2),
                     Text(
-                      'Đã bán $sold',
+                      soldLabel('$sold'),
                       style: const TextStyle(
                           fontSize: 10.5, color: Color(0xFF64748B)),
                     ),

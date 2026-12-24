@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../main.dart';
 import '../cart/cart_variant_modal.dart';
 import '../catalog/product_detail_page.dart';
@@ -48,7 +49,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -94,7 +95,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -462,7 +463,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                 ),
                 child: Center(
                   child: Text(
-                    'Tất Cả',
+                    'Tất cả',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: _activeTab == 'all' ? FontWeight.w600 : FontWeight.normal,
@@ -645,7 +646,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: const Color(0xFFF3F4F6), width: 1),
           boxShadow: const [
             BoxShadow(
@@ -661,7 +662,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
             // 1. Image + badges
             Expanded(
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -795,7 +796,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        _formatPrice(lowestPrice),
+                        priceLabel(lowestPrice),
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -823,19 +824,21 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                   // Rating & Sold Row
                   Row(
                     children: [
-                      const Icon(Icons.star_rounded, size: 13, color: AppColors.star),
-                      const SizedBox(width: 2),
-                      Text(
-                        ratingStr,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
+                      if ((double.tryParse(ratingStr) ?? 0) > 0) ...[
+                        const Icon(Icons.star_rounded, size: 13, color: AppColors.star),
+                        const SizedBox(width: 2),
+                        Text(
+                          ratingStr,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.textPrimary,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
+                        const SizedBox(width: 4),
+                      ],
                       Text(
-                        '• Đã bán $soldStr',
+                        soldLabel(soldStr),
                         style: TextStyle(
                           fontSize: 10,
                           color: Colors.grey.shade500,
@@ -875,7 +878,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: () => _quickAddToCart(item),
@@ -939,7 +942,7 @@ class _RecentlyViewedPageState extends ConsumerState<RecentlyViewedPage> {
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               ),
               onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false),
               child: const Text(

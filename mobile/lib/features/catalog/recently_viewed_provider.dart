@@ -48,8 +48,7 @@ class RecentlyViewedItem {
     final id = product['id']?.toString() ?? '';
     final title = product['title']?.toString() ?? product['name']?.toString() ?? 'Sản phẩm';
     final storeName = product['store_name']?.toString() ??
-        (product['attributes'] is Map ? product['attributes']['brand']?.toString() : null) ??
-        'Cửa hàng';
+        'Shop';
 
     int? lowestPrice;
     final variants = product['variants'] as List?;
@@ -72,7 +71,7 @@ class RecentlyViewedItem {
       final p = product['price_vnd'] ?? product['min_price_vnd'];
       if (p is num) lowestPrice = p.toInt();
       if (p is String) lowestPrice = int.tryParse(p);
-      lowestPrice ??= 100000;
+      lowestPrice ??= 0;
     }
 
     final images = product['images'] as List?;

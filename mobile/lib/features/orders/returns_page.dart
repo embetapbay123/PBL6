@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
+import '../../core/chat_media_utils.dart';
+import '../../core/labels.dart';
 import '../../main.dart';
 import 'order_detail_page.dart';
+import 'order_widgets.dart';
 
 /// Customer Returns & Exchanges lifecycle page matching Web `ReturnsPage.tsx`
 /// (`/me/returns`, `ReturnRequestView`, `ReturnActions`).
@@ -21,6 +24,9 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
   List<Map<String, dynamic>> _items = [];
   String _selectedFilter = 'ALL';
   String? _busyId;
+  int _total = 0, _page = 1;
+  // Parcels of the orders that have a return, by order.
+  final Map<String, List<Map<String, dynamic>>> _shipments = {};
 
   static const _filters = [
     ('ALL', 'Tất cả'),
@@ -36,31 +42,76 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+  Future<void> _load({bool more = false}) async {
+    if (!more) {
+      setState(() {
+        _loading = _items.isEmpty;
+        _error = null;
+      });
+    }
     try {
       final client = ref.read(apiProvider);
+      final page = more ? _page + 1 : 1;
       final res = await client.listOwnReturnRequests(
-        page: 1,
-        size: 50,
+        page: page,
+        size: 20,
         orderId: widget.initialOrderId,
       );
-      final raw = (res['items'] as List?) ?? [];
+      final rows = (res['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
       if (!mounted) return;
       setState(() {
-        _items = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _items = more ? [..._items, ...rows] : rows;
+        _page = page;
+        _total = (res['total'] as num?)?.toInt() ?? _items.length;
         _loading = false;
       });
+      await Future.wait([
+        for (final row in rows)
+          if (['GHN', 'PLATFORM'].contains(row['shipping_mode']) &&
+              ['APPROVED', 'RECEIVED', 'EXCHANGE_SENT'].contains(row['status']))
+            client
+                .getOwnShipping(row['order_id'].toString())
+                .then((items) => _shipments[row['order_id'].toString()] = items)
+                .catchError((Object _) => <Map<String, dynamic>>[]),
+      ]);
+      if (mounted) setState(() {});
     } catch (e) {
       if (!mounted) return;
+      if (more) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(apiFriendlyMessage(e))));
+        return;
+      }
       setState(() {
-        _error = errorMessage(e);
+        _error = apiFriendlyMessage(e);
         _loading = false;
       });
     }
+  }
+
+  /// Runs one change on a request, then reads it again whatever the result.
+  Future<bool> _run(
+    Map<String, dynamic> req,
+    String done,
+    Future<Object?> Function(String id, int version) call,
+  ) async {
+    final id = req['id'].toString();
+    setState(() => _busyId = id);
+    final messenger = ScaffoldMessenger.of(context);
+    var ok = false;
+    try {
+      await call(id, (req['version'] as num?)?.toInt() ?? 1);
+      ok = true;
+      messenger.showSnackBar(SnackBar(content: Text(done)));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(apiFriendlyMessage(e))));
+    }
+    if (mounted) await _load();
+    if (mounted) setState(() => _busyId = null);
+    return ok;
   }
 
   List<Map<String, dynamic>> get _filteredItems {
@@ -72,25 +123,6 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
       }
       return st == _selectedFilter;
     }).toList();
-  }
-
-  static String _statusLabel(String status) {
-    switch (status.toUpperCase()) {
-      case 'REQUESTED':
-        return 'Chờ xét duyệt';
-      case 'APPROVED':
-        return 'Đã chấp thuận';
-      case 'REJECTED':
-        return 'Đã từ chối';
-      case 'RECEIVED':
-        return 'Đã nhận hàng trả';
-      case 'EXCHANGE_SENT':
-        return 'Đã gửi hàng đổi';
-      case 'COMPLETED':
-        return 'Đã hoàn tất';
-      default:
-        return status;
-    }
   }
 
   static Color _statusBg(String status) {
@@ -121,74 +153,35 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     }
   }
 
-  static String _formatPrice(int vnd) {
-    final s = vnd.toString();
-    final buf = StringBuffer();
-    for (int i = 0; i < s.length; i++) {
-      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
-      buf.write(s[i]);
-    }
-    return '${buf.toString()} đ';
-  }
+  Future<void> _confirmExchange(Map<String, dynamic> req) => _run(
+        req,
+        'Đã xác nhận nhận hàng đổi.',
+        (id, version) => ref
+            .read(apiProvider)
+            .confirmExchangeReceived(returnId: id, expectedVersion: version),
+      );
 
-  Future<void> _confirmExchange(Map<String, dynamic> req) async {
-    final id = req['id']?.toString() ?? '';
-    final version = (req['version'] as num?)?.toInt() ?? 1;
-    setState(() => _busyId = id);
-    try {
-      await ref.read(apiProvider).confirmExchangeReceived(
-            returnId: id,
-            expectedVersion: version,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Đã xác nhận nhận được hàng đổi!'),
-          backgroundColor: Color(0xFF059669),
-        ),
+  Future<void> _respondConversion(Map<String, dynamic> req, String action) =>
+      _run(
+        req,
+        'Đã gửi phản hồi.',
+        (id, version) => ref.read(apiProvider).respondReturnResolution(
+              returnId: id,
+              action: action,
+              note: action == 'ACCEPT_REFUND'
+                  ? 'Đồng ý chuyển sang hoàn tiền.'
+                  : 'Không đồng ý hoàn tiền, giữ nguyên đổi hàng.',
+              expectedVersion: version,
+            ),
       );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
-  }
 
-  Future<void> _respondConversion(
-    Map<String, dynamic> req,
-    String action,
-  ) async {
-    final id = req['id']?.toString() ?? '';
-    final version = (req['version'] as num?)?.toInt() ?? 1;
-    final defaultNote = action == 'ACCEPT_REFUND'
-        ? 'Đồng ý chuyển sang hoàn tiền.'
-        : 'Không đồng ý hoàn tiền, giữ nguyên đổi hàng.';
-    setState(() => _busyId = id);
-    try {
-      await ref.read(apiProvider).respondReturnResolution(
-            returnId: id,
-            action: action,
-            note: defaultNote,
-            expectedVersion: version,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã gửi phản hồi thành công.')),
+  Future<void> _bookPickup(Map<String, dynamic> req) => _run(
+        req,
+        'Đã đặt lấy hàng trả. Đóng gói sẵn hàng tại địa chỉ nhận đơn.',
+        (id, version) => ref
+            .read(apiProvider)
+            .requestReturnPickup(returnId: id, expectedVersion: version),
       );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
-  }
 
   Future<void> _openShippingDialog(Map<String, dynamic> req) async {
     final carrierCtrl = TextEditingController();
@@ -238,46 +231,46 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-
-    final id = req['id']?.toString() ?? '';
-    final version = (req['version'] as num?)?.toInt() ?? 1;
-    setState(() => _busyId = id);
-    try {
-      await ref.read(apiProvider).registerReturnShipping(
+    final operation = generateUuidV4();
+    await _run(
+      req,
+      'Đã lưu vận đơn gửi trả.',
+      (id, version) => ref.read(apiProvider).registerReturnShipping(
             returnId: id,
             carrierName: carrierCtrl.text.trim(),
             trackingCode: trackingCtrl.text.trim(),
             expectedVersion: version,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã ghi nhận vận đơn gửi trả hàng.')),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
+            operationId: operation,
+          ),
+    );
   }
 
-  Future<void> _openDisputeDialog(Map<String, dynamic> req) async {
-    final noteCtrl = TextEditingController();
+  /// Withdraws a request, or asks the Admin to look at it. Both need the buyer's words.
+  Future<void> _openNoteDialog(Map<String, dynamic> req, String action) async {
+    final withdraw = action == 'WITHDRAW';
+    final note = TextEditingController();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Khiếu nại với Admin'),
-        content: TextField(
-          controller: noteCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Lý do khiếu nại',
-            hintText: 'Mô tả vấn đề để quản trị viên xem xét...',
-            border: OutlineInputBorder(),
-          ),
+        title: Text(withdraw ? 'Rút yêu cầu' : 'Yêu cầu Admin xem xét'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(withdraw
+                ? 'Shop sẽ không xử lý yêu cầu này nữa.'
+                : 'Yêu cầu tạm dừng trong lúc Admin xem xét.'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: note,
+              maxLines: 3,
+              maxLength: 2000,
+              decoration: InputDecoration(
+                labelText: withdraw ? 'Lý do rút yêu cầu' : 'Nội dung khiếu nại',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -286,39 +279,24 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
           ),
           FilledButton(
             onPressed: () {
-              if (noteCtrl.text.trim().isEmpty) return;
-              Navigator.pop(ctx, true);
+              if (note.text.trim().isNotEmpty) Navigator.pop(ctx, true);
             },
-            child: const Text('Gửi khiếu nại'),
+            child: Text(withdraw ? 'Rút yêu cầu' : 'Gửi khiếu nại'),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-
-    final id = req['id']?.toString() ?? '';
-    final version = (req['version'] as num?)?.toInt() ?? 1;
-    setState(() => _busyId = id);
-    try {
-      await ref.read(apiProvider).respondReturnResolution(
+    await _run(
+      req,
+      withdraw ? 'Đã rút yêu cầu.' : 'Đã gửi khiếu nại tới Admin.',
+      (id, version) => ref.read(apiProvider).respondReturnResolution(
             returnId: id,
-            action: 'DISPUTE',
-            note: noteCtrl.text.trim(),
+            action: action,
+            note: note.text.trim(),
             expectedVersion: version,
-          );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Đã gửi yêu cầu xem xét đến Admin.')),
-      );
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(errorMessage(e))),
-      );
-    } finally {
-      if (mounted) setState(() => _busyId = null);
-    }
+          ),
+    );
   }
 
   @override
@@ -327,7 +305,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Đổi trả & Hoàn tiền'),
+        title: const Text('Trả hàng/Hoàn tiền'),
         backgroundColor: Colors.white,
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
@@ -409,8 +387,14 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                             onRefresh: _load,
                             child: ListView.builder(
                               padding: const EdgeInsets.all(14),
-                              itemCount: list.length,
-                              itemBuilder: (context, index) => _buildCard(list[index]),
+                              itemCount:
+                                  list.length + (_items.length < _total ? 1 : 0),
+                              itemBuilder: (context, index) => index < list.length
+                                  ? _buildCard(list[index])
+                                  : TextButton(
+                                      onPressed: () => _load(more: true),
+                                      child: const Text('Xem yêu cầu cũ hơn'),
+                                    ),
                             ),
                           ),
           ),
@@ -431,7 +415,25 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     final decisionNote = req['decision_note']?.toString();
     final conversionStatus = req['conversion_status']?.toString().toUpperCase();
     final conversionNote = req['conversion_note']?.toString();
-    final amountVnd = (req['amount_vnd'] as num?)?.toInt() ?? 0;
+    final amountVnd = ((req['expected_refund_vnd'] ?? req['amount_vnd']) as num?)
+            ?.toInt() ??
+        0;
+    final refunded = (req['refunded_vnd'] as num?)?.toInt() ?? 0;
+    final refundStatus = req['refund_status']?.toString();
+    final managed = ['GHN', 'PLATFORM'].contains(req['shipping_mode']);
+    final parcels = (_shipments[orderId] ?? const [])
+        .where((parcel) => parcel['return_request_id']?.toString() == id)
+        .toList();
+    final sentBack = parcels.any((parcel) =>
+        parcel['leg'] == 'CUSTOMER_RETURN' &&
+        !['CANCELLED', 'RETURNED'].contains(parcel['status']));
+    final exchangeDelivered = !managed ||
+        parcels.any((parcel) =>
+            parcel['leg'] == 'EXCHANGE_OUTBOUND' &&
+            parcel['status'] == 'DELIVERED');
+    final evidence = (req['evidence'] as List? ?? const []).whereType<Map>();
+    final disputed = req['fault_party'] == 'DISPUTED';
+    final withdrawn = decisionNote == 'Khách đã rút yêu cầu.';
     final items = (req['items'] as List?) ?? [];
     final busy = _busyId == id;
 
@@ -450,7 +452,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      decoration: AppDecorations.card(radius: 14),
+      decoration: AppDecorations.card(radius: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -460,7 +462,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: isExchange ? const Color(0xFFF3E8FF) : const Color(0xFFFFF0EE),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   isExchange ? 'Đổi hàng' : 'Trả hàng',
@@ -481,10 +483,10 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: _statusBg(status),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  _statusLabel(status),
+                  withdrawn ? 'Đã rút yêu cầu' : returnStatusLabel(status),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -529,13 +531,13 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
           ],
           const Divider(height: 16),
           Text(
-            'Lý do: $reason',
+            'Lý do: ${returnReasons[req['reason_code']] ?? 'Khác'}. $reason',
             style: const TextStyle(fontSize: 12.5, color: AppColors.textPrimary),
           ),
           if (decisionNote != null && decisionNote.trim().isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              'Phản hồi shop: $decisionNote',
+              withdrawn ? decisionNote : 'Shop trả lời: $decisionNote',
               style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
             ),
           ],
@@ -546,18 +548,33 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               style: const TextStyle(fontSize: 12, color: Color(0xFF1D4ED8)),
             ),
           ],
-          if (returnAddress != null && status == 'APPROVED') ...[
+          if (evidence.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final photo in evidence)
+                    ReturnEvidenceImage(
+                      key: ValueKey(photo['id']),
+                      returnId: id,
+                      evidenceId: photo['id'].toString(),
+                    ),
+                ],
+              ),
+            ),
+          if (returnAddress != null && !managed && status == 'APPROVED') ...[
             const SizedBox(height: 6),
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                 color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Text(
-                'Địa chỉ gửi trả: ${returnAddress['recipient_name'] ?? ''} (${returnAddress['phone'] ?? ''}) - ${returnAddress['line1'] ?? ''}, ${returnAddress['ward'] ?? ''}, ${returnAddress['district'] ?? ''}, ${returnAddress['city'] ?? ''}',
+                'Gửi trả về: ${returnAddress['recipient_name'] ?? ''}, ${returnAddress['phone'] ?? ''}, ${addressLine(returnAddress)}',
                 style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155)),
               ),
             ),
@@ -569,7 +586,7 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: const Color(0xFFFDE68A)),
               ),
               child: Column(
@@ -622,7 +639,13 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                isExchange ? 'Giá trị: ${_formatPrice(amountVnd)}' : 'Hoàn dự kiến: ${_formatPrice(amountVnd)}',
+                isExchange
+                    ? 'Giá trị: ${formatVnd(amountVnd)}'
+                    : refunded > 0
+                        ? 'Đã hoàn: ${formatVnd(refunded)}'
+                        : withdrawn || status == 'REJECTED'
+                            ? ''
+                            : 'Hoàn dự kiến: ${formatVnd(amountVnd)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
                   fontSize: 13.5,
@@ -642,37 +665,69 @@ class _ReturnsPageState extends ConsumerState<ReturnsPage> {
               ),
             ],
           ),
-          if (status == 'APPROVED' ||
-              (isExchange && status == 'EXCHANGE_SENT') ||
-              status == 'RECEIVED') ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (status == 'APPROVED')
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : () => _openShippingDialog(req),
-                    icon: const Icon(Icons.local_shipping_outlined, size: 16),
-                    label: const Text('Gửi vận đơn trả', style: TextStyle(fontSize: 12)),
-                  ),
-                if (isExchange && status == 'EXCHANGE_SENT')
-                  FilledButton.icon(
-                    onPressed: busy ? null : () => _confirmExchange(req),
-                    icon: const Icon(Icons.check_circle_outline, size: 16),
-                    label: const Text('Đã nhận hàng đổi', style: TextStyle(fontSize: 12)),
-                  ),
-                if (status == 'APPROVED' || status == 'RECEIVED')
-                  TextButton(
-                    onPressed: busy ? null : () => _openDisputeDialog(req),
-                    child: const Text(
-                      'Khiếu nại',
-                      style: TextStyle(fontSize: 12, color: Color(0xFFB91C1C)),
-                    ),
-                  ),
-              ],
+          if (refundStatus != null)
+            Text(
+              'Lệnh hoàn tiền: ${refundStatusLabel(refundStatus)}',
+              style: const TextStyle(fontSize: 13),
             ),
-          ],
+          for (final parcel in parcels)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ShipmentJourney(
+                key: ValueKey(parcel['id']),
+                shipment: parcel,
+              ),
+            ),
+          if (status == 'APPROVED' &&
+              req['shipping_mode'] == 'PLATFORM' &&
+              !sentBack)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: NoticeBox(disputed
+                  ? 'Chờ Admin chốt bên chịu phí, sau đó mới đặt được lịch lấy hàng.'
+                  : 'Chưa có lịch lấy hàng trả. Đóng gói hàng rồi đặt lấy tại địa chỉ nhận đơn.'),
+            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (status == 'APPROVED' && !sentBack && !disputed)
+                if (req['shipping_mode'] == 'PLATFORM')
+                  FilledButton(
+                    onPressed: busy ? null : () => _bookPickup(req),
+                    child: const Text('Đặt lấy hàng trả'),
+                  )
+                else
+                  FilledButton(
+                    onPressed: busy ? null : () => _openShippingDialog(req),
+                    child: const Text('Nhập vận đơn gửi trả'),
+                  ),
+              if (isExchange &&
+                  status == 'EXCHANGE_SENT' &&
+                  exchangeDelivered &&
+                  req['exchange_returned'] != true)
+                FilledButton(
+                  onPressed: busy ? null : () => _confirmExchange(req),
+                  child: const Text('Đã nhận hàng đổi'),
+                ),
+              if (status == 'REQUESTED' && !disputed)
+                OutlinedButton(
+                  onPressed: busy ? null : () => _openNoteDialog(req, 'WITHDRAW'),
+                  child: const Text('Rút yêu cầu'),
+                ),
+              if (['REJECTED', 'APPROVED', 'RECEIVED'].contains(status) &&
+                  !disputed &&
+                  !withdrawn &&
+                  req['admin_ruled'] != true &&
+                  !['PENDING', 'APPLIED'].contains(req['exchange_status']))
+                OutlinedButton(
+                  onPressed: busy ? null : () => _openNoteDialog(req, 'DISPUTE'),
+                  child: const Text('Khiếu nại'),
+                ),
+            ],
+          ),
+          AfterSaleHistory(key: ValueKey('history-$id'), orderId: orderId),
         ],
       ),
     );

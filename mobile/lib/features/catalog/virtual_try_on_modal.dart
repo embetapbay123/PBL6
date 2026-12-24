@@ -643,7 +643,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
   }
 
   String _formatVnd(dynamic price) {
-    if (price == null) return '0 ₫';
+    if (price == null) return '0 đ';
     final numVal = num.tryParse(price.toString()) ?? 0;
     final s = numVal.toInt().toString();
     final buffer = StringBuffer();
@@ -655,7 +655,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
         buffer.write('.');
       }
     }
-    return '${buffer.toString().split('').reversed.join()} ₫';
+    return '${buffer.toString().split('').reversed.join()} đ';
   }
 
   String _getVariantLabel() {
@@ -711,7 +711,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: const BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       child: Column(
         children: [
@@ -805,7 +805,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBEB),
         border: Border.all(color: const Color(0xFFFDE68A)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         children: [
@@ -852,7 +852,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
       decoration: BoxDecoration(
         color: const Color(0xFFFEF2F2),
         border: Border.all(color: const Color(0xFFFCA5A5)),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Row(
         children: [
@@ -879,7 +879,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
             height: 40,
             decoration: BoxDecoration(
               color: const Color(0xFFF3EEE5),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(
               Icons.checkroom,
@@ -962,7 +962,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: const Color(0xFFECEEE6),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1031,14 +1031,14 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
           color: const Color(0xFFCBD0BF),
           width: 1.2,
         ),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           if (showResult) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(4),
               child: _resultLoadFailed
                   ? _buildResultLoadError()
                   : Image.network(
@@ -1055,7 +1055,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFAF8F5).withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(5),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFD6DACC)),
                 ),
                 child: const Text(
@@ -1099,7 +1099,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
             ),
           ] else if (hasPhoto) ...[
             ClipRRect(
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(4),
               child: Image.memory(_uploadedImageBytes!, fit: BoxFit.contain),
             ),
             if (!_isBlocked)
@@ -1145,7 +1145,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
             Container(
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.88),
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Center(
                 child: Column(
@@ -1228,7 +1228,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                 height: 106,
                 decoration: BoxDecoration(
                   color: const Color(0xFFFAFBF6),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFD0D6C5)),
                 ),
                 child: const Stack(
@@ -1277,7 +1277,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFFCBD0BF)),
                     backgroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   ),
                 ),
@@ -1293,7 +1293,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFFCBD0BF)),
                     backgroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                   ),
                 ),
@@ -1336,7 +1336,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: const Color(0xFFF9F9F5),
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: const Color(0xFFE8E7DF)),
           ),
           child: Row(
@@ -1349,11 +1349,11 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                     height: 68,
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFE8E7DF)),
                     ),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
+                      borderRadius: BorderRadius.circular(4),
                       child: productImgUrl.isNotEmpty
                           ? Image.network(
                               productImgUrl,
@@ -1481,7 +1481,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: noQuota ? const Color(0xFFFEF2F2) : const Color(0xFFF9F9F5),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: noQuota ? const Color(0xFFFECACA) : const Color(0xFFE8E7DF),
         ),
@@ -1558,7 +1558,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: _passwordError ? const Color(0xFFFEF2F2) : const Color(0xFFF9F9F5),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: _passwordError ? const Color(0xFFEF4444) : const Color(0xFFE8E7DF),
         ),
@@ -1571,7 +1571,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
               Icon(Icons.lock_outline, size: 14, color: Color(0xFF545B4A)),
               SizedBox(width: 6),
               Text(
-                'Mật khẩu demo',
+                'Mật khẩu dùng thử',
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF545B4A)),
               ),
             ],
@@ -1589,17 +1589,17 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
             onSubmitted: (_) => _createTryOn(),
             decoration: InputDecoration(
               isDense: true,
-              hintText: 'Nhập mật khẩu demo...',
+              hintText: 'Nhập mật khẩu dùng thử...',
               hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(4),
                 borderSide: BorderSide(
                   color: _passwordError ? const Color(0xFFEF4444) : const Color(0xFFCBD0C1),
                 ),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(4),
                 borderSide: BorderSide(
                   color: _passwordError ? const Color(0xFFEF4444) : AppColors.primary,
                 ),
@@ -1695,7 +1695,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                 ),
@@ -1712,7 +1712,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFF38382F),
                           side: const BorderSide(color: Color(0xFFCBD0BF)),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       ),
@@ -1735,7 +1735,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppColors.primary,
                         foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                       ),
                     ),
@@ -1771,7 +1771,7 @@ class _VirtualTryOnModalState extends ConsumerState<VirtualTryOnModal> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
                 ),

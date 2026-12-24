@@ -172,7 +172,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.red.shade200),
               ),
               child: Text(
@@ -224,7 +224,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.green.shade50,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.green.shade200),
               ),
               child: Text(
@@ -293,7 +293,7 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: Colors.red.shade200),
               ),
               child: Text(

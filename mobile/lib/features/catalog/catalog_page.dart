@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../core/product_utils.dart';
 import '../../main.dart';
 import '../chat/chat_ai_modal.dart';
@@ -476,7 +477,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFBF2ED),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFF3D2C4)),
                     ),
                     child: Row(
@@ -495,12 +496,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                         InkWell(
                           onTap: () => _selectCategory(null),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(4),
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: const Color(0xFFE5E7EB)),
                             ),
                             child: const Row(
@@ -622,14 +623,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                             });
                           }
                         },
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(4),
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                           decoration: BoxDecoration(
                             color: (_selectedCategory != null || _minPrice != null || _maxPrice != null)
                                 ? AppColors.primary.withAlpha(20)
                                 : Colors.white,
-                            borderRadius: BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color: (_selectedCategory != null || _minPrice != null || _maxPrice != null)
                                   ? AppColors.primary
@@ -795,7 +796,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }) {
     return InkWell(
       onTap: isDisabled ? null : onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         width: 38,
         height: 38,
@@ -804,7 +805,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
           color: isActive
               ? AppColors.primary
               : (isDisabled ? const Color(0xFFF8FAFC) : Colors.white),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: isActive
                 ? AppColors.primary
@@ -896,7 +897,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     child: InkWell(
                       onTap: _resetToExplore,
                       child: const Text(
-                        'PBL6 Market · Bản trải nghiệm với dữ liệu mẫu',
+                        'PBL6 Market',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -938,7 +939,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
           child: Container(
             decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
             ),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
@@ -946,7 +947,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               // Clickable PBL6 Market logo & brand title -> route to Explore page
               InkWell(
                 onTap: _resetToExplore,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -956,7 +957,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                       height: 36,
                       decoration: BoxDecoration(
                         color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                       alignment: Alignment.center,
                       child: const Text(
@@ -988,7 +989,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 message: 'Thông báo',
                 child: InkWell(
                   onTap: () => Navigator.pushNamed(context, '/notifications'),
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(4),
                   child: const Padding(
                     padding: EdgeInsets.all(6),
                     child: Icon(
@@ -1015,7 +1016,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         Container(
           decoration: const BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.vertical(bottom: Radius.circular(20)),
+            borderRadius: BorderRadius.zero,
           ),
           padding: EdgeInsets.fromLTRB(isSearchMode ? 6 : 16, 12, 16, 14),
           child: Row(
@@ -1045,7 +1046,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(
                     color: (_searchFocusNode.hasFocus || _isSearchHovered)
                         ? AppColors.primary
@@ -1128,14 +1129,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     Material(
                       color: AppColors.primary,
                       borderRadius: const BorderRadius.only(
-                        topLeft: Radius.circular(8),
-                        bottomLeft: Radius.circular(8),
+                        topLeft: Radius.circular(4),
+                        bottomLeft: Radius.circular(4),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(8),
-                          bottomLeft: Radius.circular(8),
+                          topLeft: Radius.circular(4),
+                          bottomLeft: Radius.circular(4),
                         ),
                         onTap: () {
                           final query = _searchController.text.trim();
@@ -1230,7 +1231,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color: AppColors.primary,
                               width: 1.5,
@@ -1243,7 +1244,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                               Tooltip(
                                 message: 'Tìm kiếm bằng hình ảnh',
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(4),
                                   onTap: () {
                                     ChatAiModal.show(
                                       context,
@@ -1319,14 +1320,14 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                             Material(
                               color: AppColors.primary,
                               borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(8),
-                                bottomLeft: Radius.circular(8),
+                                topLeft: Radius.circular(4),
+                                bottomLeft: Radius.circular(4),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
                                 borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(8),
-                                  bottomLeft: Radius.circular(8),
+                                  topLeft: Radius.circular(4),
+                                  bottomLeft: Radius.circular(4),
                                 ),
                                 onTap: () {
                                   final query = _searchController.text.trim();
@@ -1508,7 +1509,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     child: Row(
                       children: [
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(4),
                           child: Container(
                             width: 40,
                             height: 40,
@@ -1614,7 +1615,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                       _searchHistory.clear();
                     });
                   },
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Icon(
@@ -1637,12 +1638,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   _searchController.text = tag;
                   _onSearch(tag);
                 },
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(4),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
                     color: const Color(0xFFF3F4F6),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1817,11 +1818,11 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               ),
             );
           },
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: const Color(0xFFE5E7EB),
                 width: 0.8,
@@ -1832,7 +1833,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               children: [
                 Expanded(
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                     child: Container(
                       color: const Color(0xFFF9FAFB),
                       child: (imageUrl != null && imageUrl.isNotEmpty && imageUrl.startsWith('http'))
@@ -1886,6 +1887,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     AsyncValue<List<Map<String, dynamic>>> categoriesAsync,
   ) {
     return HeroBannerCarousel(
+      imageLink: ref.read(apiProvider).webLink,
       onCategoryTapped: (categoryName) {
         _onCategoryCardTapped(categoryName, categoriesAsync);
       },
@@ -1893,18 +1895,15 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }
 
   String _getCategoryImage(String name) {
+    // The shared pictures live next to the API, on whichever server the app uses.
+    final assets = ref.read(apiProvider).webLink('/catalog');
     final lower = name.toLowerCase();
-    if (lower.contains('thời trang')) return 'https://demo.congnguyen.me/catalog/rack-of-blank-tshirts.webp';
-    if (lower.contains('túi') || lower.contains('phụ kiện')) return 'https://demo.congnguyen.me/catalog/black-fashion-backpack.webp';
-    if (lower.contains('nhà cửa') || lower.contains('đời sống')) return 'https://demo.congnguyen.me/catalog/plants-and-table-decorations.webp';
-    if (lower.contains('làm việc') || lower.contains('bàn')) return 'https://demo.congnguyen.me/catalog/a-minimal-yet-cosy-workspace.webp';
-    if (lower.contains('chăm sóc') || lower.contains('cá nhân')) return 'https://demo.congnguyen.me/catalog/makeup-brushes-on-marble.webp';
-    if (lower.contains('thoại') || lower.contains('phone')) return 'https://images.unsplash.com/photo-1511707171634-5f897ff02560?w=400&q=80';
-    if (lower.contains('tai nghe') || lower.contains('âm thanh')) return 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&q=80';
-    if (lower.contains('đồng hồ') || lower.contains('trang sức')) return 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&q=80';
-    if (lower.contains('sách') || lower.contains('văn phòng')) return 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?w=400&q=80';
-    if (lower.contains('bếp') || lower.contains('gia dụng')) return 'https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=400&q=80';
-    return 'https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=400&q=80';
+    if (lower.contains('thời trang')) return '$assets/rack-of-blank-tshirts.webp';
+    if (lower.contains('túi') || lower.contains('phụ kiện')) return '$assets/black-fashion-backpack.webp';
+    if (lower.contains('nhà cửa') || lower.contains('đời sống')) return '$assets/plants-and-table-decorations.webp';
+    if (lower.contains('làm việc') || lower.contains('bàn')) return '$assets/a-minimal-yet-cosy-workspace.webp';
+    if (lower.contains('chăm sóc') || lower.contains('cá nhân')) return '$assets/makeup-brushes-on-marble.webp';
+    return '';
   }
 
   IconData _getCategoryIcon(String name) {
@@ -2080,33 +2079,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         };
       }).where((c) => (c['title'] as String).isNotEmpty).toList();
     } else {
-      // Fallback categories chỉ khi server chưa load xong hoặc rỗng
-      categories = [
-        {
-          'id': 'cd314f70-d4f7-4b34-bb05-33df23027833',
-          'title': 'Góc làm việc',
-          'image': 'https://demo.congnguyen.me/catalog/a-minimal-yet-cosy-workspace.webp',
-          'icon': Icons.computer_rounded,
-        },
-        {
-          'id': '33e0b2c4-c52c-4839-9796-41d6214e3bcd',
-          'title': 'Nhà cửa & đời sống',
-          'image': 'https://demo.congnguyen.me/catalog/plants-and-table-decorations.webp',
-          'icon': Icons.chair_outlined,
-        },
-        {
-          'id': '3aeb8256-3d88-46be-8321-89bb43aaf300',
-          'title': 'Thời trang',
-          'image': 'https://demo.congnguyen.me/catalog/rack-of-blank-tshirts.webp',
-          'icon': Icons.checkroom_rounded,
-        },
-        {
-          'id': 'ddba6c89-1cf9-4733-9fb9-034c222846c9',
-          'title': 'Túi & phụ kiện',
-          'image': 'https://demo.congnguyen.me/catalog/black-fashion-backpack.webp',
-          'icon': Icons.shopping_bag_outlined,
-        },
-      ];
+      return const SizedBox.shrink();
     }
 
     final row0 = <Map<String, dynamic>>[];
@@ -2184,22 +2157,18 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     final icon = item['icon'] as IconData;
     final id = item['id']?.toString();
 
-    final isSelected = (_selectedCategory != null && _selectedCategory == id) ||
-        (_selectedCategory == '3aeb8256-3d88-46be-8321-89bb43aaf300' && title == 'Thời trang') ||
-        (_selectedCategory == 'cd314f70-d4f7-4b34-bb05-33df23027833' && title == 'Góc làm việc') ||
-        (_selectedCategory == '33e0b2c4-c52c-4839-9796-41d6214e3bcd' && title == 'Nhà cửa & đời sống') ||
-        (_selectedCategory == 'ddba6c89-1cf9-4733-9fb9-034c222846c9' && title == 'Túi & phụ kiện');
+    final isSelected = _selectedCategory != null && _selectedCategory == id;
 
     return Material(
       color: isSelected ? const Color(0xFFFBF2ED) : Colors.white,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(4),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _onCategoryCardTapped(title, categoriesAsync, id),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         child: Container(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(
               color: isSelected ? AppColors.primary : const Color(0xFFE5E7EB),
               width: isSelected ? 2 : 1,
@@ -2210,7 +2179,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
             children: [
               SizedBox(
                 height: 95,
-                child: Image.network(
+                child: imageUrl.isEmpty
+                    ? ColoredBox(
+                        color: const Color(0xFFF3F4F6),
+                        child: Icon(icon, color: AppColors.primary, size: 30),
+                      )
+                    : Image.network(
                   imageUrl,
                   fit: BoxFit.cover,
                   errorBuilder: (ctx, err, stack) => Container(
@@ -2325,12 +2299,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
           color: selected ? AppColors.primary.withAlpha(20) : Colors.white,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: selected ? AppColors.primary : Colors.grey.shade300,
             width: selected ? 1.2 : 0.8,
@@ -2496,7 +2470,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       final p = product['price_vnd'] ?? product['min_price_vnd'];
       if (p is num) lowestPrice = p.toInt();
       if (p is String) lowestPrice = int.tryParse(p);
-      lowestPrice ??= 100000;
+      lowestPrice ??= 0;
     }
 
     int? discountPercent = (product['discount_percent'] as num?)?.toInt() ??
@@ -2529,7 +2503,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         );
       },
       child: Container(
-        decoration: AppDecorations.card(radius: 14),
+        decoration: AppDecorations.card(radius: 4),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2672,7 +2646,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        '$lowestPrice ₫',
+                        priceLabel(lowestPrice),
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -2683,7 +2657,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         const SizedBox(width: 4),
                         Flexible(
                           child: Text(
-                            '$originalPriceInt ₫',
+                            formatVnd(originalPriceInt),
                             style: const TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 10,
@@ -2700,6 +2674,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   // Rating & Sold Row
                   Row(
                     children: [
+                      if (ratingStr != '0') ...[
                       const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
                       const SizedBox(width: 2),
                       Text(
@@ -2711,8 +2686,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                       ),
                       const SizedBox(width: 4),
+                      ],
                       Text(
-                        '• Đã bán ${_formatSalesCount(_getProductMonthlySales(product))}',
+                        soldLabel(_formatSalesCount(_getProductMonthlySales(product))),
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,
@@ -2752,7 +2728,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: isProductOutOfStock(product)
@@ -2833,12 +2809,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     final bool hasDiscount = (discountPercent != null && discountPercent > 0) ||
         (originalPriceInt != null && originalPriceInt > lowestPrice);
 
-    final ratingNum = rawProduct['rating'] ?? rawProduct['rating_average'] ?? rawProduct['avg_rating'];
-    final ratingStr = (ratingNum is num)
-        ? (ratingNum > 0 ? ratingNum.toStringAsFixed(1) : '4.8')
-        : (ratingNum is String && double.tryParse(ratingNum) != null
-            ? (double.parse(ratingNum) > 0 ? double.parse(ratingNum).toStringAsFixed(1) : '4.8')
-            : '4.8');
+    final ratingStr = _formatProductRating(rawProduct);
     final salesCount = _getProductMonthlySales(rawProduct);
 
     return GestureDetector(
@@ -2857,7 +2828,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         width: 155,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
           boxShadow: const [
             BoxShadow(
@@ -2999,7 +2970,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
-                        _formatPrice(lowestPrice),
+                        priceLabel(lowestPrice),
                         style: const TextStyle(
                           color: AppColors.primary,
                           fontWeight: FontWeight.bold,
@@ -3026,6 +2997,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   const SizedBox(height: 2),
                   Row(
                     children: [
+                      if (ratingStr != '0') ...[
                       const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
                       const SizedBox(width: 2),
                       Text(
@@ -3037,8 +3009,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                       ),
                       const SizedBox(width: 4),
+                      ],
                       Text(
-                        '• Đã bán ${_formatSalesCount(salesCount)}',
+                        soldLabel(_formatSalesCount(salesCount)),
                         style: const TextStyle(
                           fontSize: 10,
                           color: AppColors.textSecondary,
@@ -3059,7 +3032,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                         backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
                           if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)) {
@@ -3112,7 +3085,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       count++;
       if (count % 3 == 0 && i > 0) buffer.write('.');
     }
-    return '${buffer.toString().split('').reversed.join('')} ₫';
+    return '${buffer.toString().split('').reversed.join('')} đ';
   }
 
   String _getCategoryName(
@@ -3365,12 +3338,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                 // Nút Bộ lọc
                 InkWell(
                   onTap: () => _openFilterModal(context, categoriesAsync),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6.5),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
                     ),
                     child: Row(
@@ -3400,7 +3373,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   elevation: 4,
                   shadowColor: Colors.black26,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     side: const BorderSide(color: Color(0xFFE5E7EB), width: 1.2),
                   ),
                   color: Colors.white,
@@ -3424,7 +3397,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
                     ),
                     child: Row(
@@ -3456,13 +3429,13 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   message: _isListView ? 'Chuyển sang dạng lưới' : 'Chuyển sang dạng danh sách',
                   child: InkWell(
                     onTap: () => setState(() => _isListView = !_isListView),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                     child: Container(
                       width: 33,
                       height: 33,
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFFE5E7EB), width: 1.2),
                       ),
                       alignment: Alignment.center,
@@ -3588,7 +3561,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       final p = product['price_vnd'] ?? product['min_price_vnd'];
       if (p is num) lowestPrice = p.toInt();
       if (p is String) lowestPrice = int.tryParse(p);
-      lowestPrice ??= 100000;
+      lowestPrice ??= 0;
     }
 
     final images = product['images'] as List?;
@@ -3611,7 +3584,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: const Color(0xFFE5E7EB), width: 1),
           boxShadow: const [
             BoxShadow(
@@ -3725,9 +3698,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   const SizedBox(height: 3),
                   // Giá tiền
                   Text(
-                    _formatPrice(lowestPrice),
+                    priceLabel(lowestPrice),
                     style: const TextStyle(
-                      color: Color(0xFFBA3416),
+                      color: Color(0xFFEE4D2D),
                       fontWeight: FontWeight.bold,
                       fontSize: 13.5,
                     ),
@@ -3736,6 +3709,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                   // Số lượt bán và số sao
                   Row(
                     children: [
+                      if (ratingStr != '0') ...[
                       const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
                       const SizedBox(width: 2),
                       Text(
@@ -3747,8 +3721,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                       ),
                       const SizedBox(width: 4),
+                      ],
                       Text(
-                        '• Đã bán ${_formatSalesCount(salesCount)}',
+                        soldLabel(_formatSalesCount(salesCount)),
                         style: const TextStyle(
                           fontSize: 10,
                           color: Color(0xFF6B7280),
@@ -3788,7 +3763,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: isProductOutOfStock(product)
@@ -3844,7 +3819,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       final p = product['price_vnd'] ?? product['min_price_vnd'];
       if (p is num) lowestPrice = p.toInt();
       if (p is String) lowestPrice = int.tryParse(p);
-      lowestPrice ??= 100000;
+      lowestPrice ??= 0;
     }
 
     final images = product['images'] as List?;
@@ -3859,7 +3834,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -3879,7 +3854,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
             children: [
               // Left Image with Favorite Heart Button on Top-Right
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
                 child: SizedBox(
                   width: 90,
                   height: 90,
@@ -3967,17 +3942,18 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                     const SizedBox(height: 3),
                     // Giá tiền (của phân loại rẻ nhất, bỏ chữ "từ" đi)
                     Text(
-                      _formatPrice(lowestPrice),
+                      priceLabel(lowestPrice),
                       style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFFBA3416),
+                        color: Color(0xFFEE4D2D),
                       ),
                     ),
                     const SizedBox(height: 3),
                     // Số sao và số lượt bán
                     Row(
                       children: [
+                        if (ratingStr != '0') ...[
                         const Icon(Icons.star_rounded, color: AppColors.star, size: 13),
                         const SizedBox(width: 2),
                         Text(
@@ -3989,8 +3965,9 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                           ),
                         ),
                         const SizedBox(width: 4),
+                        ],
                         Text(
-                          '• Đã bán ${_formatSalesCount(salesCount)}',
+                          soldLabel(_formatSalesCount(salesCount)),
                           style: const TextStyle(
                             fontSize: 10.5,
                             color: Color(0xFF6B7280),
@@ -4026,7 +4003,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                             ),
                             minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                             shape: WidgetStatePropertyAll(
-                              RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                              RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                             ),
                           ),
                           onPressed: isProductOutOfStock(product)
@@ -4094,7 +4071,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFFD1D5DB)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
               ),
               onPressed: () {
                 setState(() {
@@ -4141,7 +4118,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
               ),
               decoration: const BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
               ),
               child: SafeArea(
                 top: false,
@@ -4228,7 +4205,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
 
                             // Khoảng giá Section matching screenshot
                             const Text(
-                              'Khoảng giá (₫)',
+                              'Khoảng giá (đ)',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
@@ -4248,7 +4225,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                       isDense: true,
                                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                       border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(4),
                                         borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
                                       ),
                                     ),
@@ -4268,7 +4245,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                       isDense: true,
                                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                                       border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(4),
                                         borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
                                       ),
                                     ),
@@ -4283,7 +4260,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _buildQuickPriceChip('< 200.000 ₫', () {
+                                _buildQuickPriceChip('< 200.000 đ', () {
                                   minCtrl.text = '0';
                                   maxCtrl.text = '200000';
                                 }),
@@ -4291,7 +4268,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                                   minCtrl.text = '200000';
                                   maxCtrl.text = '500000';
                                 }),
-                                _buildQuickPriceChip('> 500.000 ₫', () {
+                                _buildQuickPriceChip('> 500.000 đ', () {
                                   minCtrl.text = '500000';
                                   maxCtrl.text = '10000000';
                                 }),
@@ -4313,7 +4290,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                             child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                 side: const BorderSide(color: Color(0xFFD1D5DB)),
                               ),
                               onPressed: () {
@@ -4336,7 +4313,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                 elevation: 0,
                               ),
                               onPressed: () {
@@ -4386,12 +4363,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFBF2ED) : const Color(0xFFF3F4F6),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(
             color: isSelected ? AppColors.primary : Colors.transparent,
             width: 1.2,
@@ -4412,12 +4389,12 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   Widget _buildQuickPriceChip(String label, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: const Color(0xFFF9FAFB),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: const Color(0xFFE5E7EB)),
         ),
         child: Text(
@@ -4531,7 +4508,7 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(4),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0A000000),
@@ -4586,7 +4563,7 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
               const Divider(height: 1, color: Color(0xFFF3F4F6)),
               const SizedBox(height: 20),
 
-              // Khoảng giá Title with '₫'
+              // Khoảng giá Title with 'đ'
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: const [
@@ -4599,7 +4576,7 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
                     ),
                   ),
                   Text(
-                    '₫',
+                    'đ',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -4639,11 +4616,11 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
                               filled: true,
                               fillColor: Colors.white,
                               enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                                 borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                                 borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
                               ),
                             ),
@@ -4679,11 +4656,11 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
                               filled: true,
                               fillColor: Colors.white,
                               enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                                 borderSide: const BorderSide(color: Color(0xFFD1D5DB)),
                               ),
                               focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(4),
                                 borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
                               ),
                             ),
@@ -4706,7 +4683,7 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.primary, width: 1.2),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     backgroundColor: Colors.white,
                   ),
@@ -4734,14 +4711,14 @@ class _CatalogFilterPageState extends State<CatalogFilterPage> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 4),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected ? const Color(0xFFFBF2ED) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Text(
           label,

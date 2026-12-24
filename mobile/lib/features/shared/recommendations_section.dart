@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../core/product_utils.dart';
 import '../../main.dart';
 import '../catalog/product_detail_page.dart';
@@ -141,7 +142,7 @@ class _RecommendationsSectionState
   String _formatSales(dynamic sales) {
     final numVal = (sales is num)
         ? sales.toDouble()
-        : double.tryParse(sales?.toString() ?? '') ?? 1200;
+        : double.tryParse(sales?.toString() ?? '') ?? 0;
     if (numVal >= 1000) {
       final k = (numVal / 1000).toStringAsFixed(1).replaceAll('.', ',');
       return '${k}K';
@@ -401,20 +402,23 @@ class _RecommendationsSectionState
       if (p is num) {
         priceInt = p.toInt();
       } else if (p is String) {
-        priceInt = int.tryParse(p) ?? 299000;
+        priceInt = int.tryParse(p) ?? 0;
       }
     } else if (product['price_vnd'] != null) {
       final p = product['price_vnd'];
       if (p is num) {
         priceInt = p.toInt();
       } else if (p is String) {
-        priceInt = int.tryParse(p) ?? 299000;
+        priceInt = int.tryParse(p) ?? 0;
       }
     }
 
-    final originalPriceInt = (priceInt * 1.3).round();
+    final originalPriceInt = (product['original_price_vnd'] as num?)?.toInt() ?? 0;
     final sales = product['monthly_sales'] ?? product['sold_count'] ?? product['sales'] ?? 0;
-    final rating = product['rating'] ?? product['average_rating'] ?? 0;
+    final rating = (product['review_summary'] as Map?)?['average'] ??
+        product['rating'] ??
+        product['average_rating'] ??
+        0;
 
     return InkWell(
       onTap: () {
@@ -427,11 +431,11 @@ class _RecommendationsSectionState
           );
         }
       },
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(4),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(4),
           border: Border.all(color: Colors.grey.shade200, width: 0.8),
           boxShadow: [
             BoxShadow(
@@ -451,7 +455,7 @@ class _RecommendationsSectionState
                 children: [
                   ClipRRect(
                     borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(12),
+                      top: Radius.circular(4),
                     ),
                     child: Container(
                     width: double.infinity,
@@ -477,29 +481,6 @@ class _RecommendationsSectionState
                     ),
                           ),
                   ),
-                // Discount Badge (-25%)
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Text(
-                      '-25%',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
                 // Favorite Heart Button
                 Positioned(
                   top: 4,
@@ -616,18 +597,20 @@ class _RecommendationsSectionState
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.star, size: 12, color: Colors.amber),
-                      const SizedBox(width: 3),
-                      Text(
-                        rating.toString(),
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                      if ((num.tryParse('$rating') ?? 0) > 0) ...[
+                        const Icon(Icons.star, size: 12, color: Colors.amber),
+                        const SizedBox(width: 3),
+                        Text(
+                          rating.toString(),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 6),
+                        const SizedBox(width: 6),
+                      ],
                       Text(
-                        'Đã bán ${_formatSales(sales)}',
+                        soldLabel(_formatSales(sales)),
                         style: TextStyle(
                           fontSize: 10.5,
                           color: Colors.grey.shade500,
@@ -666,7 +649,7 @@ class _RecommendationsSectionState
                         ),
                         minimumSize: const WidgetStatePropertyAll(Size(0, 30)),
                         shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                          RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
                       onPressed: () => _handleAddToCart(context, ref, product),

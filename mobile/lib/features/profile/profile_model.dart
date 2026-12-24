@@ -6,8 +6,6 @@ class UserProfile {
   final String? avatarUrl;
   final List<String> roles;
   final String tier;
-  final int followingCount;
-  final int followersCount;
   final int unreadMessagesCount;
   final String? emailVerifiedAt;
 
@@ -19,19 +17,11 @@ class UserProfile {
     this.avatarUrl,
     this.roles = const ['CUSTOMER'],
     this.tier = 'CUSTOMER',
-    this.followingCount = 0,
-    this.followersCount = 0,
     this.unreadMessagesCount = 0,
     this.emailVerifiedAt,
   });
 
-  String get formattedFollowing => '$followingCount Đang theo dõi';
-  String get formattedFollowers => '$followersCount Người theo dõi';
-
-  factory UserProfile.fromJson(
-    Map<String, dynamic> json, {
-    Map<String, dynamic>? stats,
-  }) {
+  factory UserProfile.fromJson(Map<String, dynamic> json) {
     final userId = json['user_id']?.toString() ?? json['id']?.toString() ?? '';
     final email = json['email']?.toString() ?? '';
     final displayName = json['display_name']?.toString() ??
@@ -54,31 +44,9 @@ class UserProfile {
         json['tier']?.toString() ??
         (roles.isNotEmpty ? roles.first : 'CUSTOMER');
 
-    // Following count
-    int following = 0;
-    final rawFollowing = stats?['following_count'] ??
-        stats?['following_stores_count'] ??
-        stats?['following'] ??
-        json['following_count'] ??
-        json['following_stores_count'] ??
-        json['following'];
-    if (rawFollowing is num) following = rawFollowing.toInt();
-    if (rawFollowing is String) following = int.tryParse(rawFollowing) ?? 0;
-
-    // Followers count
-    int followers = 0;
-    final rawFollowers = stats?['followers_count'] ??
-        stats?['followers'] ??
-        json['followers_count'] ??
-        json['followers'];
-    if (rawFollowers is num) followers = rawFollowers.toInt();
-    if (rawFollowers is String) followers = int.tryParse(rawFollowers) ?? 0;
-
     // Unread messages count
     int unreadMessages = 0;
-    final rawUnread = stats?['unread_messages_count'] ??
-        stats?['unread_count'] ??
-        json['unread_messages_count'] ??
+    final rawUnread = json['unread_messages_count'] ??
         json['unread_chat_count'] ??
         json['unread_count'];
     if (rawUnread is num) unreadMessages = rawUnread.toInt();
@@ -92,8 +60,6 @@ class UserProfile {
       avatarUrl: avatarUrl,
       roles: roles,
       tier: tier,
-      followingCount: following,
-      followersCount: followers,
       unreadMessagesCount: unreadMessages,
       emailVerifiedAt: json['email_verified_at']?.toString(),
     );
@@ -108,8 +74,6 @@ class UserProfile {
       'avatar_url': avatarUrl,
       'roles': roles,
       'membership_tier': tier,
-      'following_count': followingCount,
-      'followers_count': followersCount,
       'email_verified_at': emailVerifiedAt,
     };
   }

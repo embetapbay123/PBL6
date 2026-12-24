@@ -192,13 +192,19 @@ void main() {
         'password',
         'display_name',
       });
-      await client.updateProfile(
-        displayName: 'User',
-        avatarUrl: 'https://example.invalid/avatar',
-      );
+      await client.updateProfile(displayName: 'User');
       expect(adapter.requests.last.data, {'display_name': 'User'});
     },
   );
+  test('a review sends only the fields the contract accepts', () async {
+    await client.createReview(orderItemId: 'item', rating: 5, comment: ' Tốt ');
+    expect(adapter.requests.last.path, '/me/reviews');
+    expect(adapter.requests.last.data, {
+      'order_item_id': 'item',
+      'rating': 5,
+      'body': 'Tốt',
+    });
+  });
   test('default Address uses the update operation', () async {
     await client.setDefaultAddress('address');
     expect(adapter.requests.last.path, '/me/addresses/address');

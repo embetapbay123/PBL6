@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
 import '../../main.dart';
 import '../orders/order_detail_page.dart';
+import '../orders/order_payment_sheet.dart';
 
 class OrderSuccessPage extends StatefulWidget {
   const OrderSuccessPage({super.key, required this.orderBatch});
@@ -120,11 +120,23 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
     });
   }
 
+  Future<void> _pay(Map<String, dynamic> order) async {
+    await showOrderPaymentSheet(context, order);
+    if (!mounted) return;
+    final id = order['id'].toString();
+    try {
+      final fresh = await ProviderScope.containerOf(context, listen: false)
+          .read(apiProvider)
+          .getOwnOrder(id);
+      if (mounted) setState(() => _polledOrders[id] = fresh);
+    } catch (_) {
+      // The order page still shows the real state.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final orderBatch = widget.orderBatch;
-    final purchaseGroupId =
-        orderBatch['purchase_group_id']?.toString() ?? 'N/A';
     final orders = _effectiveOrders();
     final orderIds =
         (orderBatch['order_ids'] as List?)?.map((e) => e.toString()).toList() ??
@@ -155,16 +167,6 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                       return s == 'SANDBOX' || s == 'SEPAY';
                     }))));
     final hasSepay = hasUnpaidSepayOrder;
-
-    final rawRef = purchaseGroupId != 'N/A' && purchaseGroupId.isNotEmpty
-        ? purchaseGroupId.replaceAll('-', '').toUpperCase()
-        : (orders.isNotEmpty && orders.first['id'] != null
-            ? orders.first['id'].toString().replaceAll('-', '').toUpperCase()
-            : 'ORDER$totalVnd');
-    final transferCode =
-        'PBL6${rawRef.substring(0, rawRef.length > 8 ? 8 : rawRef.length)}';
-    final qrUrl = orderBatch['qr_url']?.toString() ??
-        'https://qr.sepay.vn/img?acc=0900000000&bank=MBBank&amount=$totalVnd&des=$transferCode&template=compact';
 
     return Scaffold(
       appBar: AppBar(
@@ -219,7 +221,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
               elevation: 0,
               color: AppColors.primaryLight.withAlpha(70),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 side: BorderSide(color: AppColors.primary.withAlpha(40)),
               ),
               child: Padding(
@@ -252,7 +254,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFFDE68A)),
                 ),
                 child: Row(
@@ -279,7 +281,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                           const SizedBox(height: 2),
                           Text(
                             walletFailureOrders.first['wallet_pay_error']?.toString() ??
-                                'Vui lòng mở Chi tiết đơn hàng để thanh toán lại bằng Ví hoặc SePay QR.',
+                                'Vui lòng mở Chi tiết đơn hàng để thanh toán lại bằng ví hoặc mã QR.',
                             style: const TextStyle(
                               fontSize: 12,
                               color: Color(0xFF92400E),
@@ -301,7 +303,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: const Color(0xFFA7F3D0)),
                 ),
                 child: Row(
@@ -326,7 +328,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                           ),
                           SizedBox(height: 2),
                           Text(
-                            'Đơn hàng đã được trừ tiền ví và chuyển sang trạng thái đang chuẩn bị hàng.',
+                            'Đang chờ Shop xác nhận đơn.',
                             style: TextStyle(
                               fontSize: 12,
                               color: Color(0xFF047857),
@@ -345,162 +347,11 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
               Container(
                 key: const Key('sepay_qr_section'),
                 width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFD6E4FF), width: 1.2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.blue.withAlpha(12),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE6F7FF),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF91D5FF)),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.qr_code_2, size: 18, color: Color(0xFF1890FF)),
-                          SizedBox(width: 6),
-                          Text(
-                            'Thanh toán SePay QR',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF096DD9),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Quét mã QR để thanh toán',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF222222),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Sử dụng App Ngân hàng hoặc Ví điện tử quét mã VietQR',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-
-                    // QR Frame
-                    Container(
-                      width: 220,
-                      height: 220,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF1890FF), width: 1.8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.blue.withAlpha(25),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.network(
-                          qrUrl,
-                          fit: BoxFit.contain,
-                          errorBuilder: (ctx, err, stack) => Image.network(
-                            'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=SEPAY_$transferCode',
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => Center(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(Icons.qr_code_2, size: 85, color: Color(0xFF1890FF)),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    transferCode,
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Payment details
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FAFB),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFEEEEEE)),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildDetailRow(context, 'Ngân hàng:', 'MBBank (Quân Đội)'),
-                          const Divider(height: 14, color: Color(0xFFEBEBEB)),
-                          _buildDetailRow(
-                            context,
-                            'Số tài khoản:',
-                            '0900000000',
-                            isCopyable: true,
-                          ),
-                          const Divider(height: 14, color: Color(0xFFEBEBEB)),
-                          _buildDetailRow(context, 'Chủ tài khoản:', 'PBL6 E-COMMERCE'),
-                          const Divider(height: 14, color: Color(0xFFEBEBEB)),
-                          _buildDetailRow(
-                            context,
-                            'Số tiền:',
-                            _formatPrice(totalVnd),
-                            highlight: true,
-                          ),
-                          const Divider(height: 14, color: Color(0xFFEBEBEB)),
-                          _buildDetailRow(
-                            context,
-                            'Nội dung CK:',
-                            transferCode,
-                            isCopyable: true,
-                            highlight: true,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.info_outline, size: 14, color: Color(0xFFFAAD14)),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Hệ thống SePay tự động xác nhận đơn hàng sau 1-3 phút khi nhận đúng nội dung chuyển khoản.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade600,
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                padding: const EdgeInsets.all(12),
+                color: const Color(0xFFFFFBEB),
+                child: const Text(
+                  'Đơn trả trước cần thanh toán để Shop nhận đơn. Mỗi đơn có mã QR riêng.',
+                  style: TextStyle(fontSize: 13, color: Color(0xFF92400E)),
                 ),
               ),
             ],
@@ -511,7 +362,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: Text(
-                'Danh sách đơn hàng (${orders.isNotEmpty ? orders.length : orderIds.length} Store):',
+                'Đơn hàng (${orders.isNotEmpty ? orders.length : orderIds.length})',
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
@@ -534,18 +385,14 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                 if (rawStoreName != null &&
                     rawStoreName.isNotEmpty &&
                     !ApiClient.isHexUuidPlaceholder(rawStoreName)) {
-                  storeName = rawStoreName.startsWith('Store:')
-                      ? rawStoreName
-                      : 'Store: $rawStoreName';
-                } else if (sid.isNotEmpty) {
-                  storeName = 'Store: $sid';
+                  storeName = rawStoreName;
                 } else {
                   storeName = 'Cửa hàng';
                 }
                 final rawMethod = o['payment_method']?.toString().toUpperCase() ?? 'COD';
                 final pMethod = (rawMethod == 'SANDBOX' || rawMethod == 'SEPAY')
-                    ? 'SEPAY'
-                    : (rawMethod == 'COD' ? 'COD' : rawMethod);
+                    ? 'Chuyển khoản QR'
+                    : (rawMethod == 'WALLET' ? 'Ví số dư' : 'Thanh toán khi nhận hàng');
                 final amounts = (o['amounts'] as Map?) ?? {};
                 final storePayable =
                     amounts['payable_vnd'] ?? amounts['total_vnd'] ?? '---';
@@ -555,7 +402,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                   elevation: 0,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                     side: BorderSide(color: Colors.grey.shade200),
                   ),
                   child: InkWell(
@@ -610,7 +457,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Hình thức: $pMethod',
+                              pMethod,
                               style: const TextStyle(fontSize: 13),
                             ),
                             Text(
@@ -622,77 +469,17 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                             ),
                           ],
                         ),
-                        if (o['buyer_note'] != null &&
-                            o['buyer_note'].toString().trim().isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.chat_bubble_outline,
-                                size: 14,
-                                color: Colors.grey,
+                        if (canPayOrder(o))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                onPressed: () => _pay(o),
+                                child: const Text('Thanh toán ngay'),
                               ),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Lời nhắn cho shop: ',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: Color(0xFF666666),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  o['buyer_note'].toString().trim(),
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ] else if (orderBatch['store_notes'] is Map &&
-                            (orderBatch['store_notes'][o['store_id']?.toString()] != null &&
-                                orderBatch['store_notes'][o['store_id']?.toString()]
-                                    .toString()
-                                    .trim()
-                                    .isNotEmpty)) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(
-                                Icons.chat_bubble_outline,
-                                size: 14,
-                                color: Colors.grey,
-                              ),
-                              const SizedBox(width: 6),
-                              const Text(
-                                'Lời nhắn cho shop: ',
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: Color(0xFF666666),
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Expanded(
-                                child: Text(
-                                  orderBatch['store_notes'][o['store_id']?.toString()]
-                                      .toString()
-                                      .trim(),
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -706,7 +493,7 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
                   elevation: 0,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(4),
                     side: BorderSide(color: Colors.grey.shade200),
                   ),
                   child: InkWell(
@@ -806,79 +593,6 @@ class _OrderSuccessPageState extends State<OrderSuccessPage> {
           ],
         ),
       ),
-    );
-  }
-
-  static Widget _buildDetailRow(
-    BuildContext context,
-    String label,
-    String value, {
-    bool isCopyable = false,
-    bool highlight = false,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 12.5,
-            color: Color(0xFF666666),
-          ),
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: highlight ? FontWeight.bold : FontWeight.w600,
-                color:
-                    highlight ? const Color(0xFFEE4D2D) : const Color(0xFF222222),
-              ),
-            ),
-            if (isCopyable) ...[
-              const SizedBox(width: 8),
-              InkWell(
-                onTap: () {
-                  Clipboard.setData(ClipboardData(text: value));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Đã sao chép $value'),
-                      duration: const Duration(seconds: 2),
-                    ),
-                  );
-                },
-                borderRadius: BorderRadius.circular(4),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F7FF),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: const Color(0xFF91D5FF), width: 0.5),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.copy, size: 11, color: Color(0xFF1890FF)),
-                      SizedBox(width: 2),
-                      Text(
-                        'Sao chép',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: Color(0xFF1890FF),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
     );
   }
 }

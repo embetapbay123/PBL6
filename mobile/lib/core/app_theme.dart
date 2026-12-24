@@ -3,13 +3,13 @@ export 'app_notice_dialog.dart';
 
 class AppColors {
   // Brand Terracotta / Brick Red matching Web PBL6 Market screenshot
-  static const Color primary = Color(0xFFBA3416);
-  static const Color primaryDark = Color(0xFF9E2A10);
+  static const Color primary = Color(0xFFEE4D2D);
+  static const Color primaryDark = Color(0xFFD73211);
   static const Color primaryDeep = Color(0xFF7C1E0A);
   static const Color primaryLight = Color(0xFFFFECE8);
   static const Color primarySoft = Color(0xFFFFF6F4);
   static const Color accent = Color(0xFFD94B26);
-  static const Color topBarColor = Color(0xFFBA3416);
+  static const Color topBarColor = Color(0xFFEE4D2D);
   static const Color heroBeige = Color(0xFFF7F2EC);
 
   // Backgrounds & Surfaces
@@ -28,7 +28,7 @@ class AppColors {
   
   // Highlights & Statuses
   static const Color star = Color(0xFFF59E0B);
-  static const Color badge = Color(0xFFBA3416);
+  static const Color badge = Color(0xFFEE4D2D);
   static const Color green = Color(0xFF10B981);
   static const Color greenSoft = Color(0xFFECFDF5);
   static const Color blue = Color(0xFF2563EB);
@@ -37,19 +37,19 @@ class AppColors {
 
   // Gradients matching Web PBL6 Market
   static const LinearGradient redGradient = LinearGradient(
-    colors: [Color(0xFFBA3416), Color(0xFFD94B26)],
+    colors: [Color(0xFFEE4D2D), Color(0xFFD94B26)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient headerGradient = LinearGradient(
-    colors: [Color(0xFFBA3416), Color(0xFF9E2A10)],
+    colors: [Color(0xFFEE4D2D), Color(0xFFD73211)],
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
   );
 
   static const LinearGradient aiBannerGradient = LinearGradient(
-    colors: [Color(0xFFBA3416), Color(0xFFD94B26)],
+    colors: [Color(0xFFEE4D2D), Color(0xFFD94B26)],
     begin: Alignment.centerLeft,
     end: Alignment.centerRight,
   );
@@ -151,7 +151,7 @@ class AppDecorations {
   /// Search bar pill decoration
   static BoxDecoration searchBar = BoxDecoration(
     color: Colors.white,
-    borderRadius: BorderRadius.circular(24),
+    borderRadius: BorderRadius.circular(4),
     boxShadow: [
       BoxShadow(
         color: Colors.black.withAlpha(12),
@@ -204,11 +204,28 @@ class AppTheme {
       ),
       scaffoldBackgroundColor: AppColors.background,
       fontFamily: 'Roboto',
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
       dialogTheme: DialogThemeData(
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        titleTextStyle: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textPrimary,
         ),
       ),
       appBarTheme: const AppBarTheme(
@@ -231,7 +248,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: const TextStyle(
@@ -240,12 +257,19 @@ class AppTheme {
           ),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          ),
+        ),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.bold,
@@ -256,17 +280,25 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: const BorderSide(color: AppColors.primary, width: 1.2),
-          shape: const StadiumBorder(),
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           textStyle: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
         ),
       ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.primary,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
           textStyle: const TextStyle(
             fontWeight: FontWeight.w600,
           ),
@@ -285,23 +317,23 @@ class AppTheme {
           fontSize: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: Colors.redAccent, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
           borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
         ),
       ),
@@ -309,7 +341,7 @@ class AppTheme {
         color: AppColors.surface,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(4),
           side: const BorderSide(color: AppColors.border, width: 0.8),
         ),
         margin: EdgeInsets.zero,
@@ -347,7 +379,7 @@ class AppTheme {
           fontWeight: FontWeight.w500,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
         ),
       ),
     );

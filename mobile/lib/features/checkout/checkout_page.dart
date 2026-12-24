@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api_client.dart';
 import '../../core/app_theme.dart';
+import '../../core/labels.dart';
 import '../../main.dart';
 import '../customer/wallet_provider.dart';
 import '../notifications/notifications_page.dart';
@@ -45,23 +46,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
 
   // Platform voucher
   final _platformVoucherController = TextEditingController();
-  final _voucherDisplayController = TextEditingController();
   String? _appliedPlatformVoucher;
-
-  // Order notes per store
-  final Map<String, TextEditingController> _storeNoteControllers = {};
-
-  TextEditingController _getStoreNoteController(String storeId) {
-    return _storeNoteControllers.putIfAbsent(storeId, () => TextEditingController());
-  }
 
   // Terms and conditions
   bool _agreedTerms = true;
 
   // Wallet balance state (fetched from server)
-  int _walletBalance = 500000;
+  int _walletBalance = 0;
   bool _loadingWallet = false;
-  bool _isPaymentDropdownOpen = false;
 
   // Suggested Vouchers State
   List<Map<String, dynamic>> _suggestedVouchers = [];
@@ -242,68 +234,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     }
   }
 
-  Future<void> _autoOptimizeVouchers() async {
-    if (_submittingOrder || _validatingVouchers || _selectedAddress == null) return;
-    setState(() {
-      _validatingVouchers = true;
-      _voucherInlineError = null;
-    });
-    try {
-      final client = ref.read(apiProvider);
-      final res = await client.suggestCheckoutVouchers(
-        mode: 'AUTO',
-        cartItemIds: widget.cartItemIds,
-        source: widget.source,
-        buyNow: widget.buyNow,
-        addressId: _selectedAddress!['id']?.toString(),
-        paymentMethods: _apiPaymentMethods(),
-      );
-      if (!mounted) return;
-      final sel = res['selected'] is Map
-          ? Map<String, dynamic>.from(res['selected'] as Map)
-          : <String, dynamic>{};
-      final plat = sel['platform_voucher_code']?.toString();
-      final rawStores = sel['store_vouchers'] is Map
-          ? Map<String, dynamic>.from(sel['store_vouchers'] as Map)
-          : <String, dynamic>{};
-
-      setState(() {
-        _triedAutomaticVouchers = true;
-        _validatingVouchers = false;
-        _appliedPlatformVoucher =
-            (plat != null && plat.trim().isNotEmpty) ? plat.trim() : null;
-        _platformVoucherController.text = _appliedPlatformVoucher ?? '';
-        _storeVouchers
-          ..clear()
-          ..addAll({
-            for (final e in rawStores.entries)
-              if (e.value != null && e.value.toString().trim().isNotEmpty)
-                e.key: e.value.toString().trim(),
-          });
-        _voucherOptimality = res['optimality']?.toString();
-        _suggestedDiscountTotalVnd = (res['discount_total_vnd'] as num?)?.toInt();
-        _suggestedNetGoodsTotalVnd =
-            (res['net_goods_total_vnd'] as num?)?.toInt();
-      });
-      if (res['quote'] is Map) {
-        if (!_applyCanonicalQuoteMap(Map<String, dynamic>.from(res['quote'] as Map))) {
-          _fetchQuote();
-        }
-      } else {
-        _fetchQuote();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _validatingVouchers = false;
-        _voucherInlineError = apiFriendlyMessage(
-          e,
-          fallback: 'Chưa gợi ý được mã tốt nhất.',
-        );
-      });
-    }
-  }
-
   @override
   void initState() {
     super.initState();
@@ -339,7 +269,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     try {
       final res = await client.getWalletBalance();
       final rawBal = res['balance_vnd'] ?? res['balance'] ?? res['amount_vnd'];
-      final bal = (rawBal as num?)?.toInt() ?? (client.isAuthenticated ? 0 : 500000);
+      final bal = (rawBal as num?)?.toInt() ?? 0;
       if (mounted) {
         setState(() {
           _walletBalance = bal;
@@ -349,7 +279,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     } catch (_) {
       if (mounted) {
         setState(() {
-          _walletBalance = client.isAuthenticated ? 0 : 500000;
+          _walletBalance = 0;
           _loadingWallet = false;
         });
       }
@@ -360,13 +290,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   void dispose() {
     _quoteTimer?.cancel();
     _platformVoucherController.dispose();
-    _voucherDisplayController.dispose();
-    for (final c in _storeNoteControllers.values) {
-      c.dispose();
-    }
-    for (final c in _storeVoucherControllers.values) {
-      c.dispose();
-    }
     super.dispose();
   }
 
@@ -499,14 +422,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       _startTimer(expiresAt);
     } catch (e) {
       if (mounted && request == _quoteRequest) {
-        final errText = errorMessage(e);
+        final errText = errorMessage(e), code = apiErrorCode(e) ?? '';
         setState(() {
           _loadingQuote = false;
-          if (errText.contains('PRICE_CHANGED') || errText.contains('giá')) {
+          if (code == 'QUOTE_CHANGED') {
             _warningMessage =
                 'Giá hoặc tồn kho sản phẩm vừa có thay đổi. Vui lòng kiểm tra lại trước khi chốt đơn!';
           }
-          if (errText.contains('VOUCHER') || errText.contains('voucher') || errText.contains('không tồn tại')) {
+          if (code.contains('VOUCHER') || errText.contains('voucher') || errText.contains('không tồn tại')) {
             _appliedPlatformVoucher = null;
             _platformVoucherController.clear();
             _storeVouchers.clear();
@@ -589,15 +512,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         idempotencyKey: idempotencyKey,
       );
 
-      // Save store notes and enrich result
-      final storeNotes = <String, String>{
-        for (final entry in _storeNoteControllers.entries)
-          if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
-      };
-      for (final entry in storeNotes.entries) {
-        client.saveOrderNote(entry.key, entry.value);
-      }
-
       final storeNamesMap = <String, String>{};
       for (final item in widget.initialSelectedItems ?? <Map<String, dynamic>>[]) {
         final sid = item['store_id']?.toString() ?? '';
@@ -609,7 +523,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       }
 
       final enrichedResult = Map<String, dynamic>.from(result);
-      enrichedResult['store_notes'] = storeNotes;
       enrichedResult['store_names'] = storeNamesMap;
       if (enrichedResult['orders'] is List) {
         final rawOrders = (enrichedResult['orders'] as List)
@@ -620,12 +533,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
         for (final m in rawOrders) {
           final sid = m['store_id']?.toString() ?? '';
           final oid = m['id']?.toString() ?? '';
-          final note = storeNotes[sid] ?? '';
-          if (note.isNotEmpty) {
-            m['buyer_note'] = note;
-            m['note'] = note;
-            client.saveOrderNote(oid, note);
-          }
           final sName = storeNamesMap[sid] ??
               ApiClient.getStoreNameStatic(sid) ??
               m['store_name']?.toString();
@@ -639,22 +546,16 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           final orderPayable = (orderAmounts['payable_vnd'] as num?)?.toInt() ?? 0;
 
           if (wantsWallet && oid.isNotEmpty && orderPayable > 0) {
-            if (client.isAuthenticated) {
-              try {
-                await client.payOrderWithWallet(oid);
-                m['status'] = 'PREPARING';
-                m['payment_status'] = 'SUCCEEDED';
-                m['payment_method'] = 'WALLET';
-                m['wallet_paid'] = true;
-                paidAnyWithWallet = true;
-              } catch (payErr) {
-                m['wallet_paid'] = false;
-                m['wallet_pay_error'] = errorMessage(payErr);
-              }
-            } else {
-              // Mock / offline checkout preserves WALLET selection cleanly
+            try {
+              await client.payOrderWithWallet(oid);
+              m['status'] = 'PENDING';
+              m['payment_status'] = 'SUCCEEDED';
               m['payment_method'] = 'WALLET';
               m['wallet_paid'] = true;
+              paidAnyWithWallet = true;
+            } catch (payErr) {
+              m['wallet_paid'] = false;
+              m['wallet_pay_error'] = apiFriendlyMessage(payErr);
             }
           }
         }
@@ -680,13 +581,12 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       );
     } catch (e) {
       if (mounted) {
-        final errText = errorMessage(e);
-        if (errText.contains('PRICE_CHANGED') ||
-            errText.contains('QUOTE_EXPIRED') ||
-            errText.contains('409')) {
+        final errText = errorMessage(e), code = apiErrorCode(e) ?? '';
+        if (const {'QUOTE_CHANGED', 'QUOTE_EXPIRED', 'QUOTE_NOT_FOUND'}
+            .contains(code)) {
           setState(() {
             _warningMessage =
-                'Báo giá hoặc giá sản phẩm đã biến động. Đang tự động cập nhật báo giá mới...';
+                'Giá, tồn kho hoặc địa chỉ vừa thay đổi. Kiểm tra lại tổng tiền rồi đặt hàng.';
           });
           refreshQuote = true;
         } else {
@@ -813,22 +713,13 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Text(
-              'Xác nhận đơn hàng',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            Text(
-              'Xác nhận & Báo giá đơn hàng',
-              style: TextStyle(fontSize: 0, height: 0, color: Colors.transparent),
-            ),
-          ],
+        title: const Text(
+          'Thanh toán',
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
         ),
       ),
       bottomNavigationBar: Container(
@@ -855,7 +746,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Tổng cộng',
+                    'Tổng thanh toán',
                     style: TextStyle(
                       fontSize: 11,
                       color: AppColors.textSecondary,
@@ -869,11 +760,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       color: AppColors.primary,
                     ),
                   ),
-                  if (!_loadingQuote)
-                    Text(
-                      '$payableTotal ₫',
-                      style: const TextStyle(fontSize: 0, height: 0, color: Colors.transparent),
-                    ),
                 ],
               ),
               const Spacer(),
@@ -893,7 +779,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     vertical: 14,
                   ),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 child: _submittingOrder
@@ -929,7 +815,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
                   color: Colors.amber.shade50,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: Colors.amber.shade300),
                 ),
                 child: Row(
@@ -968,7 +854,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                 margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(color: Colors.grey.shade200, width: 0.8),
                   boxShadow: [
                     BoxShadow(
@@ -1010,12 +896,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               color: AppColors.textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified,
-                            size: 15,
-                            color: AppColors.primary,
-                          ),
                         ],
                       ),
                       const Divider(height: 20, color: Color(0xFFF1F3F5)),
@@ -1027,10 +907,9 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             item['product_title']?.toString() ??
                             'Sản phẩm';
                         final variantText =
+                            item['variant_title']?.toString() ??
                             item['variant_text']?.toString() ??
-                            item['sku']?.toString() ??
-                            item['variant_sku']?.toString() ??
-                            'Mặc định';
+                            'Phân loại tiêu chuẩn';
                         final price =
                             (item['unit_price_vnd'] as num?)?.toInt() ??
                             (item['price_vnd'] as num?)?.toInt();
@@ -1051,7 +930,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                             children: [
                               // Product Thumbnail
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(4),
                                 child: Container(
                                   width: 80,
                                   height: 80,
@@ -1114,8 +993,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      variantText.startsWith('Màu') ||
-                                              variantText.startsWith('Size')
+                                      variantText.startsWith('Phân loại')
                                           ? variantText
                                           : 'Phân loại: $variantText',
                                       style: TextStyle(
@@ -1166,24 +1044,11 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                               }
                             }
                           }
-                          if (discountVal == 0 && hasStoreVoucher) {
-                            for (final sv in _suggestedVouchers) {
-                              final v = sv['voucher'] as Map<String, dynamic>? ?? {};
-                              if (v['code']?.toString() == storeVoucherCode) {
-                                discountVal = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
-                                    (v['discount_value'] as num?)?.toInt() ??
-                                    10000;
-                                break;
-                              }
-                            }
-                            if (discountVal == 0) discountVal = 10000;
-                          }
-
                           return InkWell(
                             onTap: _submittingOrder
                                 ? null
                                 : () => _openVoucherPage(context, targetStoreId: sId),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(4),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 4.0),
                               child: Row(
@@ -1205,7 +1070,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                                   const Spacer(),
                                   if (hasStoreVoucher) ...[
                                     _buildTicketBadge(
-                                      text: discountVal > 0 ? _formatKDiscount(discountVal) : storeVoucherCode,
+                                      text: discountVal > 0 ? _formatKDiscount(discountVal) : 'Đã chọn',
                                       color: AppColors.primary,
                                     ),
                                     const SizedBox(width: 4),
@@ -1231,127 +1096,15 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                         },
                       ),
 
-                      const SizedBox(height: 12),
-
-                      // Store-specific note for this shop
-                      const Text(
-                        'Lời nhắn cho cửa hàng',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13.5,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade50,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey.shade300, width: 0.8),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.chat_bubble_outline,
-                              size: 18,
-                              color: Colors.grey.shade500,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _getStoreNoteController(sId),
-                                key: Key('store_note_field_$sId'),
-                                style: const TextStyle(fontSize: 13),
-                                decoration: const InputDecoration(
-                                  hintText: 'Nhập lời nhắn (không bắt buộc)',
-                                  hintStyle: TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 13,
-                                  ),
-                                  filled: false,
-                                  fillColor: Colors.transparent,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  disabledBorder: InputBorder.none,
-                                  isDense: true,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
                 ),
               );
             }),
 
-            // Card 4: Phương thức thanh toán (Matching Image 4) & Card 5: Vouchers Section
-            // Stacked together so dropdown from Card 4 paints above Card 5 without clipping
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildPaymentMethodSection(),
-                    const SizedBox(height: 14),
-                    // Card 5: Vouchers Section
-                    _buildVoucherSection(),
-                  ],
-                ),
-                if (_isPaymentDropdownOpen)
-                  Positioned(
-                    right: 14,
-                    top: 172,
-                    child: Material(
-                      elevation: 8,
-                      borderRadius: BorderRadius.circular(10),
-                      color: Colors.transparent,
-                      shadowColor: Colors.black.withOpacity(0.2),
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey.shade200, width: 0.8),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _buildPaymentDropdownOption(
-                                value: 'WALLET',
-                                label: 'Ví số dư (${_formatPrice(_walletBalance)})',
-                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'WALLET',
-                              ),
-                              const Divider(height: 1, color: Color(0xFFF0F0F0)),
-                              _buildPaymentDropdownOption(
-                                value: 'SANDBOX',
-                                label: 'Sepay',
-                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'SANDBOX',
-                              ),
-                              const Divider(height: 1, color: Color(0xFFF0F0F0)),
-                              _buildPaymentDropdownOption(
-                                value: 'COD',
-                                label: 'COD',
-                                isSelected: (_paymentMethods.values.firstOrNull ?? 'SANDBOX') == 'COD',
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            _buildPaymentMethodSection(),
+            const SizedBox(height: 14),
+            _buildVoucherSection(),
 
             const SizedBox(height: 14),
 
@@ -1428,7 +1181,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Colors.grey.shade200, width: 0.8),
         boxShadow: [
           BoxShadow(
@@ -1450,7 +1203,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   height: 32,
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF0F0),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Center(
                     child: Icon(
@@ -1561,17 +1314,14 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                   color: AppColors.textPrimary,
                 ),
               ),
-              Text(
-                '${_selectedAddress!['recipient_name']} (${_selectedAddress!['phone']})',
-                style: const TextStyle(
-                  fontSize: 0,
-                  height: 0,
-                  color: Colors.transparent,
-                ),
-              ),
               const SizedBox(height: 4),
               Text(
-                '${_selectedAddress!['line1'] ?? _selectedAddress!['street']}, ${_selectedAddress!['ward']}, ${_selectedAddress!['district']}, ${_selectedAddress!['city'] ?? _selectedAddress!['province']}',
+                [
+                  _selectedAddress!['line1'] ?? _selectedAddress!['street'],
+                  _selectedAddress!['ward'],
+                  _selectedAddress!['district'],
+                  _selectedAddress!['city'] ?? _selectedAddress!['province'],
+                ].map((part) => part?.toString().trim() ?? '').where((part) => part.isNotEmpty).join(', '),
                 style: TextStyle(
                   color: Colors.grey.shade700,
                   fontSize: 13,
@@ -1586,211 +1336,43 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   }
 
   Widget _buildPaymentMethodSection() {
-    final firstStoreId =
-        _paymentMethods.keys.firstOrNull ?? 'default-store';
-    final currentPayment = _paymentMethods[firstStoreId] ?? 'SANDBOX';
-
-    String paymentTitle;
-    String paymentSubtitle;
-    IconData paymentIcon;
-
-    if (currentPayment == 'WALLET') {
-      paymentTitle = 'Ví số dư (${_formatPrice(_walletBalance)})';
-      paymentSubtitle = 'Thanh toán bằng số dư tài khoản PBL6';
-      paymentIcon = Icons.account_balance_wallet_outlined;
-    } else if (currentPayment == 'SANDBOX') {
-      paymentTitle = 'Thanh toán qua Sepay (QR Chuyển khoản)';
-      paymentSubtitle = 'Phương thức thanh toán trực tuyến Sepay';
-      paymentIcon = Icons.qr_code_2_outlined;
-    } else {
-      paymentTitle = 'Thanh toán khi nhận hàng (COD)';
-      paymentSubtitle = 'Thanh toán tiền mặt khi giao hàng';
-      paymentIcon = Icons.payments_outlined;
-    }
-
-    final String selectedPaymentLabel;
-    if (currentPayment == 'WALLET') {
-      selectedPaymentLabel = 'Ví số dư (${_formatPrice(_walletBalance)})';
-    } else if (currentPayment == 'SANDBOX') {
-      selectedPaymentLabel = 'Sepay';
-    } else {
-      selectedPaymentLabel = 'COD';
-    }
-
+    final current = _paymentMethods.values.firstOrNull ?? 'COD';
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200, width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+      decoration: AppDecorations.card(radius: 4),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Phương thức thanh toán',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
           ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Phương thức thanh toán',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 14.5,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Selectable payment tile (Matching Image 4)
-            InkWell(
-              onTap: _submittingOrder ? null : () => _showPaymentSelector(context),
-              borderRadius: BorderRadius.circular(10),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.grey.shade200, width: 0.8),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF0F0),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          paymentIcon,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            paymentTitle,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            paymentSubtitle,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Colors.grey.shade500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.check_circle,
-                      color: AppColors.primary,
-                      size: 20,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            // Dropdown selection for payment method
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          _isPaymentDropdownOpen = !_isPaymentDropdownOpen;
-                        });
-                      },
-                      child: const Text(
-                        'Chọn phương thức:',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.black87,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    InkWell(
-                      key: const Key('payment_method_dropdown'),
-                      onTap: () {
-                        setState(() {
-                          _isPaymentDropdownOpen = !_isPaymentDropdownOpen;
-                        });
-                      },
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300, width: 0.8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                selectedPaymentLabel,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF263238),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Icon(
-                              _isPaymentDropdownOpen
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
-                              size: 18,
-                              color: const Color(0xFF555555),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (currentPayment == 'WALLET') ...[
-                  const SizedBox(height: 10),
-                  _buildWalletCheckoutNotice(),
-                ],
-              ],
-            ),
+          const SizedBox(height: 6),
+          _buildPaymentOption(
+            value: 'COD',
+            icon: Icons.payments_outlined,
+            label: 'Thanh toán khi nhận hàng',
+            isSelected: current == 'COD',
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F3F5)),
+          _buildPaymentOption(
+            value: 'SANDBOX',
+            icon: Icons.qr_code_2_outlined,
+            label: 'Chuyển khoản QR',
+            isSelected: current == 'SANDBOX',
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F3F5)),
+          _buildPaymentOption(
+            value: 'WALLET',
+            icon: Icons.account_balance_wallet_outlined,
+            label: 'Ví số dư (${formatVnd(_walletBalance)})',
+            isSelected: current == 'WALLET',
+          ),
+          if (current == 'WALLET') ...[
+            _buildWalletCheckoutNotice(),
+            const SizedBox(height: 8),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1805,7 +1387,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: hasEnough ? const Color(0xFFECFDF5) : const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: hasEnough ? const Color(0xFFA7F3D0) : const Color(0xFFFDE68A),
         ),
@@ -1858,7 +1440,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
           const SizedBox(height: 6),
           if (hasEnough)
             Text(
-              'Số dư ví đủ thanh toán (${_formatPrice(payableTotal)}). Khi bấm Đặt hàng, hệ thống sẽ tự động trừ ví và xác nhận đơn ngay.',
+              'Số dư ví đủ thanh toán. Bấm Đặt hàng sẽ trừ ${_formatPrice(payableTotal)} từ ví.',
               style: const TextStyle(
                 fontSize: 11.5,
                 color: Color(0xFF047857),
@@ -1900,135 +1482,43 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     );
   }
 
-  Widget _buildPaymentDropdownOption({
+  Widget _buildPaymentOption({
     required String value,
+    required IconData icon,
     required String label,
     required bool isSelected,
   }) {
-    return InkWell(
-      onTap: _submittingOrder
-          ? null
-          : () {
-              final isCurrent = _paymentMethods.values.firstOrNull == value;
-              setState(() {
-                if (!isCurrent) {
-                  for (final sId in _paymentMethods.keys) {
-                    _paymentMethods[sId] = value;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: isSelected,
+      child: InkWell(
+        key: Key('payment_$value'),
+        onTap: _submittingOrder || isSelected
+            ? null
+            : () {
+                setState(() {
+                  for (final storeId in _paymentMethods.keys) {
+                    _paymentMethods[storeId] = value;
                   }
-                }
-                _isPaymentDropdownOpen = false;
-              });
-              if (!isCurrent) {
+                });
                 _fetchQuote();
-              }
-            },
-      child: Container(
-        color: isSelected ? const Color(0xFFEEEEEE) : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected ? const Color(0xFF263238) : const Color(0xFF424242),
+              },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: AppColors.primary),
+              const SizedBox(width: 10),
+              Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
+              Icon(
+                isSelected ? Icons.check_circle : Icons.circle_outlined,
+                size: 20,
+                color: isSelected ? AppColors.primary : const Color(0xFFBDBDBD),
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
-
-  void _showPaymentSelector(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (_) {
-        final firstStoreId = _paymentMethods.keys.firstOrNull ?? 'default-store';
-        final selected = _paymentMethods[firstStoreId] ?? 'SANDBOX';
-
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Chọn phương thức thanh toán',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 14),
-                ListTile(
-                  leading: const Icon(
-                    Icons.account_balance_wallet,
-                    color: AppColors.primary,
-                  ),
-                  title: Text(
-                    'Ví số dư (${_formatPrice(_walletBalance)})',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  subtitle: const Text('Thanh toán bằng số dư tài khoản PBL6'),
-                  trailing: selected == 'WALLET'
-                      ? const Icon(Icons.check_circle, color: AppColors.primary)
-                      : null,
-                  onTap: () {
-                    setState(() {
-                      for (final sId in _paymentMethods.keys) {
-                        _paymentMethods[sId] = 'WALLET';
-                      }
-                    });
-                    Navigator.pop(context);
-                    _fetchQuote();
-                  },
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(
-                    Icons.qr_code_2,
-                    color: AppColors.primary,
-                  ),
-                  title: const Text('Thanh toán trực tuyến (Sepay)'),
-                  subtitle: const Text('Quét mã QR chuyển khoản ngân hàng qua Sepay'),
-                  trailing: selected == 'SANDBOX'
-                      ? const Icon(Icons.check_circle, color: AppColors.primary)
-                      : null,
-                  onTap: () {
-                    setState(() {
-                      for (final sId in _paymentMethods.keys) {
-                        _paymentMethods[sId] = 'SANDBOX';
-                      }
-                    });
-                    Navigator.pop(context);
-                    _fetchQuote();
-                  },
-                ),
-                const Divider(),
-                ListTile(
-                  leading: const Icon(Icons.payments, color: AppColors.primary),
-                  title: const Text('Thanh toán khi nhận hàng (COD)'),
-                  subtitle: const Text('Thanh toán tiền mặt cho shipper'),
-                  trailing: selected == 'COD'
-                      ? const Icon(Icons.check_circle, color: AppColors.primary)
-                      : null,
-                  onTap: () {
-                    setState(() {
-                      for (final sId in _paymentMethods.keys) {
-                        _paymentMethods[sId] = 'COD';
-                      }
-                    });
-                    Navigator.pop(context);
-                    _fetchQuote();
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 
@@ -2214,219 +1704,78 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   String _formatKDiscount(int amount) {
     final k = amount / 1000.0;
     if (k == k.roundToDouble()) {
-      return '-${k.toInt()}k₫';
+      return '-${k.toInt()}kđ';
     } else {
       final s = k.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
-      return '-${s.replaceAll('.', ',')}k₫';
+      return '-${s.replaceAll('.', ',')}kđ';
     }
   }
 
   Widget _buildVoucherSection() {
-    final appliedVoucherTexts = <String>[
-      if (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
-        _appliedPlatformVoucher!,
-      ..._storeVouchers.values.where((v) => v.isNotEmpty),
-    ];
-    final displayText = (_appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty)
-        ? _appliedPlatformVoucher!
-        : '';
-
-    // Calculate total discount from store and platform vouchers (excluding freeship)
-    int storeVch = 0;
-    int platVch = 0;
-    if (_quote != null && _quote!['stores'] is List) {
-      for (final sq in (_quote!['stores'] as List)) {
-        storeVch += (sq['store_voucher_discount_vnd'] as num?)?.toInt() ??
-            (sq['amounts']?['store_discount_vnd'] as num?)?.toInt() ??
-            0;
-        platVch += (sq['platform_voucher_discount_vnd'] as num?)?.toInt() ??
-            (sq['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
-            0;
-      }
+    final applied = _appliedPlatformVoucher?.isNotEmpty == true;
+    var discount = 0;
+    for (final store in (_quote?['stores'] as List? ?? const [])) {
+      discount += (store['platform_voucher_discount_vnd'] as num?)?.toInt() ??
+          (store['amounts']?['platform_discount_vnd'] as num?)?.toInt() ??
+          0;
     }
-    // Fallback: estimate from suggested vouchers if quote error/fallback
-    if (storeVch == 0 && _storeVouchers.isNotEmpty) {
-      for (final sv in _suggestedVouchers) {
-        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
-        final code = v['code']?.toString() ?? '';
-        if (_storeVouchers.values.contains(code)) {
-          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
-              (v['discount_value'] as num?)?.toInt() ??
-              10000;
-          storeVch += val;
-        }
-      }
-      if (storeVch == 0) {
-        storeVch = _storeVouchers.length * 10000;
-      }
-    }
-    if (platVch == 0 && _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty) {
-      for (final sv in _suggestedVouchers) {
-        final v = sv['voucher'] as Map<String, dynamic>? ?? {};
-        final code = v['code']?.toString() ?? '';
-        if (code == _appliedPlatformVoucher) {
-          final val = (sv['estimated_discount_vnd'] as num?)?.toInt() ??
-              (v['discount_value'] as num?)?.toInt() ??
-              5000;
-          platVch += val;
-          break;
-        }
-      }
-      if (platVch == 0) {
-        platVch = 5000;
-      }
-    }
-    // Total discount from both shop vouchers and platform voucher (freeship excluded)
-
-    // Check if free shipping voucher is active (Platform voucher with shipping discount or standard platform voucher)
-    final bool hasPlatformVoucherApplied = _appliedPlatformVoucher != null && _appliedPlatformVoucher!.isNotEmpty;
-
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade200, width: 0.8),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(5),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(14.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      decoration: AppDecorations.card(radius: 4),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const Key('checkout_voucher_field'),
+          onTap: _submittingOrder
+              ? null
+              : () => _openVoucherPage(context, onlyPlatform: true),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.confirmation_num_outlined,
-                  size: 18,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Voucher',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14.5,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const Spacer(),
-                if (hasPlatformVoucherApplied)
-                  InkWell(
-                    onTap: _submittingOrder ? null : () => _openVoucherPage(context, onlyPlatform: true),
-                    borderRadius: BorderRadius.circular(6),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2.0),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildTicketBadge(
-                            text: platVch > 0 ? _formatKDiscount(platVch) : '-30k₫',
-                            color: const Color(0xFF26AA99),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.arrow_forward_ios,
-                            size: 13,
-                            color: Color(0xFF9E9E9E),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                else if (!_loadingVouchers && !_validatingVouchers)
-                  TextButton.icon(
-                    onPressed: (_submittingOrder || _selectedAddress == null)
-                        ? null
-                        : _autoOptimizeVouchers,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    icon: const Icon(Icons.auto_awesome, size: 13, color: AppColors.primary),
-                    label: const Text(
-                      'Gợi ý tốt nhất',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                if (_loadingVouchers || _validatingVouchers)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.confirmation_num_outlined,
+                      size: 18,
                       color: AppColors.primary,
                     ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'PBL6 Voucher',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14.5),
+                    ),
+                    const Spacer(),
+                    if (_loadingVouchers || _validatingVouchers)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else if (applied)
+                      _buildTicketBadge(
+                        text: discount > 0 ? _formatKDiscount(discount) : 'Đã chọn',
+                        color: const Color(0xFF26AA99),
+                      )
+                    else
+                      const Text(
+                        'Chọn hoặc nhập mã',
+                        style: TextStyle(fontSize: 12.5, color: Color(0xFF757575)),
+                      ),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.arrow_forward_ios, size: 13, color: Color(0xFF9E9E9E)),
+                  ],
+                ),
+                if (_voucherInlineError != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    _voucherInlineError!,
+                    style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
                   ),
+                ],
               ],
             ),
-            if (_voucherInlineError != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                _voucherInlineError!,
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFFDC2626)),
-              ),
-            ],
-            const SizedBox(height: 10),
-            InkWell(
-              onTap: _submittingOrder ? null : () => _openVoucherPage(context),
-              borderRadius: BorderRadius.circular(8),
-              child: Builder(
-                builder: (context) {
-                  final nextText = appliedVoucherTexts.isNotEmpty
-                      ? appliedVoucherTexts.join(', ')
-                      : displayText;
-                  if (_voucherDisplayController.text != nextText) {
-                    _voucherDisplayController.text = nextText;
-                  }
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('checkout_voucher_field'),
-                          controller: _voucherDisplayController,
-                          readOnly: true,
-                          onTap: _submittingOrder
-                              ? null
-                              : () => _openVoucherPage(context),
-                          decoration: const InputDecoration(
-                            hintText: 'Chọn hoặc nhập mã ưu đãi',
-                            hintStyle: TextStyle(fontSize: 12.5),
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                        ),
-                        onPressed: _submittingOrder
-                            ? null
-                            : () => _openVoucherPage(context),
-                        child: const Text('Áp dụng'),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2494,7 +1843,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: Colors.grey.shade200, width: 0.8),
         boxShadow: [
           BoxShadow(
@@ -2518,10 +1867,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                     fontSize: 14.5,
                     color: AppColors.textPrimary,
                   ),
-                ),
-                Text(
-                  'Chi tiết báo giá',
-                  style: TextStyle(fontSize: 0, height: 0, color: Colors.transparent),
                 ),
               ],
             ),
@@ -2552,31 +1897,30 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
               )
             else ...[
               _buildSummaryRow(
-                'Tạm tính ($totalCount sản phẩm):',
+                'Tổng tiền hàng ($totalCount sản phẩm)',
                 _formatPrice(subtotal),
               ),
               if (shippingFee > 0)
                 _buildSummaryRow(
-                  'Phí vận chuyển:',
-                  '+${_formatPrice(shippingFee)}',
+                  'Phí vận chuyển',
+                  _formatPrice(shippingFee),
                 ),
               if (storeVch > 0)
                 _buildSummaryRow(
-                  'Giảm giá shop:',
+                  'Voucher của Shop',
                   '-${_formatPrice(storeVch)}',
                   isDiscount: true,
                 ),
               if (platVch > 0)
                 _buildSummaryRow(
-                  'Giảm giá sàn:',
+                  'PBL6 Voucher',
                   '-${_formatPrice(platVch)}',
                   isDiscount: true,
                 ),
               const Divider(height: 18, color: Color(0xFFF1F3F5)),
               _buildSummaryRow(
-                'Tổng thanh toán:',
+                'Tổng thanh toán',
                 _formatPrice(payableTotal > 0 ? payableTotal : subtotal),
-                rawAmount: payableTotal > 0 ? payableTotal : subtotal,
                 isTotal: true,
               ),
             ],
@@ -2589,7 +1933,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
   Widget _buildSummaryRow(
     String label,
     String value, {
-    int? rawAmount,
     bool isDiscount = false,
     bool isTotal = false,
   }) {
@@ -2619,15 +1962,6 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
                       : (isTotal ? AppColors.primary : AppColors.textPrimary),
                 ),
               ),
-              if (rawAmount != null)
-                Text(
-                  '$rawAmount ₫',
-                  style: const TextStyle(
-                    fontSize: 0,
-                    height: 0,
-                    color: Colors.transparent,
-                  ),
-                ),
             ],
           ),
         ],
@@ -2639,7 +1973,7 @@ class _CheckoutPageState extends ConsumerState<CheckoutPage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (_) {
         return SafeArea(
