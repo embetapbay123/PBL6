@@ -69,6 +69,8 @@ test('invitation accepts via API and refreshes the authenticated context on Stor
 test('keyboard navigation opens the invitations page and Back restores the account navigation',async({page})=>{
  await setup(page);await page.goto('/customer/settings');
  const opener=page.getByRole('link',{name:'Lời mời Store',exact:true});
+ // The menu is rebuilt while the page loads, so a key pressed earlier would be lost.
+ await expect(page.getByText('Đang bật',{exact:true})).toBeVisible({timeout:15000});
  await opener.press('Enter');
  await expect(page).toHaveURL(/\/customer\/invitations/);
  const accept=page.getByRole('button',{name:'Chấp nhận'});

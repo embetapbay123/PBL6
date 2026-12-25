@@ -16,13 +16,16 @@ export async function configurePickup(api:Api,admin:string,storeId:string){
 
 export async function prepare(page:Page,id:string){
   await page.goto('/seller/orders?q='+id);
-  const row=page.getByRole('row').filter({has:page.getByRole('button',{name:'Xem chi tiết',exact:true})});
-  await expect(row).toHaveCount(1);
-  await row.getByRole('button',{name:'Xem chi tiết',exact:true}).click();
+  await page.getByRole('button',{name:'Xem chi tiết đơn '+id.slice(-8).toUpperCase(),exact:true}).click();
   const dialog=page.locator('.seller-order-page');
-  const reply=page.waitForResponse(r=>r.request().method()==='PATCH'&&r.url().endsWith('/orders/'+id+'/status')&&r.request().postDataJSON().to_status==='PROCESSING');
-  await dialog.getByRole('button',{name:'Xác nhận đơn',exact:true}).click();
-  expect((await reply).status()).toBe(200);
+  // "Chuẩn bị hàng" accepts the order and books the pickup in one go.
+  await dialog.getByRole('button',{name:'Chuẩn bị hàng',exact:true}).click();
+  const form=page.getByRole('dialog',{name:'Chuẩn bị hàng',exact:true});
+  await form.getByRole('radio').last().check();
+  const reply=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().endsWith('/orders/'+id+'/shipping'));
+  await form.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  expect((await reply).ok()).toBe(true);
+  await expect(form).toHaveCount(0);
   return dialog;
 }
 
@@ -35,7 +38,8 @@ export async function deliver(api:Api,_admin:string,owner:string,id:string,colle
   const shipping=await api(path+'/shipping',owner);
   const pickup=shipping.locations.find((row:any)=>row.provider==='PLATFORM');
   expect(pickup).toBeDefined();
-  const parcel=await api(path+'/shipping',owner,'POST',{operation_id:randomUUID(),expected_order_version:order.version,pickup_location_id:pickup.id,expected_pickup_version:pickup.version,weight:500,length:10,width:10,height:10});
+  const booked=shipping.items.find((row:any)=>row.leg==='OUTBOUND'&&row.status!=='CANCELLED');
+  const parcel=booked??await api(path+'/shipping',owner,'POST',{operation_id:randomUUID(),expected_order_version:order.version,pickup_location_id:pickup.id,expected_pickup_version:pickup.version,weight:500,length:10,width:10,height:10});
   const code=`
    (async()=>{
     const [ref,amount]=process.argv.slice(1);

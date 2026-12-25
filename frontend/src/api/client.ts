@@ -165,6 +165,8 @@ export async function request<T>(path:string,options:TransportOptions={},retry=t
     try{await refreshAuthContext();}catch{if(generation===epoch)invalidate();}
     if(generation!==epoch)throw changed();
   }
+  // The services answer their own rate limit in English; the edge guard already sends Vietnamese.
+  if(response.status===429&&data.message==='Please retry later.')data.message=(Number(response.headers.get('Retry-After'))||60)>60?'Bạn đã gửi yêu cầu quá nhiều lần. Hãy thử lại sau một giờ.':'Bạn gửi yêu cầu quá nhanh. Hãy thử lại sau một phút.';
   if(!response.ok)throw new ApiError(response.status,data.code ?? 'API_ERROR',data.message ?? 'Yêu cầu thất bại.',data.correlation_id,data.details);
   return data as T;
 }
